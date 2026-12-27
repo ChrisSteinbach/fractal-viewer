@@ -8,8 +8,8 @@ import {
 } from "../fractal/affine";
 import type { AffineParts } from "../fractal/affine";
 import { meanContraction } from "../fractal/affine4";
-import { NO_DEPTH_LIFT, resolveDepthLift } from "../fractal/depth-lift";
-import type { ResolvedDepthLift } from "../fractal/depth-lift";
+import { SchedulePanel } from "./schedule-panel";
+import type { ScheduleHandlers } from "./schedule-editor";
 import { twistWIsNonTrivial } from "../fractal/twist";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import type { FinalSwirlRadiusControlAnalysis } from "./swirl-radius-control";
@@ -418,7 +418,7 @@ export type ClipExportStatus =
   | { phase: "saved"; partial: boolean; frames: number; fileName: string }
   | { phase: "failed"; message: string };
 
-export interface UiHandlers extends XaosHandlers {
+export interface UiHandlers extends XaosHandlers, ScheduleHandlers {
   onAdd: () => void;
   /** Add and select a new transform carrying the chosen built-in shape. */
   onAddEmitter: (kind: BundledEmitterKind | "custom") => void;
@@ -473,25 +473,6 @@ export interface UiHandlers extends XaosHandlers {
   onPresetSectionToggle?: () => void;
   /** Replace with a complete saved camera/look composition and enter Surface. */
   onSurfaceLightingStarter?: (id: SurfaceLightingStarterId) => void;
-  /**
-   * The Hybrid schedule section's System B picker changed: `source` is
-   * `""` (None — remove the block), `"preset:<key>"` (a preset menu entry)
-   * or `"saved:<id>"` (a saved-scene collection entry). timeline-editor.ts resolves
-   * the source's transforms and installs their stripped affine part via
-   * `state.ts`'s `setSchedule` — an ordinary undoable document edit.
-   */
-  onScheduleSource: (source: string) => void;
-  /** The Hybrid schedule's "Use current system as B" button was clicked:
-   * snapshot the live transform list (stripped to its affine part) as B. */
-  onScheduleSnapshot: () => void;
-  /** The Hybrid schedule's depth slider moved: an integer 0..5, where 0
-   * removes the block (the classic-removal rule). Input authors live state;
-   * commit settles the active renderer exactly once. */
-  onScheduleDepth: (depth: number, phase: "input" | "commit") => void;
-  /** The Depth lift section's amounts moved (`depth-lift.ts`): both 0
-   * removes the block. Input authors live state; commit settles the active
-   * renderer exactly once — onScheduleDepth's contract. */
-  onDepthLift: (amounts: ResolvedDepthLift, phase: "input" | "commit") => void;
   /** "Surprise Me" was clicked: roll a fresh random IFS and load it like a preset. */
   onSurprise: () => void;
   /** "🧬 Mutate" was clicked: open the mutation-grid modal. The app builds
@@ -3533,26 +3514,7 @@ export class Ui {
   private readonly tilingAuthoredClipOption: HTMLOptionElement;
   private readonly tilingGroupRow: HTMLElement;
   private readonly tilingCellScaleRow: HTMLElement;
-  /** The Hybrid schedule section's controls — see the UiHandlers schedule
-   * trio for the contract each drives. */
-  private readonly scheduleSource: HTMLSelectElement;
-  private readonly scheduleInstalledOption: HTMLOptionElement;
-  private readonly scheduleSourceSaved: HTMLOptGroupElement;
-  private readonly scheduleSnapshotBtn: HTMLButtonElement;
-  private readonly scheduleDepthSlider: HTMLInputElement;
-  private readonly scheduleDepthNumeric: RangeNumberControl;
-  private readonly scheduleDepthLabel: HTMLElement;
-  /** The Depth lift's four amount rows, keyed like {@link ResolvedDepthLift}:
-   * the z/w offsets and the z/w inflate tilts. */
-  private readonly depthLiftRows: Record<
-    keyof ResolvedDepthLift,
-    {
-      slider: HTMLInputElement;
-      label: HTMLElement;
-      numeric: RangeNumberControl;
-    }
-  >;
-  private readonly depthLiftDormantNote: HTMLElement;
+  private readonly schedule: SchedulePanel;
   private readonly xaos: XaosPanel;
   private readonly finalTransformToggle: HTMLInputElement;
   private readonly transformEditor: HTMLElement;
@@ -4404,30 +4366,7 @@ export class Ui {
     this.tilingNote = this.byId("tilingNote");
     this.tilingGroupRow = this.byId("tilingGroupRow");
     this.tilingCellScaleRow = this.byId("tilingCellScaleRow");
-    this.scheduleSource = this.byId("scheduleSource");
-    this.scheduleSourceSaved = this.byId("scheduleSourceSaved");
-    this.scheduleSnapshotBtn = this.byId("scheduleSnapshotBtn");
-    this.scheduleDepthSlider = this.byId("scheduleDepthSlider");
-    this.scheduleDepthLabel = this.byId("scheduleDepthLabel");
-    this.depthLiftDormantNote = this.byId("depthLiftDormantNote");
-    // The sentinel the picker shows while a block is installed (the
-    // document stores B's MAPS, not their source, so no source name can be
-    // honestly re-selected after a reload/undo).
-    const installedOption =
-      this.scheduleSource.querySelector<HTMLOptionElement>(
-        'option[value="__installed"]',
-      );
-    if (!installedOption) {
-      throw new Error("Missing #scheduleSource option __installed");
-    }
-    this.scheduleInstalledOption = installedOption;
-    // The Presets group clones the preset menu's own entries — index.html's
-    // option list stays the single source of preset display names (the
-    // same list ui-library.test.ts pins against PRESET_NAMES) — value-prefixed so
-    // main.ts can tell a preset source from a saved-scene one.
-    const schedulePresetsGroup = this.byId<HTMLOptGroupElement>(
-      "scheduleSourcePresets",
-    );
+    this.schedule = new SchedulePanel((id) => this.byId(id));
     this.xaos = new XaosPanel(
       this.doc,
       (id) => this.byId(id),
@@ -4444,7 +4383,7 @@ export class Ui {
         if (!option.value) continue;
         // The Real light entries live in that menu but are not systems a
         // composition can take as a source — they are whole scene documents,
-        // and `resolveScheduleSourceTransforms` reads `preset:`/`saved:` keys
+        // and the source resolver reads `preset:`/`saved:` keys
         // only, so a cloned `preset:starter:…` would resolve to nothing.
         if (option.value.startsWith(SURFACE_LIGHTING_STARTER_PREFIX)) continue;
         const clone = this.doc.createElement("option");
@@ -4453,7 +4392,7 @@ export class Ui {
         group.appendChild(clone);
       }
     };
-    appendPresetSources(schedulePresetsGroup);
+    appendPresetSources(this.schedule.presets);
     appendPresetSources(this.xaos.presets);
     this.finalTransformToggle = this.byId("finalTransformToggle");
     this.transformEditor = this.byId("transformEditor");
@@ -4678,52 +4617,6 @@ export class Ui {
     this.automaticMotionParkedHint = this.byId("automaticMotionParkedHint");
     this.fourDTumbleSpeedSlider = this.byId("fourDTumbleSpeedSlider");
     this.fourDTumbleSpeedLabel = this.byId("fourDTumbleSpeedLabel");
-    this.scheduleDepthNumeric = enhanceRangeWithNumber(
-      this.scheduleDepthSlider,
-      {
-        min: 0,
-        max: 5,
-        step: 1,
-        ariaLabel: "Hybrid schedule depth exact value",
-        onInput: (value, source) => {
-          if (source === "number") {
-            this.handlers?.onScheduleDepth(value, "input");
-          }
-        },
-        onCommit: (value) => this.handlers?.onScheduleDepth(value, "commit"),
-      },
-    );
-    const depthLiftRow = (id: string, limit: number, ariaLabel: string) => {
-      const slider = this.byId<HTMLInputElement>(`${id}Slider`);
-      return {
-        slider,
-        label: this.byId(`${id}Label`),
-        numeric: enhanceRangeWithNumber(slider, {
-          min: -limit,
-          max: limit,
-          step: 0.01,
-          ariaLabel,
-          onInput: (_value, source) => {
-            if (source === "number") this.emitDepthLift("input");
-          },
-          onCommit: () => this.emitDepthLift("commit"),
-        }),
-      };
-    };
-    this.depthLiftRows = {
-      z: depthLiftRow("depthLiftZ", 3, "Depth lift relief exact value"),
-      w: depthLiftRow("depthLiftW", 3, "Depth lift 4D sheets exact value"),
-      inflateZ: depthLiftRow(
-        "depthLiftInflateZ",
-        1.57,
-        "Depth lift inflate exact value",
-      ),
-      inflateW: depthLiftRow(
-        "depthLiftInflateW",
-        1.57,
-        "Depth lift 4D inflate exact value",
-      ),
-    };
     this.autoOrbitSpeedNumeric = enhanceRangeWithNumber(
       this.autoOrbitSpeedSlider,
       {
@@ -5213,29 +5106,7 @@ export class Ui {
       }
       handlers.onPreset(value as Preset);
     });
-    // The Hybrid schedule trio: the picker's value goes to the handler
-    // verbatim (updateLabels re-syncs it to the document's own state — the
-    // "__installed" sentinel or None — after the edit lands), the snapshot
-    // button and depth slider are direct forwards.
-    this.scheduleSource.addEventListener("change", () => {
-      handlers.onScheduleSource(this.scheduleSource.value);
-    });
-    this.scheduleSnapshotBtn.addEventListener("click", () =>
-      handlers.onScheduleSnapshot(),
-    );
-    this.scheduleDepthSlider.addEventListener("input", () => {
-      handlers.onScheduleDepth(Number(this.scheduleDepthSlider.value), "input");
-    });
-    for (const { slider } of Object.values(this.depthLiftRows)) {
-      slider.addEventListener("input", () => this.emitDepthLift("input"));
-      slider.addEventListener("change", () => this.emitDepthLift("commit"));
-    }
-    this.scheduleDepthSlider.addEventListener("change", () => {
-      handlers.onScheduleDepth(
-        Number(this.scheduleDepthSlider.value),
-        "commit",
-      );
-    });
+    this.schedule.bind(handlers);
     this.xaos.bind(handlers);
     this.surpriseBtn.addEventListener("click", () => handlers.onSurprise());
     this.driftBtn.addEventListener("click", () => handlers.onDriftToggle());
@@ -6582,18 +6453,6 @@ export class Ui {
     }
   }
 
-  /** Report every Depth lift amount (the sliders are the source of truth;
-   * a numeric companion has already written its range on input). */
-  private emitDepthLift(phase: "input" | "commit"): void {
-    const amounts = { ...NO_DEPTH_LIFT };
-    for (const [key, row] of Object.entries(this.depthLiftRows)) {
-      const value = Number(row.slider.value);
-      amounts[key as keyof ResolvedDepthLift] = value;
-      row.label.textContent = value === 0 ? "off" : value.toFixed(2);
-    }
-    this.handlers?.onDepthLift(amounts, phase);
-  }
-
   /** A map editor's own line of the same table, which exists only while the
    * editor does. */
   private editHint(id: EditHintId, final = false): HTMLElement {
@@ -6958,35 +6817,7 @@ export class Ui {
       this.setScalarDisabled("surfaceEnvLightSlider", rest.environment);
     }
 
-    // The Hybrid schedule rows reflect the DOCUMENT's block: the picker
-    // shows the installed sentinel (the document stores B's maps, not
-    // their source, so no source name can honestly survive a
-    // reload/undo) and the depth slider the block's depth (0 = absent).
-    const schedule = state.schedule;
-    this.scheduleInstalledOption.hidden = schedule === undefined;
-    if (schedule) {
-      this.scheduleInstalledOption.textContent = `System B (${schedule.transforms.length} maps)`;
-      this.scheduleSource.value = "__installed";
-      this.scheduleDepthNumeric.setValue(schedule.depth);
-      this.scheduleDepthLabel.textContent = String(schedule.depth);
-    } else {
-      this.scheduleSource.value = "";
-      this.scheduleDepthNumeric.setValue(0);
-      this.scheduleDepthLabel.textContent = "off";
-    }
-
-    // The Depth lift rows reflect the DOCUMENT's block (absent = both 0).
-    const lift = resolveDepthLift(state.depthLift);
-    const liftRule = resolvePanelApplicability("depthLift", panelContext);
-    const liftReason = liftRule.kind === "disabled" ? liftRule.reason : "";
-    for (const [key, row] of Object.entries(this.depthLiftRows)) {
-      const value = lift[key as keyof ResolvedDepthLift];
-      row.numeric.setValue(value);
-      row.label.textContent = value === 0 ? "off" : value.toFixed(2);
-      row.numeric.setDisabled(liftReason !== "");
-    }
-    this.setReasonNote(this.depthLiftDormantNote, liftReason);
-    this.depthLiftDormantNote.classList.toggle("hidden", liftReason === "");
+    this.schedule.sync(state, panelContext);
 
     this.finalTransformToggle.checked = state.finalTransform !== undefined;
     this.sphereInversionPresent = state.sphereInversion !== undefined;
@@ -7798,7 +7629,7 @@ export class Ui {
    * not have its options replaced under the pointer).
    */
   setScheduleSavedScenes(entries: { id: string; createdAt: number }[]): void {
-    this.replaceSavedSceneOptions(this.scheduleSourceSaved, entries);
+    this.replaceSavedSceneOptions(this.schedule.saved, entries);
   }
 
   /** Each picker owns its own option elements. */

@@ -5,7 +5,8 @@ import type {
   CustomMeshAssetId,
   pinCustomMeshAssets,
 } from "../fractal/mesh-shapes";
-import { encodeScene, toSnapshot, type SceneSnapshot } from "./persist";
+import type { CompositionSources } from "./composition-source";
+import { encodeScene, toSnapshot } from "./persist";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,
@@ -30,11 +31,9 @@ export interface XaosHandlers {
   ): void;
 }
 
-export interface XaosEditorDeps {
+export interface XaosEditorDeps extends CompositionSources {
   state(): AppState;
   replace(next: AppState): void;
-  saved(id: string): SceneSnapshot | null;
-  preset(source: string): Transform[] | null;
   pin: typeof pinCustomMeshAssets;
   hydrate(ids: CustomMeshAssetId[]): Promise<void>;
   points(): void;

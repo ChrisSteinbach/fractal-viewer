@@ -11,11 +11,7 @@ import { createXaosEditor } from "./xaos-editor";
 import { createSceneNavigation } from "./scene-navigation";
 import { GlassCompute } from "./glass-compute";
 import { glassCoreZoom } from "../fractal/glass-core";
-import {
-  isFlatTransform,
-  symmetryIsNonFlat,
-  toTransform4,
-} from "../fractal/affine4";
+import { symmetryIsNonFlat, toTransform4 } from "../fractal/affine4";
 import { wSupport } from "./rotor4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
@@ -132,14 +128,10 @@ import type {
 import { glowExposure } from "./exposure";
 import { describeScene } from "./describe";
 import { shortenUrl } from "./shorten-url";
-import {
-  defaultFinalTransform,
-  PRESET_NAMES,
-  presetTransforms,
-} from "../fractal/presets";
-import type { Preset } from "../fractal/presets";
+import { defaultFinalTransform } from "../fractal/presets";
 import { clearCompositionBlocks } from "./preset-load";
-import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
+import { createScheduleEditor } from "./schedule-editor";
+import { compositionSources } from "./composition-source";
 import {
   buildPaletteLUT,
   CUSTOM_PALETTE_ID,
@@ -223,9 +215,6 @@ import {
   setBackgroundCustom,
   setFogTint,
   setPositionAxisColors,
-  setSchedule,
-  setScheduleDepth,
-  setDepthLift,
   setShapeTrap,
   setSymmetryPlane,
   setSymmetryOrder,
@@ -3753,72 +3742,29 @@ async function main(): Promise<void> {
       });
   };
 
-  function savedSystem(id: string) {
-    const entry = collection.all().find((candidate) => candidate.id === id);
-    return entry ? decodeScene(entry.encoded) : null;
-  }
-
-  function presetSystem(source: string): Transform[] | null {
-    if (!source.startsWith("preset:")) return null;
-    const key = source.slice("preset:".length);
-    return (PRESET_NAMES as string[]).includes(key)
-      ? presetTransforms(key as Preset)
-      : null;
-  }
-
-  function resolveScheduleSourceTransforms(source: string): Transform[] | null {
-    return source.startsWith("saved:")
-      ? (savedSystem(source.slice("saved:".length))?.transforms ?? null)
-      : presetSystem(source);
-  }
-
-  const xaos = createXaosEditor({
+  const composition = {
+    ...compositionSources(() => collection.all()),
     ui,
     state: () => state,
-    replace: (next) => {
+    replace: (next: AppState) => {
       state = next;
     },
-    saved: savedSystem,
-    preset: presetSystem,
+    applyDiscreteTransformEdit,
+    applyTransformInput,
+    commitTransformEdit,
+  };
+  const xaos = createXaosEditor({
+    ...composition,
     pin: pinCustomMeshAssets,
     hydrate: (ids) => hydrateCustomMeshIds(ids, assetStore()),
     points: () => switchRenderMode("points"),
     applyEdit,
-    applyDiscreteTransformEdit,
-    applyTransformInput,
-    commitTransformEdit,
   });
-
-  /**
-   * Install `transforms` as system B — the one edit both the picker and the
-   * snapshot button funnel through: keep the current block's depth (a
-   * source swap should not also move the depth slider) or start at 1 for a
-   * fresh block, strip through setSchedule, and DISCLOSE the strip when it
-   * actually dropped shape (the schedule's document rule is affine-only;
-   * variations, live 4D blocks and chaos rows do not ride it — cosmetic
-   * fields are dropped silently, they never shaped geometry).
-   */
-  function installSchedule(transforms: Transform[]): void {
-    const losesShape = transforms.some(
-      (t) =>
-        (t.variations?.some((v) => v.weight !== 0) ?? false) ||
-        !isFlatTransform(t) ||
-        chaosRowIsNonTrivial(t.chaos, transforms.length),
-    );
-    const depth = state.schedule?.depth ?? 1;
-    applyDiscreteTransformEdit(() => {
-      state = setSchedule(state, { transforms, depth });
-    }, true);
-    // A schedule edit is a plot-stage change the generated Flame backdrop
-    // must follow even when Points' Auto-update is off (the pane keeps the
-    // stale cloud while the replacement backdrop renders).
-    trackAutoBackground();
-    if (losesShape) {
-      ui.flashToast(
-        "System B keeps only the source's affine part — its variations, 4D parts or chaos rows don't ride the schedule.",
-      );
-    }
-  }
+  const schedule = createScheduleEditor({
+    ...composition,
+    trackAutoBackground,
+    refreshUi,
+  });
 
   // Every simple scalar control (slider/select/checkbox bound to one state
   // field) shares the one pipeline in onScalarControl below, driven by
@@ -3947,34 +3893,7 @@ async function main(): Promise<void> {
       });
     },
     ...navigation.handlers,
-    // The Hybrid schedule trio. Installs go through setSchedule (which
-    // strips to the affine part and clamps depth), as ordinary undoable
-    // document edits; the picker's own display re-syncs from the document
-    // in refreshUi/updateLabels, so a failed resolve just snaps back.
-    onScheduleSource: (source) => {
-      if (source === "__installed") return; // re-picking the sentinel: no-op.
-      if (source === "") {
-        applyDiscreteTransformEdit(() => {
-          state = setSchedule(state, null);
-        }, true);
-        // Clearing the post-word changes the plot order the generated Flame
-        // backdrop follows; track it like the install path.
-        trackAutoBackground();
-        return;
-      }
-      const transforms = resolveScheduleSourceTransforms(source);
-      if (!transforms || transforms.length === 0) {
-        ui.flashToast(
-          "That source could not be read as a system B — nothing installed.",
-        );
-        refreshUi();
-        return;
-      }
-      installSchedule(transforms);
-    },
-    onScheduleSnapshot: () => {
-      installSchedule(state.transforms);
-    },
+    ...schedule,
     // The sphairahedron J picker's authoring action: resolve the block,
     // pick the deterministic inversion sphere, author it — an ordinary
     // undoable document edit ("always": the construction's framing ball
@@ -4012,46 +3931,6 @@ async function main(): Promise<void> {
           withSphairahedronFaceFinish(state.sphairahedron!, face, finish),
         );
       }, "auto");
-    },
-    onScheduleDepth: (depth, phase) => {
-      if (phase === "commit") {
-        commitTransformEdit("schedule");
-        return;
-      }
-      if (!state.schedule) {
-        // Depth is a property OF the post-word; without a B there is
-        // nothing for it to mean — snap the slider back to 0.
-        refreshUi();
-        return;
-      }
-      applyTransformInput(
-        "schedule",
-        () => {
-          state = setScheduleDepth(state, depth);
-        },
-        () => ui.updateLabels(state),
-      );
-      // The depth slider is live like the tiling controls: the debounce
-      // collapses the per-input requests into one backdrop render.
-      trackAutoBackground();
-    },
-    // The depth lift (depth-lift.ts): a geometry edit on the scheduled
-    // hybrid's discipline — live document authoring per input, one active-
-    // renderer settle at commit. A nonzero w is 4D content, so the
-    // classifier's flatness comparison routes a 3D<->4D crossing.
-    onDepthLift: (amounts, phase) => {
-      if (phase === "commit") {
-        commitTransformEdit("depthLift");
-        return;
-      }
-      applyTransformInput(
-        "depthLift",
-        () => {
-          state = setDepthLift(state, amounts);
-        },
-        () => ui.updateLabels(state),
-      );
-      trackAutoBackground();
     },
     ...xaos.handlers,
     // A manual press is a manual replace-load, so applyEdit (inside) also
