@@ -20,7 +20,6 @@ import ts from "typescript";
  */
 const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
-  "src/app/control-spec.ts": 3_350,
   "src/app/evolution-lab.ts": 1_150,
   "src/app/evolution-snapshot-validation.ts": 1_850,
   "src/app/flame-file.ts": 1_950,
