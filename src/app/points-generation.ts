@@ -273,7 +273,7 @@ export function createPointsGeneration(app: GenerationDeps) {
       const sample = morphTween.sample(now);
       if (sample) requestMorphSample(sample);
     },
-    restore(replaced: boolean, fit: boolean) {
+    restore(this: void, replaced: boolean, fit: boolean) {
       beginDocument();
       regenerate(replaced, fit);
     },
