@@ -400,6 +400,19 @@ they say more.
 - `xaos-panel.ts` — isolated-block picker, leak rows and matrix. It restores
   invalid cell text, preserves the active drag through input, and reads row
   fallback warnings from the same chaos-game preparation as the renderer.
+- `transform-edits.ts` — one gesture baseline per map, final lens, Xaos,
+  schedule or Depth lift target. Inputs update Points and eligibility. The
+  first commit consumes the baseline before any renderer can re-enter. The
+  planner in `transform-edit-effects.ts` compares the whole document with
+  both the baseline and landed support. Selection, renderer and document
+  changes invalidate pending gestures. `EditSession` owns undo coalescing.
+- `map-editor.ts` — selection, map edits, emitter installation and final lens
+  commands. Guide drags refresh the panel, slider drags move guides. Only
+  the former may rebuild the editor under a live gesture. Mesh imports and
+  the emitter picker use the same discrete edit.
+- `shape-composer-panel.ts` — shared part controls for a custom emitter or
+  Surface trap. Keep incomplete drafts local, synchronize coupled numeric
+  bounds and commit only valid shapes on release.
 - `ui.ts` — control panel + transform list (`createElement`). Accordion of
   `<details name="panel-section">` sections, remembers open section per
   render mode. Mode content above the accordion (undo row, render progress).
