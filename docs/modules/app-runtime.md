@@ -9,11 +9,20 @@ and measured records live in this file and the module's own header.
 Each module's header comment and its subsystem doc remain authoritative where
 they say more.
 
+- `solid-placement.ts` chooses the floor and echo balls. The floor uses
+  the landed sphere in 3D and full origin radius in 4D. A finite tiling
+  supplies its certified radius. The 4D echo follows the installed grid's
+  projected origin until the grid changes.
+- `solid-scene.ts` owns the installed grid and matching hierarchy, voxel
+  uniforms, tiling, center density check, floor, drawing and capture price.
+  The host supplies the live camera and renderer, projection and scale
+  overrides, shared sphere and overlays. A grid or threshold change clears
+  the price. Camera movement keeps it.
 - `scene-image.ts` snapshots a canvas as PNG and reports the actual dimensions.
 - `scene.ts` — Three.js wrapper (scene, camera, renderer, point cloud, guide
   boxes, fog). The private `SurfaceScene` owns the tracer, strip jobs, retained
   pictures and capture state for both dimensions. See `app-surface-webgl.md`.
-  Three.js stays in this file, `surface-scene*.ts`, `interactions.ts`,
+  Three.js stays in this file, `solid-scene.ts`, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
   Captures:
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export

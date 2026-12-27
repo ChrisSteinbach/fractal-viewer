@@ -6,7 +6,6 @@ import { BALLOON_RHO_MARGIN } from "../fractal/balloon-de";
 import { projectedOrigin4 } from "../fractal/project4";
 import type { SurfaceBall } from "../fractal/surface-de";
 import type { Vec3, Vec4 } from "../fractal/types";
-import { createVoxelMaterial, emptyVoxelTexture } from "./voxel-material";
 
 type TestUniform = { value: unknown };
 
@@ -46,11 +45,8 @@ function sceneWithoutRenderer(
       uBalloonPaletteEnabled: { value: 0 },
     },
   });
-  const voxelUniforms = {
-    uBalloonColorLUT: { value: null },
-    uBalloonPaletteEnabled: { value: usePalette },
-  };
-  Reflect.set(scene, "voxelMaterial", { uniforms: voxelUniforms });
+  const voxelUniforms = scene["solid"]["voxelMaterial"].uniforms;
+  voxelUniforms.uBalloonPaletteEnabled.value = usePalette;
   return { scene, uniforms, voxelUniforms, setAttribute };
 }
 
@@ -190,19 +186,13 @@ describe("the one Balloon sphere over landed geometry", () => {
       uEchoFadeStart: { value: 0 },
     };
     const echo = { visible: false };
-    const texture = emptyVoxelTexture();
-    const voxel = createVoxelMaterial(texture);
+    const voxel = scene["solid"]["voxelMaterial"];
     Reflect.set(scene, "balloonEchoMaterial", { uniforms });
     Reflect.set(scene, "balloonEchoPoints", echo);
     Reflect.set(scene, "balloonEchoEnabled", enabled);
     Reflect.set(scene, "balloonEchoRadius", 0.7);
     Reflect.set(scene, "fogDensity", 1);
     Reflect.set(scene, "pointGeometry", new THREE.BufferGeometry());
-    Reflect.set(scene, "solidPresentationSphere", new THREE.Sphere());
-    Reflect.set(scene, "voxelMaterial", voxel);
-    Reflect.set(scene, "voxelTexture", texture);
-    Reflect.set(scene, "voxelMaxHierarchyTexture", null);
-    Reflect.set(scene, "solidThreshold", 0.3);
     Reflect.set(scene, "fourDRot", IDENTITY);
     Reflect.set(scene, "fourDMaterial", {
       uniforms: {
@@ -214,7 +204,6 @@ describe("the one Balloon sphere over landed geometry", () => {
     for (const method of [
       "setDrawCount",
       "setReplayCursor",
-      "applySolidPresentation",
       "updateWAmp4",
       "updateFourDScaffoldPositions",
     ]) {
