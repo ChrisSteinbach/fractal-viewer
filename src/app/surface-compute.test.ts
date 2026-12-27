@@ -4906,6 +4906,39 @@ function frameStagingHarness(
   };
 }
 
+it("an upload that cancels its own frame stops the next march slice", async () => {
+  setSurfaceComputeSchedulePins({ marchChunk: 1, fenceGroup: 1 });
+  try {
+    const { renderer, marches } = frameStagingHarness();
+    const onProgress = vi.fn(() => renderer.cancel());
+    const frame = await renderer.renderFrame(frameSpec(), {
+      progressIntervalMs: 0,
+      onProgress,
+    });
+    expect(frame).toBeNull();
+    expect(onProgress).toHaveBeenCalledOnce();
+    expect(marches).toHaveLength(1);
+  } finally {
+    setSurfaceComputeSchedulePins({});
+  }
+});
+
+it("loss followed by teardown while allocation is parked never publishes a picture", async () => {
+  const { renderer, loseDevice, settleFrameWork, deviceDestroy } =
+    createHarness();
+  const onProgress = vi.fn();
+  const frame = renderer.renderFrame(frameSpec(), { onProgress });
+  await flushMicrotasks();
+  loseDevice();
+  await flushMicrotasks();
+  renderer.destroy();
+  expect(deviceDestroy).not.toHaveBeenCalled();
+  settleFrameWork();
+  expect(await frame).toBeNull();
+  expect(onProgress).not.toHaveBeenCalled();
+  expect(deviceDestroy).toHaveBeenCalledOnce();
+});
+
 describe("SurfaceComputeRenderer frame seed", () => {
   it("stages no colour, layer or ray-state upload: the frame's only raster-sized write target is its active ray list", async () => {
     const { renderer, descriptors, writes } = frameStagingHarness();
