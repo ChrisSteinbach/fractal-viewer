@@ -2036,3 +2036,77 @@ In the end a fault went live that a unit test would have shown: one kind of
 session left a variable behind, and scenes with placed lights stopped drawing
 after it (`surface-session-facts.ts` in `docs/modules/app-surface-compute.md`).
 `scripts/source-size.test.ts` holds the sizes now.
+
+### Ownership review across 3D and 4D
+
+The comparison starts at `be91b0d4` and ends at `e50ed0a1`. Both revisions
+use the file selection and TypeScript token count in
+`scripts/source-size.test.ts`. Physical spans include comments and blank lines
+from the declaration through its closing brace. Methods count method
+declarations. Mutable fields count property declarations without `readonly`.
+
+| Measure                                                   |    Before |     After |
+| --------------------------------------------------------- | --------: | --------: |
+| Physical lines in `main()`                                |     5,226 |     3,523 |
+| Direct `let` bindings in `main()`                         |        24 |         9 |
+| Mutable fields in `FractalScene`                          |        63 |        11 |
+| Mutable fields in `SurfaceScene`                          |        86 |        57 |
+| Of those, fields written by at least two external helpers |        35 |         7 |
+| Methods in `Ui`                                           |       241 |       229 |
+| Physical lines in `SurfaceComputeRenderer.runFrame`       |     2,515 |     1,127 |
+| Production TypeScript files over 1,000 code lines         | 34 of 380 | 34 of 408 |
+| Code lines in those 34 files                              |    96,397 |    90,275 |
+| All production TypeScript code lines                      |   189,423 |   191,477 |
+
+The same 34 files still exceed 1,000 code lines. They lost 6,122 lines
+between them while production code grew by 2,054 lines overall. The five
+files below have tighter limits. The largest remaining file is the 3D GLSL
+tracer generator, `surface-material.ts`, at 9,739 code lines. Its emitted
+shader length has a separate [link limit](surface-glsl-tracers.md).
+
+| File                 | Code lines before | Code lines after | New limit |
+| -------------------- | ----------------: | ---------------: | --------: |
+| `main.ts`            |             3,979 |            2,868 |     2,950 |
+| `scene.ts`           |             3,771 |            1,284 |     1,350 |
+| `ui.ts`              |             9,978 |            8,717 |     8,800 |
+| `surface-compute.ts` |             5,804 |            4,654 |     4,750 |
+| `persist.ts`         |             3,330 |            3,201 |     3,250 |
+
+**Renderer decisions.** `renderer-switch.ts` owns the requested mode, who can
+leave it, and layout handoff. Each controller still knows when its own
+worker, adapter or tracer response has expired. `RenderSession` owns the
+handle and the first-picture latch. Three regressions exercise that division.
+
+- `scene-navigation.test.ts` resolves a deferred adapter after a Points
+  preset replaces the scene. The request cannot take over the new scene.
+- `render-session.test.ts` throws during restart. The old handle terminates
+  once and no handle survives the failed start.
+- `surface-session.test.ts` distinguishes being able to draw from having a
+  picture. Only a completed picture can repair a saved thumbnail.
+
+**Where changes now belong.** The [editor modules](modules/app-document-ui.md)
+handle Xaos matrix validation, asynchronous saved-source replacement and
+gesture settlement outside the panel host. A late reply cannot release a
+newer selection's mesh pins. `live-camera.ts` decides whether an arriving
+cloud can move the camera. The [drawing owners](modules/app-runtime.md)
+can change Solid grid placement or Points replay independently of the
+other renderers. [Compute scheduling](surface-compute-renderer.md) can
+change batch widths in both dimensions without changing device teardown.
+[Document projection](#scene-persistence) can clear an absent field without
+changing the portable codec or crossover policy.
+
+**What stays shared.** The scene host owns the common camera, canvas and
+capture projection because every drawing owner has to see the same viewport
+during a save. The compute renderer owns submissions, cancellation and device
+destruction because outstanding work can outlive a session. The seven
+[shared Surface fields](surface-strip-pipeline.md) cover six installation
+values and the Real light failure latch. The count covers direct writes to
+`this.field` in production `surface-scene-*` helpers. It excludes mutations
+inside textures, arrays and child objects.
+
+Two concentrations remain visible. `Ui` still coordinates panel refresh and
+holds the transform form's draft and 4D controls. Five of the nine direct
+`let` bindings in `main()` belong to one Describe dialog, including the link
+held while a user edits text. Those bindings have a shorter lifetime than
+the scene, app state, axis projection and balloon sweep that use the other
+four. Both are candidates for further isolation.
