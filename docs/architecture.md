@@ -224,12 +224,20 @@ cannot mistake stale 4D/Balloon support for current support.
 The UI exposes three operations that share preset/saved-scene source names but
 not semantics. A preset replaces A; Workflow's isolated-block action preserves
 A, copies and seats B, then creates Xaos rows; Hybrid System B stores a stripped
-affine-only snapshot for the finite post-word. The first and third apply on
-selection, while block construction retains an explicit button because its
-balance option, transform-cap refusal, and camera-refitting extent change must
-be reviewed together. The two source pickers keep independent DOM state, but
-one helper clones preset labels and one helper builds saved-scene options so
-their vocabulary cannot drift.
+affine-only snapshot for the finite post-word. All three apply on selection.
+The two source pickers keep independent DOM state and share preset labels
+and saved-scene option construction.
+
+The Xaos editor illustrates where the boundaries matter. `XaosPanel` owns
+the elements and drafts. `createXaosEditor` validates an action before asking
+for a checkpoint, holds incoming mesh pins and checks the document again
+after an asynchronous read. The reducers own row semantics. The shared
+edit path owns the undo burst, regeneration and renderer decision. A matrix
+cell is discrete. A leak drag changes the document on input and settles on
+release, when it is safe to rebuild the row. A block addition is a replacement
+with a new fit. Carrying the whole preflight state across the return to Points
+would revive the previous mode after its worker stopped, so the editor
+publishes only the prepared transforms into the live state.
 
 The shipped **Sponge of Ferns** composes a spread Menger B at depth 2 over
 Barnsley's A. Barnsley's exact stem has a singular zero x column, which a

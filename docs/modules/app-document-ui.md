@@ -384,6 +384,14 @@ they say more.
 - `edit-hints.ts` — the short line in each section, and in a map's editor, that
   says what a change does in the renderer that draws now. One table, pure and
   tested; `ui.ts` only writes it.
+- `xaos-editor.ts` — validates edits before history opens. Each saved
+  source holds only its incoming maps’ mesh pins through publication. A
+  newer choice releases them immediately, and old replies cannot edit the
+  document, release newer pins or report an obsolete failure. Only the
+  validated transforms cross the switch to Points.
+- `xaos-panel.ts` — isolated-block picker, leak rows and matrix. It restores
+  invalid cell text, preserves the active drag through input, and reads row
+  fallback warnings from the same chaos-game preparation as the renderer.
 - `ui.ts` — control panel + transform list (`createElement`). Accordion of
   `<details name="panel-section">` sections, remembers open section per
   render mode. Mode content above the accordion (undo row, render progress).
