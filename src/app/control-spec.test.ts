@@ -2644,6 +2644,15 @@ describe("table policy", () => {
     );
   });
 
+  it("includes the full set of sliders, selectors and checkboxes", () => {
+    // A missing family can leave perfectly valid HTML rows with no listeners.
+    expect(SCALAR_CONTROLS.filter((s) => s.kind === "range")).toHaveLength(98);
+    expect(SCALAR_CONTROLS.filter((s) => s.kind === "select")).toHaveLength(36);
+    expect(SCALAR_CONTROLS.filter((s) => s.kind === "checkbox")).toHaveLength(
+      15,
+    );
+  });
+
   it("has a unique id for every entry", () => {
     const ids = SCALAR_CONTROLS.map((s) => s.id);
 

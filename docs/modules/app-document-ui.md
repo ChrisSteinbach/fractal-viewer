@@ -519,8 +519,28 @@ they say more.
   every entry as its own band (`rampStripGradient`) and picks the range.
   Image sampling reads pixels through a canvas (browser-verified; jsdom has
   no canvas) and hands them to `palette-ramp.ts`.
-- `control-spec.ts` — declarative spec for panel scalar controls. Adding a
-  setting = one spec entry + one index.html row (pure, tested).
+- `control-spec.ts` assembles one ordered `SCALAR_CONTROLS` registry for
+  lookup, binding and refresh. The order preserves interleaved controls
+  such as the two quality selectors and the shared Floor section. Place
+  each new scalar in its owning family and add the corresponding HTML row.
+  [Panel IA](../panel-ia.md) governs placement and visibility.
+- `control-spec-core.ts` owns the spec and effects contracts, exact numeric
+  adapters, shared iteration labels and input dispatch. A range's live
+  effect and release commit remain separate. `control-spec-color.ts` owns
+  shared palette resolution and color effects for scalar and whole-value edits.
+- `control-spec-look.ts` owns color, backdrop, fog and Balloon bindings.
+  `control-spec-view.ts` groups Points sampling and display, view options
+  and the session's export scale. `control-spec-composition.ts` owns symmetry
+  and tiling, including the clip selector.
+- `control-spec-subjects.ts` owns sphere inversion and sphairahedron inputs.
+  `control-spec-twist.ts` builds the same axis and W controls for chain and
+  Menger twists. The chain collapses at identity. Menger's default rotation
+  and explicit enable switch belong to the carve.
+- `control-spec-flame.ts`, `control-spec-solid.ts`, `control-spec-glass.ts`
+  and `control-spec-surface.ts` own their renderer bindings and edit timing.
+  `control-spec-floor.ts` owns the one floor shared by Solid, Surface and
+  Glass, including sparse pentagrid fields. `control-spec-trap.ts` owns
+  Surface condensation bands and shape trap geometry and color.
 - `range-number-control.ts` — the exact-value companion every panel
   slider is paired with. `enhanceRangeWithNumber` MOVES the live range
   rather than cloning it, and never observes `range.disabled`:

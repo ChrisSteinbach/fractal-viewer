@@ -348,7 +348,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `viewer-prefs`, `history`, `edit-session`, `evolution-lab`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
   `timeline-player`, `timeline-playback`, `timeline-editor`,
-  `scene-file`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui`, `control-spec`,
+  `scene-file`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui`, `control-spec*`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus`,
   `surface-focus-controls`, `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
