@@ -489,8 +489,16 @@ they say more.
   to `SWIRL_LENS_MAX_RADIUS`); the fitted document is re-derived before it
   is advertised (◇ fit). The first release marked Boxfold alone on every
   shipped half-scale preset because it asked only "as added at weight 1".
+- `color-editor.ts` — whole-ramp, axis triple, backdrop pair and tint
+  edits share a checkpoint and label refresh path. The scalar and ramp
+  controls use the same worker commands from `control-spec.ts`. The
+  Balloon ramp is dormant when disabled or unselected. Its live Surface
+  restart follows the active session, including exact Glass.
+- `color-panel.ts` — picker inputs and ramp mounts. Only update changed
+  swatches so a refresh preserves the drag. Points and Solid edit the
+  same axis triple. Reset removes the authored override.
 - `ramp-editor.ts` — the Custom palette ramp editor, ONE widget mounted into
-  the six shared-palette rows and Balloon's own row (`ui.ts`'s
+  the eight shared-palette rows and Balloon's own row (`color-panel.ts`'s
   `mountRampEditor`). Owns no document state: `sync` reflects the payload,
   every operation reports a whole `RampPalette` (`onCustomPalette` /
   `onBalloonCustomPalette`). Adjust sliders apply to the ramp captured when

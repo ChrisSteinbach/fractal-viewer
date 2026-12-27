@@ -1046,6 +1046,8 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/ui.ts",
       "src/app/control-spec.ts",
+      "src/app/color-editor.ts",
+      "src/app/color-panel.ts",
       "src/app/color-picker.ts",
       "src/app/style.css",
     ],
@@ -1058,6 +1060,8 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/composition-source.ts",
       "src/app/schedule-editor.ts",
       "src/app/schedule-panel.ts",
+      "src/app/color-editor.ts",
+      "src/app/color-panel.ts",
       "src/app/map-editor.ts",
       "src/app/shape-composer-panel.ts",
       "src/app/transform-edits.ts",
