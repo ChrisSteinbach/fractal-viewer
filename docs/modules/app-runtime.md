@@ -18,11 +18,18 @@ they say more.
   The host supplies the live camera and renderer, projection and scale
   overrides, shared sphere and overlays. A grid or threshold change clears
   the price. Camera movement keeps it.
-- `scene-image.ts` snapshots a canvas as PNG and reports the actual dimensions.
+- `scene-image.ts` snapshots a canvas as PNG, reports its dimensions and
+  registers canvas repaints on graphics restoration.
+- `picture-scene.ts` owns the backdrop texture, gradient or generated source,
+  placement cache, Flame and Glass canvas, GPU textures and thumbnails.
+  The live host supplies projection and renderer, and centers captures.
+  Restoring an inset reuses the same placement so a capture leaves the live
+  Surface compositor undisturbed. Returning to a gradient drops the source
+  and all placements. The Flame and Glass sessions still own regeneration.
 - `scene.ts` — Three.js wrapper (scene, camera, renderer, point cloud, guide
   boxes, fog). The private `SurfaceScene` owns the tracer, strip jobs, retained
   pictures and capture state for both dimensions. See `app-surface-webgl.md`.
-  Three.js stays in this file, `solid-scene.ts`, `surface-scene*.ts`, `interactions.ts`,
+  Three.js stays in this file, `solid-scene.ts`, `picture-scene.ts`, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
   Captures:
   `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export

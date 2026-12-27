@@ -1,5 +1,6 @@
 /** Use the production Surface owner and live host getters without opening
  * a WebGL context. Each test supplies just its camera, renderer and targets. */
+import { PictureScene } from "./picture-scene";
 import { FractalScene } from "./scene";
 export function sceneWithSurface() {
   const scene = Object.create(FractalScene.prototype) as FractalScene;
@@ -10,6 +11,13 @@ export function sceneWithSurface() {
 
 /** Production Solid presentation with no GPU context. */
 export function installSolid(scene: FractalScene) {
+  // Only projection and placement need the picture host. Tests supply
+  // the quads or canvases that they actually draw.
+  const picture = Object.create(PictureScene.prototype) as PictureScene;
+  Reflect.set(picture, "host", FractalScene["pictureHost"](scene));
+  Reflect.set(picture, "backdropSource", null);
+  Reflect.set(picture, "_backdropImage", null);
+  Reflect.set(scene, "picture", picture);
   const solid = FractalScene["createSolid"](scene);
   Reflect.set(scene, "solid", solid);
   return solid;

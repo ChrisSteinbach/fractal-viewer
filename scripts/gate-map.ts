@@ -205,6 +205,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/picture-scene.ts",
       "src/app/download.ts",
       "src/app/flame-session.ts",
       "src/app/still-export.ts",
@@ -220,6 +221,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/picture-scene.ts",
       "src/app/flame-session.ts",
       "src/app/glass-session.ts",
       "src/app/solid-session.ts",
@@ -908,6 +910,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/picture-scene.ts",
       "src/app/download.ts",
       "src/app/flame-session.ts",
       "src/app/still-export.ts",

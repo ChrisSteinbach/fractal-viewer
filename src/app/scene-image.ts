@@ -28,3 +28,13 @@ export function exportImageFrom(
     ),
   );
 }
+
+/** Have `repaint` fill a 2D canvas again when the browser hands it back empty.
+ * When the browser's graphics process dies, every 2D canvas loses its picture,
+ * and with the returning WebGL context three uploads its textures from them. */
+export function repaintWhenEmptied(
+  canvas: HTMLCanvasElement,
+  repaint: () => void,
+): void {
+  canvas.addEventListener("contextrestored", repaint);
+}
