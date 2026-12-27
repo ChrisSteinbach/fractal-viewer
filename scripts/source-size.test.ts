@@ -190,3 +190,67 @@ describe("the size of the source files", () => {
     ).toBeGreaterThan(MAIN_SHARED_LETS - 10);
   });
 });
+
+/** Count direct assignments to mutable SurfaceScene fields by helper file.
+ * Both installation paths set the placement of the active system. Live
+ * jobs, previews, samples and retained pictures each have their own writer. */
+it("limits shared SurfaceScene writes to installation and real-light fallback", () => {
+  const declaration = parse(read("src/app/surface-scene.ts")).statements.find(
+    (node): node is ts.ClassDeclaration =>
+      ts.isClassDeclaration(node) && node.name?.text === "SurfaceScene",
+  );
+  expect(declaration).toBeDefined();
+  const writers = new Map<string, Set<string>>();
+  for (const field of declaration!.members) {
+    if (
+      ts.isPropertyDeclaration(field) &&
+      !field.modifiers?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword)
+    )
+      writers.set(field.name.getText(), new Set());
+  }
+  for (const path of FILES.filter((path) =>
+    path.startsWith("src/app/surface-scene-"),
+  )) {
+    const visit = (node: ts.Node): void => {
+      const target =
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+          ? node.left
+          : (ts.isPrefixUnaryExpression(node) ||
+                ts.isPostfixUnaryExpression(node)) &&
+              (node.operator === ts.SyntaxKind.PlusPlusToken ||
+                node.operator === ts.SyntaxKind.MinusMinusToken)
+            ? node.operand
+            : undefined;
+      if (
+        target &&
+        ts.isPropertyAccessExpression(target) &&
+        target.expression.kind === ts.SyntaxKind.ThisKeyword
+      )
+        writers.get(target.name.text)?.add(path);
+      ts.forEachChild(node, visit);
+    };
+    visit(parse(read(path)));
+  }
+  const shared = new Set([
+    "surfaceBalloonBall",
+    "surfaceFocusBall",
+    "surfaceGroundBall",
+    "surfaceLightingBoundRadius",
+    "surfaceShapeTrap",
+    "surfaceShapeTrapLive",
+    "surfaceRealLightFailed",
+  ]);
+  for (const [name, paths] of writers) {
+    if (paths.size < 2) continue;
+    expect(
+      shared.has(name),
+      name + " written in " + [...paths].join(", "),
+    ).toBe(true);
+    expect([...paths].sort(), name).toEqual([
+      "src/app/surface-scene-compute.ts",
+      "src/app/surface-scene-systems.ts",
+    ]);
+  }
+});

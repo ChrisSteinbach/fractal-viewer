@@ -25,11 +25,13 @@ function bareScene(fields: Record<string, unknown>): FractalScene {
   };
   for (const [name, value] of Object.entries({ ...defaults, ...fields })) {
     Reflect.set(
-      /^(flame|backdrop|_backdrop)/.test(name)
-        ? scene["picture"]
-        : name in scene["surface"]
-          ? scene["surface"]
-          : scene,
+      name in scene["surface"].samples
+        ? scene["surface"].samples
+        : /^(flame|backdrop|_backdrop)/.test(name)
+          ? scene["picture"]
+          : name in scene["surface"]
+            ? scene["surface"]
+            : scene,
       name,
       value,
     );
@@ -172,7 +174,7 @@ describe("a Collection thumbnail beside an open panel", () => {
       keptWidth("surface", {
         surfaceComputeActive: false,
         surfaceCaptureFlight: false,
-        surfaceSettledRayCensus: {},
+        census: {},
         presentSettledSurface: () => undefined,
       }),
     ).toBe(WIDTH - PANEL);
@@ -213,10 +215,6 @@ function surfaceScene(fields: Record<string, unknown>) {
     surfaceDisplayActive: true,
     surfaceDepthOfField: false,
     surfaceExposure: null,
-    surfacePresentation: null,
-    surfaceComputeTexture: null,
-    surfaceSampleTexture: null,
-    surfaceSampleLayerTexture: null,
     ...fields,
   });
   scene.setRightInset(1);
@@ -251,20 +249,43 @@ describe("saving a finished Surface beside an open panel", () => {
     expect(scene.needsRender).toBe(false);
   });
 
+  it("restores a WebGPU picture when the centered delivery throws before encoding", async () => {
+    const { scene, canvas } = surfaceScene({
+      surfaceComputeActive: true,
+      surfaceComputeRayCap: 1000,
+      surfaceComputeFrameSpecAt: () => ({
+        width: 4,
+        height: 2,
+        bgTop: [0, 0, 0],
+        bgBottom: [0, 0, 0],
+      }),
+      deliverSurfaceCapture: () => {
+        throw new Error("upload failed");
+      },
+    });
+    scene.presentSurfaceComputeFrame(picture(10), 4, 2);
+    await expect(
+      scene.captureSurfaceComputeFrame(1, () =>
+        Promise.resolve({ pixels: picture(200) }),
+      ),
+    ).rejects.toThrow("upload failed");
+    canvas.shows = null;
+    expect(scene.representSurfaceComputeFrame()).toBe(true);
+    expect(levelOf(canvas.shows)).toBe(10);
+  });
+
   /** The WebGL arm around a stand-in for its strips. */
   function webglScene(outcome: "done" | "cancelled") {
     const live = new THREE.WebGLRenderTarget(4, 2, { count: 2 });
     const census = { rays: 8, covered: 8 };
     const made = surfaceScene({
       surfaceComputeActive: false,
-      surfaceSettleTarget: live,
-      surfaceSettledRayCensus: census,
-      surfaceSampleTaken: 0,
-      surfaceSampleTotal: 1,
+      target: live,
+      census,
       activeSurfaceMaterial: createSurfaceBlitMaterial(new THREE.Texture()),
       beginSurfaceSamples: () => undefined,
       beginSurfaceFullFrame: () => {
-        Reflect.set(made.scene["surface"], "surfaceSettledRayCensus", null);
+        Reflect.set(made.scene["surface"].samples, "census", null);
         return { job: {}, priorPxCostMs: null };
       },
       drainStripsAsync: () => Promise.resolve(outcome),

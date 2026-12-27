@@ -1,5 +1,4 @@
 /** Present compute pictures and save either engine while holding the live view aside. */
-import * as THREE from "three";
 
 import { SurfaceCaptureCostError } from "./capture-cost";
 import { type RenderTier, type PreviewGovernor } from "./render-tier";
@@ -21,7 +20,6 @@ import {
   compositeSurfaceBackgroundLayer,
   snapshotTraceBackground,
   traceBackgroundsEqual,
-  type TraceBackgroundReference,
 } from "../fractal/surface-background-layer";
 import type {
   SurfaceDrainOutcome,
@@ -34,7 +32,6 @@ import {
   formatGpuMinutes,
   SURFPERF,
   sizeTarget,
-  fitSurfaceTarget,
 } from "./surface-scene-job";
 import { exportImageFrom, type ExportImage } from "./scene-image";
 import type { SurfaceComputeCaptureBand } from "./scene";
@@ -124,7 +121,7 @@ export function renderSurface(
   for (;;) {
     const outcome = this.drainStripsSync(
       arm.job,
-      this.surfaceSettleTarget,
+      this.samples.target,
       SURFACE_CAPTURE_SPEND_CEILING_MS - spentMs,
     );
     this.finishSurfaceFullFrame(arm, totalPx, outcome);
@@ -136,23 +133,22 @@ export function renderSurface(
       );
     }
     // One pass, unless faded maps make the frame a round of them.
-    if (this.surfaceSampleTotal <= 1) break;
+    if (this.samples.total <= 1) break;
     spentMs += arm.job.spentMs;
     this.foldSurfaceSample();
     this.encodeSurfaceSampleMean();
-    this.surfaceSampleIndex += 1;
-    if (this.surfaceSampleIndex >= this.surfaceSampleTotal) break;
+    if (this.samples.advance()) break;
     arm = {
       job: this.armSurfaceSamplePass(size.x, size.y),
-      priorPxCostMs: this.surfaceFullPxCostMs,
+      priorPxCostMs: this.costs.fullMs,
     };
   }
   if (this.presentSurfaceSampleImage()) return;
   this.blitSurface(
-    this.surfaceSettleTarget.texture,
+    this.samples.target.texture,
     null,
-    this.surfaceSettleTarget.textures[1],
-    this.surfaceSettleBackground,
+    this.samples.target.textures[1],
+    this.samples.background,
   );
 }
 
@@ -204,15 +200,11 @@ export function beginSurfaceFullFrame(
   }
   // A stale async job must not interleave with this frame's strips —
   // nor a stale preview job resume after it with full-tier uniforms.
-  const priorPxCostMs = this.surfaceFullPxCostMs;
+  const priorPxCostMs = this.costs.fullMs;
   this.abandonSurfaceSettle();
   this.abandonSurfacePreview();
-  sizeTarget(this.surfaceSettleTarget, width, height);
-  this.surfaceSettleBackground = this.setSurfaceFrameUniforms(
-    "full",
-    height,
-    height,
-  );
+  sizeTarget(this.samples.target, width, height);
+  this.samples.prepare(this.setSurfaceFrameUniforms("full", height, height));
   // Single-pass by default, which is what the synchronous
   // callers of this — offline export force frames and thumbnails — stay
   // at: an export's cost would multiply by the frame count, and a
@@ -292,7 +284,7 @@ export function finishSurfaceFullFrame(
     );
   }
   if (outcome !== "done") {
-    this.surfaceFullPxCostMs = arm.priorPxCostMs;
+    this.costs.restoreFull(arm.priorPxCostMs);
     if (outcome === "ceiling") {
       throw new SurfaceCaptureCostError(
         `Surface frame passed ${Math.round(arm.job.spentMs / 1000)}s of ` +
@@ -301,7 +293,7 @@ export function finishSurfaceFullFrame(
     }
     return;
   }
-  this.surfaceFullPxCostMs = arm.job.spentMs / Math.max(1, totalPx);
+  this.costs.observeFull(arm.job.spentMs, totalPx);
 }
 
 /**
@@ -319,9 +311,9 @@ export function predictSurfaceFullCostMs(
   totalPx: number,
 ): number | null {
   const pxCost =
-    this.surfaceFullPxCostMs ??
-    (this.surfacePreviewPxCostMs !== null
-      ? this.surfacePreviewPxCostMs * STRIP_WORST_EVIDENCE_SAFETY
+    this.costs.fullMs ??
+    (this.costs.previewMs !== null
+      ? this.costs.previewMs * STRIP_WORST_EVIDENCE_SAFETY
       : null);
   return pxCost !== null ? pxCost * totalPx : null;
 }
@@ -408,7 +400,7 @@ export async function captureSurfaceFrame(
     // visibly worse than the screen it came from. Coverage below spans the
     // passes, and Cancel lands between them.
     this.beginSurfaceSamples(this.surfaceSettleSamples, width, height);
-    this.surfaceSampleLight = null;
+    this.samples.dropLight();
     this.surfaceCaptureFlight = true;
     // Definite by the loop's first iteration; the initializer only tells
     // the compiler the `finally` cannot see it unassigned.
@@ -416,21 +408,20 @@ export async function captureSurfaceFrame(
     let job = arm.job;
     try {
       for (;;) {
-        const pass = this.surfaceSampleIndex;
+        const pass = this.samples.index;
         // Each pass retires on its OWN completed measurement, so a cancel
         // mid-sequence restores the last pass that finished rather than
         // the pre-capture prior (finishSurfaceFullFrame's rule, applied
         // per pass because each pass IS a full frame at this pose).
         const passArm = {
           job,
-          priorPxCostMs:
-            pass === 0 ? arm.priorPxCostMs : this.surfaceFullPxCostMs,
+          priorPxCostMs: pass === 0 ? arm.priorPxCostMs : this.costs.fullMs,
         };
-        outcome = await this.drainStripsAsync(job, this.surfaceSettleTarget, {
+        outcome = await this.drainStripsAsync(job, this.samples.target, {
           onProgress: opts?.onProgress
             ? (fraction) =>
                 opts.onProgress?.(
-                  (pass + fraction) / Math.max(1, this.surfaceSampleTotal),
+                  (pass + fraction) / Math.max(1, this.samples.total),
                 )
             : undefined,
           cancelled: opts?.cancelled,
@@ -439,10 +430,9 @@ export async function captureSurfaceFrame(
         // discarded, so the next export prices this pose from what already
         // measured it.
         this.finishSurfaceFullFrame(passArm, width * height, outcome);
-        if (outcome !== "done" || this.surfaceSampleTotal <= 1) break;
+        if (outcome !== "done" || this.samples.total <= 1) break;
         this.foldSurfaceSample();
-        this.surfaceSampleIndex = pass + 1;
-        if (this.surfaceSampleIndex >= this.surfaceSampleTotal) {
+        if (this.samples.advance()) {
           // Only the last mean is ever seen, so only it is encoded.
           this.encodeSurfaceSampleMean(captureExposure);
           break;
@@ -472,7 +462,7 @@ export async function captureSurfaceFrame(
       // CANVAS, already blitted synchronously, so nothing needs this
       // capture's sample sequence once this returns.
       if (
-        this.surfaceSampleTaken < 2 ||
+        this.samples.taken < 2 ||
         !this.presentSurfaceSampleImage(
           null,
           captureBackground,
@@ -480,10 +470,10 @@ export async function captureSurfaceFrame(
         )
       ) {
         this.blitSurface(
-          this.surfaceSettleTarget.texture,
+          this.samples.target.texture,
           null,
-          this.surfaceSettleTarget.textures[1],
-          this.surfaceSettleBackground,
+          this.samples.target.textures[1],
+          this.samples.background,
           captureBackground,
           captureDepthOfField,
           false,
@@ -504,9 +494,9 @@ export async function captureSurfaceFrame(
         this.centeredSurfaceBackground(width, height),
       )
     ) {
-      this.surfaceCompositePending = true;
+      this.display.requestRepaint();
     } else if (captureDepthOfField !== this.surfaceDepthOfField) {
-      this.surfaceCompositePending = true;
+      this.display.requestRepaint();
     }
     if (!surfaceExposuresEqual(captureExposure, this.surfaceExposure)) {
       this.host.renderNeeded = true;
@@ -518,41 +508,6 @@ export async function captureSurfaceFrame(
     if (restoreLive) restoreLive();
     else if (armed) this.releaseSurfaceSampleSequence();
   }
-}
-
-/**
- * Set the settled WebGL picture aside, with all that presents it again, so
- * a capture can trace into buffers of its own. Returns what puts it back
- * (once; again does nothing), or null while there is no settled picture.
- */
-export function liftSettledSurface(this: SurfaceScene): (() => void) | null {
-  const census = this.surfaceSettledRayCensus;
-  if (census === null) return null;
-  const target = this.surfaceSettleTarget;
-  const background = this.surfaceSettleBackground;
-  const mean = this.surfaceSampleTexture;
-  const meanLayer = this.surfaceSampleLayerTexture;
-  const meanReady = this.surfaceSampleMeanReady;
-  const light = this.surfaceSampleLight;
-  const taken = this.surfaceSampleTaken;
-  this.surfaceSettleTarget = target.clone();
-  this.surfaceSampleTexture = null;
-  this.surfaceSampleLayerTexture = null;
-  return () => {
-    if (this.surfaceSettleTarget === target) return;
-    this.releaseSurfaceSampleSequence();
-    this.surfaceSettleTarget.dispose();
-    this.surfaceSettleTarget = target;
-    // The rig may have been switched before the save's own wait covered it.
-    fitSurfaceTarget(target, this.surfaceComputeParams?.lighting !== undefined);
-    this.surfaceSettleBackground = background;
-    this.surfaceSampleTexture = mean;
-    this.surfaceSampleLayerTexture = meanLayer;
-    this.surfaceSampleMeanReady = meanReady;
-    this.surfaceSampleLight = light;
-    this.surfaceSampleTaken = taken;
-    this.surfaceSettledRayCensus = census;
-  };
 }
 
 /**
@@ -578,124 +533,47 @@ export function presentSurfaceComputeFrame(
     light?: SurfaceLight;
   },
 ): void {
-  let tex = this.surfaceComputeTexture;
-  if (!tex || tex.image.width !== width || tex.image.height !== height) {
-    tex?.dispose();
-    tex = new THREE.DataTexture(
-      new Uint8Array(width * height * 4),
-      width,
-      height,
-    );
-    // Linear + clamp like the preview target: previews upscale to the
-    // canvas, and nearest sampling would pixelate the stretch.
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    this.surfaceComputeTexture = tex;
-  }
-  this.surfaceComputeLight = presentation?.light ?? null;
-  this.surfaceComputeBytesOwed = pixels.length === 0;
-  this.surfaceLightStale = true;
-  if (!this.surfaceComputeBytesOwed) {
-    (tex.image.data as Uint8Array).set(pixels);
-    tex.needsUpdate = true;
-  }
-  let layerTex: THREE.DataTexture | null = null;
-  let reference: TraceBackgroundReference | null = null;
-  if (layers && traceSpec) {
-    layerTex = this.surfaceComputeLayerTexture;
-    if (
-      !layerTex ||
-      layerTex.image.width !== width ||
-      layerTex.image.height !== height
-    ) {
-      layerTex?.dispose();
-      layerTex = new THREE.DataTexture(
-        new Uint8Array(width * height * 4),
-        width,
-        height,
-      );
-      layerTex.minFilter = THREE.LinearFilter;
-      layerTex.magFilter = THREE.LinearFilter;
-      layerTex.wrapS = THREE.ClampToEdgeWrapping;
-      layerTex.wrapT = THREE.ClampToEdgeWrapping;
-      this.surfaceComputeLayerTexture = layerTex;
-    }
-    (layerTex.image.data as Uint8Array).set(layers);
-    layerTex.needsUpdate = true;
-    reference = snapshotTraceBackground({
-      stops: { top: traceSpec.bgTop, bottom: traceSpec.bgBottom },
-      shape: traceSpec.bgShape ?? { kind: "linear" },
-    });
-  } else {
-    // A flattened capture has no beta sidecar. Drop any retained live layer
-    // so recorder re-presents cannot pair the new color with stale metadata.
-    this.surfaceComputeLayerTexture?.dispose();
-    this.surfaceComputeLayerTexture = null;
-  }
-  this.surfaceComputeBackground = reference;
-  this.surfaceComputeMetadataInSourceAlpha =
-    presentation?.metadataInSourceAlpha ?? false;
-  this.surfaceComputeBlurOwed =
-    presentation?.blurOwed ?? traceSpec?.blurOwed ?? 1;
+  const background =
+    layers && traceSpec
+      ? snapshotTraceBackground({
+          stops: { top: traceSpec.bgTop, bottom: traceSpec.bgBottom },
+          shape: traceSpec.bgShape ?? { kind: "linear" },
+        })
+      : null;
+  const frame = this.computePicture;
+  const tex = frame.upload(pixels, width, height, {
+    layers,
+    background,
+    light: presentation?.light,
+    metadataInSourceAlpha: presentation?.metadataInSourceAlpha ?? false,
+    blurOwed: presentation?.blurOwed ?? traceSpec?.blurOwed ?? 1,
+  });
+  this.display.lightChanged();
   this.blitSurface(
     tex,
     null,
-    layerTex,
-    reference,
+    frame.layerTexture,
+    frame.background,
     null,
     presentation?.depthOfFieldOverride,
-    presentation?.metadataInSourceAlpha ?? false,
+    frame.metadataInSourceAlpha,
   );
 }
 
 /** Repaint the last presented compute frame (recorder ticks, forced
  * offline frames, exit repaints). False when none exists yet. */
 export function representSurfaceComputeFrame(this: SurfaceScene): boolean {
-  if (!this.surfaceComputeTexture) return false;
+  if (!this.computePicture.texture) return false;
   this.blitSurface(
-    this.surfaceComputeTexture,
+    this.computePicture.texture,
     null,
-    this.surfaceComputeLayerTexture,
-    this.surfaceComputeBackground,
+    this.computePicture.layerTexture,
+    this.computePicture.background,
     null,
     undefined,
-    this.surfaceComputeMetadataInSourceAlpha,
+    this.computePicture.metadataInSourceAlpha,
   );
   return true;
-}
-
-/**
- * Take the live compute frame off the shelf, so that another can be
- * presented without overwriting it. Returns what puts it back, on the
- * canvas as well, or null when there is no frame to keep.
- */
-export function liftSurfaceComputeFrame(
-  this: SurfaceScene,
-): (() => void) | null {
-  const texture = this.surfaceComputeTexture;
-  if (!texture) return null;
-  const layer = this.surfaceComputeLayerTexture;
-  const background = this.surfaceComputeBackground;
-  const metadataInSourceAlpha = this.surfaceComputeMetadataInSourceAlpha;
-  const blurOwed = this.surfaceComputeBlurOwed;
-  const light = this.surfaceComputeLight;
-  const bytesOwed = this.surfaceComputeBytesOwed;
-  this.surfaceComputeTexture = null;
-  this.surfaceComputeLayerTexture = null;
-  return () => {
-    this.surfaceComputeTexture?.dispose();
-    this.surfaceComputeLayerTexture?.dispose();
-    this.surfaceComputeTexture = texture;
-    this.surfaceComputeLayerTexture = layer;
-    this.surfaceComputeBackground = background;
-    this.surfaceComputeMetadataInSourceAlpha = metadataInSourceAlpha;
-    this.surfaceComputeBlurOwed = blurOwed;
-    this.surfaceComputeLight = light;
-    this.surfaceComputeBytesOwed = bytesOwed;
-    this.representSurfaceComputeFrame();
-  };
 }
 
 /** The control that sizes this session's previews. */
@@ -826,19 +704,21 @@ export async function captureSurfaceComputeFrame(
       this.host.rightInsetPx > 0 ? this.liftSurfaceComputeFrame() : null;
     // Painted and snapshotted by the time this returns; only the PNG
     // encode is still to come.
-    const delivery = this.deliverSurfaceCapture(
-      pixels,
-      width,
-      height,
-      ratio,
-      captureDepthOfField,
-      metadataInSourceAlpha,
-      blurOwed,
-    );
-    if (live) {
-      live();
-      return delivery;
+    let delivery: Promise<ExportImage | null>;
+    try {
+      delivery = this.deliverSurfaceCapture(
+        pixels,
+        width,
+        height,
+        ratio,
+        captureDepthOfField,
+        metadataInSourceAlpha,
+        blurOwed,
+      );
+    } finally {
+      live?.();
     }
+    if (live) return delivery;
     const pane = this.host.renderer.getDrawingBufferSize(DRAW_SIZE);
     if (
       light instanceof Float32Array &&
@@ -850,9 +730,8 @@ export async function captureSurfaceComputeFrame(
       // no trace. The depth filter reads a flattened picture's depth from
       // its alpha, which moves over with it.
       for (let p = 3; p < light.length; p += 4) light[p] = pixels[p] / 255;
-      this.surfaceComputeLight = light;
-      this.surfaceComputeBytesOwed = captureExposure !== null;
-      this.surfaceLightStale = true;
+      this.computePicture.retainLight(light, captureExposure !== null);
+      this.display.lightChanged();
     }
     const result = await delivery;
     if (
@@ -864,17 +743,18 @@ export async function captureSurfaceComputeFrame(
       // The capture has consumed beta into flattened RGB. Its compact alpha
       // retains CoC only, so a later backdrop edit still needs one live
       // compute frame to recover the full sidecar.
-      this.surfaceCompositePending = false;
+      this.display.cancelRepaint();
       this.host.renderNeeded = true;
     } else if (captureDepthOfField !== this.surfaceDepthOfField) {
       // CoC survived in source alpha, so a switch moved during capture can
       // re-present immediately without tracing the scene again. A lens cannot
       // be taken out of a picture, or put in.
-      this.surfaceCompositePending = metadataInSourceAlpha;
+      if (metadataInSourceAlpha) this.display.requestRepaint();
+      else this.display.cancelRepaint();
       if (this.surfaceRealLightShown > 0) this.host.renderNeeded = true;
     }
     if (!surfaceExposuresEqual(captureExposure, this.surfaceExposure)) {
-      if (this.surfaceComputeLight) this.surfaceCompositePending = true;
+      if (this.computePicture.light) this.display.requestRepaint();
       else this.host.renderNeeded = true;
     }
     return result;

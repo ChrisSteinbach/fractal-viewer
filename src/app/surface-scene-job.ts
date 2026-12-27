@@ -484,3 +484,52 @@ export function fitSurfaceTarget(
   target.texture.minFilter = lit ? THREE.NearestFilter : THREE.LinearFilter;
   target.texture.magFilter = target.texture.minFilter;
 }
+
+/** The preview prior survives a change of pose. The full-frame measurement
+ * survives only while that same view stays installed. */
+export class SurfaceTraceCosts {
+  /** Measured per-pixel cost (ms) of the FRESHEST preview evidence for the
+   * current system — the last completed preview trace, or a superseded job's
+   * partial attribution when a re-arm interrupted one that had measured
+   * (fresher pose wins; see {@link armSurfacePreview}) — or null before any.
+   * SIZES the next job's probe strip (the planner turns a prior into a
+   * pixel-bounded probe), so a heavy DE's first submission is target-sized
+   * from its very first strip, and prices the pipelined queue's est-side
+   * admission. Reset with the governor on every system upload — a new DE is a
+   * new cost profile. */
+  private preview: number | null = null;
+  /** Measured per-pixel cost (ms) of the last COMPLETED full-tier frame —
+   * a finished settle job or a finished capture drain — for the CURRENT
+   * pose, or null. The capture cost ceiling's best predictor:
+   * unlike {@link preview} it needs no tier-gap scaling.
+   * Cleared wherever the pose-validity of a settle dies — every
+   * {@link abandonSurfaceSettle} (each preview invalidation lands there)
+   * and every system upload — so it can never price a moved pose. */
+  private full: number | null = null;
+
+  get previewMs() {
+    return this.preview;
+  }
+  get fullMs() {
+    return this.full;
+  }
+  observePreview(cost: number): void {
+    this.preview = cost;
+  }
+  observeFull(ms: number, pixels: number): void {
+    this.full = ms / Math.max(1, pixels);
+  }
+  restoreFull(cost: number | null): void {
+    this.full = cost;
+  }
+  invalidatePose(): void {
+    this.full = null;
+  }
+  resetPreview(): void {
+    this.preview = null;
+  }
+  reset(): void {
+    this.resetPreview();
+    this.invalidatePose();
+  }
+}

@@ -21,7 +21,7 @@ describe("FractalScene captureThumbnail surface arm", () => {
   it("re-presents the settled mean instead of re-tracing when the census is current", () => {
     const scene = bareScene();
     stubCaptureFields(scene);
-    Reflect.set(scene["surface"], "surfaceSettledRayCensus", {
+    Reflect.set(scene["surface"].samples, "census", {
       rays: 4,
       covered: 4,
       miss: 0,
@@ -53,7 +53,7 @@ describe("FractalScene captureThumbnail surface arm", () => {
   it("falls through to the trace when the settled evidence is stale (census null)", () => {
     const scene = bareScene();
     stubCaptureFields(scene);
-    Reflect.set(scene["surface"], "surfaceSettledRayCensus", null);
+    Reflect.set(scene["surface"].samples, "census", null);
     let presented = 0;
     Reflect.set(scene["surface"], "presentSettledSurface", () => {
       presented += 1;
@@ -76,7 +76,7 @@ describe("FractalScene captureThumbnail surface arm", () => {
     const scene = bareScene();
     stubCaptureFields(scene);
     Reflect.set(scene["surface"], "surfaceCaptureFlight", true);
-    Reflect.set(scene["surface"], "surfaceSettledRayCensus", {
+    Reflect.set(scene["surface"].samples, "census", {
       rays: 4,
       covered: 4,
       miss: 0,

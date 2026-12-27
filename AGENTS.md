@@ -331,7 +331,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
 - `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
-  `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-settle`, `-capture`),
+  `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
   `surface-material`, `surface-material-4d`, `surface-system-program`
   (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute` (+ `-frames`),

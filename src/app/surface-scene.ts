@@ -1,6 +1,12 @@
 /** Surface resources for one canvas. Only the host can move its camera,
  * resize its drawing buffer or paint overlays. Methods share one tracer
  * and one fence queue across previews, full frames and saves. */
+import { SurfaceTraceCosts, fitSurfaceTarget } from "./surface-scene-job";
+import {
+  SurfaceDisplay,
+  SurfaceSamples,
+  SurfaceComputePicture,
+} from "./surface-scene-pictures";
 import * as THREE from "three";
 import { type SurfaceLightingRuntime } from "../fractal/surface-lighting";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
@@ -19,13 +25,9 @@ import {
 import { StripCostEvidence } from "./strip-evidence";
 import { createSurfaceMaterial4 } from "./surface-material-4d";
 import type { SurfaceOpacityState } from "../fractal/surface-opacity";
-import type {
-  SurfaceExposure,
-  SurfaceLight,
-} from "../fractal/surface-exposure";
+import type { SurfaceExposure } from "../fractal/surface-exposure";
 import { type SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { SurfaceParams } from "./state";
-import { type SurfaceRayCensus } from "./surface-ray-census";
 import {
   type TraceBackgroundImage,
   type TraceBackgroundReference,
@@ -203,71 +205,14 @@ export class SurfaceScene {
   /** The same for previews in real light, whose time follows their size far
    * less. */
   readonly surfaceRealPreviewGovernor = createLearningPreviewGovernor();
-  /** Full-resolution target every FULL-quality trace renders into as
-   * adaptive scissored strips: a forced-completion readback
-   * between strips keeps every GPU submission bounded, so a pathological
-   * close-up can no longer wedge the GPU process — the failure that used
-   * to require a browser restart. The async settle job spreads the strips
-   * across animation frames; {@link renderSurface}'s full tier runs them
-   * to completion synchronously (offline export, thumbnails), and
-   * {@link captureSurfaceFrame} drains them while yielding. */
-  surfaceSettleTarget: THREE.WebGLRenderTarget;
   /** Background snapshot baked into each MRT target's legacy RGB. The
    * sidecar attachment makes that RGB cheaply re-compositable against a
    * later live backdrop without touching the tracer. */
   surfacePreviewBackground: TraceBackgroundReference | null = null;
-  surfaceSettleBackground: TraceBackgroundReference | null = null;
-  /** In-flight strip job over {@link surfaceSettleTarget}, or null. */
+  /** In-flight strip job over {@link samples.target}, or null. */
   surfaceStripJob: SurfaceStripJob | null = null;
-  /** Passes the ACTIVE {@link surfaceSettleTarget} supersampling sequence
-   * wants — {@link surfaceSettleSamples} for a settle or an
-   * interactive Save-PNG, 1 for everything else, which is every path that
-   * existed before supersampling. */
-  surfaceSampleTotal = 1;
-  /** Which pass of that sequence is IN FLIGHT (0-based). */
-  surfaceSampleIndex = 0;
-  /** Off when one sample per pixel was asked for and the sequence only
-   * exists for its opacity states: every pass then aims at the centre. */
-  surfaceSampleJittered = false;
-  /** One pass's bytes before they are weighed into the mean. A faded
-   * system's pass is not a picture to present, so it never lands in
-   * {@link surfaceSampleTexture}. */
-  surfacePassReadback: { color: Uint8Array; layer: Uint8Array } | null = null;
-  /** Passes already folded into {@link surfaceSampleAccum}. */
-  surfaceSampleTaken = 0;
-  /** Linear-light sum of the completed passes, 3 floats per pixel.
-   * f32 rather than a float render target: this arm is the
-   * FALLBACK one — no adapter, `?surfacegl`, a lost device — so it may
-   * not assume `EXT_color_buffer_float`, and the sum then costs no
-   * precision at all. See {@link foldSurfaceSample} for where the gamma
-   * decode happens and why. */
-  surfaceSampleAccum: Float32Array | null = null;
-  /** Byte-domain sums of the coverage/fog/background-weight sidecar. The
-   * RGB mean keeps the existing linear-light path; metadata is averaged in
-   * its own affine domain for changed-background presentation. */
-  surfaceSampleLayerAccum: Float32Array | null = null;
-  /** Frontmost signed-CoC byte per pixel across completed samples. Kept as
-   * one byte/pixel instead of growing the float RGB sidecar accumulator. */
-  surfaceSampleCoc: Uint8Array | null = null;
-  /** RGBA8 scratch the passes read back into and the mean is encoded back
-   * into — the {@link surfaceSampleTexture}'s own storage, so a pass costs
-   * one readback and one upload, no intermediate copy. */
-  surfaceSampleTexture: THREE.DataTexture | null = null;
-  surfaceSampleLayerTexture: THREE.DataTexture | null = null;
-  /** Frame the sequence's buffers are sized for. */
-  surfaceSampleWidth = 0;
-  surfaceSampleHeight = 0;
-  /** Whether {@link surfaceSampleTexture} currently holds a mean of two or
-   * more completed passes — i.e. whether it, rather than the settle
-   * target, is the image this surface last presented. */
-  surfaceSampleMeanReady = false;
-  /** Exact terminal-ray census of the FIRST completed pass in the current
-   * settle, or null before that pass completes (and after invalidation).
-   * Read from the invisible trace-target alpha status bytes in the readback
-   * the accumulator already pays for. */
-  surfaceSettledRayCensus: SurfaceRayCensus | null = null;
   /** True while {@link captureSurfaceFrame}'s yielding drain owns
-   * {@link surfaceSettleTarget} and the full-tier uniforms — see
+   * {@link samples.target} and the full-tier uniforms — see
    * {@link surfaceCaptureBusy} for who has to respect it. */
   surfaceCaptureFlight = false;
   /** In-flight strip job over {@link surfacePreviewTarget}, or null. Preview
@@ -335,24 +280,7 @@ export class SurfaceScene {
    * Lazily built once. */
   surfaceCompileScene: THREE.Scene | null = null;
   surfaceCompileMesh: THREE.Mesh | null = null;
-  /** Measured per-pixel cost (ms) of the FRESHEST preview evidence for the
-   * current system — the last completed preview trace, or a superseded job's
-   * partial attribution when a re-arm interrupted one that had measured
-   * (fresher pose wins; see {@link armSurfacePreview}) — or null before any.
-   * SIZES the next job's probe strip (the planner turns a prior into a
-   * pixel-bounded probe), so a heavy DE's first submission is target-sized
-   * from its very first strip, and prices the pipelined queue's est-side
-   * admission. Reset with the governor on every system upload — a new DE is a
-   * new cost profile. */
-  surfacePreviewPxCostMs: number | null = null;
-  /** Measured per-pixel cost (ms) of the last COMPLETED full-tier frame —
-   * a finished settle job or a finished capture drain — for the CURRENT
-   * pose, or null. The capture cost ceiling's best predictor:
-   * unlike {@link surfacePreviewPxCostMs} it needs no tier-gap scaling.
-   * Cleared wherever the pose-validity of a settle dies — every
-   * {@link abandonSurfaceSettle} (each preview invalidation lands there)
-   * and every system upload — so it can never price a moved pose. */
-  surfaceFullPxCostMs: number | null = null;
+  readonly costs = new SurfaceTraceCosts();
   /** Whether the active WebGL surface DE is FOLD-CLASS (fold maps or a
    * fold lens — `surfaceDescentCostWeight` > 1): before ANY measurement
    * exists, its strip probes are sized from the pessimistic
@@ -433,55 +361,24 @@ export class SurfaceScene {
    * the "traced at N x M" console note, so an every-frame clamp discloses
    * itself once instead of per frame. */
   surfaceComputeFitNoted = false;
-  /** Last compute frame, uploaded as a plain RGBA8 texture and stretched
-   * over the canvas by the shared surface blit — the same presentation
-   * seam as the preview/settle targets, so capture and the recorder keep
-   * reading the one WebGL canvas. Row 0 is the BOTTOM row (the kernel's
-   * py=0 is ndcY=-1), which is exactly an unflipped DataTexture under the
-   * blit quad's v=0-at-bottom UVs. */
-  surfaceComputeTexture: THREE.DataTexture | null = null;
-  surfaceComputeLayerTexture: THREE.DataTexture | null = null;
-  surfaceComputeBackground: TraceBackgroundReference | null = null;
-  surfaceComputeMetadataInSourceAlpha = false;
-  /** How much of the ordinary blur that picture still gets on its way to the
-   * screen, where the scene has Depth of Field: all of it, or what the lens of
-   * its real light has not done. */
-  surfaceComputeBlurOwed = 1;
   /** Background edits are presentation work while Surface owns the canvas.
    * They never set renderNeeded (the trace dirty bit); tickRender consumes
    * this latch through presentSurfaceComposite. */
   surfaceDisplayActive = false;
-  surfaceCompositePending = false;
   surfaceLightingBoundRadius = 1;
   surfaceLightingFrameRuntime: SurfaceLightingRuntime | undefined;
-  surfaceLightingBackgroundTexture: THREE.DataTexture | null = null;
-  surfaceHdrReadback: Float32Array | null = null;
+  private lightingBackground: THREE.DataTexture | null = null;
+  replaceLightingBackground(texture: THREE.DataTexture | null): void {
+    this.lightingBackground?.dispose();
+    this.lightingBackground = texture;
+  }
   /** Surface-owned retained-frame optical treatment. Metadata is produced
    * unconditionally, so this flag changes presentation without retracing. */
   surfaceDepthOfField = false;
   /** The camera exposure a lit picture is shown under, or null for the
    * classic clip: presentation too, from the light kept in the fields below. */
   surfaceExposure: SurfaceExposure | null = null;
-  /** The averaged light behind {@link surfaceComputeTexture}, or null for a
-   * picture that has none: unlit, or a capture larger than the pane. */
-  surfaceComputeLight: SurfaceLight | null = null;
-  /** {@link surfaceComputeTexture} does not hold that light's classic bytes,
-   * because an exposure was on and nothing needed them. */
-  surfaceComputeBytesOwed = false;
-  /** The light behind {@link surfaceSampleTexture}: the WebGL arm's. */
-  surfaceSampleLight: Float32Array | null = null;
-  /** The one of those two last shown under an exposure, on the GPU. */
-  surfaceLightTexture: THREE.DataTexture | null = null;
-  surfaceLightStale = false;
-  /** The last source actually shown on the canvas, retained so a backdrop
-   * tween can repaint it without re-tracing. */
-  surfacePresentation: {
-    color: THREE.Texture;
-    layer: THREE.Texture | null;
-    background: TraceBackgroundReference | null;
-    /** Capture-only compact sidecar transport; live frames keep full uLayer. */
-    metadataInSourceAlpha: boolean;
-  } | null = null;
+  readonly display = new SurfaceDisplay();
   /** Live SurfaceParams snapshot for compute frame specs — kept beside the
    * GLSL uniform writes in {@link setSurfaceParams} so both paths read the
    * one document. */
@@ -505,11 +402,11 @@ export class SurfaceScene {
     if (
       this.surfaceComputeParams?.lighting === undefined &&
       this.surfaceDisplayActive &&
-      this.surfacePresentation !== null &&
-      this.surfacePresentation.layer !== null &&
-      this.surfacePresentation.background !== null
+      this.display.shown !== null &&
+      this.display.shown.layer !== null &&
+      this.display.shown.background !== null
     ) {
-      this.surfaceCompositePending = true;
+      this.display.requestRepaint();
     } else {
       this.host.renderNeeded = true;
     }
@@ -530,13 +427,6 @@ export class SurfaceScene {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
     });
-    this.surfaceSettleTarget = new THREE.WebGLRenderTarget(2, 2, {
-      count: 2,
-      depthBuffer: false,
-      stencilBuffer: false,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-    });
     this.surfaceBlitMaterial = createSurfaceBlitMaterial(
       this.surfacePreviewTarget.texture,
       this.surfacePreviewTarget.textures[1],
@@ -548,10 +438,65 @@ export class SurfaceScene {
   readonly finishSurfaceFullFrame = capture.finishSurfaceFullFrame;
   readonly predictSurfaceFullCostMs = capture.predictSurfaceFullCostMs;
   readonly captureSurfaceFrame = capture.captureSurfaceFrame;
-  readonly liftSettledSurface = capture.liftSettledSurface;
+  private activeSamples = new SurfaceSamples();
+  get samples(): Readonly<SurfaceSamples> {
+    return this.activeSamples;
+  }
+
+  /** Detach the entire picture before a centered capture. Only the matching
+   * restore may dispose the temporary target, even on a repeated cleanup. */
+  liftSettledSurface(): (() => void) | null {
+    const live = this.activeSamples;
+    if (!live.census) return null;
+    const temporary = new SurfaceSamples(live.target.clone());
+    const resume = this.display.suspend();
+    live.releaseScratch();
+    this.activeSamples = temporary;
+    return () => {
+      if (this.activeSamples !== temporary) return;
+      try {
+        this.releaseSurfaceSampleSequence();
+        temporary.target.dispose();
+      } finally {
+        this.activeSamples = live;
+        resume();
+        fitSurfaceTarget(
+          live.target,
+          this.surfaceComputeParams?.lighting !== undefined,
+        );
+      }
+    };
+  }
+  forgetSamplePresentation(): void {
+    const shown = this.display.shown;
+    if (
+      shown &&
+      (shown.color === this.samples.texture ||
+        (shown.layer && shown.layer === this.samples.layerTexture))
+    )
+      this.display.forget();
+  }
   readonly presentSurfaceComputeFrame = capture.presentSurfaceComputeFrame;
   readonly representSurfaceComputeFrame = capture.representSurfaceComputeFrame;
-  readonly liftSurfaceComputeFrame = capture.liftSurfaceComputeFrame;
+  private activeComputePicture = new SurfaceComputePicture();
+  get computePicture(): Readonly<SurfaceComputePicture> {
+    return this.activeComputePicture;
+  }
+  /** The centered export must never replace a live image behind the panel.
+   * Restore the picture synchronously, before waiting for PNG encoding. */
+  liftSurfaceComputeFrame(): (() => void) | null {
+    const live = this.activeComputePicture;
+    if (!live.texture) return null;
+    const temporary = new SurfaceComputePicture();
+    this.activeComputePicture = temporary;
+    return () => {
+      if (this.activeComputePicture !== temporary) return;
+      this.activeComputePicture = live;
+      temporary.dispose();
+      this.display.lightChanged();
+      this.representSurfaceComputeFrame();
+    };
+  }
   get surfaceComputePreviewGovernor() {
     return capture.surfaceComputePreviewGovernor.call(this);
   }
@@ -739,8 +684,6 @@ export class SurfaceScene {
     return systems.surfaceExposed.call(this);
   }
   readonly surfaceLightOf = systems.surfaceLightOf;
-  readonly uploadSurfaceLight = systems.uploadSurfaceLight;
-  readonly releaseSurfaceLightTexture = systems.releaseSurfaceLightTexture;
   readonly setSurfaceSettleSamples = systems.setSurfaceSettleSamples;
   readonly surfaceColorSourceIndex = systems.surfaceColorSourceIndex;
   readonly setSurfaceColorLUT = systems.setSurfaceColorLUT;

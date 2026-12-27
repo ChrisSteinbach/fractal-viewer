@@ -21,15 +21,26 @@ they say more.
   camera, focus and frame inputs. `surface-scene-core.ts` shares depth
   budgets, background snapshots and the final composite between engines.
 - `surface-scene-job.ts` defines the strip job, budgets, target storage and
-  diagnostics. `surface-scene-policy.ts` decides when a drained queue may
+  diagnostics. Its trace costs keep the preview prior across pose changes
+  and discard the full-frame cost when the pose changes.
+  `surface-scene-policy.ts` decides when a drained queue may
   present, counts only completed pixels and prevents a lost context from
   publishing a census. Tested without a renderer.
 - `surface-scene-pump.ts` drives every WebGL trace through the same bounded
   submissions and fence accounting. Capture drains differ in how they wait.
   A present owes a refill even if the next tick misses another deadline.
-- `surface-scene-preview.ts` owns the cost evidence, preview passes and
-  progress. `surface-scene-settle.ts` probes the program, accumulates
-  complete passes and retains the picture and ray census.
+  The pump checks context loss before and after each batch, including a
+  synchronous last strip. Each caller retires its own job once.
+- `surface-scene-preview.ts` owns preview passes and progress. `surface-scene-settle.ts` probes the program, accumulates
+  complete passes and records the ray census in the sample sequence.
+- `surface-scene-pictures.ts` holds the WebGL sample sequence, compute
+  picture and last displayed source. A save beside an open panel gets its
+  own picture. The WebGL sequence releases scratch arrays before the swap
+  and retains its target, mean, light, sample position, dimensions, background
+  and ray census as a unit. The compute picture includes both textures,
+  blur, light and the obligation to encode classic bytes. Restoration runs
+  even if setup or delivery throws, before the PNG promise settles. The
+  shared display owns the uploaded exposure texture and repaint request.
 - `surface-scene-capture.ts` presents compute frames and saves both engines.
   A centered capture lifts the live picture and restores it on exit, including
   cancellation. Existing scene tests use the real Surface owner with a test

@@ -31,13 +31,6 @@ function surfaceScene() {
     paintVeil: () => undefined,
     surfaceDisplayActive: true,
     surfaceExposure: null,
-    surfaceComputeTexture: null,
-    surfaceComputeLight: null,
-    surfaceLightTexture: null,
-    surfaceSampleTexture: null,
-    surfaceSampleLight: null,
-    surfacePresentation: null,
-    surfaceCompositePending: false,
     renderNeeded: false,
   };
   for (const [name, value] of Object.entries(stubs)) {

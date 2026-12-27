@@ -7,7 +7,6 @@ import {
 
 import { adaptiveSurfaceDetail, type AdaptiveSurfaceDetail } from "./orbit";
 import { SURFACE_FULL_HIT_FLOOR } from "./surface-material";
-import { encodeSurfaceComputeHdr } from "./surface-compute";
 import {
   snapshotTraceBackground,
   traceBackgroundsEqual,
@@ -75,18 +74,16 @@ export function setSurfaceDisplayActive(
   if (active && !this.surfaceDisplayActive) {
     // Session-scoped: an image from the previous Surface visit may have a
     // different DE even when its dimensions happen to match.
-    this.surfacePresentation = null;
-    this.surfaceComputeBackground = null;
+    this.display.forget();
+    this.computePicture.forgetBackground();
   }
   this.surfaceDisplayActive = active;
   if (!active) {
-    this.surfaceLightingBackgroundTexture?.dispose();
-    this.surfaceLightingBackgroundTexture = null;
-    this.surfaceHdrReadback = null;
-    this.surfaceSampleLight = null;
-    this.releaseSurfaceLightTexture();
+    this.replaceLightingBackground(null);
+    this.samples.dropLight();
+    this.display.releaseLight();
   }
-  this.surfaceCompositePending = false;
+  this.display.cancelRepaint();
 }
 
 /** Held while a later pass of a faded preview traces over the preview
@@ -94,13 +91,13 @@ export function setSurfaceDisplayActive(
  * until they are blended, and the finished preview repaints anyway. */
 export function surfaceCompositeNeeded(this: SurfaceScene): boolean {
   const mixing = this.surfacePreviewJob !== null && this.surfacePreviewPass > 0;
-  return this.surfaceCompositePending && !mixing;
+  return this.display.repaintPending && !mixing;
 }
 
 /** Repaint the last surface source against the live backdrop. False before
  * any trace has presented in this session. */
 export function presentSurfaceComposite(this: SurfaceScene): boolean {
-  const source = this.surfacePresentation;
+  const source = this.display.shown;
   if (!source) return false;
   this.blitSurface(
     source.color,
@@ -111,7 +108,7 @@ export function presentSurfaceComposite(this: SurfaceScene): boolean {
     undefined,
     source.metadataInSourceAlpha,
   );
-  this.surfaceCompositePending = false;
+  this.display.cancelRepaint();
   return true;
 }
 
@@ -300,7 +297,7 @@ export function blitSurface(
   u.uLightSource.value = light === null ? 0 : 2;
   if (light !== null && !(light instanceof THREE.Texture)) {
     const { width, height } = src.image as { width: number; height: number };
-    u.uSrc.value = this.uploadSurfaceLight(light, width, height);
+    u.uSrc.value = this.display.uploadLight(light, width, height);
     u.uLightSource.value = 1;
   } else if (light === null) {
     this.encodeOwedSurfaceBytes(src);
@@ -322,7 +319,7 @@ export function blitSurface(
   // sample and settle copies must keep raw color/metadata or later passes
   // would blur twice and lose the unfiltered trace.
   const owed =
-    src === this.surfaceComputeTexture ? this.surfaceComputeBlurOwed : 1;
+    src === this.computePicture.texture ? this.computePicture.blurOwed : 1;
   u.uDepthOfField.value =
     target === null &&
     owed > 0 &&
@@ -350,13 +347,12 @@ export function blitSurface(
       this.host.viewportHeight,
     );
     this.host.paintVeil();
-    this.surfacePresentation = {
+    this.display.present({
       color: src,
       layer,
       background,
       metadataInSourceAlpha,
-    };
-    this.surfaceCompositePending = false;
+    });
   }
 }
 
@@ -366,16 +362,11 @@ export function encodeOwedSurfaceBytes(
   this: SurfaceScene,
   src: THREE.Texture,
 ): void {
-  const tex = this.surfaceComputeTexture;
-  const light = this.surfaceComputeLight;
-  if (src !== tex || !light || !this.surfaceComputeBytesOwed) return;
-  encodeSurfaceComputeHdr(light, tex.image.data as Uint8Array<ArrayBuffer>);
-  tex.needsUpdate = true;
-  this.surfaceComputeBytesOwed = false;
+  this.computePicture.encodeIfOwed(src);
 }
 
 /**
- * Release {@link surfaceSampleAccum}/{@link surfaceSampleTexture} —
+ * Release {@link samples.accum}/{@link samples.texture} —
  * however a {@link captureSurfaceFrame} call ends (delivered, Cancelled,
  * or the viewport-mismatch refusal) — so an export-scale sample sequence
  * does not sit resident for a parked view that never arms another settle
@@ -391,7 +382,7 @@ export function encodeOwedSurfaceBytes(
  * ({@link foldSurfaceSample}, {@link encodeSurfaceSampleMean},
  * {@link presentSurfaceSampleImage}) already no-ops when either is
  * absent. A parked view just never reaches that next settle to reclaim
- * an export-sized buffer on its own. {@link surfaceSettleTarget} is
+ * an export-sized buffer on its own. {@link samples.target} is
  * deliberately left alone: {@link presentSettledSurface}'s
  * parked-recorder-frame path reads it directly whenever the sample
  * texture is absent, so it has to stay the one always-valid fallback
@@ -400,22 +391,7 @@ export function encodeOwedSurfaceBytes(
  * where that pass is not the live view).
  */
 export function releaseSurfaceSampleSequence(this: SurfaceScene): void {
-  this.surfacePassReadback = null;
-  if (
-    this.surfacePresentation?.color === this.surfaceSampleTexture ||
-    this.surfacePresentation?.layer === this.surfaceSampleLayerTexture
-  ) {
-    this.surfacePresentation = null;
-  }
-  this.surfaceSampleAccum = null;
-  this.surfaceSampleLight = null;
-  this.releaseSurfaceLightTexture();
-  this.surfaceSampleLayerAccum = null;
-  this.surfaceSampleCoc = null;
-  this.surfaceHdrReadback = null;
-  this.surfaceSampleTexture?.dispose();
-  this.surfaceSampleTexture = null;
-  this.surfaceSampleLayerTexture?.dispose();
-  this.surfaceSampleLayerTexture = null;
-  this.surfaceSampleMeanReady = false;
+  this.forgetSamplePresentation();
+  this.samples.releaseMean();
+  this.display.releaseLight();
 }

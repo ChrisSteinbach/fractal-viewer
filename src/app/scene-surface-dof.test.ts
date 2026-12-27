@@ -35,25 +35,21 @@ describe("FractalScene Surface depth-of-field presentation", () => {
         }
       },
     });
-    Reflect.set(scene["surface"], "surfaceSettleTarget", {
+    Reflect.set(scene["surface"].samples, "target", {
       texture: { type: THREE.FloatType },
     });
-    Reflect.set(scene["surface"], "surfaceSampleAccum", new Float32Array(3));
-    Reflect.set(
-      scene["surface"],
-      "surfaceSampleLayerAccum",
-      new Float32Array(3),
-    );
-    Reflect.set(scene["surface"], "surfaceSampleCoc", new Uint8Array([255]));
-    Reflect.set(scene["surface"], "surfaceSampleTexture", {
+    Reflect.set(scene["surface"].samples, "accum", new Float32Array(3));
+    Reflect.set(scene["surface"].samples, "layerAccum", new Float32Array(3));
+    Reflect.set(scene["surface"].samples, "coc", new Uint8Array([255]));
+    Reflect.set(scene["surface"].samples, "texture", {
       image: { data: bytes },
     });
-    Reflect.set(scene["surface"], "surfaceSampleLayerTexture", {
+    Reflect.set(scene["surface"].samples, "layerTexture", {
       image: { data: new Uint8Array(4) },
     });
-    Reflect.set(scene["surface"], "surfaceSampleWidth", 1);
-    Reflect.set(scene["surface"], "surfaceSampleHeight", 1);
-    Reflect.set(scene["surface"], "surfaceSampleTaken", 0);
+    Reflect.set(scene["surface"].samples, "width", 1);
+    Reflect.set(scene["surface"].samples, "height", 1);
+    Reflect.set(scene["surface"].samples, "taken", 0);
     scene["surface"].foldSurfaceSample();
     scene["surface"].foldSurfaceSample();
     scene["surface"].encodeSurfaceSampleMean();
@@ -65,12 +61,15 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     const scene = bareScene();
     Reflect.set(scene["surface"], "surfaceDepthOfField", false);
     Reflect.set(scene["surface"], "surfaceDisplayActive", true);
-    Reflect.set(scene["surface"], "surfaceCompositePending", false);
+    scene["surface"].display.cancelRepaint();
     Reflect.set(scene, "renderNeeded", false);
-    Reflect.set(scene["surface"], "surfacePresentation", {
-      color: {},
-      layer: {},
-      background: {},
+    scene["surface"].display.present({
+      color: new THREE.Texture(),
+      layer: new THREE.Texture(),
+      background: {
+        stops: { top: [0, 0, 0], bottom: [1, 1, 1] },
+        shape: { kind: "linear" },
+      } as const,
       metadataInSourceAlpha: false,
     });
 
@@ -85,8 +84,8 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     const scene = bareScene();
     Reflect.set(scene["surface"], "surfaceDepthOfField", false);
     Reflect.set(scene["surface"], "surfaceDisplayActive", true);
-    Reflect.set(scene["surface"], "surfaceCompositePending", false);
-    Reflect.set(scene["surface"], "surfacePresentation", null);
+    scene["surface"].display.cancelRepaint();
+    scene["surface"].display.forget();
     Reflect.set(scene, "renderNeeded", false);
 
     scene.setSurfaceDepthOfField(true);
@@ -157,7 +156,7 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     const scene = bareScene();
     Reflect.set(scene["surface"], "surfaceDepthOfField", false);
     Reflect.set(scene["surface"], "surfaceDisplayActive", true);
-    Reflect.set(scene["surface"], "surfacePresentation", null);
+    scene["surface"].display.forget();
     Reflect.set(scene, "renderNeeded", false);
     Reflect.set(scene["surface"], "surfaceComputeActive", true);
     Reflect.set(scene["surface"], "surfaceComputeParams", { realLight: {} });
@@ -172,15 +171,18 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     const scene = bareScene();
     const blit = vi.fn();
     Reflect.set(scene["surface"], "blitSurface", blit);
-    Reflect.set(scene["surface"], "surfaceCompositePending", true);
     Reflect.set(scene, "renderNeeded", false);
     const presentation = {
-      color: {},
-      layer: {},
-      background: {},
+      color: new THREE.Texture(),
+      layer: new THREE.Texture(),
+      background: {
+        stops: { top: [0, 0, 0], bottom: [1, 1, 1] },
+        shape: { kind: "linear" },
+      } as const,
       metadataInSourceAlpha: false,
     };
-    Reflect.set(scene["surface"], "surfacePresentation", presentation);
+    scene["surface"].display.present(presentation);
+    scene["surface"].display.requestRepaint();
 
     expect(scene.presentSurfaceComposite()).toBe(true);
     expect(blit).toHaveBeenCalledWith(
@@ -222,29 +224,21 @@ describe("FractalScene Surface depth-of-field presentation", () => {
         },
       ),
     });
-    Reflect.set(scene["surface"], "surfaceSettleTarget", {
+    Reflect.set(scene["surface"].samples, "target", {
       texture: { type: THREE.UnsignedByteType },
     });
-    Reflect.set(scene["surface"], "surfaceSampleAccum", new Float32Array(6));
-    Reflect.set(
-      scene["surface"],
-      "surfaceSampleLayerAccum",
-      new Float32Array(6),
-    );
-    Reflect.set(
-      scene["surface"],
-      "surfaceSampleCoc",
-      new Uint8Array([255, 255]),
-    );
-    Reflect.set(scene["surface"], "surfaceSampleTexture", {
+    Reflect.set(scene["surface"].samples, "accum", new Float32Array(6));
+    Reflect.set(scene["surface"].samples, "layerAccum", new Float32Array(6));
+    Reflect.set(scene["surface"].samples, "coc", new Uint8Array([255, 255]));
+    Reflect.set(scene["surface"].samples, "texture", {
       image: { data: color },
     });
-    Reflect.set(scene["surface"], "surfaceSampleLayerTexture", {
+    Reflect.set(scene["surface"].samples, "layerTexture", {
       image: { data: layer },
     });
-    Reflect.set(scene["surface"], "surfaceSampleWidth", 2);
-    Reflect.set(scene["surface"], "surfaceSampleHeight", 1);
-    Reflect.set(scene["surface"], "surfaceSampleTaken", 0);
+    Reflect.set(scene["surface"].samples, "width", 2);
+    Reflect.set(scene["surface"].samples, "height", 1);
+    Reflect.set(scene["surface"].samples, "taken", 0);
 
     scene["surface"].foldSurfaceSample();
     scene["surface"].foldSurfaceSample();
@@ -286,27 +280,23 @@ describe("FractalScene Surface depth-of-field presentation", () => {
         out.set(attachment === 1 ? passes[pass++].layer : passes[pass].color);
       },
     });
-    Reflect.set(scene["surface"], "surfaceSettleTarget", {
+    Reflect.set(scene["surface"].samples, "target", {
       texture: { type: THREE.UnsignedByteType },
     });
     const color = new Uint8Array(4);
     const layer = new Uint8Array(4);
-    Reflect.set(scene["surface"], "surfaceSampleAccum", new Float32Array(3));
-    Reflect.set(
-      scene["surface"],
-      "surfaceSampleLayerAccum",
-      new Float32Array(3),
-    );
-    Reflect.set(scene["surface"], "surfaceSampleCoc", new Uint8Array([255]));
-    Reflect.set(scene["surface"], "surfaceSampleTexture", {
+    Reflect.set(scene["surface"].samples, "accum", new Float32Array(3));
+    Reflect.set(scene["surface"].samples, "layerAccum", new Float32Array(3));
+    Reflect.set(scene["surface"].samples, "coc", new Uint8Array([255]));
+    Reflect.set(scene["surface"].samples, "texture", {
       image: { data: color },
     });
-    Reflect.set(scene["surface"], "surfaceSampleLayerTexture", {
+    Reflect.set(scene["surface"].samples, "layerTexture", {
       image: { data: layer },
     });
-    Reflect.set(scene["surface"], "surfaceSampleWidth", 1);
-    Reflect.set(scene["surface"], "surfaceSampleHeight", 1);
-    Reflect.set(scene["surface"], "surfaceSampleTaken", 0);
+    Reflect.set(scene["surface"].samples, "width", 1);
+    Reflect.set(scene["surface"].samples, "height", 1);
+    Reflect.set(scene["surface"].samples, "taken", 0);
     const blit = vi.fn();
     Reflect.set(scene["surface"], "blitSurface", blit);
     const call = (name: string): unknown =>
