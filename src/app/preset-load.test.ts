@@ -1,7 +1,11 @@
 import { PRESET_RENDER_HINTS, presetTransforms } from "../fractal/presets";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { fromSnapshot, toSnapshot } from "./persist";
-import { clearCompositionBlocks, presetLoadState } from "./preset-load";
+import {
+  clearCompositionBlocks,
+  presetLoadState,
+  rolledSystemState,
+} from "./preset-load";
 import {
   initialState,
   setChainTwist,
@@ -222,4 +226,31 @@ describe("clearCompositionBlocks", () => {
 
     expect(clearCompositionBlocks(lifted).depthLift).toBeUndefined();
   });
+});
+
+it("a flat roll clears an old 4D lift and schedule", () => {
+  const previous = setDepthLift(
+    presetLoadState(initialState(false), "spongeOfFerns"),
+    { w: 0.4 },
+  );
+  expect(previous.schedule).toBeDefined();
+  const next = rolledSystemState(previous, {
+    transforms: presetTransforms("sierpinski"),
+    finalTransform: null,
+    symmetry: null,
+  });
+  expect(next.schedule).toBeUndefined();
+  expect(next.depthLift).toBeUndefined();
+  expect(systemIsNonFlat(next)).toBe(false);
+});
+it("a non-flat roll installs its own final lens and twisted symmetry", () => {
+  const lens = presetTransforms("pentatope")[0];
+  const next = rolledSystemState(initialState(false), {
+    transforms: presetTransforms("pentatope"),
+    finalTransform: lens,
+    symmetry: { order: 5, plane: "xy", twist: 3 },
+  });
+  expect(systemIsNonFlat(next)).toBe(true);
+  expect(next.finalTransform).toEqual(lens);
+  expect(next.symmetry).toMatchObject({ order: 5, twist: 3 });
 });

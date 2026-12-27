@@ -71,8 +71,8 @@ they say more.
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,
   room, backdrop, Glass look). Some tables apply both ways and clear what the preset
   lacks; the room and palette tables only ever set. That clear is
-  `clearCompositionBlocks`, which the Surprise Me roll (and so Drift) also
-  runs; the chain twist and the depth lift have no preset table and are
+  `clearCompositionBlocks`. `rolledSystemState` applies it for Surprise Me and
+  Drift before installing the new lens and symmetry. The chain twist and the depth lift have no preset table and are
   always cleared (a leftover 4D lift would turn a flat arrival into a 4D
   scene). A new composition block belongs there. After a scene with
   `composedLook` it first puts the look of a fresh visit in place of the
@@ -329,7 +329,7 @@ they say more.
   Undo and Redo carry any pending landing forward and apply the document
   without taking a new checkpoint. The evolution history authority travels
   with prepared mesh pins. Tested with both delayed and immediate arrivals.
-- `scene-navigation.ts` handles presets, shared links, Back, Forward and
+- `scene-navigation.ts` handles presets, Surprise Me and Drift rolls, shared links, Back, Forward and
   the first visit's isolation reload. It applies the camera before Flame
   takes its projection, waits for the landed cloud to place a 4D slice and
   keeps an authored close-up across Surface entries. A pending link waits

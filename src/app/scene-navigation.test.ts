@@ -32,7 +32,12 @@ function setup() {
     goOnWithoutPicture: vi.fn(),
     stopShows: vi.fn(),
     editSession: { flush: vi.fn(), undo: vi.fn(), redo: vi.fn() },
-    applyEdit: (fn) => fn(),
+    random: vi.fn(() => ({
+      transforms: state.transforms,
+      finalTransform: null,
+      symmetry: null,
+    })),
+    applyEdit: vi.fn((fn: () => void) => fn()),
     loadSceneSnapshot: vi.fn(async () => true),
     copyToClipboard: vi.fn(async () => true),
     baseUrl: () => "https://example.org/",
@@ -174,3 +179,26 @@ it.each(["sierpinski", "pentatope"] as const)(
     expect(setLayout).toHaveBeenLastCalledWith("four");
   },
 );
+
+it("Surprise Me first returns to Points and rolls one replacement", () => {
+  const { nav, app } = setup();
+  nav.handlers.onSurprise();
+  expect(app.switchRenderMode).toHaveBeenCalledWith("points");
+  expect(app.switchRenderMode).toHaveBeenCalledBefore(app.applyEdit);
+  expect(app.applyEdit).toHaveBeenCalledExactlyOnceWith(
+    expect.any(Function),
+    "always",
+    undefined,
+  );
+  expect(app.random).toHaveBeenCalledOnce();
+});
+it("Drift passes its duration through the same replacement", () => {
+  const { nav, app } = setup();
+  nav.roll(2400);
+  expect(app.applyEdit).toHaveBeenCalledExactlyOnceWith(
+    expect.any(Function),
+    "always",
+    2400,
+  );
+  expect(app.random).toHaveBeenCalledOnce();
+});

@@ -35,11 +35,13 @@ import {
   PRESET_TRAPS,
   presetTransforms,
 } from "../fractal/presets";
+import type { RandomSystem } from "../fractal/random-system";
 import type { Preset } from "../fractal/presets";
 import { fromSnapshot, toSnapshot } from "./persist";
 import { applyPresetBackground } from "./preset-background";
 import {
   DEFAULT_SYMMETRY_ORDER,
+  DEFAULT_SYMMETRY_TWIST,
   DEFAULT_SYMMETRY_PLANE,
   initialState,
   setChainTwist,
@@ -116,6 +118,21 @@ function freshLook(state: AppState): AppState {
     transforms: state.transforms,
     numPoints: state.numPoints,
   };
+}
+
+/** Install exactly the system that passed the random generator's quality
+ * check. Clear old composition before adding its own lens and symmetry. */
+export function rolledSystemState(
+  state: AppState,
+  system: RandomSystem,
+): AppState {
+  let next = clearCompositionBlocks(setTransforms(state, system.transforms));
+  next = setFinalTransform(next, system.finalTransform);
+  const { symmetry } = system;
+  if (!symmetry) return next;
+  next = setSymmetryOrder(next, symmetry.order);
+  next = setSymmetryPlane(next, symmetry.plane);
+  return setSymmetryTwist(next, symmetry.twist ?? DEFAULT_SYMMETRY_TWIST);
 }
 
 /** `state` with `preset` loaded into it (module doc). */
