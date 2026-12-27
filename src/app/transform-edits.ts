@@ -21,19 +21,19 @@ export interface TransformEditDeps {
   viewIs4D(): boolean;
   flame: Accumulator;
   solid: Accumulator;
-  surfaceActive(): boolean;
+  surfaceActive: () => boolean;
   reenterSurface(keepCamera: boolean): void;
-  currentSurfaceEligibility(): SurfaceEligibilityResult;
-  refreshSurfaceEligibility(): SurfaceEligibilityResult;
+  currentSurfaceEligibility: () => SurfaceEligibilityResult;
+  refreshSurfaceEligibility: () => SurfaceEligibilityResult;
   regenerate(): void;
-  recolor(): void;
-  applyFourDColor(): void;
+  recolor: () => void;
+  applyFourDColor: () => void;
   stopShows(): void;
   beginEdit(kind?: "tweak"): void;
   finishReplacement(): void;
-  pinCurrentCustomMeshes(): void;
+  pinCurrentCustomMeshes: () => void;
   refreshGuides(): void;
-  refreshUi(): void;
+  refreshUi: () => void;
   ui: Pick<Ui, "renderTransformList">;
 }
 export function createTransformEdits(app: TransformEditDeps) {

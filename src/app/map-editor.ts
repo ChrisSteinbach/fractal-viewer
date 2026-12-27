@@ -55,6 +55,7 @@ export interface MapEditorDeps extends TransformEdits {
   refreshGuides(): void;
   setGuideGeometry(index: number, geometry: TransformGeometry): void;
   surfaceEligibilityWith(
+    this: void,
     transforms: Transform[],
     final: Transform | null,
   ): SurfaceEligibilityResult;
