@@ -264,7 +264,7 @@ async function readbackAt(page, index) {
 }
 
 function parseStatusEvidence(statusText, resolutionNote, requestedValue) {
-  const effectiveMatch = statusText.match(/Sampled Solid · (\d+)³ voxels/);
+  const effectiveMatch = statusText.match(/^Solid · (\d+)³ voxels/);
   const fallbackMatch = statusText.match(/\(requested (\d+)³\)/);
   return {
     text: statusText,
