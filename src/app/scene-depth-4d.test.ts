@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sceneWithSurface } from "./scene-surface.fixture";
 import { FOUR_D_FRAGMENT, FOUR_D_VERTEX, FractalScene } from "./scene";
 import type { RenderStyle } from "./state";
 
@@ -11,7 +12,7 @@ function sceneWithoutRenderer(): {
   composerRender: ReturnType<typeof vi.fn>;
   updateFourDFade: ReturnType<typeof vi.fn>;
 } {
-  const scene = Object.create(FractalScene.prototype) as FractalScene;
+  const scene = sceneWithSurface();
   const fourDUniforms: Record<string, TestUniform> = {
     uDepthStyle: { value: 0 },
     uGlowExposure: { value: 1 },
