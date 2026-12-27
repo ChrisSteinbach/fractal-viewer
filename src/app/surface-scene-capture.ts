@@ -388,34 +388,32 @@ export async function captureSurfaceFrame(
   // move.
   const restoreLive =
     this.host.rightInsetPx > 0 ? this.liftSettledSurface() : null;
-  // invalidate: false — this arms the offscreen capture job under the
-  // centered camera; a capture job never presents (strip-planner's own
-  // rule), so nothing centered ever reaches the live canvas and the
-  // wrapper's invalidation would re-arm a full settle for a frame that
-  // never changed.
-  const arm = this.host.withCenteredProjection(
-    () => this.beginSurfaceFullFrame(width, height, false),
-    false,
-  );
-  // A saved PNG gets the same supersampling the pane it was saved from
-  // does, exactly as on the WebGPU arm — the aliasing is scale-invariant,
-  // so exporting larger does not fix it and an unsampled export would be
-  // visibly worse than the screen it came from. Coverage below spans the
-  // passes, and Cancel lands between them.
-  this.beginSurfaceSamples(this.surfaceSettleSamples, width, height);
-  this.surfaceSampleLight = null;
-  this.surfaceCaptureFlight = true;
-  // Definite by the loop's first iteration; the initializer only tells
-  // the compiler the `finally` cannot see it unassigned.
-  let outcome!: SurfaceDrainOutcome;
-  let job = arm.job;
-  // HOWEVER this capture ends — delivered, Cancelled, the
-  // viewport-mismatch refusal, or a throw unwinding out of the drain or
-  // the readback — the export-scale sample sequence is released on the
-  // way out. One outer finally rather than a release on each exit path,
-  // so an exit added later (or an exception path nobody enumerated)
-  // cannot leak the very buffers this exists to free.
+  // Protect the live frame from the first allocation onward. Preparing
+  // the export can fail before the strip drain even has a job.
+  let armed = false;
   try {
+    // invalidate: false — this arms the offscreen capture job under the
+    // centered camera; a capture job never presents (strip-planner's own
+    // rule), so nothing centered ever reaches the live canvas and the
+    // wrapper's invalidation would re-arm a full settle for a frame that
+    // never changed.
+    const arm = this.host.withCenteredProjection(
+      () => this.beginSurfaceFullFrame(width, height, false),
+      false,
+    );
+    armed = true;
+    // A saved PNG gets the same supersampling the pane it was saved from
+    // does, exactly as on the WebGPU arm — the aliasing is scale-invariant,
+    // so exporting larger does not fix it and an unsampled export would be
+    // visibly worse than the screen it came from. Coverage below spans the
+    // passes, and Cancel lands between them.
+    this.beginSurfaceSamples(this.surfaceSettleSamples, width, height);
+    this.surfaceSampleLight = null;
+    this.surfaceCaptureFlight = true;
+    // Definite by the loop's first iteration; the initializer only tells
+    // the compiler the `finally` cannot see it unassigned.
+    let outcome!: SurfaceDrainOutcome;
+    let job = arm.job;
     try {
       for (;;) {
         const pass = this.surfaceSampleIndex;
@@ -518,7 +516,7 @@ export async function captureSurfaceFrame(
     // A capture that delivered nothing painted nothing either: the canvas
     // still shows the live picture, and only its buffers come back.
     if (restoreLive) restoreLive();
-    else this.releaseSurfaceSampleSequence();
+    else if (armed) this.releaseSurfaceSampleSequence();
   }
 }
 

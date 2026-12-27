@@ -274,6 +274,20 @@ describe("saving a finished Surface beside an open panel", () => {
     return { ...made, live, census };
   }
 
+  it("keeps the live settled frame if preparing the centered capture throws", async () => {
+    const { scene, canvas, live, census } = webglScene("done");
+    Reflect.set(scene["surface"], "beginSurfaceFullFrame", () => {
+      throw new Error("allocation failed");
+    });
+    await expect(scene.captureSurfaceFrame()).rejects.toThrow(
+      "allocation failed",
+    );
+    expect(scene.surfaceRayCensus).toBe(census);
+    scene.presentSettledSurface();
+    expect(canvas.shows).toBe(live.texture);
+    expect(scene.surfaceCaptureBusy).toBe(false);
+  });
+
   it("puts the live WebGL picture back without a trace", async () => {
     const { scene, canvas, live, census } = webglScene("done");
 
