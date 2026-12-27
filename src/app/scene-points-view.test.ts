@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from "three";
 import { sceneWithSurface } from "./scene-surface.fixture";
-import { FractalScene } from "./scene";
+import type { FractalScene } from "./scene";
 
 function fourViewScene(): {
   scene: FractalScene;
@@ -68,32 +68,50 @@ function fourViewScene(): {
   Reflect.set(scene, "renderer", renderer);
   Reflect.set(scene, "scene", new THREE.Scene());
   Reflect.set(scene, "camera", camera);
-  Reflect.set(scene, "perspectiveAxisCameras", cameras);
-  Reflect.set(scene, "parallelAxisCameras", parallelCameras);
-  Reflect.set(scene, "pointsAxisProjection", "perspective");
-  Reflect.set(scene, "pointsViewLayout", "four");
+  Reflect.set(scene["views"], "perspectiveAxisCameras", cameras);
+  Reflect.set(scene["views"], "parallelAxisCameras", parallelCameras);
+  Reflect.set(scene["views"], "pointsAxisProjection", "perspective");
+  Reflect.set(scene["views"], "layout", "four");
   Reflect.set(scene, "viewportWidth", 1000);
   Reflect.set(scene, "viewportHeight", 600);
   Reflect.set(scene, "rightInsetPx", 200);
   Reflect.set(scene, "lastCameraPose", [5, 4, 5, 0, 0, 0, 50, 0.1]);
   Reflect.set(scene, "renderNeeded", true);
-  Reflect.set(scene, "fourDActive", false);
-  Reflect.set(scene, "renderStyle", "depthFade");
-  Reflect.set(scene, "pointGeometry", { boundingSphere: null });
+  Reflect.set(scene["points"], "_fourDActive", false);
+  Reflect.set(scene["points"], "renderStyle", "depthFade");
+  Reflect.set(scene["points"]["graphics"], "pointGeometry", {
+    boundingSphere: null,
+  });
   Reflect.set(scene, "picture", {
     renderBackdrop: () => {
       backdropQuad.render(renderer);
     },
   });
-  Reflect.set(scene, "baseMaterial", nativePointMaterials[0]);
-  Reflect.set(scene, "discMaterial", nativePointMaterials[1]);
-  Reflect.set(scene, "glowMaterial", nativePointMaterials[2]);
-  Reflect.set(scene, "replayCursor", {
+  Reflect.set(
+    scene["points"]["graphics"],
+    "baseMaterial",
+    nativePointMaterials[0],
+  );
+  Reflect.set(
+    scene["points"]["graphics"],
+    "discMaterial",
+    nativePointMaterials[1],
+  );
+  Reflect.set(
+    scene["points"]["graphics"],
+    "glowMaterial",
+    nativePointMaterials[2],
+  );
+  Reflect.set(scene["points"]["graphics"], "replayCursor", {
     material: nativePointMaterials[3],
   });
-  Reflect.set(scene, "dofMaterial", shaderMaterials[0]);
-  Reflect.set(scene, "fourDMaterial", shaderMaterials[1]);
-  Reflect.set(scene, "balloonEchoMaterial", shaderMaterials[2]);
+  Reflect.set(scene["points"]["graphics"], "dofMaterial", shaderMaterials[0]);
+  Reflect.set(scene["points"]["graphics"], "fourDMaterial", shaderMaterials[1]);
+  Reflect.set(
+    scene["points"]["graphics"],
+    "balloonEchoMaterial",
+    shaderMaterials[2],
+  );
   return {
     scene,
     renderer,

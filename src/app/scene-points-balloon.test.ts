@@ -24,14 +24,14 @@ function sceneWithoutRenderer(
     uEchoPalette: { value: null },
   };
   const setAttribute = vi.fn();
-  Reflect.set(scene, "balloonEchoMaterial", { uniforms });
-  Reflect.set(scene, "balloonEchoPaletteTexture", null);
-  Reflect.set(scene, "balloonPaletteEnabled", usePalette > 0);
-  Reflect.set(scene, "balloonPaletteLUTVersion", 0);
-  Reflect.set(scene, "balloonEchoEnabled", enabled);
+  Reflect.set(scene["points"]["graphics"], "balloonEchoMaterial", { uniforms });
+  Reflect.set(scene["points"], "_balloonEchoPaletteTexture", null);
+  Reflect.set(scene["points"], "_balloonPaletteEnabled", usePalette > 0);
+  Reflect.set(scene["points"], "_balloonPaletteLUTVersion", 0);
+  Reflect.set(scene["points"], "_balloonEchoEnabled", enabled);
   Reflect.set(scene["surface"], "surfaceBalloonOn", false);
   Reflect.set(scene, "renderNeeded", false);
-  Reflect.set(scene, "pointGeometry", { setAttribute });
+  Reflect.set(scene["points"]["graphics"], "pointGeometry", { setAttribute });
   const surfaceUniforms = {
     uBalloonColorLUT: { value: null },
     uBalloonPaletteEnabled: { value: 0 },
@@ -70,7 +70,9 @@ describe("shared scene balloon palette upload", () => {
     expect(uniforms.uEchoUsePalette.value).toBe(0);
     expect(voxelUniforms.uBalloonPaletteEnabled.value).toBe(0);
     expect(uniforms.uEchoPalette.value).toBeNull();
-    expect(Reflect.get(scene, "balloonEchoPaletteTexture")).toBeNull();
+    expect(
+      Reflect.get(scene["points"], "balloonEchoPaletteTexture"),
+    ).toBeNull();
     expect(setAttribute).not.toHaveBeenCalled();
     expect(Reflect.get(scene, "renderNeeded")).toBe(true);
   });
@@ -187,28 +189,30 @@ describe("the one Balloon sphere over landed geometry", () => {
     };
     const echo = { visible: false };
     const voxel = scene["solid"]["voxelMaterial"];
-    Reflect.set(scene, "balloonEchoMaterial", { uniforms });
-    Reflect.set(scene, "balloonEchoPoints", echo);
-    Reflect.set(scene, "balloonEchoEnabled", enabled);
-    Reflect.set(scene, "balloonEchoRadius", 0.7);
-    Reflect.set(scene, "fogDensity", 1);
-    Reflect.set(scene, "pointGeometry", new THREE.BufferGeometry());
-    Reflect.set(scene, "fourDRot", IDENTITY);
-    Reflect.set(scene, "fourDMaterial", {
+    Reflect.set(scene["points"]["graphics"], "balloonEchoMaterial", {
+      uniforms,
+    });
+    Reflect.set(scene["points"]["graphics"], "balloonEchoPoints", echo);
+    Reflect.set(scene["points"], "_balloonEchoEnabled", enabled);
+    Reflect.set(scene["points"], "_balloonEchoRadius", 0.7);
+    Reflect.set(scene["points"], "_fogDensity", 1);
+    Reflect.set(
+      scene["points"]["graphics"],
+      "pointGeometry",
+      new THREE.BufferGeometry(),
+    );
+    Reflect.set(scene["points"], "_fourDRot", IDENTITY);
+    Reflect.set(scene["points"]["graphics"], "fourDMaterial", {
       uniforms: {
         uCenter4: { value: new THREE.Vector4() },
         uBoxCenter4: { value: new THREE.Vector4() },
         uRot4: { value: new THREE.Matrix4() },
+        uInvWAmp4: { value: 1 },
       },
     });
-    for (const method of [
-      "setDrawCount",
-      "setReplayCursor",
-      "updateWAmp4",
-      "updateFourDScaffoldPositions",
-    ]) {
-      Reflect.set(scene, method, vi.fn());
-    }
+    Reflect.set(scene["points"]["graphics"], "replayCursor", {
+      visible: false,
+    });
     return { scene, uniforms, echo, voxel };
   }
 
@@ -299,8 +303,7 @@ describe("the one Balloon sphere over landed geometry", () => {
       [1, 0, 0, 0],
     );
 
-    const sphere = (Reflect.get(scene, "pointGeometry") as THREE.BufferGeometry)
-      .boundingSphere!;
+    const sphere = scene["points"]["graphics"].pointGeometry.boundingSphere!;
     expect(sphere.center.toArray()).toEqual([0, 0, 0]);
     expect(sphere.containsPoint(new THREE.Vector3(...stray))).toBe(true);
   });

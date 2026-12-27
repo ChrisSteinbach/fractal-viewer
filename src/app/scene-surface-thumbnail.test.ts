@@ -11,7 +11,6 @@ function stubCaptureFields(scene: FractalScene): void {
   Reflect.set(scene["surface"], "surfaceComputeActive", false);
   Reflect.set(scene["surface"], "surfaceCaptureFlight", false);
   Reflect.set(scene, "rightInsetPx", 0);
-  Reflect.set(scene, "pointsViewLayout", "single");
   const canvas = document.createElement("canvas");
   canvas.width = 4;
   canvas.height = 4;

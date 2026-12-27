@@ -14,8 +14,8 @@ describe("FractalScene Solid tiling lifecycle", () => {
     const solid = installSolid(scene);
     const texture = solid["voxelTexture"];
     const material = solid["voxelMaterial"];
-    Reflect.set(scene, "balloonEchoEnabled", true);
-    Reflect.set(scene, "balloonEchoRadius", 0.7);
+    Reflect.set(scene["points"], "_balloonEchoEnabled", true);
+    Reflect.set(scene["points"], "_balloonEchoRadius", 0.7);
     scene.setVoxelTiling(null, 2);
     expect(material.fragmentShader).toContain("densityAtEcho");
     expect(material.uniforms.uBalloonR.value).toBe(1.4);
@@ -35,10 +35,13 @@ describe("FractalScene Solid tiling lifecycle", () => {
     });
     expect(material.fragmentShader).toContain("densityAtEcho");
 
-    Reflect.set(scene, "balloonBall", { center: [1, 0, 0], radius: 1 });
+    Reflect.set(scene["points"], "balloonBall", {
+      center: [1, 0, 0],
+      radius: 1,
+    });
 
-    Reflect.set(scene, "balloonEchoEnabled", true);
-    Reflect.set(scene, "balloonEchoRadius", 0.7);
+    Reflect.set(scene["points"], "_balloonEchoEnabled", true);
+    Reflect.set(scene["points"], "_balloonEchoRadius", 0.7);
     Reflect.set(scene, "renderNeeded", false);
     const tiling = resolveTiling({ group: "a3" })!;
 

@@ -10,8 +10,10 @@ function bareSolidScene(): {
 } {
   const scene = Object.create(FractalScene.prototype) as FractalScene;
   const material = installSolid(scene)["voxelMaterial"];
-  Reflect.set(scene, "balloonEchoEnabled", false);
-  Reflect.set(scene, "balloonEchoPoints", { visible: false });
+  Reflect.set(scene["points"], "_balloonEchoEnabled", false);
+  Reflect.set(scene["points"]["graphics"], "balloonEchoPoints", {
+    visible: false,
+  });
   Reflect.set(scene, "renderNeeded", false);
   return { scene, material };
 }
@@ -20,10 +22,10 @@ describe("FractalScene Solid presentation", () => {
   it("derives a 3D floor from the uploaded cloud sphere", () => {
     const { scene, material } = bareSolidScene();
     const geometry = new THREE.BufferGeometry();
-    Reflect.set(scene, "pointGeometry", geometry);
-    Reflect.set(scene, "setDrawCount", vi.fn());
-    Reflect.set(scene, "setReplayCursor", vi.fn());
-    Reflect.set(scene, "syncBalloonEchoUniforms", vi.fn());
+    Reflect.set(scene["points"]["graphics"], "pointGeometry", geometry);
+    Reflect.set(scene["points"], "setDrawCount", vi.fn());
+    Reflect.set(scene["points"], "setReplayCursor", vi.fn());
+    Reflect.set(scene["points"], "syncBalloonEchoUniforms", vi.fn());
     const base = initialState(true).solid;
     scene.setSolidParams({
       ...base,
@@ -47,12 +49,11 @@ describe("FractalScene Solid presentation", () => {
   it("uses the 4D origin/full-radius sphere and leaves it stable across rotor and slice edits", () => {
     const { scene, material } = bareSolidScene();
     const geometry = new THREE.BufferGeometry();
-    Reflect.set(scene, "pointGeometry", geometry);
-    Reflect.set(scene, "setDrawCount", vi.fn());
-    Reflect.set(scene, "setReplayCursor", vi.fn());
-    Reflect.set(scene, "syncBalloonEchoUniforms", vi.fn());
-    Reflect.set(scene, "updateWAmp4", vi.fn());
-    Reflect.set(scene, "updateFourDScaffoldPositions", vi.fn());
+    Reflect.set(scene["points"]["graphics"], "pointGeometry", geometry);
+    Reflect.set(scene["points"], "setDrawCount", vi.fn());
+    Reflect.set(scene["points"], "setReplayCursor", vi.fn());
+    Reflect.set(scene["points"], "syncBalloonEchoUniforms", vi.fn());
+    Reflect.set(scene["points"], "updateWAmp4", vi.fn());
     const fourDMaterial = {
       uniforms: {
         uCenter4: { value: new THREE.Vector4() },
@@ -64,10 +65,10 @@ describe("FractalScene Solid presentation", () => {
         uSliceColorInvScale: { value: 1 },
       },
     };
-    Reflect.set(scene, "fourDMaterial", fourDMaterial);
+    Reflect.set(scene["points"]["graphics"], "fourDMaterial", fourDMaterial);
     Reflect.set(
-      scene,
-      "fourDRot",
+      scene["points"],
+      "_fourDRot",
       [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
     );
     scene.setSolidParams({
@@ -124,13 +125,16 @@ describe("FractalScene Solid presentation", () => {
     expect(material.uniforms.uGroundTileScale.value).toBe(1.3);
     expect(material.uniforms.uGroundEmission.value).toBe(0.8);
 
-    Reflect.set(scene, "balloonEchoEnabled", true);
-    Reflect.set(scene, "balloonBall", { center: [1, 2, 3], radius: 4 });
+    Reflect.set(scene["points"], "_balloonEchoEnabled", true);
+    Reflect.set(scene["points"], "balloonBall", {
+      center: [1, 2, 3],
+      radius: 4,
+    });
     scene["solid"].echoChanged();
     expect(material.fragmentShader).toBe(voxelFragmentFor(true, false, true));
     expect(material.fragmentShader).not.toContain("shadeVoxelFloor");
 
-    Reflect.set(scene, "balloonEchoEnabled", false);
+    Reflect.set(scene["points"], "_balloonEchoEnabled", false);
     scene["solid"].echoChanged();
     expect(material.fragmentShader).toBe(
       voxelFragmentFor(false, false, true, true),
