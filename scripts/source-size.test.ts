@@ -28,7 +28,7 @@ const LIMITS: Record<string, number> = {
   "src/app/flame-worker-core.ts": 2_100,
   "src/app/glass-compute.ts": 1_100,
   "src/app/main.ts": 2_950,
-  "src/app/persist.ts": 3_400,
+  "src/app/persist.ts": 3_250,
   "src/app/real-light-copy.ts": 1_300,
   "src/app/scene.ts": 1_350,
   "src/app/state.ts": 2_100,
