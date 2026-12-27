@@ -208,6 +208,72 @@ colors, rather than read per frame; the frame spec still discloses the finish
 list so the offline force-frame memo re-traces a finish-only leg instead of
 serving a stale frame.
 
+## Frame decisions and device ownership
+
+`SurfaceComputeRenderer.runFrame` still binds one sample's buffers, uploads
+the seed, submits each dispatch separately, waits for the group's fence,
+resolves timestamps, maps the results and hands the picture to the caller.
+It owns the cancellation check against the session's current token, loss
+latch and teardown request. A progress sink can cancel its own frame.
+Returning from it, or from a timestamp map, must check again before any
+more work can be staged. The frame stays counted during all of these
+waits, including calibration. Only the renderer can destroy the device.
+
+The same scheduling code serves 3D and 4D.
+
+- `surface-compute-batches.ts` defines the arithmetic used for work limits,
+  capacity, progress and cadence. Existing callers can still import the
+  functions and constants from `surface-compute.ts`.
+- `SurfaceDispatchSchedule` receives the frame's device limits, pins,
+  deadlines and initial cost. A completed fence supplies wall time, the
+  calibrated round trip and optional pass times. A presentation supplies
+  both endpoints, including the sink. Only the hit model and its lighting
+  counterpart carry over between samples of a supersampling job.
+- `SurfaceRaySweep` uses that evidence to slice the active list, classify
+  returned status words and drain free and hit queues. A plane shades as a
+  hit and never enters optical transport. A budget cut drains the group and
+  leaves unresolved pixels seeded. Supersession or loss discards the frame.
+- `surface-compute-transport.ts` owns the fixed replay batches and adaptive
+  pool. The pool reports its next prediction with the result. The renderer
+  accepts it only while the same frame owns the session. A running chunk
+  keeps its list, pass and slots. Only a pending ray advances its replay
+  pass. A speculative result waits for its predecessor.
+
+The separation reduced `runFrame` from 2,515 to 1,127 physical lines.
+The renderer file went from 5,804 to 4,654 code lines by the source-size
+test. The sweep tests feed a deterministic clock and status words. The
+renderer tests also cancel from the first presentation and deliver device
+loss followed by teardown with allocation still outstanding.
+
+### Frame comparison on the RX 7900 XTX
+
+Three quiet Chrome runs of `scripts/surface-fence-cost.verify.mjs` per
+build and dimension on 27 December 2026, 1280×720, one sample, default
+grouping, with `--cover4` for the nonlinear 4D fixture. These are the
+settle frame's own durations. The before build is `cf16a390`.
+
+| Fixture      | Before (ms)   | After (ms)    | Dispatches before / after | Fences before / after |
+| ------------ | ------------- | ------------- | ------------------------- | --------------------- |
+| 3D fold lens | 693, 725, 720 | 682, 680, 694 | 86 / 86                   | 36 / 37               |
+| 4D cover     | 432, 409, 428 | 433, 429, 420 | 91 / 91                   | 28 / 28               |
+
+Every run finished with zero active and exhausted rays. All six 3D runs
+reported 266,667 hits. The 4D fixture varied between 19,141 and 19,411
+hits across launches. Fence grouping depends on measured work and the
+next presentation deadline. These short runs establish no speedup.
+An exploratory 480×270 run of the original 4D fixture averaged 127 hits
+per dispatch and failed the floor check even though the capacity rose
+from 64 to 4,096. The comparison above uses the gate's default raster
+and unchanged checks. The full hardware Surface benchmark passed with
+a quiet baseline.
+
+For a fixed pose, the exposure gate's classic, exposed, saved and
+post-save WebGPU PNGs were byte-identical across builds in 3D and 4D.
+The transmission export gate's 900×560 Glass Pearls pictures had zero
+pixel differences between full and banded output in both dimensions.
+Firefox survived 20 mode exits 900 ms apart during a 3D lens session
+and another 20 with the 4D nonlinear cover at thickness 0.2.
+
 ## The frame loop and batch sizing
 
 March slices are sized from a measured per-ray·step EMA, and `stepsThisPass`

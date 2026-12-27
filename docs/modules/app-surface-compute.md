@@ -48,6 +48,17 @@ they say more.
   uniform array away from that tracer, whose packer throws on it. Such a scene
   is drawn by WebGPU; before, a finish on a map of a shape with more than 24
   parts (the Hyper-Menger Sponge has 48) sent Surface back to Points.
+- `surface-compute-batches.ts` defines the pure work estimates, batch sizes,
+  presentation cadence and watchdog bounds shared by both dimensions.
+- `surface-compute-schedule.ts` prices each fenced group and decides when
+  to close the next one. Only the hit sizer survives into the next sample.
+  The device reports the wall interval and optional GPU timestamps.
+- `surface-compute-sweep.ts` owns the active list, terminal counts, progress
+  and separate hit and free queues. It issues work through a small executor
+  and treats cancellation and a partial picture as distinct results.
+- `surface-compute-transport.ts` plans fixed replay batches and the adaptive
+  sphere pool. It consumes status words, keeps speculative passes isolated,
+  and returns a prediction only after a successful or budget-cut pool run.
 - `surface-compute.ts` — WebGPU compute renderer; the ROUTING is the part
   to get right. PREFERRED whenever an adapter exists: fold-shaped 3D
   sessions (`deHasFolds(de) || foldFinal`), escape-time sessions (the

@@ -334,7 +334,8 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
   `surface-material`, `surface-material-4d`, `surface-system-program`
   (+ `-4d`).
-- `docs/modules/app-surface-compute.md` — `surface-compute` (+ `-frames`),
+- `docs/modules/app-surface-compute.md` — `surface-compute` (+ `-frames`, `-batches`, `-schedule`,
+  `-sweep`, `-transport`),
   `surface-frames`, `-settle`, `-progress`, `-session` (+ `-facts`), `-plan`,
   `-door`, `-query`, `-slots`, `-eligibility`, `-block-leg`, `-block-frame`,
   `-look-morph`, `-motion-block`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,

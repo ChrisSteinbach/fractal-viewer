@@ -74,6 +74,33 @@
  */
 
 import {
+  runTransportBatches,
+  runTransportPool,
+  newTransportTally,
+  type TransportPrediction,
+  type JointTransportTally,
+  SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
+} from "./surface-compute-transport";
+import {
+  surfaceComputeFenceGroupStagedFull,
+  SURFACE_COMPUTE_FENCE_GROUP_MS,
+  SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+  SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
+  SURFACE_COMPUTE_WORKGROUP_SIZE,
+  initialShadeHitCost,
+  SURFACE_COMPUTE_COVER_HIT_CEILING_MS,
+  SURFACE_COMPUTE_SHADE_HIT_CAP_START,
+  type ShadeSizerState,
+  SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
+  surfaceComputeMaxDispatchRays,
+} from "./surface-compute-batches";
+import {
+  SurfaceDispatchSchedule,
+  type PendingDispatch,
+  type PendingDispatchBase,
+} from "./surface-compute-schedule";
+import { SurfaceRaySweep } from "./surface-compute-sweep";
+import {
   backgroundShapeCode,
   DEFAULT_BACKGROUND_SHAPE,
   DEFAULT_BACKGROUND_SHAPE_CENTER,
@@ -99,12 +126,7 @@ import {
   type ResolvedTiling,
 } from "../fractal/tiling";
 import {
-  FINITE_TRANSPORT_RUNNING,
   FINITE_TRANSPORT_RUNNING_OFFSET,
-  SPHERE_INVERSION_POOL_FRESH_BIT,
-  SPHERE_INVERSION_POOL_SPEC_BIT,
-  SPHERE_INVERSION_POOL_PASS_MASK,
-  SPHERE_INVERSION_POOL_RAY_BITS,
   SPHERE_INVERSION_POOL_RAY_MASK,
   sphereInversionPoolWord,
   sphereInversionJointStride,
@@ -113,7 +135,6 @@ import {
   TRANSPORT_PATH_BYTES,
   resolveSphereInversionTransportChunkPaths,
   transportWorkBytes,
-  SPHERE_INVERSION_TRANSPORT_LOG_SLOTS,
   transportLogDataBytes,
   transportLogIndexBytes,
 } from "../fractal/finite-transport-work";
@@ -186,11 +207,6 @@ import {
   SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_BYTES,
   SURFACE_GPU_PARAMS_TRAP_BYTES,
   SURFACE_GPU_CHAOS_BYTES,
-  SURFACE_GPU_RAY_ACTIVE,
-  SURFACE_GPU_RAY_EXHAUSTED,
-  SURFACE_GPU_RAY_HIT,
-  SURFACE_GPU_RAY_MISS,
-  SURFACE_GPU_RAY_PLANE,
   SURFACE_GPU_SEED_PARAMS_BYTES,
   SURFACE_GPU_SEED_WORKGROUP_SIZE,
   SURFACE_GPU_SHADE_BYTES,
@@ -198,13 +214,7 @@ import {
   SURFACE_GPU_SHADE_LIGHTING_BYTES,
   SURFACE_GPU_SHADE_OPTICS_BYTES,
   SURFACE_GPU_SHADE_PATTERN_BYTES,
-  SURFACE_GPU_TRANSPORT_COMPLETE,
-  SURFACE_GPU_TRANSPORT_INVALID,
   SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
-  SURFACE_GPU_TRANSPORT_PENDING,
-  SURFACE_GPU_TRANSPORT_RESIDUAL,
-  SURFACE_GPU_TRANSPORT_SKIPPED,
-  SURFACE_GPU_TRANSPORT_UNRESOLVED,
   SURFACE_GPU_TILING_BYTES,
   surfaceComputeSeedWgsl,
   surfaceDeKernelWgsl,
@@ -279,6 +289,68 @@ import {
 } from "./real-light-compute";
 import type { RealLightShape, RealLightView } from "./real-light-copy";
 import { webgpuAdapterStatus } from "./render-backend";
+export {
+  transportBatchSize,
+  nextTransportQuantum,
+  transportQuantumCap,
+  SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
+  SURFACE_COMPUTE_TRANSPORT_SPEC_AHEAD,
+  SURFACE_COMPUTE_TRANSPORT_SPEC_MIN_OVERLAP,
+  SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS,
+} from "./surface-compute-transport";
+export {
+  SURFACE_COMPUTE_WORKGROUP_SIZE,
+  SURFACE_COMPUTE_PASS_TARGET_MS,
+  SURFACE_COMPUTE_MAX_STEPS_PER_PASS,
+  SURFACE_COMPUTE_MARCH_STEPS_PIN_CAP,
+  SURFACE_COMPUTE_PROGRESS_MS,
+  SURFACE_COMPUTE_PRESENT_SHARE_MAX,
+  SURFACE_COMPUTE_FENCE_GROUP_MS,
+  SURFACE_COMPUTE_JOB_WATCHDOG_MS,
+  SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN,
+  SURFACE_COMPUTE_FENCE_GROUP_MAX,
+  SURFACE_COMPUTE_MARCH_CHUNK_MIN,
+  SURFACE_COMPUTE_MARCH_EVIDENCE_MIN_RAYSTEPS,
+  SURFACE_COMPUTE_MARCH_SATURATION_MIN_RAYSTEPS,
+  SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
+  marchChunkFor,
+  SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
+  SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND,
+  SURFACE_COMPUTE_SHADE_HIT_CAP_FLOOR,
+  shadeBandHitCap,
+  SURFACE_COMPUTE_SHADE_HIT_CAP_START,
+  SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+  SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST,
+  SURFACE_COMPUTE_SHADE_MARGINAL_DECAY,
+  SURFACE_COMPUTE_SHADE_COST_PIVOT,
+  type ShadeHitCost,
+  initialShadeHitCost,
+  shadeHitAllowanceUs,
+  shadeHitBudgetUs,
+  surfaceComputeDispatchWorkMs,
+  surfaceComputeFenceGroupAllowanceMs,
+  surfaceComputeFenceGroupSize,
+  SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES,
+  surfaceComputeFenceGroupStagedFull,
+  surfaceComputePresentCostEma,
+  surfaceComputePresentInterval,
+  surfaceComputeGroupDispatchMs,
+  surfaceComputeGpuGroupMs,
+  nextShadeBatchSize,
+  shadeHitBatchSize,
+  SURFACE_COMPUTE_COVER_HIT_CEILING_MS,
+  SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS,
+  nextShadeHitCost,
+  SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+  SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
+  surfaceComputeLightingAllowanceUs,
+  surfaceComputeLightingBudgetMs,
+  surfaceComputeLightingRayBatch,
+  nextLightingRayCap,
+  nextStepsPerPass,
+  surfaceComputeMaxDispatchRays,
+  surfaceComputeProgressDone,
+} from "./surface-compute-batches";
 
 type SurfaceComputeTraceSink = (line: string) => void;
 
@@ -466,12 +538,6 @@ export function setSurfaceComputeSchedulePins(pins: {
   surfaceComputeSiTransportLogOffPin = pins.siTransportLogOff === true;
 }
 
-/** Threads per workgroup — the kernel spike's measured winner (private
- * frontier, stage-1 prune only; wg size itself measured a non-factor, 64
- * matches the
- * bench's private-variant default). */
-export const SURFACE_COMPUTE_WORKGROUP_SIZE = 64;
-
 /** Frontier width for the shade kernel's PROBE evals, the normal, shadow
  * and contact taps. They light a hit the full-width march already certified
  * and never decide geometry, so they run a narrower descent: width 4 where
@@ -489,185 +555,6 @@ export function surfaceComputeShadeDeWidth(
       ? surfaceShadeDeWidth4(target.de)
       : 1;
 }
-
-/** Per-pass GPU-time target the adaptive `stepsThisPass` doubles toward —
- * the bench host loop's own pacing constant. Far under the ~7.5s i915
- * preemption watchdog while keeping pass overhead amortized. */
-export const SURFACE_COMPUTE_PASS_TARGET_MS = 250;
-
-/** Cap on DE steps a single dispatch may advance a ray — the bench's own
- * bound; with the full march budget at 160 a frame is never more than a
- * few dozen passes. */
-export const SURFACE_COMPUTE_MAX_STEPS_PER_PASS = 32;
-
-/** Ceiling on {@link surfaceComputeMarchStepsPin}: unlike the chunk and
- * hit pins, marchSteps has no downstream `Math.min` — it seeds
- * `stepsThisPass` directly, which rides unmodified into `writeParams` as
- * a per-dispatch DE-steps-per-ray count, so an unclamped pin is the one
- * URL-reachable path past every other sizing dial's safety machinery and
- * into the i915 watchdog. Anchored to a generous multiple of
- * {@link SURFACE_COMPUTE_MAX_STEPS_PER_PASS} — the adaptive scheduler's
- * own ceiling on that same `stepsThisPass` quantity — rather than picked
- * fresh: 128x is a few thousand, far past any legitimate experiment (the
- * full march budget is ~160 steps/ray, spread across many dispatches) and
- * far short of the millions a watchdog trip needed. */
-export const SURFACE_COMPUTE_MARCH_STEPS_PIN_CAP =
-  SURFACE_COMPUTE_MAX_STEPS_PER_PASS * 128;
-
-/** Default interval between progressive presents of a long frame. */
-export const SURFACE_COMPUTE_PROGRESS_MS = 500;
-
-/**
- * THE MEASURED PRESENT SHARE one cadence period may spend IN presents —
- * the ceiling that stretches {@link SURFACE_COMPUTE_PROGRESS_MS} when a
- * present costs enough of it to break.
- *
- * WHY THERE IS A CAP AT ALL. A progressive present is a full-frame readback
- * plus (lit) an HDR encode plus the pane upload, so its cost scales with
- * the raster while the cadence does not: MEASURED on this machine's AMD RX
- * 7900 XTX at 1920x1080, a LIT pane-scale present costs ~206 ms against the
- * shipped 500 ms — a fixed cadence spends up to ~29% of a slow settle's
- * wall re-reading frames the GPU already rendered (measured at 30% on a
- * 501 s settle: 687 presents × ~220 ms). The share is pure arithmetic —
- * cost/(interval+cost) — so the fix prices presents the way the loop
- * already prices dispatches: measure the cost, and stretch the interval to
- * the share the constant names. Unlit pane-scale presents cost ~21 ms and
- * previews' far less, so their interval stays at the shipped base and the
- * cap only engages where the defect lives.
- *
- * WHY 0.2 AND NOT SMALLER. The present is not waste — it is the product
- * (the screen developing, the progress row) — and pass 1 is the frame a
- * user watches most. 0.2 bounds the duty cycle at a fifth while keeping a
- * slow settle's update cadence near the present's own cost plus the
- * interval (~1 s at the measured 206 ms), which no user of a minutes-long
- * settle reads as stalled. The constant is the lever; a measured share
- * above it is a regression, not a tuning invitation.
- */
-export const SURFACE_COMPUTE_PRESENT_SHARE_MAX = 0.2;
-
-/**
- * How much MEASURED work one fence may stand behind — the compute arm's
- * `SURFACE_STRIP_FENCE_GROUP_MS`, and deliberately the same number,
- * because it is the same trade already made once on the WebGL arm: every
- * sync point on a stack costs the same tax REGARDLESS of the work behind
- * it, so the only lever on that tax is how much work each one carries.
- *
- * WHY IT IS NOT ZERO AND NOT INFINITE. A fenced null dispatch costs
- * 100.960 ms in Firefox against 3.265 ms in Chrome (measured, one real
- * AMD RX 7900 XTX, hardware adapters confirmed in both), and after
- * {@link surfaceComputeDispatchWorkMs} took that constant out of every
- * SIZING decision, what was left of Firefox's 8-11x against Chrome was
- * the per-fence price itself: 150 fences x ~100 ms against a 13.2 s
- * frame. Fencing every dispatch prices a queue-limited sliver — a march
- * tail slice, a free batch that paints backdrop, a hit batch the sweep
- * could only half fill — at a full round-trip for nearly no work.
- * Grouping to a work target fixes exactly those and leaves an expensive
- * dispatch alone: a lane whose dispatches MEASURE at the pass target
- * closes its group at one ({@link surfaceComputeFenceGroupSize}).
- *
- * WHAT IT TRADES AGAINST is why the group is bounded by three things and
- * not just this one. Each dispatch is still its own SUBMISSION, so the
- * i915 preemption boundary is untouched — a group is a fence, not a wider
- * dispatch. But the queued work is cancellation debt and it is present
- * debt, so `runFrame` closes a group early at whichever comes first: this
- * target, {@link SURFACE_COMPUTE_FENCE_GROUP_MAX} dispatches, or the time
- * left before the next progressive present (or the frame budget) falls
- * due.
- */
-export const SURFACE_COMPUTE_FENCE_GROUP_MS = 300;
-
-/**
- * HOW LONG ONE DRIVER JOB MAY RUN BEFORE THE GPU IS RESET — a MEASURED
- * ceiling, read off the device in front of us and never off the driver's
- * documented default.
- *
- * MEASURED on one real AMD RX 7900 XTX (RDNA 3, kernel 7.0.0-29) under
- * Chrome on `DISPLAY=:0`, by an app-free probe on a routed one-line page
- * so the number belongs to the browser and the driver rather than to this
- * renderer (`scripts/webgpu-job-watchdog.repro.mjs`): ONE
- * `queue.submit()` carrying 2000 ms of GPU spin survives — its fence
- * resolves at 2004 ms — and one carrying 3000 ms dies with `amdgpu: ring
- * gfx_0.0.0 timeout`. amdgpu nominally gives its gfx ring TEN seconds;
- * this stack cuts a job at TWO, so the documented default is five times
- * too generous to reason with.
- *
- * WHAT A JOB IS, since the constant is worthless without it. K command
- * buffers in ONE `submit()` are ONE job: the same probe's `multicb` arm
- * dies 2033, 2042 and 2063 ms into payloads of 4002, 3000 and 6000 ms —
- * the same instant whatever stood behind it, which is what a fixed
- * deadline looks like. This renderer submits one command buffer per
- * submission ({@link SurfaceComputeRenderer}'s `submitDispatch`) and is
- * clear of that; a caller that ever batched command buffers to "save
- * submissions" would walk straight into it.
- *
- * AND THE FENCE GROUP IS NOT THE WATCHDOG'S UNIT. K separate submissions
- * behind one `onSubmittedWorkDone` are K jobs with K deadlines — 4002 ms
- * of that survives, and 6000 ms survives when each second is fenced — so
- * the earlier reading, that a queued backlog accumulates into one job, is
- * REFUTED. So the unit is the SUBMISSION, and each of this loop's
- * dispatches is one.
- *
- * WHAT THIS NUMBER IS NOT. The same probe saw unfenced INTERVALS lose the
- * device intermittently near 3 s of total queued work with nothing in the
- * kernel log, and an earlier draft of this comment built the bound on
- * that. It is WITHDRAWN: those rows were taken on a machine whose other
- * workloads nobody was tracking, and an intermittent death at a threshold
- * nothing else in the probe shows is what a second process competing for
- * the GPU looks like. The ~2.0 s above survives it — a deadline landing at
- * 2033, 2042 and 2063 ms under three different payloads is not something
- * contention manufactures — but nothing here may lean on the 3 s.
- * `docs/surface-compute-renderer.md` carries the withdrawal, and
- * `scripts/lib/machine-quiet.mjs` is what stops the next such row being
- * believed.
- */
-export const SURFACE_COMPUTE_JOB_WATCHDOG_MS = 2000;
-
-/**
- * The margin held under {@link SURFACE_COMPUTE_JOB_WATCHDOG_MS} — 4x,
- * this project's usual watchdog margin, the figure the WebGL arm's strip
- * cap already stands on (`docs/surface-compute-renderer.md` records it as
- * "4.3x under the ~7.5 s i915 watchdog"). Nothing about a GPU deadline is
- * measured precisely enough to spend a factor of two on, and the
- * ceiling itself is one machine's, read once, and a device deadline is
- * not the kind of quantity anyone should spend a factor of two of
- * confidence on.
- */
-export const SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN = 4;
-
-/**
- * Dispatches one fence may stand behind whatever they measure — and THIS
- * IS NOT A TUNING CONSTANT, it is a MEASURED BROWSER CEILING.
- *
- * **FIREFOX DIED AT FOUR — and the quantity that killed it is no longer
- * queued.** The first measurement (this repository's AMD RX 7900 XTX on
- * `DISPLAY=:0`, the fence gate's own fixture, production build) lost the
- * device — `Uncaptured WebGPU error: Not enough memory left` — at four or
- * more dispatches behind one `onSubmittedWorkDone`, reproduced at 4 and 6,
- * and shipped this cap at 2. `scripts/webgpu-staging-ceiling.repro.mjs`
- * then settled WHAT dies: not a dispatch COUNT and not the two small
- * writes each one stages (row C, 0/20 dead with them) but `writeBuffer`
- * STAGING held behind the fence — and the frame's own MEGABYTE PREFILL
- * was the app's volume, not the dispatches. `runFrame` no longer stages
- * that prefill: one `seedFrame` dispatch (`surface-de-gpu.ts`'s
- * `surfaceComputeSeedWgsl`) seeds `color`, `layer` and `states` on the
- * device, and the ray lists that still scale with the raster are bounded
- * per group by {@link SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES}, the
- * second closing rule.
- *
- * THE RE-MEASUREMENT THE RAISE WAITED ON, 2026-10: the gate's fixture on
- * Firefox at 640x360 with pinned `?surfacefencegroup=4` and `=6` — the two
- * counts that died — and `=8`, every run clean on the compute engine and
- * a hardware adapter across eight sessions (unlit 4/6/8 twice each, 8 a
- * third time, lit 8 once; fences 55 -> 44-47, settle frame 5006 ->
- * 4307-4517 ms), and the repro's row-C shape extended to a group of EIGHT,
- * 0/20 at ten rounds. So the cap rose to 8 — Chrome's own
- * `SURFACE_STRIP_FENCE_GROUP_MAX`, whose tolerance of eight was already on
- * record — and the smallest stack's is now the bigger number. On a real
- * lane the WORK target governs well under this count; the cap binds on
- * frames of queue-limited slivers, where it is the whole reason they do
- * not fence one at a time. Measured rows: `docs/surface-compute-renderer.md`.
- */
-export const SURFACE_COMPUTE_FENCE_GROUP_MAX = 8;
 
 /**
  * Where inside its pixel sample `s` aims.
@@ -1562,16 +1449,6 @@ interface SurfaceComputeSample extends SurfaceComputeFrame {
   deferred?: boolean;
 }
 
-/** One sample's transport tally from the joint pool. */
-interface JointTransportTally {
-  resolved: number;
-  unresolved: number;
-  invalid: number;
-  passes: number;
-  /** Unresolved traces by failure/reason class, the trace feed's detail. */
-  failures: Map<string, number>;
-}
-
 /** A joint frame's shared transport state (finite-transport-work.ts's
  * joint pool), owned by {@link SurfaceComputeRenderer.renderFrame}: every
  * sample but the last queues its glass rays here, and the last runs ONE
@@ -1629,498 +1506,6 @@ export function surfaceComputeSeedDispatches(
     }
   }
   return dispatches;
-}
-
-/** Smallest march slice worth its dispatch overhead. */
-export const SURFACE_COMPUTE_MARCH_CHUNK_MIN = 4096;
-
-/**
- * THE SMALLEST march dispatch whose per-ray·step reading the throughput
- * sizer may BELIEVE — the sizer's own floor, in RAY·STEPS: every dispatch
- * the sizer sizes carries at least this much work, so the only
- * sub-threshold dispatches are the queue-limited sweep remnants (and the
- * slices safety forces smaller, which the saturation threshold below
- * already excludes). A remnant's work is the deep band's total spread
- * over a few ray·steps, and believing those readings is what ratcheted
- * an earlier cut of this fix into 793 tiny dispatches and a tripled
- * settle (96s -> 250-295s: the EMA read 19-108µs/ray·step off the
- * remnants, collapsed the chunks, and stalled the step ladder).
- *
- * THE THRESHOLD MUST STAY AT THE SIZER'S FLOOR, AND THAT IS A DEADLOCK
- * LESSON, not a tuning choice: a first draft put the threshold at 4x
- * this value while the cold-start EMA still read the 90µs prior — every
- * dispatch the sizer produced was then the 4096-ray × 1-step floor
- * (4096 ray·steps, sub-threshold), every reading was filtered, the EMA
- * froze at the prior, and the frame ground 2124 floor-sized slices for
- * 23s of march GPU. A filter above what the sizer can produce is a
- * filter that never lets the sizer learn.
- */
-export const SURFACE_COMPUTE_MARCH_EVIDENCE_MIN_RAYSTEPS =
-  SURFACE_COMPUTE_MARCH_CHUNK_MIN;
-
-/**
- * THE SMALLEST march dispatch whose per-ray·step reading the WATCHDOG
- * CAP may believe — one saturated raster's worth, MEASURED on the
- * pane-scale fold-4D settles (RX 7900 XTX): the same deep bands read
- * ~1.6-3µs/ray·step at 159-316k-ray·step dispatches and 9-45µs at
- * 3-16k-ray·step ones — the per-ray·step cost is a function of WIDTH
- * (occupancy: a 980-ray slice is 16 workgroups on 96 CUs and 83% of the
- * machine idles behind unhidden latency), so a cap fed the small-width
- * readings caps every later slice into the slow regime and holds it
- * there: the first cut of this fix fed the cap a 14-22µs tail reading,
- * the tail's slices collapsed to 4-16k ray·steps, the step ladder
- * stalled, the sweeps tripled, and the settle ran 15x the shipped tail
- * cost (16.2s against 1.1s). At or above this threshold the reading is
- * the band's honest saturated rate — the quantity the cap needs, since
- * the cap's own outputs stay saturated (allowance/worstRate ray·steps is
- * 100k+ at the record's rates) and the fixed point is self-consistent.
- */
-export const SURFACE_COMPUTE_MARCH_SATURATION_MIN_RAYSTEPS = 100_000;
-
-/**
- * The driver's job deadline was MEASURED at ~2.0 s on this machine
- * ({@link SURFACE_COMPUTE_JOB_WATCHDOG_MS}) and the fence group's
- * allowance spends it at the project's 4x margin. A march slice's TRUE
- * cost is its width × the band's per-ray·step rate — and the EMA prices
- * the AVERAGE band, so the class that tripped the amdgpu cut five times
- * one evening (a ~1.9M-ray·step mid-sweep slice priced at the cheap
- * bands' 0.2µs EMA landing on the 1.6µs band: 3 s of TRUE work) is
- * invisible to the EMA by construction. This module's answer is a second
- * sizer input, priced at the WORST rate the frame has measured at
- * saturated widths, capping every slice at one allowance of TRUE work.
- * There is no separate budget constant and no overshoot seed: an earlier
- * cut of this fix carried both (budget = allowance / max(seed, o)) and
- * the crush collapsed the widths — the seed priced EVERY frame at 150ms
- * of predicted work (1.5x the settle wall) and the o evidence — a frame
- * MAX over the deep bands' 4-11x lag — held the crush there; lifted to
- * the honesty threshold's own budget it still collapsed the tail's
- * widths 14x. The worst-rate cap bounds the same dispatches in TRUE
- * units at the widths they will run at, and the pass target (250ms)
- * stays the sizing target, byte-identical to the shipped loop wherever
- * nothing has been measured yet.
- */
-
-/** Conservative pre-measurement guess of march cost per ray·step (µs) —
- * sizes the very first slice of a frame; the measured EMA takes over from
- * the second slice on. ~8.7µs/ray·step measured far-field on Iris. */
-export const SURFACE_COMPUTE_INITIAL_RAY_STEP_US = 10;
-
-/**
- * March slice sizing: how many rays one dispatch may advance by `steps`
- * DE steps, from the measured per-ray·step EMA — the bound that keeps a
- * FULL-RESOLUTION settle's submissions bounded (a 921k-ray raster at
- * ~9µs/ray·step would otherwise hand the driver an ~8s pass). Pure so
- * the bound is unit-tested.
- *
- * THE BUDGET, THE CAP AND THE FLOOR, each in the unit it is honest in:
- *
- * - `budgetMs` — the pass target: the EMA prices the AVERAGE band, and
- *   the sizing target is a throughput choice. The shipped loop's
- *   `SURFACE_COMPUTE_PASS_TARGET_MS`, unchanged.
- * - `worstRayStepUs` — the frame's worst MEASURED per-ray·step cost AT
- *   SATURATED WIDTHS
- *   ({@link SURFACE_COMPUTE_MARCH_SATURATION_MIN_RAYSTEPS}) — caps the
- *   slice at one fence-group allowance of TRUE work,
- *   `allowanceUs / (steps × worstRate)` rays. The driver cuts the worst
- *   SUBMISSION, not the mean one, and the EMA prices the average band —
- *   the class that tripped the amdgpu cut five times one evening was a
- *   ~1.9M-ray·step mid-sweep slice priced at the cheap bands' 0.2µs EMA
- *   landing on the 1.6µs band: 3 s of TRUE work, invisible to the EMA by
- *   construction. Zero (nothing measured yet) leaves the cap unbound and
- *   this function byte-identical to the shipped sizer.
- * - The dispatch-overhead floor raises a slice up to
- *   `SURFACE_COMPUTE_MARCH_CHUNK_MIN` RAYS — the occupancy floor: a
- *   128-ray slice is 2 workgroups on 96 CUs and 98% of the machine idles
- *   behind unhidden latency, which is why the floor is in RAYS and not
- *   in ray·steps — and YIELDS TO SAFETY: a floor past the worst-rate
- *   bound would size the very dispatch the cap exists to bound (the
- *   shipped floor's 4096-ray × 32-step minimum was 131k ray·steps —
- *   1.7 s of TRUE work on the 13.2µs band the record's tails measured).
- *
- * THE HONESTY COUPLING is why the two thresholds differ
- * ({@link SURFACE_COMPUTE_MARCH_EVIDENCE_MIN_RAYSTEPS} for the EMA,
- * {@link SURFACE_COMPUTE_MARCH_SATURATION_MIN_RAYSTEPS} for the cap):
- * the per-ray·step rate is width-dependent, so the cap must be fed
- * saturated-width readings only, while the EMA must hear every honest
- * reading or it freezes at the cold prior and the sizer never learns —
- * the two failure modes an earlier cut of this fix demonstrated in that
- * order.
- */
-export function marchChunkFor(
-  emaUsPerRayStep: number,
-  steps: number,
-  budgetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
-  worstRayStepUs = 0,
-): number {
-  const stepCount = Math.max(1, steps);
-  const denom = Math.max(1e-3, emaUsPerRayStep * stepCount);
-  const rays = Math.floor((budgetMs * 1000) / denom);
-  const worst = Math.max(1e-3, worstRayStepUs);
-  const safeChunk = Math.floor(
-    (surfaceComputeFenceGroupAllowanceMs() * 1000) / (stepCount * worst),
-  );
-  return Math.max(
-    Math.min(SURFACE_COMPUTE_MARCH_CHUNK_MIN, safeChunk),
-    Math.min(rays, safeChunk),
-  );
-}
-
-/** HIT shade batch ceiling — the capacity ladder's saturation point and the
- * width's hard stop. Hit-only since the free/hit drain split: the FREE
- * queue has no cost model to cap (see the free-batch comment in
- * `runFrame`), and one constant standing for both queues is what let a
- * MEAN over them be read as a finding.
- *
- * IT SAT AT 4096 FROM BIRTH AND THAT VALUE WAS A DELIBERATELY DECLINED
- * HEADROOM, not a finding: the free-drain work's own record measured
- * `lens3`'s batches pinned at it costing 66 ms against a 250 ms budget —
- * the model would have asked ~15000 hits — and left it, because the cap is
- * the last absolute stop on the model being WRONG and raising it "is a
- * separate safety argument with its own measurements (a batch is only as
- * safe as the multiple by which an unmeasured band can exceed the measured
- * one)". That argument exists now, and it is {@link shadeBandHitCap}: the
- * width's ceiling is no longer this constant alone but this constant
- * clamped by the frame's own measured worst per-eval march rate, so the
- * unmeasured band's product `width × marginal` stays under the shade
- * dispatch ceiling at any width this constant allows. With that bound in
- * place the 4096 value is what the immersed regime's measurements paid for
- * keeping: a pane whose every ray hits (a camera inside the drawn solid —
- * the sphere-less sphaira families' ordinary zoom, any deep dolly one
- * family over) shades ~2.07M hits per supersampling pass at ≤4096 hits per
- * dispatch, ~507 hit dispatches each paying its ~1.2 ms submission wall
- * against 0.3 ms of GPU work, and the 1080p settle ran 9.4 s against
- * 3.7 s at 65536 (MEASURED on the AMD RX 7900 XTX, 2026-10-14, the
- * `?surfaceshadehits` A/B: 16384 → 4.4 s, 65536 → 3.7 s, 262144 → 3.45 s,
- * the last already march-floored). The finite control pays the same in the
- * same regime, so the raise is the renderer's, not the family's.
- *
- * 65536 AND NOT 262144: the extra 7% rides a wider first-encounter
- * exposure for no measured settle gain, and the band ceiling's cliff
- * argument prices every width this constant allows — a smaller constant is
- * the same argument with more margin. */
-export const SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH = 65536;
-
-/**
- * THE WIDTH'S BAND CEILING — the safety argument the 4096 cap used to be
- * alone. The cap bounds a dispatch whose batch the model MISPRICED: the
- * queue's raster-ordered drain means a cheap band (ground-plane terminals
- * shading analytically, a shallow field) can drive the capacity ladder's
- * honest climb far past the width an expensive band later in the same
- * queue can afford, and one dispatch then pays `width × the band's true
- * marginal` with no measurement behind it. The shipped 4096 priced that
- * product at the record's worst band (~390 µs/hit, mandelboxKifs on Iris)
- * at ~1.6-2 s — the accepted boundary, measured survived. 65536 would
- * price it at 25 s, past every watchdog on record. So the ceiling is now
- * a FUNCTION of the one instrument that sees the expensive band BEFORE the
- * shade queue does: the march lane's worst measured per-ray·step cost at
- * saturated widths (`marchWorstRayStepUs`, the same frame, reset with the
- * march EMA). The shade chain is the same DE at the same query field — a
- * hit's cost is its probe taps' evals, and the march crossed every band
- * the drain will shade — so the product stays bounded:
- *
- *     width ≤ SHADE_CEILING / (BAND_EVALS_BOUND × worstRayStepUs)
- *     cliff  = width × marginal ≤ width × BAND_EVALS_BOUND × worstRayStepUs
- *            ≤ SHADE_CEILING
- *
- * with BAND_EVALS_BOUND the conservative wall-normalized evals per hit:
- * the shade chain's own eval budget (shadow 32 steps + normal/AO taps ≈
- * 44-64 evals at the full tier) times the shadow-corridor margin (a
- * shadow ray may traverse bands the primary rays never crossed — the one
- * hole a march reading cannot close), together 4096. The record's scenes
- * sit far inside it: marginal/worstRayStep measures 130-600 (mandelboxKifs
- * ~195, the sphaira ~600, kaleido4 ≤65), so the bound's product holds with
- * ~7x margin, and the RESIDUAL is stated, not hidden: a scene whose shade
- * bands cost more than 4096× the march's worst saturated per-eval rate can
- * still land one bad dispatch — the constant prices that risk at the same
- * ~2 s the shipped 4096 cap accepted, now across every width instead of
- * only below 4096.
- *
- * THE FLOOR. `shadeBandHitCap` never returns less than
- * {@link SURFACE_COMPUTE_SHADE_HIT_CAP_FLOOR} — the legacy 4096 — so no
- * scene's width shrinks below what shipped before the raise: the heaviest
- * recorded scenes' widths are byCost- or ladder-bound below it and their
- * behavior is byte-identical, while the floor only ever LIFTS the ceiling
- * the band argument would otherwise impose on them.
- */
-export const SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND = 4096;
-
-/** The band ceiling's floor — the hit cap the first four months shipped,
- * kept as the width's lower bound so the band argument can never shrink a
- * scene's width below its shipped behavior. See
- * {@link SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND}. */
-export const SURFACE_COMPUTE_SHADE_HIT_CAP_FLOOR = 4096;
-
-/**
- * The hit-shade width's band-aware ceiling, from the march lane's own
- * worst measured per-ray·step rate — see
- * {@link SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND} for the argument and its
- * stated residual. `worstRayStepUs` of 0 (nothing measured yet) returns
- * the hard cap: the capacity ladder paces the climb out of the cold model
- * through measured doublings, which is the same first-encounter bound the
- * 4096 cap provided, at ladder speed instead of by decree. Pure so the
- * bound is unit-tested.
- */
-export function shadeBandHitCap(worstRayStepUs: number): number {
-  const worst = Math.max(worstRayStepUs, 1e-6);
-  const ceiling =
-    (SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS * 1000) /
-    (SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND * worst);
-  return Math.max(
-    SURFACE_COMPUTE_SHADE_HIT_CAP_FLOOR,
-    Math.min(SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH, Math.floor(ceiling)),
-  );
-}
-
-/** First hit-batch CAPACITY of a frame — deliberately minimal: even at
- * the worst per-hit cost measured on Iris (~250 ms full-width probes at a
- * near-surface silhouette), one workgroup's worth of hits stays well
- * under the ~7.5 s i915 watchdog while the frame's first measurements
- * come in (the wall doesn't scale with batch size inside a workgroup —
- * see {@link shadeHitBatchSize}). Floored at
- * {@link SURFACE_COMPUTE_WORKGROUP_SIZE} rather than lower: starting
- * below one workgroup couldn't reduce per-submission wall either, and it
- * only kept the first hit batches measuring in the degenerate regime that
- * fed the old floor's trapdoor.
- *
- * THIS IS ALSO THE WHOLE COST PRIOR. A frame opens with an EMPTY cost
- * model ({@link ShadeHitCost} zeroed) rather than a pessimistic per-hit
- * guess, because a prior on top of this cap could only make the first
- * batches smaller than one workgroup — which the floor forbids anyway —
- * while costing the frame a long climb back out of it (the old 20 ms/hit
- * prior decayed at 0.4 per dispatch and held ~7 dispatches at the floor
- * before the measurements it was guarding against could speak).
- * The cap ladder is the first-encounter bound; the model is the sizer. */
-export const SURFACE_COMPUTE_SHADE_HIT_CAP_START =
-  SURFACE_COMPUTE_WORKGROUP_SIZE;
-
-/** Hard ceiling (ms) on the PREDICTED TOTAL cost of one hit dispatch —
- * where {@link shadeHitAllowanceUs}'s latency-bound allowance stops
- * buying hits. 3.75x under the ~7.5 s i915 preemption watchdog, and the
- * frame presents and re-checks its wall budget between dispatches, so
- * being generous here costs at most one dispatch of added cancel latency
- * on a pose about to be abandoned.
- *
- * IT SITS AT 2 s AND NOT 1 s FOR A MEASURED REASON. A ceiling on the
- * total necessarily squeezes the allowance to nothing as the intercept
- * approaches it — the intercept is measured, not chosen, so the only
- * lever left is refusing to put hits in a dispatch that is going to cost
- * that much anyway, which is the settle-park trapdoor rebuilt inside its
- * own replacement. That squeeze has to sit OUTSIDE the range real scenes
- * measure in, and mandelboxKifs — the hardest scene this project has —
- * measures its intercept between 430 and 960 ms. At 1 s the squeeze bit
- * that scene directly (its allowance fell to 38 ms and the sizer floored
- * at one workgroup while a 500-hit batch would have cost 4% more); at 2 s
- * it does not bite until a dispatch's FIXED cost alone is a watchdog
- * conversation, where declining to add work is the right
- * answer rather than a trapdoor. */
-export const SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS = 2000;
-
-/**
- * How much MARGINAL work one hit dispatch may carry per unit of the fixed
- * cost it is going to pay anyway — the middle term of
- * {@link shadeHitAllowanceUs}, and the dial that sets the hit batch width
- * on every scene whose fixed cost is worth more than an eighth of the pass
- * target.
- *
- * READ IT AS A WIDTH, NOT AS AN EFFICIENCY, because that is what it is.
- * {@link nextShadeHitCost} preserves `interceptUs = PIVOT · marginalUs`
- * wherever its clamps do not bind — see the proof in that function's doc
- * — so in this branch `allowance / marginal` is `this constant × PIVOT`
- * and nothing about the scene survives into the answer. At 1, which is
- * what the two-term model shipped, that is 512 hits on every scene in the
- * project; at 7 it is 3584. Read as an UPPER BOUND: the marginal's decay
- * floor takes the ratio below the pivot whenever a dispatch measures
- * under half its prediction, which a queue-limited sliver reaches
- * routinely, and the width then lands under it — the shipped kaleido4
- * settle reports 3583 at its widest and a 2464 mean. That is the same
- * non-answer about the scene from a different arbitrary number, and it
- * errs narrow.
- *
- * SEVEN, MEASURED (real Iris Xe / Mesa 25.2.8, kaleido4 — two maps at
- * kaleidoscope order 6 — 1024x640, production build, identity rotor, one
- * fresh session per cell, hit batch FORCED via `?surfaceshadehits=N` so
- * the width is independent of the model under test). One settle frame
- * shades the same ~32.3k hits at every width, so ms/frame is the
- * comparison:
- *
- *     width      64     256     512    1024    3690   10764
- *     ms/disp   287     313     321     336     395     947
- *     ms/frame  144594  39661   20503   10756   3452    2841
- *     settle    —       —       180.1s  100.1s  40.2s   35.0s
- *
- * A 168x width buys 3.3x the dispatch: the fit over all six widths is
- * `283.1 ms + 64.8 µs/hit`, so at the shipped 512 NINETY PER CENT of every
- * hit dispatch was fixed cost. 7 lands the width at 3584, which is where
- * that curve stops paying — 3690 measured 40.2 s against 10764's 35.0 s,
- * a further 13% for 2.4x the worst dispatch (441.7 ms against 1371.1 ms).
- * AND THE WORST DISPATCH DOES NOT GROW at 7: 441.7 ms against the shipped
- * width's own 397.3 ms, on a scene whose settle fell 4.5x, which is the
- * watchdog question a mean cannot answer.
- *
- * WHAT THE FIXED COST IS, since it is 283 ms rather than a submission's
- * ~1.15 ms: a hit dispatch's wall is its DEEPEST ray's shading chain —
- * ~40 zero-cutoff on-surface DE evals in series — and at kaleidoscope
- * order 6 one such eval is a deep sector-swept beam descent. Lanes run in
- * parallel across EUs, so until the batch is wide enough to fill the
- * machine that chain IS the dispatch. 512 hits is 8 workgroups on a 96-EU
- * part; it does not come close.
- *
- * WHY NOT WIDER STILL, and the answer has TWO halves. The
- * {@link SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS} term already aims a
- * genuinely expensive scene at the ceiling, and this term must not turn a
- * dispatch into a watchdog conversation on a scene nobody has measured.
- * The other half used to be that `7 · PIVOT` = 3584 sat within 14% of the
- * 4096 the hit cap then shipped, so the cap was the next binding
- * constraint and these two dials stopped meaning what their comments say
- * past it. That collision is gone — the cap is 65536 and its safety
- * argument moved into {@link shadeBandHitCap}'s band ceiling — but the
- * width dial still stops paying at 7: the measured curve above is the
- * whole of that record, and the cap's raise changed nothing about where
- * THIS constant's knee sits. 8·intercept is the predicted total here, so
- * the ceiling still binds first wherever the fixed cost alone exceeds
- * 250 ms — and `mandelboxKifs`, the hardest scene in the project, sits
- * exactly on that boundary. Its own measurement (800x520, a 150 s fixed
- * window, since it does not settle): 387.3 -> 1299.9 hits/s, 3.36x, at a
- * worst dispatch of 2056.5 ms against the old width's 1744.5 — the
- * ceiling's number rather than this constant's, 2.8% over its predicted
- * 2000 ms and 3.6x under the ~7.5 s i915 watchdog.
- */
-export const SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST = 7;
-
-/** How far the per-hit MARGINAL estimate may fall on one measurement — a
- * halving, matching the capacity ladder's own doubling rate.
- *
- * The model's optimism needs a rate limit for the same reason its width
- * does. `nextShadeHitCost` clamps the marginal at zero, and zero means
- * FREE: the sizer then asks for the whole capacity on the strength of one
- * cheap dispatch. That is reachable — a wide batch of ground-plane
- * terminals (the ground plane queues them WITH the hits, and they shade
- * analytically) landing on a model converged to expensive fold hits reads
- * as exactly that surprise — and it is the probe-width lesson's "a cheap
- * run inflates the capacity a hit band then pays" re-opened one level up,
- * in the cost model rather than in the queue. Halving bounds the next
- * batch at twice the last, which is the rate the capacity ladder already
- * enforces, and it costs nothing measured: the marginal's per-dispatch
- * moves during a real convergence are a few percent (169.9 -> 159.9 µs
- * over the whole
- * boxfold-pair climb). */
-export const SURFACE_COMPUTE_SHADE_MARGINAL_DECAY = 0.5;
-
-/** Batch width at which one hit-dispatch measurement is half about the
- * per-dispatch INTERCEPT and half about the per-hit MARGINAL cost — the
- * attribution pivot in {@link nextShadeHitCost}. 512 = eight workgroups,
- * which is where the two-term model measured the cost-vs-width curve
- * still flat on Iris Xe (87.2 -> 136.2 ms per dispatch while hits per
- * dispatch rose ~11x): below it a measurement is nearly all fixed cost,
- * above it the marginal term is what moved.
- *
- * IT IS ALSO THE UNIT THE HIT BATCH WIDTH IS COUNTED IN, which is not
- * what the paragraph above would lead anyone to expect and is worth
- * knowing before touching it: {@link nextShadeHitCost} preserves
- * `intercept = this · marginal` wherever its clamps do not bind (proof
- * there), so {@link shadeHitAllowanceUs}'s middle term hands
- * {@link shadeHitBatchSize} up to
- * `SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST` times THIS number of hits.
- * Moving the pivot moves the shipped batch width by the same factor — a
- * second dial on the same quantity, and the one whose doc comment does
- * not say so — until the width reaches
- * {@link SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH}, past which moving it does
- * nothing (the cap was 4096 when this was written, so that crossover sat
- * at a pivot of 585; it now needs 128). Change the other one. */
-export const SURFACE_COMPUTE_SHADE_COST_PIVOT = 512;
-
-/**
- * The hit-shade cost model: `cost(n) = intercept + n·marginal`, in µs,
- * for a dispatch of `n` HIT rays.
- *
- * The two terms are physically different things and conflating them is
- * the defect this type exists to name. `interceptUs` is what a dispatch
- * costs before any width — the batch's DEEPEST ray, since lanes run in
- * parallel across EUs, so a 16-hit batch and a 512-hit batch of the same
- * scanline band cost about the same. `marginalUs` is what each extra hit
- * adds once past that. The model's own run measured the intercept at ~88
- * ms and the marginal at ~0.15 ms/hit on the boxfold pair: dividing a
- * whole submission's time by its ray count called that 5.2 ms PER HIT at
- * n=16, the sizer divided the pass target by the inflated number, picked
- * another small batch, and re-measured the same inflation — the
- * settle-park trapdoor at every width below the occupancy knee rather
- * than only at n=1.
- */
-export interface ShadeHitCost {
-  /** Fixed per-dispatch cost (µs), independent of batch width. */
-  interceptUs: number;
-  /** Added cost (µs) per hit beyond the intercept. */
-  marginalUs: number;
-}
-
-/** A frame opens knowing nothing: both terms zero, so
- * {@link shadeHitBatchSize} asks for everything and
- * {@link SURFACE_COMPUTE_SHADE_HIT_CAP_START} hands it one workgroup.
- * See that constant for why there is no pessimistic prior any more. */
-export function initialShadeHitCost(): ShadeHitCost {
-  return { interceptUs: 0, marginalUs: 0 };
-}
-
-/**
- * GPU time (µs) one hit dispatch may spend on MARGINAL work — hits — on
- * top of the intercept it is going to pay whatever its width.
- *
- * `max(pass target − intercept, K · intercept)`, and never more than
- * {@link SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS} leaves. Below the
- * knee that is the room left inside the pass target (a ~25 ms intercept
- * leaves ~225 ms of hits to buy). Above it, it is the whole point of the
- * two-term model — spend on hits in proportion to the fixed cost already
- * being spent: a dispatch whose intercept alone is 400 ms cannot be made
- * cheaper by shrinking it, so refusing to widen it past the pass target
- * buys no safety and costs an order of throughput (64 hits for 432 ms
- * against 800 hits for 800 ms — the same work ~12x faster).
- *
- * K IS {@link SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST} AND IT IS A
- * WIDTH, not a ratio the scene has any say in — see that constant for the
- * identity that makes it one, and for the measured table that picked 7.
- * The model as first shipped used 1, which held every scene in the
- * project at 512 hits per dispatch and, on the one measured here, made
- * 90% of every hit dispatch fixed cost.
- *
- * THE CEILING TERM IS THE ONE PLACE THIS CAN STILL SHRINK, and where it
- * sits is the whole of its safety argument — see that constant. It now
- * binds from a fixed cost of 250 ms up rather than 1 s, so the scenes
- * whose dispatches are genuinely expensive are aimed at the ceiling
- * itself, which is the widest thing that was ever safe to ask for.
- *
- * `targetMs` and `ceilingMs` default to the unlit hit lane's. The LIT lane
- * passes its own ({@link surfaceComputeLightingAllowanceUs}) and keeps the
- * same shape, the middle term included, which is the point of passing them
- * rather than restating the formula: that lane once had the target branch
- * alone and floored at one workgroup.
- */
-export function shadeHitAllowanceUs(
-  interceptUs: number,
-  targetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
-  ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
-): number {
-  return Math.max(
-    0,
-    Math.min(
-      ceilingMs * 1000 - interceptUs,
-      Math.max(
-        targetMs * 1000 - interceptUs,
-        SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST * interceptUs,
-      ),
-    ),
-  );
-}
-
-/** What a hit dispatch sized against {@link shadeHitAllowanceUs} is
- * predicted to cost in total (µs) — the number the capacity ladder judges
- * the measurement against, since a threshold has to be the number the
- * sizer aimed at. Same lane parameters as the allowance. */
-export function shadeHitBudgetUs(
-  interceptUs: number,
-  targetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
-  ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
-): number {
-  return interceptUs + shadeHitAllowanceUs(interceptUs, targetMs, ceilingMs);
 }
 
 /**
@@ -2231,305 +1616,6 @@ export function surfaceComputeFenceRoundTripMs(
 }
 
 /**
- * THE ONE CHOKEPOINT between a measured WALL dispatch and every SIZING
- * decision: the wall time with the session's own fence round-trip taken
- * out, so a per-fence constant cannot be read as the cost of the work
- * behind it. On the GPU currency (the pass-duration instrument, engaged
- * where {@link SURFACE_COMPUTE_TS_FENCE_COST_MS} allows) this function is
- * not consulted at all — the sizers read the passes' own device
- * durations, which contain no fence to subtract; the wall fallback below
- * is for the instrument's absence, and everything in this doc is that
- * path's record.
- *
- * WHY IT EXISTS. The frame loop times its dispatches across its own
- * `device.queue.onSubmittedWorkDone()`, so the fence latency is inside
- * the number (one fence per GROUP of them, since grouping — see
- * {@link surfaceComputeFenceGroupSize}). MEASURED on one real AMD RX 7900 XTX, hardware adapters
- * confirmed in both browsers: a fenced null dispatch costs 100.960 ms in
- * Firefox against 3.265 ms in Chrome — Firefox's round 100 ms suggesting
- * the promise resolves on a polling tick, so the price is per fence
- * whatever sits behind it. Fed raw to the CAPS, which compare a TOTAL
- * dispatch time against a budget, that constant is fatal rather than
- * merely wasteful — and THE TWO LADDERS FAIL DIFFERENTLY, said here
- * because a first draft of this comment had them failing the same way.
- * The LIT one quarters: no Firefox dispatch comes in under
- * {@link nextLightingRayCap}'s 50 ms target, so `Math.floor(cap / 4)`
- * walks it down to {@link SURFACE_COMPUTE_WORKGROUP_SIZE} and pins it
- * there for the life of the session. The UNLIT hit ladder cannot be
- * quartered by a fence this size at all — {@link nextShadeBatchSize}
- * quarters past `budgetMs * 2` and {@link shadeHitBudgetUs}'s own floor
- * is {@link SURFACE_COMPUTE_PASS_TARGET_MS}, so that would take a fence
- * over 250 ms — it STALLS instead: a dispatch that fit its budget reads
- * over it, the capacity never doubles, and the whole drain runs at
- * {@link SURFACE_COMPUTE_SHADE_HIT_CAP_START}. Either way one full-pane
- * pass turns Chrome's few hundred dispatches into tens of thousands,
- * each paying another ~100 ms.
- *
- * THIS IS `strip-planner.ts`'S `SURFACE_STRIP_SYNC_TAX_MS` ONE ENGINE
- * OVER, and that file's record says a flat subtraction was not enough on
- * its own there — a single ms/px term absorbs whatever fixed cost the
- * constant under-states, a one-way ratchet into a 1 px absorbing state.
- * The compute arm's answer is narrower because the shape is: the hit
- * queue ALREADY carries the two-term model that file had to grow
- * ({@link nextShadeHitCost}), so the residue lands in the intercept and
- * sizing reads the marginal alone. The march's own model is single-term
- * (µs per ray·step) and does absorb it, but shrinking dilutes nothing
- * there — {@link SURFACE_COMPUTE_MARCH_CHUNK_MIN} floors the slice, and a
- * bigger slice spreads the same residue over more ray·steps, so the term
- * FALLS as the chunk grows instead of ratcheting.
- *
- * THE FLOOR IS ZERO, so the case to be careful of is an OVER-stated
- * `fenceMs`, and the pacing that bounds it is weaker than it first looks:
- * the two capacity ladders may only double per dispatch, but a calibrated
- * {@link nextShadeHitCost} reads this number directly and the ladder
- * above it then binds nothing, so on that path the only rate limit is
- * {@link SURFACE_COMPUTE_SHADE_MARGINAL_DECAY}'s halving per update. That
- * is why {@link surfaceComputeFenceRoundTripMs} takes the MINIMUM of its
- * probes rather than their middle: the error belongs on the
- * under-subtracting side, which costs throughput and nothing else. Under
- * a polling-tick fence the subtraction under-states what it removes
- * anyway (a dispatch is charged the tick it lands in, less one whole
- * tick), so the residue is bounded by one fence quantum. The march's
- * single-term EMA carries 0.6 of its previous value, so even a run of
- * under-fence measurements needs ~18 slices to walk the chunk sizer out
- * to its guard. Pure so the clamp is unit-tested.
- */
-export function surfaceComputeDispatchWorkMs(
-  wallMs: number,
-  fenceMs: number,
-): number {
-  return Math.max(0, wallMs - fenceMs);
-}
-
-/**
- * HOW MUCH WORK ONE FENCE INTERVAL MAY STAND BEHIND: the smaller of what
- * the fence-tax trade ASKS for ({@link SURFACE_COMPUTE_FENCE_GROUP_MS})
- * and what the driver's job deadline ALLOWS
- * ({@link SURFACE_COMPUTE_JOB_WATCHDOG_MS} at
- * {@link SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN}).
- *
- * IT CHANGES NOTHING TODAY, AND THAT IS DELIBERATE. The allowance is
- * 2000/4 = 500 ms and the shipped target is 300 ms, so the `Math.min`
- * picks the target and every group this renderer sizes is the group it
- * sized before the bound existed. A constant that binds nothing is still
- * worth writing down when the thing it bounds is a device reset: the
- * point is that {@link SURFACE_COMPUTE_FENCE_GROUP_MS} can no longer be
- * RAISED — by a session tuning the fence tax, which is a throughput
- * decision and looks like one — past the measured ceiling without
- * something refusing it. The trade that sets the target has no term for
- * the watchdog in it at all, so left alone it would cross that ceiling
- * silently, and the failure is not a slow frame but a Surface renderer a
- * compute-only session cannot get back.
- *
- * WHY THE INTERVAL AND NOT THE DISPATCH, now that the interval's own
- * death is withdrawn. The measurement says the watchdog's unit is the
- * SUBMISSION, and each of this frame's dispatches is its own submission,
- * so a group of any size is safe on the measurement alone. Bounding the
- * GROUP is CONSERVATISM, not a second finding: the host cannot see how
- * much of its queued backlog the driver takes as one busy period, and a
- * group is at most {@link SURFACE_COMPUTE_FENCE_GROUP_MAX} dispatches, so
- * holding the group holds every member well under the deadline whichever
- * way that goes. It costs nothing to be wrong in this direction. Pure so
- * the clamp is unit-tested at a raised target the module does not ship.
- */
-export function surfaceComputeFenceGroupAllowanceMs(
-  groupMs = SURFACE_COMPUTE_FENCE_GROUP_MS,
-): number {
-  return Math.min(
-    groupMs,
-    SURFACE_COMPUTE_JOB_WATCHDOG_MS / SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN,
-  );
-}
-
-/**
- * HOW MANY DISPATCHES ONE FENCE MAY STAND BEHIND, from the only evidence
- * that means anything here: what a dispatch of this LANE was last MEASURED
- * to cost, with its fence taken out.
- *
- * IT IS NOT A PREDICTION, and that is the correction this function's own
- * first draft needed. Both schedulers SIZE a dispatch to hit a target —
- * {@link marchChunkFor} divides the pass target by the per-ray·step EMA,
- * {@link shadeHitBatchSize} divides the hit allowance by the marginal — so
- * a dispatch's model-predicted cost is that target BY CONSTRUCTION and
- * carries no information at all. MEASURED on Firefox at 640x360: every
- * march slice of a settle predicted exactly 250.0 ms while measuring
- * 26-29 ms of fence-free work, so a group sized off the prediction closed
- * at two dispatches on a lane where eight were affordable.
- *
- * SO THE INPUT IS THE LANE'S RUNNING MAXIMUM per-dispatch work this frame,
- * doubled to price the queued cancellation debt — this is
- * `surfaceComputeLightingFenceGroup` from the removed participating
- * medium, constant for constant, and its reasoning holds unchanged: a
- * running MAX can only ever be raised by a later, slower dispatch, which
- * is the safe direction for a decision about how much work to queue. The
- * maximum is per FRAME, so an expensive band cannot pin the group size for
- * a session.
- *
- * `null` — no dispatch of this lane has come back yet — returns 1: THE
- * PILOT. No group is built on a cost this frame has not measured, so a
- * cold or badly scaled lane misprices at most one dispatch's worth of
- * queued work rather than {@link SURFACE_COMPUTE_FENCE_GROUP_MAX}.
- *
- * `remainingMs` is the CALLER's ceiling — the time before the next
- * progressive present falls due, or before the frame budget cuts,
- * whichever is nearer. Queued work is present debt as well as
- * cancellation debt: the screen has to keep developing through a long
- * drain and a budget cut has to be able to land, so a caller with nothing
- * left to spend gets a group of one, which is the pre-grouping loop
- * exactly. Pure so all three bounds are unit-tested.
- */
-export function surfaceComputeFenceGroupSize(
-  peakDispatchWorkMs: number | null,
-  remainingMs = Infinity,
-  maxDispatches = SURFACE_COMPUTE_FENCE_GROUP_MAX,
-): number {
-  if (
-    peakDispatchWorkMs === null ||
-    !Number.isFinite(peakDispatchWorkMs) ||
-    peakDispatchWorkMs < 0
-  ) {
-    return 1;
-  }
-  return Math.max(
-    1,
-    Math.min(
-      maxDispatches,
-      Math.floor(
-        // The work target, already held under the driver's own job
-        // deadline (surfaceComputeFenceGroupAllowanceMs), against
-        // whatever the CALLER has left to spend.
-        Math.min(surfaceComputeFenceGroupAllowanceMs(), remainingMs) /
-          Math.max(0.01, 2 * peakDispatchWorkMs),
-      ),
-    ),
-  );
-}
-
-/**
- * THE SECOND WAY A FENCE GROUP CLOSES: the bytes it has STAGED. A group
- * closes once what it has put through `queue.writeBuffer`/`writeTexture`
- * since its last fence — params blocks, ray lists, the frame's own uniforms
- * and textures, anything — reaches this, whatever the dispatch count or the
- * measured work would still allow.
- *
- * WHY BYTES. The app-free repro's rows, twenty reps a cell on Firefox
- * (`docs/surface-compute-renderer.md`, "It is a VOLUME, not a count"): C,
- * four dispatches staging two 16 KB writes each, dies 0/20; D, the same
- * group plus 8 MB, 7/20; E, that 8 MB behind a group of ONE, 0/20; F, 32 MB
- * across four dispatches, 13/20. Staged volume held behind one fence is
- * the killer. The device seed removed the frame prefill but not the ray
- * lists: a march slice's list and the shade FREE queue, which drains whole
- * (3.7 MB at 1280x720), both still scale with the raster. This bound is
- * what should let {@link SURFACE_COMPUTE_FENCE_GROUP_MAX} rise safely at
- * any raster.
- *
- * IT ONLY EVER MAKES A GROUP SMALLER, NEVER EMPTY, AND SKIPS NO FENCE: a
- * dispatch whose own writes pass the ceiling still goes out, as a group of
- * one (row E). 1 MiB keeps the grouping the raised count cap was measured
- * with — eight 16 KB dispatches are 13% of it — while sitting far below
- * row D's 8 MB.
- * What no group rule can fix is row G: one dispatch whose OWN list is tens
- * of megabytes (4K-class rasters) stages that much behind its own fence.
- */
-export const SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES = 1 << 20;
-
-/**
- * Must the open fence group close before `nextBytes` more are staged —
- * {@link SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES}'s rule. Asked twice per
- * dispatch: BEFORE staging its writes (`nextBytes` = its params block plus
- * ray list), so a big write never joins a group already holding staging;
- * and AFTER submitting it (`nextBytes` = 0), so a group that has reached
- * the ceiling closes at once. An EMPTY group never closes, which is what
- * sends an oversized dispatch out alone. Pure so the rule is unit-tested.
- */
-export function surfaceComputeFenceGroupStagedFull(
-  groupDispatches: number,
-  stagedBytes: number,
-  nextBytes = 0,
-  ceilingBytes = SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES,
-): boolean {
-  return groupDispatches > 0 && stagedBytes + nextBytes >= ceilingBytes;
-}
-
-/**
- * THE PRESENT-COST EMA one new measurement folds into: the first
- * measurement ADOPTS fully (a stale-zero seed must not hold a ~200 ms
- * present to the shipped 500 ms cadence — one over-frequent present is the
- * defect the policy exists to stop), later ones average at 0.5 so the
- * interval readapts within two presents after a raster change (a preview's
- * cheap presents pull it back to the base; a settle's expensive ones
- * stretch it again). Pure so the adoption rule is unit-tested.
- */
-export function surfaceComputePresentCostEma(
-  prev: number,
-  measured: number,
-): number {
-  return prev === 0 ? measured : prev * 0.5 + measured * 0.5;
-}
-
-/**
- * THE INTERVAL the frame's measured present cost calls for, against
- * {@link SURFACE_COMPUTE_PRESENT_SHARE_MAX}: the shipped cadence until a
- * present's cost would exceed the share's slice of the completion-to-
- * completion period (period = interval + cost, so share = cost / period),
- * then `cost·(1−share)/share` — 4× the measured cost at the shipped 0.2.
- * The interval NEVER SHRINKS below the base, so a cheap present (a
- * preview's, an unlit one) leaves the shipped cadence byte for byte, and a
- * mid-frame raster change readapts through the EMA in two presents. Pure
- * so the share arithmetic is unit-tested.
- */
-export function surfaceComputePresentInterval(
-  baseMs: number,
-  presentCostMs: number,
-): number {
-  const s = SURFACE_COMPUTE_PRESENT_SHARE_MAX;
-  return Math.max(baseMs, (presentCostMs * (1 - s)) / s);
-}
-
-/**
- * THE PER-DISPATCH SHARE of one fence group's fence-free work: an EQUAL
- * split, said out loud because a group measures ONE time for N pieces of
- * work and every capacity ladder below still judges a single dispatch
- * against a budget.
- *
- * WHY EQUAL IS THE RIGHT SPLIT FOR A LADDER. The alternative — split by
- * each member's predicted cost — asks the model to say which member was
- * expensive, which is precisely what the group did not measure; it would
- * make the evidence a restatement of the prediction. An equal split
- * claims nothing beyond the group's own average, and both ladders are
- * coarse instruments (a doubling, or a quartering past twice budget) that
- * an average serves honestly. The members of a group are also nearly
- * always the same width — a drain sizes every batch from the same sizer
- * state, a sweep slices from the same EMA — with the queue-limited tail
- * the one exception, and the queue-limited rule already forbids THAT
- * member from growing a capacity.
- *
- * WHAT DOES NOT USE THIS. The two-term cost model does not need a share
- * at all: {@link nextShadeHitCost} takes the group's dispatch COUNT and
- * fits `d·intercept + N·marginal` to the one measurement, which is exact
- * at any mix of widths. And the march's per-ray·step EMA reads the
- * group's aggregate rate (its work over its total ray·steps), which is
- * what one dispatch of the same total rays would have given. So the equal
- * split is the ladders' number alone — it is not a general attribution
- * rule, and nothing here should grow into one.
- *
- * AND THE EQUAL SPLIT IS THE WALL CURRENCY'S TOOL ALONE. When the
- * pass-duration instrument is live every member carries its OWN measured
- * begin-to-end on the device — the group no longer measures one time for N
- * pieces — so the ladders judge each member's own duration and this split
- * is used only for the wall column of the trace (a fence the frame really
- * waited on is still time the frame really spent) and as the fallback
- * currency where the instrument is absent. Equal remains the WALL
- * attribution; it is no longer a stand-in for evidence.
- */
-export function surfaceComputeGroupDispatchMs(
-  groupWorkMs: number,
-  dispatches: number,
-): number {
-  return groupWorkMs / Math.max(1, dispatches);
-}
-
-/**
  * How many timestamp slots one fence group may stand behind — two per
  * instrumented pass, reset after every {@link flushGroup} read. It bounds
  * the query set and its staging pair, so it must cover any group the
@@ -2596,210 +1682,6 @@ export function surfaceComputePassDurationsMs(
   return out;
 }
 
-/**
- * THE GROUP'S GPU-SIDE CURRENCY, or `null` when the instrument's reading
- * must not be believed. `null` is the wall currency's cue:
- * `flushGroup` then sizes from the fence-subtracted wall share exactly as
- * it always has, and every consumer below (`nextShadeHitCost`, the two
- * capacity ladders, the march EMA, the group-size peaks) is written to
- * take either number without knowing which currency produced it.
- *
- * Null in three cases: no readings (the group's members were not all
- * instrumented — slot exhaustion under a group-size pin, or the feature
- * absent), a non-finite reading, and a TOTAL of zero. The first two are
- * self-evident; the third is the broken-instrument guard: a group of
- * priced members whose passes all report zero device time means the
- * timestamps are not a clock on this stack, and reading that as "free
- * work" would explode every sizer — the capacity ladders grow on
- * under-budget readings and the two-term model would converge to zero.
- * A genuinely trivial pass reads nonzero (nanosecond units), so zero is
- * reserved for the broken case.
- */
-export function surfaceComputeGpuGroupMs(
-  memberMs: readonly number[] | null,
-): number | null {
-  if (memberMs === null || memberMs.length === 0) return null;
-  let total = 0;
-  for (const ms of memberMs) {
-    if (!Number.isFinite(ms)) return null;
-    total += ms;
-  }
-  return total > 0 ? total : null;
-}
-
-/**
- * Adaptive hit-batch CAPACITY: grow while hit batches come in under the
- * budget they were sized for, QUARTER on a big overshoot. This is the
- * slow-trust bound layered over {@link shadeHitBatchSize}'s cost
- * prediction: a width the model has never priced can only be reached by
- * doubling through widths it has, so the climb out of an EMPTY model
- * cannot jump straight to the ceiling. The floor is one workgroup, never
- * lower — see {@link shadeHitBatchSize} for why a sub-workgroup capacity
- * buys no submission-wall safety.
- *
- * WHAT IT DOES NOT BOUND, said plainly because an earlier draft of this
- * comment claimed it did: once the model is calibrated it sizes at or
- * under the budget by construction, so this capacity grows on nearly
- * every dispatch, saturates at
- * {@link SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH}, and thereafter binds
- * nothing — the width is the MODEL's answer, not the ladder's. That is
- * the intended division (the model sizes, the ladder paces the climb),
- * and it means a cost STEP inside a calibrated frame is bounded by the
- * model's own spike response, which is reactive, plus
- * {@link SURFACE_COMPUTE_SHADE_MARGINAL_DECAY} bounding how fast the
- * model may become optimistic in the first place.
- *
- * `budgetMs` is {@link shadeHitBudgetUs}'s answer for the batch being
- * judged, NOT the fixed pass target: the growth threshold has to be the
- * same number the sizer aimed at, or the ladder freezes exactly where the
- * sizer wants to go. (It was `PASS_TARGET / 2`, which pinned the capacity
- * at whatever width cost 125 ms — ~256 hits on the measured scene,
- * against a measured optimum of ~1050.) Pure so the safety bias is
- * unit-tested.
- */
-export function nextShadeBatchSize(
-  current: number,
-  lastBatchMs: number,
-  budgetMs: number,
-  max = SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
-): number {
-  if (lastBatchMs < budgetMs && current < max) {
-    return Math.min(current * 2, max);
-  }
-  if (lastBatchMs > budgetMs * 2) {
-    return Math.max(SURFACE_COMPUTE_WORKGROUP_SIZE, Math.floor(current / 4));
-  }
-  return current;
-}
-
-/**
- * Predictive hit-batch sizing, corrected by the two-term cost model: as
- * many hits as the measured MARGINAL cost says fit the dispatch budget
- * once the intercept is paid, clamped by the slow-trust capacity cap and
- * floored at one WORKGROUP rather than one hit.
- *
- * Sub-workgroup batches buy zero watchdog safety: GPU cost inside a
- * single workgroup ({@link SURFACE_COMPUTE_WORKGROUP_SIZE} threads) is
- * depth-dominated, not width-dominated — a dispatch of 64 independent
- * rays costs about as much wall time as a dispatch of 1, since lanes run
- * in parallel across EUs — so shrinking below one workgroup only
- * multiplies the number of worst-ray-cost submissions without shrinking
- * any single one of them. The model's measurement is that the same
- * argument holds to at least EIGHT workgroups, which is why the divisor
- * here is the marginal cost and not a whole submission's time over its
- * ray count: the old form charged the intercept to every hit, so the
- * predicted width fell as the batch narrowed and the sizer walked itself
- * down to the floor. Pure so the prediction is unit-tested.
- */
-export function shadeHitBatchSize(
-  cost: ShadeHitCost,
-  cap: number,
-  ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
-): number {
-  const byCost = Math.floor(
-    shadeHitAllowanceUs(
-      cost.interceptUs,
-      SURFACE_COMPUTE_PASS_TARGET_MS,
-      ceilingMs,
-    ) / Math.max(1, cost.marginalUs),
-  );
-  return Math.max(SURFACE_COMPUTE_WORKGROUP_SIZE, Math.min(cap, byCost));
-}
-
-/**
- * The predicted-total ceiling (ms) on one hit dispatch of a SLAB-COVER
- * frame: a quarter of the tightest measured submission deadline, the
- * project's standing margin, where
- * {@link SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS} is that deadline itself.
- * The unlit lane keeps 2 s because its hardest scenes measure a fixed cost
- * near half a second and a tighter ceiling would squeeze their batches to
- * one workgroup. A covered hit runs sixteen descents where a plain one runs
- * one, so it reaches that ceiling for real, and nothing is left for a batch
- * that costs more than its prediction.
- */
-export const SURFACE_COMPUTE_COVER_HIT_CEILING_MS =
-  SURFACE_COMPUTE_JOB_WATCHDOG_MS / SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN;
-
-/**
- * The TRANSPORT lane's predicted-total ceiling (ms) on one dispatch, far
- * below the shade lane's {@link SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS}.
- *
- * The shade ceiling was placed against the i915's ~7.5 s preemption
- * watchdog, but the AMD box cuts ONE submission at ~2.0 s — the ceiling's
- * own value — so a lane whose cost is heavy-tailed can land a batch past
- * the cut on a prediction the ceiling allowed. The transport lane is that
- * lane: a ray's cost is its whole optical trace, which varies by orders of
- * magnitude between rays that exit at once and rays that ride a near-kissing
- * cusp. Measured on the RX 7900 XTX (2026-09-23), sphere-inversion glass
- * at the shade ceiling: the worst transport dispatches read 848 ms (oct6
- * pearls D3), 1436 ms (icosidodec30 D3), 1456 ms (cell24 D2) and 1847 ms
- * (tess16 D2) — each a ~3,500-ray batch the sizer grew into — and the
- * 600-cell shell at D2 lost the device (`VK_ERROR_DEVICE_LOST`).
- *
- * 500 ms is a quarter of the tightest measured cut. What it costs is more
- * submissions on the light end, where a batch was already far under it;
- * what it cannot fix is a single WORKGROUP whose trace alone outruns the
- * watchdog — only a resumable continuation (the finite backend's chunked
- * transport) bounds that, and the floor below stays one workgroup.
- */
-export const SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS = 500;
-
-/** {@link shadeHitBatchSize} for the transport lane: the same model and
- * floor, with the predicted total held under
- * {@link SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS}. Pure, tested. */
-export function transportBatchSize(cost: ShadeHitCost, cap: number): number {
-  const room =
-    SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS * 1000 - cost.interceptUs;
-  const byCeiling = Math.floor(
-    Math.max(0, room) / Math.max(1, cost.marginalUs),
-  );
-  return Math.max(
-    SURFACE_COMPUTE_WORKGROUP_SIZE,
-    Math.min(shadeHitBatchSize(cost, cap), byCeiling),
-  );
-}
-
-/**
- * The sphere-inversion transport POOL's slot capacity: its continuation
- * buffer's slots and the most rays one pool chunk dispatches. Larger than
- * {@link SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH}, which is where the pool
- * pinned on the RX 7900 XTX: 4,096 rays is well under one wave per compute
- * unit, and every chunk's width still climbs the lane's own ladder against
- * {@link SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS}. At 2,352 B a slot
- * the buffer is 36.8 MiB, inside the envelope's 128 MiB of additional state
- * with the export raster's transport records.
- */
-export const SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS = 16384;
-
-/**
- * The share of a transport pool's predicted pending pixels (the speculative
- * replay passes' prediction, the pool's doc) that must go pending again for
- * the next pool at that raster to speculate. A steady view repeats its
- * pending set exactly; a moving one shifts it, and every wrongly speculated
- * lane slows the chunks the real rays run in (measured: 64 lanes that never
- * went pending took a 4D preview 0.57 -> 0.96 s).
- */
-export const SURFACE_COMPUTE_TRANSPORT_SPEC_MIN_OVERLAP = 0.5;
-
-/**
- * How many replay passes a ray that has GONE PENDING keeps speculated ahead
- * of its real one (the pool's doc), for rays the prediction did not seed: a
- * session's first frame at a raster has no prediction. The evidence is the
- * ray's own pending outcome, not a guess about other rays, so a session that
- * never goes pending (a 4D starter) never speculates. Pass 0 still runs
- * alone and the rest side by side: the cost sheet's worst critical path is
- * 119,747 evaluations in order against 79,021 (at 64 px; 142,712 against
- * 86,850 at 192 px), and no traced ray ran past pass 3, so one pass ahead
- * reaches nearly all of it and wastes at most one lane per pending ray.
- * MEASURED (RX 7900 XTX, pixel-identical): the 3D starter's cold 4-spp
- * settle 4.8-4.9 -> 4.1-4.3 s; its cold PREVIEW unchanged, because that
- * frame's tail is the path guard's traces, not pending chains ("Cold frames"
- * in docs/sphere-inversion-family.md). A PREDICTED ray never chains: past
- * its known depth the extra lane is pure loss, measured as the warm repeat
- * 0.82 -> 1.02 s before the exclusion.
- */
-export const SURFACE_COMPUTE_TRANSPORT_SPEC_AHEAD = 1;
-
 /** Bytes one ray costs in EACH joint-pool sample arena: states 16 + color
  * 4 + layer 4 + transport record 32 (the four per-ray buffers the
  * transport reads or writes; the joint pool is refused for lit sessions,
@@ -2859,406 +1741,6 @@ export function surfaceComputeJointArenaBytes(
     widest > limits.maxBufferSize
     ? 0
     : bytes;
-}
-
-/**
- * The sphere-inversion continuation's per-submission TARGET (ms) for a
- * chunk whose quantum the ladder has grown — an eighth of
- * {@link SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS}, a thirtieth of the
- * AMD box's ~2.0 s job cut.
- *
- * WHY A LADDER. A trace that rides the processed-path guard is 2,048
- * paths, 64 chunks at the base quantum of 32, and once the pool's queue has
- * drained those few traces are all that run: each chunk is a few rays'
- * worth of work behind a ~4 ms status round trip (measured under fixed
- * batches on the curved-glass starter's settle, RX 7900 XTX: chunks entered
- * with under a tenth of the batch still running were ~45% of the
- * transport's wall time). The base quantum exists to bound a FULL-width
- * chunk, and a draining pool no longer needs it. It grows only while the
- * pool cannot widen (the pool loop's width-first rule).
- *
- * WHY IT IS SAFE: TWO INDEPENDENT GUARDS. A chunk's rays are a subset of
- * the previous chunk's (a finished slot never restarts inside its batch),
- * so doubling the quantum at most doubles a chunk's cost at a stationary
- * per-path price, and the ladder doubles only after a chunk measured under
- * HALF this target; a chunk over the target halves the quantum, one over
- * twice it drops to the base. But a measured chunk is an AVERAGE over its
- * paths, and one path's cost spans its march's whole step budget, so a
- * lane that turns from cheap paths to a streak of expensive ones could
- * outrun any average. Hence the second guard, {@link transportQuantumCap}:
- * a FULL-width base chunk runs thousands of lanes at the base quantum, so
- * its time is the slowest of their base-quantum paths, and the quantum may
- * never grow past the multiple of the base at which the latest such
- * chunk's per-path price would reach half the transport ceiling. A subject
- * whose full-width chunk is already heavy (the 600-cell, ~0.5 s) never
- * grows.
- * Every chunk stays its own submission, so the watchdog's unit is
- * unchanged. A pause moves no pixel at any quantum
- * (`finite-transport-work.ts`), which the bench's chunk-identity rows pin.
- */
-export const SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS = 64;
-
-/** The pool's quantum ceiling from its latest full-width base chunk (the
- * target's doc, second guard): the largest multiple of `base` at which that
- * chunk's per-path price stays under half
- * {@link SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS}, never below `base`
- * and never above `maxProcessed`, past which no trace can pause. Pure,
- * tested. */
-export function transportQuantumCap(
-  base: number,
-  fullChunkMs: number,
-  maxProcessed: number,
-): number {
-  const multiple = Math.floor(
-    SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS /
-      2 /
-      Math.max(1, Number.isFinite(fullChunkMs) ? fullChunkMs : Infinity),
-  );
-  return Math.max(base, Math.min(maxProcessed, base * Math.max(1, multiple)));
-}
-
-/** The next chunk's quantum from the last chunk's measured work (the
- * target's doc, first guard). Never below `base`, never above `max` — the
- * pool's {@link transportQuantumCap}. Pure, tested. */
-export function nextTransportQuantum(
-  current: number,
-  base: number,
-  lastChunkMs: number,
-  max: number,
-): number {
-  if (!(lastChunkMs <= SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS * 2))
-    return base;
-  if (lastChunkMs > SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS)
-    return Math.max(base, Math.floor(current / 2));
-  if (lastChunkMs < SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS / 2)
-    return Math.min(Math.max(base, max), current * 2);
-  return current;
-}
-
-/**
- * Fold one measured hit dispatch into the cost model.
- *
- * One observation, two unknowns — so the surprise (measured minus
- * predicted) is SPLIT by how much this width can speak about each term:
- * `w = n / (n + PIVOT)` of it to the marginal, the rest to the intercept.
- * A one-workgroup batch is nearly all fixed cost and moves the intercept;
- * a wide one moves the marginal. Both clamp at zero, and the split is
- * exact-fitting — after the update the model reproduces the measurement
- * at that width — so nothing is double counted in either direction.
- *
- * THE SPIKE RESPONSE SURVIVES the change of shape, which is the safety
- * property the old asymmetric EMA existed for: an expensive band lands as
- * a large positive surprise, most of it at a wide `n` (so most of it in
- * the marginal), and the next batch collapses to the floor in ONE step —
- * measured in the cost-model simulation at a 19x marginal lift and a 16x
- * batch cut from a single 30x-cost dispatch. What does NOT survive is the
- * old slow decay, and deliberately: re-earning a cheap region took ~10
- * dispatches of a frame that only had ~17, so a settle spent most of its
- * hit budget climbing out of readings that were never per-hit costs.
- *
- * THE QUEUE-LIMITED BATCH is the case that most needs the split. A sweep
- * that yields fewer hits than the sizer asked for dispatches a narrow
- * batch whose whole-submission time is dominated by the intercept; the
- * old form read that as an expensive per-hit region and shrank. Here the
- * pivot hands it to the intercept and the next full-width batch is
- * essentially unmoved. Pure so both the split and the clamps are
- * unit-tested.
- *
- * WHAT THE SPLIT CANNOT DO, and the width fix had to prove before it
- * could believe it: IT NEVER IDENTIFIES THE TWO TERMS. Unclamped, this
- * function preserves `interceptUs = PIVOT · marginalUs` IDENTICALLY. From
- * a zeroed model, one update at width n gives `I = (1−w)C` and `m =
- * wC/n`, so `I/m = n(1−w)/w = n·(P/(n+P))·((n+P)/n) = P`; and if `I =
- * P·m` already, then `I' / m' = (I + Ps/(n+P)) / (m + s/(n+P)) = P` for
- * ANY surprise s and any width n. Two parameters, one measurement, an
- * exact fit — so the RATIO is set by the attribution weight alone and the
- * data only ever moves the scale.
- *
- * THE CLAMPS BREAK IT, AND ONE OF THEM IS REACHABLE IN ORDINARY
- * OPERATION — said here because a first draft of this comment claimed the
- * identity held "whatever the measurements say", which is false and would
- * mislead exactly the reader it is written for. The marginal's decay floor
- * binds when `m + w·s/n < m·DECAY`, i.e. exactly when a dispatch measures
- * under HALF what the model predicted; the ratio then becomes
- * `2·P·(measured/predicted)`, which is BELOW P for any measurement that
- * triggered it. The intercept's own `max(0, …)` is unreachable from an
- * on-invariant state (it needs a negative measurement) but becomes
- * reachable once the ratio has already fallen.
- *
- * The trigger is the queue-limited batch two paragraphs up, which is
- * normal operation rather than a corner: a sliver of hits lands most of a
- * large positive surprise on the INTERCEPT (small n, small w), and the
- * next full-width batch then measures a fraction of that inflated
- * prediction and trips the floor. MEASURED shape, replaying the shipped
- * sizer against the width fix's own kaleido4 curve with its own drain
- * pattern: the ratio leaves P after one such pair and settles around
- * 250-310, and the width the sizer asks for lands in 1764-3584 rather
- * than pinned at `K·P`.
- *
- * SO `K · PIVOT` IS AN UPPER BOUND ON THE WIDTH, NOT A CONSTANT, and the
- * direction of the error is conservative. None of it makes the width any
- * more the SCENE's: `2·P·(measured/predicted)` is as much an artifact of
- * the attribution weight and the decay floor as `P` is. The conclusion is
- * unchanged and if anything stronger — no sizing rule here may be written
- * in terms of `interceptUs` alone.
- *
- * That is not a defect in the model, which predicts the cost at the width
- * it was measured at exactly and predicts a doubling within a factor of
- * two. It is a defect in any SIZING rule written in terms of `intercept`
- * alone: {@link shadeHitAllowanceUs}'s middle term divides an allowance
- * proportional to `I` by `m`, so it returns a constant number of hits and
- * the width it names is the CONSTANT's, not the scene's. The two-term
- * model read that branch as "spend as much again on hits as the fixed
- * cost", which is true of the model and says nothing about the machine;
- * the width fix measured the machine and found the resulting 512 hits
- * leaving 90% of every dispatch on fixed cost, four and a half times
- * slower than the same frame at 3690. So the constant is now chosen as a
- * width and measured as one.
- *
- * THE REMEDY IS NOT MORE PARAMETERS. Identifying `I` and `m` separately
- * needs two measurements at widths far enough apart to be a lever —
- * exactly the discipline this file's own record demands of a fit ("over a
- * WIDE lever or not at all") — and the sizer visits one width at a time
- * by design. `?surfaceshadehits=N` (see
- * {@link setSurfaceComputeSchedulePins}) is the lever, run offline.
- */
-export function nextShadeHitCost(
-  cost: ShadeHitCost,
-  hits: number,
-  measuredUs: number,
-  /** How many DISPATCHES that one measurement covers — a fence group's
-   * members, since a group measures once for all of them
-   * ({@link surfaceComputeFenceGroupSize}). `hits` is then the group's
-   * TOTAL hits and the model fitted is `d·intercept + N·marginal`, which
-   * is the honest statement of what was measured: d fixed costs were
-   * paid and N hits were shaded. One dispatch — the default — is the
-   * original function character for character.
-   *
-   * EVERY PROPERTY ABOVE SURVIVES THE GENERALIZATION, which is why it is
-   * a parameter rather than a second function. The fit stays EXACT
-   * (`d·I' + N·m' = measured`, since the intercept absorbs `(1−w)s/d` on
-   * each of d dispatches and the marginal `w·s/N` on each of N hits), and
-   * the ratio invariant is untouched: with `w = N/(N + d·PIVOT)`,
-   * `I/m = PIVOT` is preserved identically, exactly as it is at d = 1
-   * (and the clamps break it in the same reachable way — see the
-   * queue-limited paragraph above, which a group does not change).
-   *
-   * AND AT EQUAL WIDTHS IT IS THE SAME ANSWER as folding each member
-   * separately at {@link surfaceComputeGroupDispatchMs}'s equal share:
-   * substituting `N = d·n` and `measured = d·(C/d)` gives `w` and both
-   * updates back unchanged, so the two readings of a uniform group agree
-   * by algebra and not by luck. Unequal widths are where they part, and
-   * the joint fit is the one that does not have to guess. */
-  dispatches = 1,
-): ShadeHitCost {
-  const d = Math.max(1, dispatches);
-  const n = Math.max(1, hits);
-  const surpriseUs = measuredUs - (d * cost.interceptUs + n * cost.marginalUs);
-  const w = n / (n + d * SURFACE_COMPUTE_SHADE_COST_PIVOT);
-  return {
-    interceptUs: Math.max(0, cost.interceptUs + ((1 - w) * surpriseUs) / d),
-    marginalUs: Math.max(
-      0,
-      // The rate limit on optimism — see
-      // SURFACE_COMPUTE_SHADE_MARGINAL_DECAY. Nothing else stops one
-      // cheap dispatch from clamping the marginal to zero, which the
-      // sizer reads as "hits are free" and answers with the whole
-      // capacity.
-      cost.marginalUs * SURFACE_COMPUTE_SHADE_MARGINAL_DECAY,
-      cost.marginalUs + (w * surpriseUs) / n,
-    ),
-  };
-}
-
-/** Everything the hit-shade sizer learns during a frame, in one mutable
- * carrier so a supersampling job can hand it to the next pass. See the
- * `sizer` declaration in `runFrame` for why that carry is sound
- * for passes of one job and for nothing else. */
-interface ShadeSizerState {
-  cost: ShadeHitCost;
-  cap: number;
-  /** A LIT hit dispatch is priced apart from an unlit one: it pays a
-   * bounded visibility march per emitter per hit, so its two-term model
-   * and its capacity ladder are its own. `surfaceCost` is LIVE — every lit
-   * hit dispatch feeds it through `nextShadeHitCost`, so
-   * `surfaceComputeLightingRayBatch` sizes on this scene rather than on a
-   * fixed conservative width. An inert cost lane is a pinned width, not a
-   * safe default: these lanes shipped inert once and pinned every lit
-   * dispatch at ONE WORKGROUP, which cost a 64 px settle 17.7x. */
-  lighting?: {
-    surfaceCost: ShadeHitCost;
-    rayCap: number;
-  };
-}
-
-export const SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS = 50;
-
-/**
- * The lit lane's predicted-total ceiling (ms) on one dispatch: the
- * transport lane's, {@link SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS},
- * for the transport lane's reason. A lit hit's cost is its visibility
- * marches, and they are heavy-tailed: one hit leaves both lights in a
- * handful of steps, its neighbour creeps through a porous shell for its
- * whole budget. MEASURED (real RX 7900 XTX) on Platonic Bloom's Menger ->
- * Sierpinski leg at blend 0.99: one 64-hit dispatch ran up to 170 ms, and
- * 4,096- and 16,384-hit dispatches both peaked at ~210 ms. So the worst
- * dispatch is set by its slowest ray, not its width, and the predicted
- * total it may be sized to stays a quarter of the AMD box's ~2.0 s cut.
- */
-export const SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS =
-  SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS;
-
-/** {@link shadeHitAllowanceUs} for the LIT lane: the room inside the lit
- * dispatch target while the fixed cost fits there, `K · intercept` once it
- * does not, and never past the lit ceiling.
- *
- * THE MIDDLE TERM IS THE FIX. This lane once sized on
- * `(target - intercept) / marginal` alone, the target branch, which answers
- * one workgroup as soon as the fixed cost nears 50 ms. A lit scene whose
- * slowest ray takes that long then shaded 64 hits per dispatch on an
- * otherwise idle GPU: MEASURED (real RX 7900 XTX, Platonic Bloom's
- * Menger -> Sierpinski leg at blend 0.99, 320x180, 8 samples), 658 of the
- * frame's 929 lit dispatches sat at the one-workgroup floor at ~985 us per
- * hit, against ~12 us per hit in its few wide ones, and the settle took
- * 108.5 s. Forced to 4,096 and 16,384 hits the same frame settled in
- * 12.7 s and 6.4 s with an identical census. Unlit default lighting
- * settles that frame in 2.7 s, and the timeline's clip export spent
- * 90-280 s per frame over that leg's last tenth. The unlit lane learned the
- * same lesson first (that function's doc: a dispatch whose fixed cost
- * alone is the target cannot be made cheaper by shrinking it).
- *
- * BELOW `target / (1 + K)` (6.25 ms) nothing changes: the target branch
- * binds exactly as it always did, so every cheap lit scene, the cathedral
- * included, sizes as before. */
-export function surfaceComputeLightingAllowanceUs(interceptUs: number): number {
-  return shadeHitAllowanceUs(
-    interceptUs,
-    SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
-    SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
-  );
-}
-
-/** What a lit dispatch sized against
- * {@link surfaceComputeLightingAllowanceUs} is predicted to cost in total
- * (ms): the threshold {@link nextLightingRayCap} judges that dispatch
- * against, recorded when the batch is sized. */
-export function surfaceComputeLightingBudgetMs(interceptUs: number): number {
-  return (
-    shadeHitBudgetUs(
-      interceptUs,
-      SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
-      SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
-    ) / 1000
-  );
-}
-
-/** The lit terminal dispatch's width: as many hits as the lit lane's
- * measured MARGINAL says fit {@link surfaceComputeLightingAllowanceUs},
- * under the capacity ladder's cap, floored at one workgroup.
- * NO FIXED RAY CEILING of its own — the ladder's cap is the device's own
- * per-dispatch ray ceiling, and the batch site clamps at it again
- * (MEASURED: the fixed 4096 this used to share with the unlit batch
- * constant sat at the ceiling in 3,970 of 3,976 steps at ~15-25 ms each
- * against its own 50 ms target; lifting it to the device cap cut a lit
- * cathedral settle 118.75 s -> 21.52 s, 5.5x, the settled frame
- * byte-identical — docs/cinematic-surface-lighting.md). */
-export function surfaceComputeLightingRayBatch(
-  surfaceCost: ShadeHitCost,
-  cap: number,
-): number {
-  const width = Math.min(
-    cap,
-    surfaceComputeLightingAllowanceUs(surfaceCost.interceptUs) /
-      Math.max(1, surfaceCost.marginalUs),
-  );
-  return Math.max(
-    SURFACE_COMPUTE_WORKGROUP_SIZE,
-    Math.floor(width / SURFACE_COMPUTE_WORKGROUP_SIZE) *
-      SURFACE_COMPUTE_WORKGROUP_SIZE,
-  );
-}
-
-/**
- * The LIT capacity ladder: how fast the lit hit width may climb, paced by
- * the last dispatch's measured time against the budget that dispatch was
- * sized for ({@link surfaceComputeLightingBudgetMs}, which is the lit
- * target for every cheap scene).
- *
- * It exists for the same reason {@link nextShadeBatchSize} does one queue
- * over: the two-term model sizes, the ladder paces the climb, so a scene
- * nobody has measured cannot go from one workgroup to the device's own
- * dispatch ceiling on a single cheap dispatch. Doubling on evidence and
- * quartering on a 2x overrun are that file's shape deliberately, not a
- * second set of dials, so it is that function, with the lane's ceiling.
- *
- * THE THRESHOLD IS THE BUDGET, NOT THE FIXED TARGET, for the reason that
- * function's own record gives: a threshold must be the number the sizer
- * aimed at, or the ladder freezes where the sizer wants to go. Judged
- * against the bare 50 ms target, a lit scene whose single workgroup costs
- * 50-100 ms could neither climb nor be quartered, and its width stayed at
- * the floor (the measured case at {@link surfaceComputeLightingAllowanceUs}).
- *
- * THE CEILING IS THE DEVICE'S, not a fixed constant: the shipped 4096
- * arrived with the authored-lighting integration as "one fixed
- * conservative width" copying the unlit batch number, with no derivation,
- * and sat at the ceiling in 3,970 of 3,976 steps at ~15-25 ms per
- * dispatch against its own 50 ms target on a lit cathedral (1920x1057,
- * 8 samples) — the settle ran 118.75 s against 21.52 s with the ceiling
- * lifted to 65536, the settled frame byte-identical
- * (docs/cinematic-surface-lighting.md). The caller passes {@link
- * surfaceComputeMaxDispatchRays}, so the climb stops only where the
- * device itself stops.
- *
- * WHY THE CLIMB IS WORTH PACING AT ALL, measured on the participating
- * medium this renderer no longer has (real AMD RX 7900 XTX, cathedral,
- * 64x64 = 4096 rays, one sample, width forced through
- * `?surfaceshadehits=N`): the settle ran 27.22s at width 64 against 1.54s
- * at 4096, a 17.7x range for identical coverage at every width, because
- * 64 invocations do not begin to fill the machine. The medium is gone but
- * the lesson is not — a lit dispatch's fixed cost still dominates a narrow
- * one, and the image does not change with the width. Pure so the safety
- * bias is unit-tested.
- */
-export function nextLightingRayCap(
-  current: number,
-  worstDispatchMs: number,
-  budgetMs: number,
-  ceiling: number,
-): number {
-  return nextShadeBatchSize(current, worstDispatchMs, budgetMs, ceiling);
-}
-
-/**
- * How many DE steps the next sweep gives every active ray, from the
- * costliest dispatch of the sweep that just ran: double while it came in
- * under the pass target, hold up to twice the target, and come back down
- * in proportion past that. Pure so the pacing is unit-tested.
- *
- * THE MEASUREMENT IS NOT OPTIONAL. Once an active list is down to a few
- * thousand rays a dispatch's cost is its slowest workgroup's, whatever its
- * width, and that is work the per-ray·step EMA and the watchdog cap both
- * decline to hear (too few ray·steps). The loop used to pass 0 here, so the
- * ladder doubled blind: on the Hyperbox KIFS at slice thickness 0.25 one
- * step cost up to 340 ms, 641 rays x 4 steps measured 1262 ms, and the next
- * sweep's 348 rays x 8 steps outran the 2 s submission deadline and took
- * the GPU down (RX 7900 XTX). Doubling under the target predicts at most
- * twice it, a quarter of that deadline.
- *
- * It reads the LAST sweep and not the frame's worst, so one reading
- * inflated by other work on the machine costs one sweep and no more.
- */
-export function nextStepsPerPass(current: number, lastPassMs: number): number {
-  const holdMs = 2 * SURFACE_COMPUTE_PASS_TARGET_MS;
-  if (lastPassMs > holdMs) {
-    return Math.max(1, Math.floor((current * holdMs) / lastPassMs));
-  }
-  if (
-    lastPassMs < SURFACE_COMPUTE_PASS_TARGET_MS &&
-    current < SURFACE_COMPUTE_MAX_STEPS_PER_PASS
-  ) {
-    return Math.min(current * 2, SURFACE_COMPUTE_MAX_STEPS_PER_PASS);
-  }
-  return current;
 }
 
 /**
@@ -3323,39 +1805,6 @@ export const SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES = 32;
 /** Byte count as MiB, for the size errors' messages. */
 function mib(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
-
-/**
- * Rays ONE dispatch may cover on a device with these limits. Every
- * dispatch this module issues is one-dimensional — `ceil(count /
- * SURFACE_COMPUTE_WORKGROUP_SIZE)` workgroups along x — so
- * `maxComputeWorkgroupsPerDimension` IS a ray count once multiplied
- * through, and the device is requested without raising that limit (only
- * the two storage ones), which pins it at WebGPU's spec minimum 65535 on
- * every adapter: 4,194,240 rays.
- *
- * BOTH SIZING PATHS CLAMP AT IT, and neither did before. A free shade
- * batch asks for its whole queue by design. A march slice is
- * `min(cost-EMA prediction, active list)`, and the EMA is MEASURED, so a
- * cheap far-field frame drives the prediction above the active list and
- * the whole list goes out as one dispatch. Either is only a problem on a
- * raster bigger than this ceiling — and {@link surfaceComputeMaxFrameRays}
- * of a spec-minimum 128 MiB storage binding is 8.4M rays, twice it, which
- * a hidpi 1440p pane sits inside. WebGPU answers an over-limit
- * `dispatchWorkgroups` with a validation error that invalidates the
- * encoder, so the submission silently does NOTHING and those rays keep
- * whatever their pixels were seeded with: a wrong image, not a crash,
- * which is why it has never been reported. Pure so the arithmetic is
- * unit-tested.
- */
-export function surfaceComputeMaxDispatchRays(limits: {
-  maxComputeWorkgroupsPerDimension: number;
-}): number {
-  return Math.max(
-    SURFACE_COMPUTE_WORKGROUP_SIZE,
-    Math.floor(limits.maxComputeWorkgroupsPerDimension) *
-      SURFACE_COMPUTE_WORKGROUP_SIZE,
-  );
 }
 
 /**
@@ -3459,56 +1908,6 @@ export function fitSurfaceComputeRaster(
     h = Math.max(1, Math.min(h, Math.floor(maxFrameRays / w)));
   }
   return { width: w, height: h };
-}
-
-/**
- * Ray-work `done` tally for a settle's progress report.
- *
- * A ray's unit of progress splits half march, half shade: the march half
- * accrues CONTINUOUSLY as the ray consumes its step budget, lands in full
- * on going terminal, and the shade half lands when the pixel is shaded.
- * Counting only shaded rays displayed a heavy frame's whole first march
- * sweep as 0% for a minute of honest work, then read the cheap miss-drain
- * as a sprint; crediting only TERMINAL rays (the first fix) still parked
- * a fully in-sphere pose at a low pct through its long first sweep — no
- * ray terminates until deep into the step budget, so the sweep's real
- * work stayed invisible. Sub-ray credit is exact host-side bookkeeping,
- * no extra readback: the kernel's march loop breaks only on terminal
- * transitions, so a still-ACTIVE ray has consumed exactly the steps the
- * host issued to it (`sweepSteps`, plus `stepsThisPass` for the `sliced`
- * rays the current sweep has already dispatched), never more than
- * `marchSteps` by the exhaustion rule.
- *
- * Monotone by construction: step fractions only grow (capped at 1, and
- * a marching ray's credit never exceeds the terminal half), `active`
- * only shrinks, queues only move rays toward shaded; exactly `rays` at
- * frame completion.
- */
-export function surfaceComputeProgressDone(tally: {
-  /** Frame ray total. */
-  rays: number;
-  /** Rays still on the active list. Mid-sweep this includes rays whose
-   * terminal status hasn't been read back yet — they credit as marching,
-   * an undercount that resolves upward at the sweep's end. */
-  active: number;
-  /** Terminal rays queued for a shade batch, hits and misses alike. */
-  shadeQueued: number;
-  /** March steps every active ray received from COMPLETED sweeps. */
-  sweepSteps: number;
-  /** Active rays the current sweep has already dispatched — they hold
-   * `stepsThisPass` steps beyond `sweepSteps`. */
-  sliced: number;
-  /** Steps the current sweep issues per dispatched ray. */
-  stepsThisPass: number;
-  /** Per-ray march budget (`spec.marchSteps`). */
-  marchSteps: number;
-}): number {
-  const budget = Math.max(1, tally.marchSteps);
-  const before = Math.min(1, tally.sweepSteps / budget);
-  const after = Math.min(1, (tally.sweepSteps + tally.stepsThisPass) / budget);
-  const marching =
-    0.5 * (tally.sliced * after + (tally.active - tally.sliced) * before);
-  return tally.rays - tally.active - 0.5 * tally.shadeQueued + marching;
 }
 
 const WHITE_LUT = new Uint8Array(256 * 4).fill(255);
@@ -5214,14 +3613,7 @@ export class SurfaceComputeRenderer {
   /** The speculative replay passes' PREDICTION (the pool's doc): the last
    * completed transport pool's raster and, per pixel that went pending, the
    * deepest replay pass it reached. */
-  private transportPendingPrediction: {
-    width: number;
-    height: number;
-    passes: Map<number, number>;
-    /** Whether the prediction before it came true
-     * ({@link SURFACE_COMPUTE_TRANSPORT_SPEC_MIN_OVERLAP}). */
-    stable: boolean;
-  } | null = null;
+  private transportPendingPrediction: TransportPrediction | null = null;
   /** The session's own fence round-trip in ms, measured once by the first
    * frame's calibration probes and subtracted from every later dispatch
    * before a sizing model sees it — {@link surfaceComputeDispatchWorkMs}
@@ -7506,20 +5898,11 @@ export class SurfaceComputeRenderer {
     const tr = (line: string): void => {
       trace?.(`[${(performance.now() - traceT0).toFixed(0)}ms] ${line}`);
     };
-    if (token !== this.frameToken || this.isLost || this.destroyed) return null;
+    const frameCancelled = () =>
+      token !== this.frameToken || this.isLost || this.destroyed;
+    if (frameCancelled()) return null;
     const wallStart = performance.now();
     const budgetMs = opts.budgetMs ?? Infinity;
-    // The SHIPPED cadence is the floor; the live interval stretches with
-    // the frame's measured present cost
-    // ({@link surfaceComputePresentInterval}), and every consumer — the
-    // cadence itself, the fence group's allowance
-    // ({@link surfaceComputeFenceGroupAllowanceMs} callers read it here) and
-    // the hit-batch hold bound — reads the LIVE value, because they are all
-    // pricing the same debt: work that delays the next present.
-    const baseProgressMs =
-      opts.progressIntervalMs ?? SURFACE_COMPUTE_PROGRESS_MS;
-    let progressMs = baseProgressMs;
-    let presentCostEma = 0;
     const { width, height } = spec;
     const rays = width * height;
     const device = this.device;
@@ -7558,7 +5941,7 @@ export class SurfaceComputeRenderer {
       rays,
       joint?.slots ?? 1,
     );
-    if (token !== this.frameToken || this.isLost || this.destroyed) return null;
+    if (frameCancelled()) return null;
     // A joint sample traces into its own arena sub-range; everything else
     // binds the frame's own groups, sample 0's.
     const buffers = joint
@@ -7632,65 +6015,6 @@ export class SurfaceComputeRenderer {
       for (let i = 0; i < rays; i++) active[i] = i;
       this.activeSeed = active;
     }
-    // Rays that turned terminal in a march pass, awaiting a shade batch.
-    // The QUEUES are the v2 architecture's point: shading a freshly-HIT
-    // ray costs ~40 zero-cutoff on-surface DE evals — orders of
-    // magnitude more than a march step — and letting it ride the march
-    // pass that terminated it measured 1.1-5.3s submissions and a real
-    // device loss on Iris (the i915 watchdog through the shading door).
-    // Hits and misses queue SEPARATELY because their costs differ by
-    // those same orders of magnitude and the arrival order is
-    // scanline-coherent: a shared ray-unit queue let miss runs inflate
-    // the batch size that a following hit band then paid — the module
-    // doc's five kernel- confirmed GPU hangs. Host-sized pure batches
-    // keep every shading submission bounded in the unit that actually
-    // costs.
-    let shadeHitQueue: number[] = [];
-    let shadeFreeQueue: number[] = [];
-    // The optical transport's work list: every HIT ray when the session's
-    // optics gate is live — the transport entry routes per ray (optics
-    // slot → dielectric trace; classic slot → SKIPPED, shadeRays's
-    // business), and the host keeps no per-slot knowledge to filter by.
-    const transportQueue: number[] = [];
-    // Empty mist regions cannot authorize wider geometry batches.
-    const lightingCovered = this.lighting ? new Uint8Array(rays) : null;
-    // The one pin with no downstream Math.min (see the chunk and hit
-    // pins' own consumption sites below), so it is clamped here — the
-    // one place a pin value becomes stepsThisPass — rather than left to
-    // grow into a per-dispatch step count a hostile URL could pick.
-    let stepsThisPass = Math.min(
-      marchStepsPin ?? 1,
-      SURFACE_COMPUTE_MARCH_STEPS_PIN_CAP,
-    );
-    // Sub-ray credit bookkeeping: march steps issued to every surviving
-    // active ray by COMPLETED sweeps, and how many of the current
-    // sweep's rays have been dispatched so far (those hold stepsThisPass
-    // steps more). Exact for still-active rays — the kernel's march loop
-    // exits early only on terminal transitions.
-    let sweepSteps = 0;
-    let sweepSliced = 0;
-    // The hit-shade cost model and its capacity ladder. A supersampling
-    // JOB hands the same carrier to every pass: passes 1..N-1 differ
-    // from pass 0 by a sub-pixel offset and NOTHING else — same pose,
-    // same raster, same DE, same hits — so re-learning the model from
-    // one workgroup eight times over is eight ramps paid for one frame's
-    // worth of information. A single-sample frame gets a fresh model,
-    // which is where the ladder's first-encounter bound belongs.
-    const sizer: ShadeSizerState = jobSizer ?? {
-      cost: initialShadeHitCost(),
-      cap: SURFACE_COMPUTE_SHADE_HIT_CAP_START,
-    };
-    const lightingSizer = this.lighting
-      ? (sizer.lighting ??= {
-          surfaceCost: initialShadeHitCost(),
-          // One workgroup until the frame's own dispatches say a wider one
-          // fits — {@link nextLightingRayCap}. `?surfaceshadehits=N` FIXES
-          // the width instead, which is the offline lever a two-term fit
-          // needs (`nextShadeHitCost`'s own record: "over a WIDE lever or
-          // not at all") and is how this path's terms were identified.
-          rayCap: shadeHitsPin ?? SURFACE_COMPUTE_WORKGROUP_SIZE,
-        })
-      : null;
     // A fold FINAL lens multiplies every march step by its branch sweep
     // — 27 boxfold / 3 spherefold / 81 mandelbox branches around the
     // core, discounted /8 for the prunes' measured-typical survival
@@ -7755,15 +6079,6 @@ export class SurfaceComputeRenderer {
         ? 2
         : 1;
     let passes = 0;
-    let gpuMs = 0;
-    let marchGpuMs = 0;
-    let shadeGpuMs = 0;
-    let truncated = false;
-    let lastProgress = wallStart;
-    // When the last HIT batch went out — the clock the partial-batch hold
-    // below is bounded by, so no hit waits longer than one present
-    // interval however slowly the sweeps are feeding the queue.
-    let lastHitDispatch = wallStart;
 
     const packParams = this.paramsPacker(spec);
     // An ifs4 frame at the shipped sliceHalfW 0 rides the slab-free
@@ -7925,7 +6240,7 @@ export class SurfaceComputeRenderer {
       for (let i = 0; i < totalProbes; i++) {
         const { t0 } = submitDispatch(pipeline, bindGroup, 0);
         await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
-        if (token !== this.frameToken || this.isLost || this.destroyed) {
+        if (frameCancelled()) {
           return false;
         }
         probes.push(performance.now() - t0);
@@ -7949,133 +6264,39 @@ export class SurfaceComputeRenderer {
       return true;
     };
 
-    // balloonCostScale: the balloon spike's march-step numbers (the
-    // prior comment above `balloonCostScale`).
-    let rayStepEmaUs =
-      SURFACE_COMPUTE_INITIAL_RAY_STEP_US * lensCostScale * balloonCostScale;
-    /**
-     * THE MARCH LANE'S WATCHDOG EVIDENCE, per frame: the worst measured
-     * per-ray·step cost AT SATURATED WIDTHS — the quantity the sizer's
-     * true-cost cap prices every slice at, because the EMA prices the
-     * AVERAGE band and the amdgpu cut landed on the average's blind spot
-     * (a ~1.9M-ray·step mid-sweep slice at the cheap bands' EMA cost 3 s
-     * of TRUE work on the 1.6µs band, five times one evening). Resets
-     * per frame with the EMA: a new pose re-prices from evidence, not
-     * from a stale frame's bands.
-     */
-    let marchWorstRayStepUs = 0;
-    /** The current sweep's costliest march dispatch (ms), every reading
-     * counted: what {@link nextStepsPerPass} paces the next sweep by. */
-    let sweepPeakWorkMs = 0;
-    /**
-     * THE FENCE GROUP: what has been SUBMITTED since the last fence and
-     * what each of those dispatches still owes its model.
-     *
-     * Every dispatch is still its own submission — the i915 preemption
-     * boundary, and the reason `submitDispatch` is untouched — but the
-     * `onSubmittedWorkDone` round-trip is paid once per GROUP, because
-     * that round-trip costs the same whatever stands behind it — this
-     * session's own calibration probes say how much, and the two
-     * browsers this project measures differ by more than an order of
-     * magnitude. A group is a fence, not a wider dispatch.
-     *
-     * The record is what the flush needs and nothing more: a march slice
-     * owes the per-ray·step EMA its ray·steps, a hit batch owes
-     * {@link nextShadeHitCost} its width and the two capacity ladders the
-     * budget it was sized against plus whether the queue could even fill
-     * it. A FREE batch owes nothing — it has no cost model, and its GPU
-     * time is a background write per ray.
-     *
-     * `ts` is the pass's timestamp-pair slot (-1 when uninstrumented),
-     * recorded at submit so `flushGroup` knows whether the group's pairs
-     * are all present and where they start — the base record omits it,
-     * because only the submit knows the slot.
-     */
-    type PendingDispatchBase =
-      | {
-          kind: "march";
-          rays: number;
-          steps: number;
-          /** What this slice was PREDICTED at submit — the EMA the sizer
-           * used, which the flush needs so the measured overshoot is
-           * judged against the sizing that committed the work, not
-           * against an EMA the group has since moved. */
-          predictedUs: number;
-        }
-      | {
-          kind: "shade";
-          free: boolean;
-          hits: number;
-          /** What the sizer ASKED for, against which `hits` says whether
-           * this batch was queue-limited — the evidence rule the capacity
-           * ladders below turn on. */
-          wanted: number;
-          budgetMs: number;
-          /** A lit session's LIT budget for this batch: what
-           * {@link surfaceComputeLightingBudgetMs} predicted when the lit
-           * sizer picked its width, which the lit ladder judges it
-           * against. `null` in an unlit session. */
-          litBudgetMs: number | null;
-        };
-    type PendingDispatch = PendingDispatchBase & { ts: number };
     let pending: PendingDispatch[] = [];
     /** `performance.now()` at the group's FIRST submit — the group's wall
      * clock is measured from there across the one fence, so it is the
      * honest "time the frame spent on this group". */
     let groupStart = 0;
-    /** Fences actually paid, the instrument this grouping exists to move
-     * (a frame's dispatch count is unchanged by design). */
-    let fences = 0;
-    /**
-     * THE EVIDENCE THE GROUP SIZE IS BUILT ON: each lane's running MAXIMUM
-     * fence-free work per dispatch, this frame
-     * ({@link surfaceComputeFenceGroupSize}). `null` until that lane's
-     * first group comes back, which is the PILOT — one dispatch, one
-     * fence, no group built on a cost nothing has measured.
-     *
-     * PER FRAME, not per session: a frame is one pose at one raster, so
-     * its dispatches are comparable to each other in a way another
-     * frame's are not, and an expensive band cannot pin the group size
-     * for the life of a session. A shade group reads the HIT lane — a
-     * free batch has no cost of its own to contribute, and pricing the
-     * group by the hits it also carries is the conservative direction.
-     */
-    let marchPeakWorkMs: number | null = null;
-    let hitPeakWorkMs: number | null = null;
+    // The device's own ceiling on ONE dispatch — the last clamp on every
+    // sizing path below (the hit sizers, the march slice, and the LIT
+    // ladder's climb ceiling). See {@link surfaceComputeMaxDispatchRays}.
+    const maxDispatchRays = surfaceComputeMaxDispatchRays(device.limits);
 
-    /**
-     * WHAT THE OPEN GROUP HAS PREDICTED FOR ITSELF, in ms — read from the
-     * same two models that SIZED its members, so the figure and the
-     * sizing cannot disagree: the march's per-ray·step EMA, and the hit
-     * queue's `intercept + n·marginal` in the exact shape
-     * {@link nextShadeHitCost} subtracts its surprise from. A FREE batch
-     * contributes nothing, exactly as it is attributed nothing at the
-     * fence.
-     *
-     * IT IS NOT EVIDENCE AND NOTHING SIZES ANYTHING FROM IT. A dispatch's
-     * predicted cost is its sizer's target BY CONSTRUCTION —
-     * {@link surfaceComputeFenceGroupSize}'s own doc is the record of what
-     * reading it as evidence cost. It is here because it is the only
-     * figure that EXISTS before the work runs, and a submit-time line has
-     * nothing else to carry.
-     */
-    const groupPredictedWorkMs = (): number => {
-      let us = 0;
-      let hitDispatches = 0;
-      let hits = 0;
-      for (const d of pending) {
-        if (d.kind === "march") {
-          us += d.rays * Math.max(1, d.steps) * rayStepEmaUs;
-        } else if (!d.free) {
-          hitDispatches++;
-          hits += d.hits;
-        }
-      }
-      us +=
-        hitDispatches * sizer.cost.interceptUs + hits * sizer.cost.marginalUs;
-      return us / 1000;
-    };
-
+    const schedule = new SurfaceDispatchSchedule({
+      maxDispatchRays,
+      wallStart,
+      budgetMs,
+      progressIntervalMs: opts.progressIntervalMs,
+      progressive: !!opts.onProgress,
+      initialRayStepUs:
+        SURFACE_COMPUTE_INITIAL_RAY_STEP_US * lensCostScale * balloonCostScale,
+      lighting: this.lighting,
+      hitCeilingMs,
+      marchChunkPin,
+      marchStepsPin,
+      shadeHitsPin,
+      fenceGroupPin: surfaceComputeFenceGroupPin,
+      jobSizer,
+      trace: tr,
+    });
+    const sweep = new SurfaceRaySweep({
+      seed: active,
+      optics: !!this.optics,
+      marchSteps: spec.marchSteps,
+      schedule,
+    });
     /** Submit one dispatch into the current group. Returns false only
      * when the frame was cancelled during the session's one-time fence
      * calibration. */
@@ -8087,6 +6308,7 @@ export class SurfaceComputeRenderer {
       copyAfter?: { src: GPUBuffer; dst: GPUBuffer; dstOffset: number },
     ): Promise<boolean> => {
       if (!(await ensureFenceCalibrated(pipeline, bindGroup))) return false;
+      if (frameCancelled()) return false;
       const { t0, tsSlot } = submitDispatch(
         pipeline,
         bindGroup,
@@ -8119,101 +6341,17 @@ export class SurfaceComputeRenderer {
             ? `steps=${record.steps}`
             : `isFree=${record.free}`;
         tr(
-          `${record.kind} SUBMIT len=${count} ${detail} ahead=${pending.length - 1} predicted=${groupPredictedWorkMs().toFixed(1)}`,
+          `${record.kind} SUBMIT len=${count} ${detail} ahead=${pending.length - 1} predicted=${schedule.predictedWorkMs(pending).toFixed(1)}`,
         );
       }
       return true;
     };
-
-    /** Must the group close now? `limitMs` is what the CALLER has left to
-     * spend before the next progressive present (or the frame budget)
-     * falls due — see {@link surfaceComputeFenceGroupSize}. */
-    const groupClosed = (limitMs: number): boolean => {
-      if (pending.length === 0) return false;
-      // The staged-bytes bound comes first and binds under a pin too: it
-      // only ever shrinks a group, and it is what makes a raised count
-      // safe at any raster (SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES).
-      if (surfaceComputeFenceGroupStagedFull(pending.length, stagedBytes)) {
-        return true;
-      }
-      // A pin names a COUNT outright, so it stands in for the measured
-      // sizing entirely — `=1` is one fence per dispatch, the loop
-      // exactly as it ran before grouping.
-      const pin = surfaceComputeFenceGroupPin;
-      if (pin !== null) return pending.length >= pin;
-      const lane =
-        pending[0].kind === "march" ? marchPeakWorkMs : hitPeakWorkMs;
-      return pending.length >= surfaceComputeFenceGroupSize(lane, limitMs);
-    };
-
-    /** What THIS group has left to spend: the time before the next
-     * progressive present falls due, or before the frame budget cuts,
-     * whichever is nearer. Both are debts the queued work delays — the
-     * screen has to keep developing through a long drain, and a budget
-     * cut has to be able to land — so whichever runs out first closes the
-     * group. A caller with no present to make and no budget has
-     * `Infinity` and is bounded by the work target and the count alone. */
-    const groupLimitMs = (): number =>
-      Math.min(
-        opts.onProgress
-          ? progressMs - (performance.now() - lastProgress)
-          : Infinity,
-        budgetMs - (performance.now() - wallStart),
-      );
-
-    // The device's own ceiling on ONE dispatch — the last clamp on every
-    // sizing path below (the hit sizers, the march slice, and the LIT
-    // ladder's climb ceiling). See {@link surfaceComputeMaxDispatchRays}.
-    const maxDispatchRays = surfaceComputeMaxDispatchRays(device.limits);
-
     /**
      * Fence the group, then hand its ONE measurement to the models the
      * dispatches behind it belong to. Returns false when the frame was
      * cancelled (the caller returns null, exactly as a null dispatch
      * timing used to mean).
      *
-     * THE SUBTRACTION IS ONE FENCE PER GROUP, not one per dispatch: the
-     * group paid a single round-trip, so a single round-trip is what
-     * comes out ({@link surfaceComputeDispatchWorkMs}).
-     *
-     * THE TALLY IS WALL CLOCK — a fence the frame really waited on is
-     * time the frame really spent — while everything that SIZES anything
-     * reads the fence-free work. That split is unchanged; what changed is
-     * the unit it is measured over.
-     *
-     * THE ATTRIBUTION, spelled out because a group measures one time for
-     * N pieces of work:
-     *
-     * - the march's per-ray·step EMA takes the group's AGGREGATE rate,
-     *   its work over its total ray·steps, which is what one dispatch of
-     *   the same total rays would have given. One measurement, one EMA
-     *   update;
-     * - the hit queue's two-term model takes the group as a group —
-     *   `d` dispatches and `N` hits fitted jointly, which is exact at any
-     *   mix of widths ({@link nextShadeHitCost}'s `dispatches`);
-     * - the two capacity LADDERS judge one dispatch against a budget. On the
-     *   wall currency they get {@link surfaceComputeGroupDispatchMs}'s equal
-     *   share, once per member, in submit order — the ladder paces the climb
-     *   per DISPATCH because the watchdog sees dispatches, and folding a
-     *   group into a single ladder step would slow the climb out of the cold
-     *   cap by the group size. On the GPU currency each member carries its
-     *   OWN measured begin-to-end on the device and the ladder judges that;
-     * - a FREE batch is attributed ZERO on the wall currency and feeds
-     *   nothing. That is not a convenience: its shade-entry exit is two
-     *   lines (evaluate the backdrop ramp at this pixel, store it), so what
-     *   a free dispatch costs really is the submission and the fence rather
-     *   than work, which is the whole reason the queues are split. On the
-     *   GPU currency it carries its own measured duration — which is the
-     *   same point seen through the instrument: its device time really is
-     *   the ~0 a background write costs, and its ladder shares stay zero
-     *   because the ladders judge PRICED members only. A group of nothing
-     *   BUT free batches has no priced member, so its work is shared over
-     *   the frees for the trace's sake alone.
-     *
-     * THE CURRENCY RULE, one sentence: the sizers read the group's GPU-side
-     * pass durations whenever every member was instrumented and the readings
-     * form a believable clock ({@link surfaceComputeGpuGroupMs}), and the
-     * fence-subtracted wall share otherwise.
      *
      * THE RESOLVE IS ITS OWN SUBMISSION, AFTER THE FENCE, and the same
      * matrix that forced that shape also prices it. MEASURED (Chrome/Dawn,
@@ -8238,7 +6376,7 @@ export class SurfaceComputeRenderer {
         pending.every((d) => d.ts >= 0) &&
         tsGroupStartSlot >= 0;
       await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
-      if (token !== this.frameToken || this.isLost || this.destroyed) {
+      if (frameCancelled()) {
         return false;
       }
       let memberGpuMs: number[] | null = null;
@@ -8262,197 +6400,22 @@ export class SurfaceComputeRenderer {
           tr("ts readback failed; wall currency for the rest of the session");
         }
       }
+
+      if (frameCancelled()) return false;
       tsNext = 0;
       tsGroupStartSlot = -1;
       const group = pending;
       pending = [];
       // The fence released everything staged ahead of it.
       stagedBytes = 0;
-      fences++;
-      const wallMs = performance.now() - groupStart;
-      const gpuTotalMs = surfaceComputeGpuGroupMs(memberGpuMs);
-      const useGpu = gpuTotalMs !== null;
-      const src = useGpu ? "gpu" : "wall";
-      // On the wall currency this is the fence-subtracted share, exactly
-      // as shipped; on the GPU currency it is the group's pass durations
-      // summed — no fence inside it to subtract.
-      const workMs = useGpu
-        ? gpuTotalMs
-        : surfaceComputeDispatchWorkMs(wallMs, this.fenceMs ?? 0);
-      gpuMs += wallMs;
-      // A GROUP IS HOMOGENEOUS by construction, which is what lets one
-      // tally lane take its whole wall: the sweep closes its group at the
-      // end of the active list (the status readback cannot run behind
-      // unfenced work) and the drain closes its own when the queues empty
-      // or the HOLD breaks out, so a march slice and a shade batch can
-      // never share a fence. Free and hit batches DO share one — same
-      // lane, same tally — and the attribution below is what keeps them
-      // apart where it matters.
-      if (group[0].kind === "march") {
-        marchGpuMs += wallMs;
-        // BOTH currencies, per dispatch: `ms` is this member's share of
-        // the group's WALL (a fence the frame really waited on is time the
-        // frame really spent — that attribution is unchanged), and `work`
-        // is the member's OWN measured pass duration on the GPU currency
-        // or its equal share of the fence-free wall on the fallback.
-        const marchWallShare = surfaceComputeGroupDispatchMs(
-          wallMs,
-          group.length,
-        );
-        const marchWorkShare = surfaceComputeGroupDispatchMs(
-          workMs,
-          group.length,
-        );
-        let peak = marchPeakWorkMs ?? 0;
-        let member = 0;
-        let trustedRaySteps = 0;
-        let trustedWorkMs = 0;
-        for (const d of group) {
-          if (d.kind !== "march") continue;
-          const ownWork = useGpu
-            ? (memberGpuMs as number[])[member]
-            : marchWorkShare;
-          member++;
-          tr(
-            `march END ms=${marchWallShare.toFixed(1)} work=${ownWork.toFixed(1)} len=${d.rays} steps=${d.steps} predicted=${(d.predictedUs / 1000).toFixed(1)}`,
-          );
-          peak = Math.max(peak, ownWork);
-          sweepPeakWorkMs = Math.max(sweepPeakWorkMs, ownWork);
-          // TWO HONESTY GATES, one per consumer. The EMA's aggregate rate
-          // prices throughput from dispatches at or above the sizer's own
-          // floor — a queue-limited remnant's work is the deep band's
-          // total spread over a few ray·steps, and believing that reading
-          // is what ratcheted an earlier cut of this fix into 793 tiny
-          // dispatches and a tripled settle. The watchdog cap's input
-          // prices safety from SATURATED dispatches only
-          // ({@link SURFACE_COMPUTE_MARCH_SATURATION_MIN_RAYSTEPS}) — the
-          // same deep bands read 1.6-3µs at 159-316k ray·steps and 9-45µs
-          // at 3-16k, and feeding the cap the small-width readings
-          // collapsed the widths it caps and held the slow regime.
-          const memberRaySteps = d.rays * Math.max(1, d.steps);
-          if (memberRaySteps >= SURFACE_COMPUTE_MARCH_EVIDENCE_MIN_RAYSTEPS) {
-            trustedRaySteps += memberRaySteps;
-            trustedWorkMs += ownWork;
-          }
-          if (memberRaySteps >= SURFACE_COMPUTE_MARCH_SATURATION_MIN_RAYSTEPS) {
-            marchWorstRayStepUs = Math.max(
-              marchWorstRayStepUs,
-              (ownWork * 1000) / memberRaySteps,
-            );
-          }
-        }
-        // ONCE PER TRUSTED DISPATCH, at the group's aggregate rate over the
-        // trusted members: the measurement covers those dispatches' worth
-        // of ray·steps, so it is that much evidence, and folding it in once
-        // would slow the EMA's convergence — and with it marchChunkFor's
-        // climb — by the group size. MEASURED on Chrome, where a single
-        // fold per group turned a 141-dispatch settle into a 210-dispatch
-        // one at the same wall time: more, smaller slices, each still
-        // paying a submission. Sub-threshold members price nothing — their
-        // work is the band's, not a rate.
-        if (trustedRaySteps > 0) {
-          const usPerRayStep = (trustedWorkMs * 1000) / trustedRaySteps;
-          rayStepEmaUs = rayStepEmaUs * 0.6 + usPerRayStep * 0.4;
-        }
-        marchPeakWorkMs = peak;
-        tr(
-          `fence march dispatches=${group.length} wall=${wallMs.toFixed(1)} work=${workMs.toFixed(1)} src=${src} perDispatch=${marchWorkShare.toFixed(1)} peak=${marchPeakWorkMs.toFixed(1)} emaUs=${rayStepEmaUs.toFixed(3)} worstRayStepUs=${marchWorstRayStepUs.toFixed(3)}`,
-        );
-        return true;
-      }
-      shadeGpuMs += wallMs;
-      const shade = group.filter(
-        (d): d is Extract<PendingDispatch, { kind: "shade" }> =>
-          d.kind === "shade",
-      );
-      const hits = shade.filter((d) => !d.free);
-      const priced = hits.length > 0 ? hits : shade;
-      const shareMs = surfaceComputeGroupDispatchMs(workMs, priced.length);
-      const shareWallMs = surfaceComputeGroupDispatchMs(wallMs, priced.length);
-      // Each member's own measured device time on the GPU currency — the
-      // group no longer measures once for N pieces, so the ladders below
-      // judge each member's own duration — or the wall currency's equal
-      // share, unchanged.
-      const ownWorkMs = (d: Extract<PendingDispatch, { kind: "shade" }>) =>
-        useGpu
-          ? (memberGpuMs as number[])[shade.indexOf(d)]
-          : priced.includes(d)
-            ? shareMs
-            : 0;
-      for (const d of shade) {
-        const own = priced.includes(d);
-        tr(
-          `shade END ms=${(own ? shareWallMs : 0).toFixed(1)} work=${ownWorkMs(d).toFixed(1)} isFree=${d.free} len=${d.hits}`,
-        );
-      }
-      if (hits.length > 0) {
-        let totalHits = 0;
-        for (const d of hits) totalHits += d.hits;
-        // Hit economics only — free batches would just dilute the model
-        // toward zero and re-open the miss-inflated-capacity hole.
-        sizer.cost = nextShadeHitCost(
-          sizer.cost,
-          totalHits,
-          workMs * 1000,
-          hits.length,
-        );
-        for (const d of hits) {
-          // A QUEUE-LIMITED batch (the sweep had fewer hits than the
-          // sizer asked for) may shrink the capacity but never grow it:
-          // coming in under budget on a batch that could not be any wider
-          // is not evidence that a wider one would fit. That is the
-          // probe-width lesson — miss runs inflating a capacity a hit
-          // band then paid — in the one place it can still happen now the
-          // queues are split.
-          const grown = nextShadeBatchSize(sizer.cap, ownWorkMs(d), d.budgetMs);
-          sizer.cap = d.hits < d.wanted ? Math.min(sizer.cap, grown) : grown;
-        }
-        tr(
-          `shade cost→${sizer.cost.interceptUs.toFixed(0)}+n*${sizer.cost.marginalUs.toFixed(1)}us cap→${sizer.cap}`,
-        );
-        if (lightingSizer && shadeHitsPin === null) {
-          // The lit lanes, on the same evidence rule as the unlit one
-          // above: a QUEUE-LIMITED batch may shrink the capacity and
-          // never grow it, because coming in under budget on a batch
-          // that could not be wider is not evidence that a wider one
-          // fits. A pinned width is the offline lever and is left alone.
-          lightingSizer.surfaceCost = nextShadeHitCost(
-            lightingSizer.surfaceCost,
-            totalHits,
-            workMs * 1000,
-            hits.length,
-          );
-          for (const d of hits) {
-            // The watchdog sees dispatches, not groups, so the ladder is
-            // paced by this dispatch's OWN measured time (GPU currency) or
-            // its equal share (wall currency), and its climb stops at the
-            // device's own dispatch ceiling.
-            const litGrown = nextLightingRayCap(
-              lightingSizer.rayCap,
-              ownWorkMs(d),
-              d.litBudgetMs ?? SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
-              maxDispatchRays,
-            );
-            lightingSizer.rayCap =
-              d.hits < d.wanted
-                ? Math.min(lightingSizer.rayCap, litGrown)
-                : litGrown;
-          }
-          tr(
-            `lit cost surf→${lightingSizer.surfaceCost.interceptUs.toFixed(0)}+n*${lightingSizer.surfaceCost.marginalUs.toFixed(1)}us rayCap→${lightingSizer.rayCap} budget→${surfaceComputeLightingBudgetMs(lightingSizer.surfaceCost.interceptUs).toFixed(0)}ms`,
-          );
-        }
-        hitPeakWorkMs = Math.max(
-          hitPeakWorkMs ?? 0,
-          ...priced.map((d) => ownWorkMs(d)),
-        );
-      }
-      tr(
-        `fence shade dispatches=${group.length} hitDispatches=${hits.length} wall=${wallMs.toFixed(1)} work=${workMs.toFixed(1)} src=${src} perDispatch=${shareMs.toFixed(1)} peak=${(hitPeakWorkMs ?? 0).toFixed(1)}`,
-      );
+      schedule.measure({
+        group,
+        wallMs: performance.now() - groupStart,
+        memberGpuMs,
+        fenceMs: this.fenceMs ?? 0,
+      });
       return true;
     };
-
     // Progress presents fire BETWEEN bounded pieces of work — march
     // slices and shade batches alike — never only at iteration ends: a
     // full-depth shade drain can grind for minutes, and the whole point
@@ -8467,7 +6430,7 @@ export class SurfaceComputeRenderer {
       total = rays,
     ): Promise<boolean> => {
       if (!sink) return true;
-      if (performance.now() - lastProgress < progressMs) return true;
+      if (!schedule.presentDue(performance.now())) return true;
       // The present's whole span is the cost the share cap prices —
       // readback, encode and the sink's upload — so it starts at the
       // decision, not at the readback.
@@ -8489,7 +6452,7 @@ export class SurfaceComputeRenderer {
           : encodeSurfaceComputeHdr(light);
       const partialLayers = new Uint8Array(partialLayerBytes);
       tr("present readback END");
-      if (token !== this.frameToken || this.isLost || this.destroyed) {
+      if (frameCancelled()) {
         return false;
       }
       // March credit accrues per consumed step, shade credit on shaded
@@ -8498,35 +6461,12 @@ export class SurfaceComputeRenderer {
       sink(
         partial,
         partialLayers,
-        doneOverride ??
-          surfaceComputeProgressDone({
-            rays,
-            active: active.length,
-            shadeQueued: shadeHitQueue.length + shadeFreeQueue.length,
-            sweepSteps,
-            sliced: sweepSliced,
-            stepsThisPass,
-            marchSteps: spec.marchSteps,
-          }),
+        doneOverride ?? sweep.progress,
         total,
         light,
       );
-      // The interval turns AFTER the whole present is paid — the sunk cost
-      // prices the next gap, and `lastProgress` stays "when the screen was
-      // last updated" only if it moves at the sink's end. (It used to move
-      // before the sink, which under-counted the upload on every frame
-      // whose pane upload was comparable to its readback.)
-      lastProgress = performance.now();
-      const presentMs = lastProgress - presentStart;
-      presentCostEma = surfaceComputePresentCostEma(presentCostEma, presentMs);
-      progressMs = surfaceComputePresentInterval(
-        baseProgressMs,
-        presentCostEma,
-      );
-      tr(
-        `present cost=${presentMs.toFixed(1)}ms ema=${presentCostEma.toFixed(1)}ms interval→${progressMs.toFixed(0)}ms`,
-      );
-      return true;
+      schedule.presented(presentStart, performance.now());
+      return !frameCancelled();
     };
 
     /**
@@ -8543,6 +6483,7 @@ export class SurfaceComputeRenderer {
       steps: number,
       list: Uint32Array<ArrayBuffer>,
     ): Promise<boolean> => {
+      if (frameCancelled()) return false;
       const params = packRunParams(itemCount, steps);
       const nextBytes = params.byteLength + list.byteLength;
       if (
@@ -8561,345 +6502,49 @@ export class SurfaceComputeRenderer {
       return true;
     };
 
-    // The frame's terminal tally, accumulated as each sweep classifies
-    // its rays — the whole-states scan that used to produce it needed a
-    // readback this loop no longer pays for.
-    const counts = { hit: 0, miss: 0, exhausted: 0, active: 0, plane: 0 };
-    const exhaustedIndices: number[] = [];
+    const { sizer, rayStepEmaUs } = schedule;
     tr(
       `frame start sample=${sampleIndex} samples=${Math.max(1, Math.floor(opts.samples ?? 1))} token=${token} rays=${rays} marchSteps=${spec.marchSteps} budgetMs=${budgetMs} fenceMs=${(this.fenceMs ?? 0).toFixed(2)} ts=${tsInstrumentLive ? "on" : "off"} shadeCost0=${sizer.cost.interceptUs.toFixed(0)}+n*${sizer.cost.marginalUs.toFixed(1)}us rayStepEmaUs0=${rayStepEmaUs} shadeHitCap0=${sizer.cap}`,
     );
-    outer: while (
-      active.length > 0 ||
-      shadeHitQueue.length > 0 ||
-      shadeFreeQueue.length > 0
-    ) {
-      if (performance.now() - wallStart > budgetMs) {
-        truncated = true;
-        tr("budget truncated (outer)");
-        break;
-      }
-      if (active.length > 0) {
-        // One sweep over the active list, in slices sized from the
-        // measured per-ray·step cost so no single submission outruns the
-        // pass target — a full-resolution settle is ~200x a preview's
-        // rays, and stepsThisPass alone cannot bound it.
-        sweepPeakWorkMs = 0;
-        for (let offset = 0; offset < active.length;) {
-          if (performance.now() - wallStart > budgetMs) {
-            if (!(await flushGroup())) return null;
-            truncated = true;
-            tr("budget truncated (march)");
-            break outer;
-          }
-          // marchChunkPin carries no cap of its own — the two terms below
-          // already bound whatever it asks for (a ray count, unlike the
-          // steps pin's per-ray work), so an unclamped parse is not a
-          // hazard here. The sizer prices the slice at the EMA (the pass
-          // target) and caps it at one fence-group allowance of TRUE work
-          // at the frame's measured saturated worst rate
-          // ({@link marchChunkFor}).
-          const chunk = Math.min(
-            marchChunkPin ??
-              marchChunkFor(
-                rayStepEmaUs,
-                stepsThisPass,
-                SURFACE_COMPUTE_PASS_TARGET_MS,
-                marchWorstRayStepUs,
-              ),
-            active.length - offset,
-            maxDispatchRays,
-          );
-          if (!Number.isFinite(chunk) || chunk <= 0) {
-            tr(`ANOMALY march chunk=${chunk} emaUs=${rayStepEmaUs}`);
-          }
-          const slice = active.subarray(offset, offset + chunk);
-          if (!(await stageDispatch(slice.length, stepsThisPass, slice))) {
-            return null;
-          }
-          tr(
-            `march BEGIN offset=${offset} chunk=${chunk} len=${slice.length} steps=${stepsThisPass} emaUs=${rayStepEmaUs.toFixed(3)} active=${active.length}`,
-          );
-          if (
-            !(await queueDispatch(
+
+    const outcome = await sweep.run({
+      now: () => performance.now(),
+      cancelled: frameCancelled,
+      stageDispatch,
+      groupClosed: () =>
+        schedule.groupClosed(pending, stagedBytes, performance.now()),
+      flushGroup,
+      maybePresent,
+      readStatus: async (count) =>
+        new Uint32Array(
+          await this.drainStaging(buffers.stagingStatus, count * 4),
+        ),
+      submit: (record) =>
+        record.kind === "march"
+          ? queueDispatch(
               marchPipeline,
               buffers.marchBindGroup,
-              slice.length,
-              {
-                kind: "march",
-                rays: slice.length,
-                steps: stepsThisPass,
-                // The EMA the slice was sized against, frozen at submit —
-                // the flush's overshoot evidence must judge the sizing
-                // that committed the work, not whatever the group has
-                // since measured.
-                predictedUs:
-                  slice.length * Math.max(1, stepsThisPass) * rayStepEmaUs,
-              },
-              // This slice's statuses, staged where the sweep's rebuild
-              // expects them — the kernel writes slot-relative
-              // (`statusOut[gid]`), so slice k's answers land at k's own
-              // offset and one map at the sweep's end reads the lot.
-              // Queue writes and their following submissions are ordered,
-              // so a LATER slice in the same group cannot overtake this
-              // copy of the status buffer it is about to overwrite.
+              record.rays,
+              record,
               {
                 src: buffers.status,
                 dst: buffers.stagingStatus,
-                dstOffset: offset * 4,
+                dstOffset: record.offset * 4,
               },
-            ))
-          ) {
-            return null;
-          }
-          offset += chunk;
-          sweepSliced = offset;
-          // The sweep's own end closes the group whatever it holds: the
-          // status readback below cannot run behind unfenced work, and a
-          // present between sweeps is the cadence this loop promises.
-          if (offset >= active.length || groupClosed(groupLimitMs())) {
-            if (!(await flushGroup())) return null;
-            if (!(await maybePresent())) return null;
-          }
-        }
-        if (!(await flushGroup())) return null;
-        // 4 B per ACTIVE ray, already staged by the slices' own
-        // submissions — where this used to read the WHOLE 16 B/ray states
-        // buffer back every sweep, active list or not, to look at one
-        // field of it. The saving compounds as the sweep count rises: a
-        // raster too big to sweep whole holds stepsThisPass at 1, so a
-        // full-tier settle is up to `marchSteps` sweeps, and each one
-        // used to cost the frame's entire ray state.
-        tr(`status readback BEGIN active=${active.length}`);
-        const statusCopy = new Uint32Array(
-          await this.drainStaging(buffers.stagingStatus, active.length * 4),
-        );
-        tr("status readback END");
-        if (token !== this.frameToken || this.isLost || this.destroyed) {
-          return null;
-        }
-        const next: number[] = [];
-        for (let slot = 0; slot < active.length; slot++) {
-          const ray = active[slot];
-          const rayStatus = statusCopy[slot];
-          if (rayStatus === SURFACE_GPU_RAY_ACTIVE) {
-            next.push(ray);
-          } else if (
-            rayStatus === SURFACE_GPU_RAY_HIT ||
-            rayStatus === SURFACE_GPU_RAY_PLANE
-          ) {
-            if (rayStatus === SURFACE_GPU_RAY_HIT) counts.hit++;
-            else counts.plane++;
-            if (lightingCovered) lightingCovered[ray] = 1;
-            // Plane rays are priced WITH the hits — a floor pixel pays
-            // the penumbra-shadow/AO probe evals a hit pays (within
-            // its corridor gates), nothing like a miss's one
-            // background write; the hit EMA's slow-trust policy
-            // absorbs the remaining within-band spread, and the
-            // original 100-1000x miss/hit bimodality that forced the
-            // queue split never recurs.
-            shadeHitQueue.push(ray);
-            // The transport takes HIT rays only — a floor terminal is
-            // shadeRays's, and it is also a rear-scene terminal the
-            // dielectric never re-enters.
-            if (this.optics && rayStatus === SURFACE_GPU_RAY_HIT) {
-              transportQueue.push(ray);
-            }
-          } else {
-            if (rayStatus === SURFACE_GPU_RAY_MISS) counts.miss++;
-            else if (rayStatus === SURFACE_GPU_RAY_EXHAUSTED) {
-              counts.exhausted++;
-              exhaustedIndices.push(ray);
-            }
-            shadeFreeQueue.push(ray);
-          }
-        }
-        // Steps grow only while the WHOLE active set fits a single slice
-        // — small rasters (previews) climb toward 32 exactly like the
-        // bench loop; big rasters stay at fine steps and let the slicing
-        // do the bounding (same total work, bounded pieces, presents in
-        // between). The test sizes at the pass target with the same
-        // worst-rate cap the slices use, so the answer is the one the
-        // sizing made.
-        const sweptWhole =
-          marchChunkFor(
-            rayStepEmaUs,
-            stepsThisPass,
-            SURFACE_COMPUTE_PASS_TARGET_MS,
-            marchWorstRayStepUs,
-          ) >= active.length;
-        // Every surviving ray consumed this sweep's steps; must land
-        // BEFORE stepsThisPass may grow for the next sweep.
-        sweepSteps += stepsThisPass;
-        sweepSliced = 0;
-        active = Uint32Array.from(next);
-        if (marchStepsPin === null) {
-          const paced = nextStepsPerPass(stepsThisPass, sweepPeakWorkMs);
-          if (sweptWhole || paced < stepsThisPass) stepsThisPass = paced;
-        }
-        tr(
-          `sweep done active=${active.length} hitQ=${shadeHitQueue.length} freeQ=${shadeFreeQueue.length} sweepSteps=${sweepSteps} stepsThisPass=${stepsThisPass}`,
-        );
-      }
-      while (shadeHitQueue.length > 0 || shadeFreeQueue.length > 0) {
-        if (performance.now() - wallStart > budgetMs) {
-          // Marched-but-unshaded rays keep their seed pixels — the
-          // documented truncation contract.
-          if (!(await flushGroup())) return null;
-          truncated = true;
-          tr("budget truncated (shade)");
-          break outer;
-        }
-        // Free rays (miss/exhausted) first, ALL OF THEM IN ONE DISPATCH —
-        // and presents fill the backdrop before the hit grind starts.
-        //
-        // The free queue has no cost model to cap because there is no
-        // cost to model: every exit the shade entry offers a non-HIT
-        // status is the same two lines — evaluate the backdrop ramp at
-        // this pixel's row, store it — so a free batch's GPU time is its
-        // (tiny) memory traffic plus the per-submission wall, and the
-        // wall is the whole of it at any batch size worth naming.
-        // MEASURED at the flat 4096 this used to share with the hit
-        // queue: 3.2 ms per dispatch, 2492 dispatches, 8.0 s of a 35 s
-        // settle spent painting backdrop — ~307 submissions per
-        // full-resolution frame times the 8 supersampling passes. Nothing
-        // in that number is work.
-        //
-        // The i915 hangs behind the hit queue's slow-trust sizing do not
-        // reach here: they were HIT batches sized in RAY units, where one
-        // ray's probe evals can cost 100 ms. The only ceiling a free batch
-        // has to meet is the device's own dispatch one.
-        const isFree = shadeFreeQueue.length > 0;
-        // The budget this batch is SIZED for, kept for the capacity
-        // ladder below: the growth threshold has to be the number the
-        // sizer aimed at, not a fixed constant.
-        const hitBudgetMs =
-          shadeHitBudgetUs(
-            sizer.cost.interceptUs,
-            SURFACE_COMPUTE_PASS_TARGET_MS,
-            hitCeilingMs,
-          ) / 1000;
-        // The BAND ceiling: this frame's own worst measured per-eval march
-        // rate prices the largest width an unmeasured expensive band can
-        // still afford — the cliff argument
-        // {@link SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND} carries. Read per
-        // batch: the march lane's worst updates as the frame's sweeps
-        // measure, and the drain interleaves with them.
-        const bandCap = shadeBandHitCap(marchWorstRayStepUs);
-        // shadeHitsPin is unclamped at parse too, but it names a HIT
-        // COUNT, not per-ray work, so the device's own maxDispatchRays
-        // clamp on this batch already bounds it exactly like the free
-        // queue's batch size — no separate cap needed, unlike
-        // marchStepsPin ({@link SURFACE_COMPUTE_MARCH_STEPS_PIN_CAP}).
-        const batchSize = isFree
-          ? Math.min(shadeFreeQueue.length, maxDispatchRays)
-          : Math.min(
-              this.lighting
-                ? Math.min(
-                    shadeHitsPin ?? Infinity,
-                    surfaceComputeLightingRayBatch(
-                      lightingSizer!.surfaceCost,
-                      lightingSizer!.rayCap,
-                    ),
-                  )
-                : (shadeHitsPin ??
-                    shadeHitBatchSize(
-                      sizer.cost,
-                      Math.min(sizer.cap, bandCap),
-                      hitCeilingMs,
-                    )),
-              maxDispatchRays,
-            );
-        // HOLD a partial hit batch for the next sweep's hits rather than
-        // paying a whole dispatch's fixed cost for it. The intercept is
-        // the same whether a dispatch carries 15 hits or 1000 — ~88 ms
-        // measured on the boxfold pair, ~480 ms on mandelboxKifs — and a
-        // sweep hands over its hits a few hundred at a time, so draining
-        // to empty after every sweep spent a frame's fixed costs several
-        // times over (MEASURED: 6 hit dispatches per settle frame where
-        // the sizer had priced 2-3, every one of the extras a
-        // queue-limited sliver).
-        //
-        // TWO BOUNDS keep it from becoming a stall. The march must still
-        // be able to ADD to the queue — once the active list is empty
-        // nothing more is coming, and the outer loop's own condition
-        // means the queue always drains before the frame ends. And no hit
-        // waits longer than one progressive-present interval: the screen
-        // has to keep developing, which is the whole reason presents fire
-        // between bounded pieces at all. Rays held over a budget cut keep
-        // their seed pixels — uncovered backdrop in both the colour and
-        // layer buffers, the composite-layer seed contract at the top of
-        // runFrame — never a previous frame's shading.
-        if (
-          !isFree &&
-          active.length > 0 &&
-          shadeHitQueue.length < batchSize &&
-          performance.now() - lastHitDispatch < progressMs
-        ) {
-          tr(
-            `shade HOLD hitQ=${shadeHitQueue.length} want=${batchSize} active=${active.length}`,
-          );
-          break;
-        }
-        const batch = Uint32Array.from(
-          (isFree ? shadeFreeQueue : shadeHitQueue).slice(0, batchSize),
-        );
-        if (!Number.isFinite(batchSize) || batch.length === 0) {
-          tr(
-            `ANOMALY shade isFree=${isFree} batchSize=${batchSize} len=${batch.length} cost=${sizer.cost.interceptUs}+n*${sizer.cost.marginalUs} cap=${sizer.cap}`,
-          );
-        }
-        tr(
-          `shade BEGIN isFree=${isFree} hitQ=${shadeHitQueue.length} freeQ=${shadeFreeQueue.length} batchSize=${batchSize} len=${batch.length} interceptUs=${sizer.cost.interceptUs.toFixed(0)} marginalUs=${sizer.cost.marginalUs.toFixed(1)} budgetMs=${hitBudgetMs.toFixed(0)} cap=${sizer.cap} bandCap=${bandCap}`,
-        );
-        if (!(await stageDispatch(batch.length, 0, batch))) return null;
-        if (
-          !(await queueDispatch(
-            shadePipeline,
-            buffers.shadeBindGroup,
-            batch.length,
-            {
-              kind: "shade",
-              free: isFree,
-              hits: batch.length,
-              wanted: batchSize,
-              budgetMs: hitBudgetMs,
-              litBudgetMs: lightingSizer
-                ? surfaceComputeLightingBudgetMs(
-                    lightingSizer.surfaceCost.interceptUs,
-                  )
-                : null,
-            },
-          ))
-        ) {
-          return null;
-        }
-        // The queues advance at SUBMIT time — a later batch in the same
-        // group must not re-send rays this one already took — while every
-        // model and ladder waits for the group's one measurement.
-        if (isFree) shadeFreeQueue = shadeFreeQueue.slice(batch.length);
-        else {
-          shadeHitQueue = shadeHitQueue.slice(batch.length);
-          lastHitDispatch = performance.now();
-        }
-        // Draining the queues closes the group: the outer loop is about
-        // to march again (a different pipeline, a different tally lane),
-        // and nothing more is coming to fill this fence.
-        if (
-          (shadeHitQueue.length === 0 && shadeFreeQueue.length === 0) ||
-          groupClosed(groupLimitMs())
-        ) {
-          if (!(await flushGroup())) return null;
-          if (!(await maybePresent())) return null;
-        }
-      }
-      // The HOLD above breaks out with hits still queued and possibly a
-      // group still open; the march is next, so close it here.
-      if (!(await flushGroup())) return null;
-    }
+            )
+          : queueDispatch(
+              shadePipeline,
+              buffers.shadeBindGroup,
+              record.hits,
+              record,
+            ),
+    });
+    if (outcome === "cancelled" || frameCancelled()) return null;
+    let truncated = outcome === "truncated";
+    const { transportQueue, counts, exhaustedIndices } = sweep;
+    const { fences, gpuMs, marchGpuMs, shadeGpuMs } = schedule;
 
-    // ---- The optical transport's replay lane (docs/surface-dielectric-
-    // transport.md, "Resumption, scheduling and truthfulness") ----
+    // Optical replay is scheduled in surface-compute-transport.ts.
     // The contract's GPU resumption shape: each pass dispatches the
     // still-pending rays and every pending sample re-traces FROM SCRATCH
     // at the halved theta; an accepted sample never reprocesses. Six
@@ -8911,19 +6556,8 @@ export class SurfaceComputeRenderer {
     // lane: the group machinery's measurement attribution is
     // keyed to the march/shade lanes, and a transport pass has no
     // sibling work to share a fence with.
-    let transportResolved = 0;
-    let transportLastResolved = 0;
-    let transportLastUnresolved = 0;
-    let transportUnresolved = 0;
-    let transportInvalid = 0;
-    // Hits whose slot resolves no optics (SKIPPED: shadeRays owns them) —
-    // these pixels retain opaque shading. Counted in the frame's hit total.
-    let transportSkipped = 0;
-    const transportFailures = new Map<string, number>();
-    const transportBatchMs: number[] = [];
-    let transportPassesStarted = 0;
-    let transportContinuationChunks = 0;
-    let transportTailCut: "budget" | "yielded" | undefined;
+
+    const tally = newTransportTally();
     // A joint frame's earlier samples queue their glass rays for the last
     // sample's pool, as global rays over the arenas.
     if (deferTransport)
@@ -8943,55 +6577,37 @@ export class SurfaceComputeRenderer {
         status: buffers.transportStatus,
         stagingStatus: buffers.stagingTransportStatus,
       };
-      // Its OWN two-term model: a transport ray's cost is nothing like a
-      // shade hit's, and sharing a sizer would let the two lanes' shapes
-      // fight. Starts zeroed like the shade sizer does, and — like it — at
-      // ONE WORKGROUP of capacity, climbing the shade lane's own ladder
-      // against the transport ceiling: an empty model asks for everything,
-      // so a cap started at the maximum made the "pilot" a 4,096-ray
-      // dispatch, which on the 600-cell glass subject ran 2.05 s and lost
-      // the device on its first submission (AMD, 2026-09-23).
-      const transportSizer: ShadeSizerState = {
-        cost: initialShadeHitCost(),
-        cap: SURFACE_COMPUTE_SHADE_HIT_CAP_START,
+
+      const replay = {
+        rays,
+        transportQueue,
+        maxDispatchRays,
+        maxProcessed: this.transportMaxProcessed,
+        chunkPaths: this.transportChunkPaths,
+        fenceMs: this.fenceMs ?? 0,
+        tr,
+        tally,
       };
-      let pending = transportQueue;
-      let transportPass = 0;
+      const checks = {
+        frameCancelled,
+        expired: () => schedule.expired(performance.now()),
+        present: (done: number, total: number) =>
+          maybePresent(done, joint ? joint.onProgress : opts.onProgress, total),
+      };
+      const nextGeneration = () => {
+        const generation = ++this.transportGeneration;
+        if (generation > 0xffffffff)
+          throw new Error(
+            "Surface compute: finite continuation generation exhausted",
+          );
+
+        return generation;
+      };
       if (this.transportAdaptiveSchedule) {
-        // THE REFILL POOL (the sphere-inversion lane's adaptive schedule,
-        // `finite-transport-work.ts`'s slot word): a fixed batch ran chunk
-        // after chunk until its slowest trace finished and every pass
-        // waited for its slowest ray, so one serial ~1 s trace trailed
-        // every batch and every pass. Here a slot that finishes takes the
-        // next queued ray at once, and a ray whose trace came back PENDING
-        // re-enters the queue at its next replay pass, so those traces run
-        // BESIDE the rest of the frame and the only drain is the frame's
-        // own end. A ray's arithmetic is its own at every schedule, so no
-        // pixel moves. Every chunk is still one submission, sized as the
-        // fixed batches were: its width by the lane's two-term model on
-        // base-quantum chunks, its quantum by the ladder under its
-        // per-width cap.
-        const base = this.transportChunkPaths;
-        const guardChunks = Math.ceil(this.transportMaxProcessed / base) + 1;
         const work = buffers.transportWork;
         if (!work)
           throw new Error("Surface compute: transport pool buffers missing");
         const transportLogIndex = buffers.transportLogIndex;
-        const logOn = this.transportLogOn && transportLogIndex !== undefined;
-        const capacity = Math.min(
-          rays,
-          SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
-          maxDispatchRays,
-        );
-        const queue: number[] = [
-          ...(joint?.words ?? []),
-          ...transportQueue.map((ray) =>
-            sphereInversionPoolWord(sampleIndex * jointStride + ray, 0, false),
-          ),
-        ];
-        // The rays still owed a pool slot or running in one, over every
-        // sample of a joint frame: its progress counts them all.
-        const poolRays = (joint?.slots ?? 1) * rays;
         if (joint) {
           const opticsMaps = this.opticsMapsBuf;
           if (!opticsMaps)
@@ -9012,803 +6628,193 @@ export class SurfaceComputeRenderer {
           );
           stagedBytes += jitters.byteLength;
         }
-        const tallyOf = (word: number): JointTransportTally | undefined => {
-          if (!joint) return undefined;
-          const sample = Math.floor(
-            (word & SPHERE_INVERSION_POOL_RAY_MASK) / jointStride,
-          );
-          return sample === sampleIndex ? undefined : joint.tallies[sample];
-        };
-        let queueHead = 0;
-        const slotWord: number[] = [];
-        const slotLive: boolean[] = [];
-        const slotChunks: number[] = [];
-        // A pinned slot's next pass re-dispatches FRESH: the flag must
-        // survive to the words loop, so it is pool state, not a refill
-        // local (a refill re-arms it beside slotChunks's reset).
-        const slotFresh: boolean[] = [];
-        // THE SPECULATIVE REPLAY PASSES (finite-transport-work.ts's SPEC
-        // bit). A pending ray re-traces from scratch, so in order its passes
-        // cost their SUM, and the few rays that go pending are a frame's
-        // longest traces: its critical path (the cost sheet's critical-path
-        // line: 24 of 2,137 glass hits, worst 119,747 evaluations in order
-        // against 52,262 side by side). So a pixel that went pending in the
-        // session's last pool at this raster has its later passes, up to the
-        // deepest it reached, queued right beside its pass 0, and they run
-        // together from the start. A speculative trace writes nothing: it
-        // stores its result in its slot, however early it finishes (a later
-        // pass can FAIL before its predecessor finishes — its stack fills
-        // sooner, or a path only it keeps is refused — which the real
-        // driver showed; only a success needs the whole superset). It is
-        // HELD until its predecessor's outcome: pending promotes it to the
-        // ray's real pass (a finished one commits its stored result on the
-        // next dispatch, a running one writes when it finishes); anything
-        // final kills it, unwritten. A pass's arithmetic is its own, so the
-        // ray ends exactly as in order. Keys are the plain pool word of
-        // (ray, pass).
+
+        const generation = nextGeneration();
         const speculate =
           !surfaceComputeSiSpecOffPin &&
           frameBuffers.states.size / SURFACE_COMPUTE_RAY_STATE_BYTES <=
             SPHERE_INVERSION_POOL_RAY_MASK;
-        const slotSpec: boolean[] = [];
-        /** Per ray, its outstanding speculative passes, ascending. */
-        const specPasses = new Map<number, number[]>();
-        /** Speculative keys waiting in the queue; cancelled keys to skip. */
-        const queuedSpec = new Set<number>();
-        const cancelled = new Set<number>();
-        /** Running speculative keys by slot. */
-        const specSlotOf = new Map<number, number>();
-        /** Speculative traces that finished, held for their predecessor. */
-        const heldSpec = new Set<number>();
-        /** Promoted finished traces whose next dispatch commits them. */
-        const committing = new Set<number>();
-        /** This pool's own record for the next one: per pixel that went
-         * pending, the deepest pass it reached. */
-        const pendingPixels = new Map<number, number>();
-        /** Rays whose passes the prediction seeded: its depth is their
-         * evidence, so they never chain (SPEC_AHEAD's doc). */
-        const predictedRays = new Set<number>();
-        let specLaunched = 0;
-        let specPromoted = 0;
-        let specKilled = 0;
-        const keyRay = (key: number) => key & SPHERE_INVERSION_POOL_RAY_MASK;
-        // THE PENDING CHAIN'S REPLAY LOG (transportLogOn): the log rides
-        // the SLOT — a pass writes its region there and its pinned
-        // successor consumes it — so the pool assigns log slots to pool
-        // slots and keeps the assignment until the ray finals. The arming
-        // rule is the TAIL: the queue drains while the frame's long
-        // traces are still live, and those are the chains the log exists
-        // for. A slot the free list cannot arm traces exactly as today.
-        const logFree: number[] = [];
-        const slotLog: (number | undefined)[] = new Array<number | undefined>(
-          capacity,
-        );
-        const logIndexMirror = new Uint32Array(
-          transportLogIndex ? transportLogIndex.size / 4 : 0,
-        );
-        let logDirtyFrom = -1;
-        let logDirtyTo = -1;
-        let armedDrain = false;
-        const logMarkDirty = (slot: number): void => {
-          if (logDirtyFrom < 0 || slot < logDirtyFrom) logDirtyFrom = slot;
-          if (logDirtyFrom < 0 || slot > logDirtyTo) logDirtyTo = slot;
-        };
-        const logFlush = (): void => {
-          if (
-            !transportLogIndex ||
-            logDirtyFrom < 0 ||
-            logDirtyTo < logDirtyFrom
-          )
-            return;
-          device.queue.writeBuffer(
-            transportLogIndex,
-            logDirtyFrom * 4,
-            logIndexMirror.buffer,
-            logDirtyFrom * 4,
-            (logDirtyTo - logDirtyFrom + 1) * 4,
-          );
-          logDirtyFrom = -1;
-          logDirtyTo = -1;
-        };
-        const logArm = (slot: number): void => {
-          if (!transportLogIndex || slotLog[slot] !== undefined) return;
-          if (logFree.length === 0) return;
-          const log = logFree.pop() as number;
-          slotLog[slot] = log;
-          logIndexMirror[slot] = log;
-          logMarkDirty(slot);
-        };
-        const logRelease = (slot: number): void => {
-          const log = slotLog[slot];
-          if (log === undefined) return;
-          slotLog[slot] = undefined;
-          logFree.push(log);
-          logIndexMirror[slot] = 0xffffffff;
-          logMarkDirty(slot);
-        };
-        const killSpecs = (ray: number): void => {
-          for (const pass of specPasses.get(ray) ?? []) {
-            const k = sphereInversionPoolWord(ray, pass, false);
-            specKilled++;
-            if (queuedSpec.delete(k)) {
-              cancelled.add(k);
-              continue;
-            }
-            const s = specSlotOf.get(k);
-            if (s === undefined) continue;
-            specSlotOf.delete(k);
-            heldSpec.delete(k);
-            // Parked on a word the kernel's bounds guard refuses without
-            // touching any ray, until the refill takes the slot.
-            slotLive[s] = false;
-            slotSpec[s] = false;
-            slotWord[s] = SPHERE_INVERSION_POOL_RAY_MASK;
-            logRelease(s);
-          }
-          specPasses.delete(ray);
-        };
-        // Seed the prediction: every predicted ray's later passes follow its
-        // pass 0 in the queue. Only at the raster it was recorded at, and
-        // never where nothing went pending (a 4D starter never does), since
-        // every chunk waits for its slowest lane and a speculated lane
-        // slows each real ray it runs beside (measured: speculating every
-        // long runner took the 4D preview 0.57 -> 0.91 s).
-        const prediction =
-          speculate &&
-          this.transportPendingPrediction?.stable === true &&
-          this.transportPendingPrediction.width === width &&
-          this.transportPendingPrediction.height === height
-            ? this.transportPendingPrediction.passes
-            : null;
-        if (prediction && prediction.size > 0) {
-          for (const word of queue.splice(0)) {
-            queue.push(word);
-            const ray = keyRay(word);
-            const upto = Math.min(
-              prediction.get(jointStride > 0 ? ray % jointStride : ray) ?? 0,
-              DIELECTRIC_REPLAY_PASSES - 1,
-            );
-            if (upto < 1) continue;
-            predictedRays.add(ray);
-            const specs: number[] = [];
-            for (let pass = 1; pass <= upto; pass++) {
-              const k = sphereInversionPoolWord(ray, pass, false);
-              queue.push(k);
-              queuedSpec.add(k);
-              specs.push(pass);
-              specLaunched++;
-            }
-            specPasses.set(ray, specs);
-          }
-        }
-        const generation = ++this.transportGeneration;
-        if (generation > 0xffffffff)
-          throw new Error(
-            "Surface compute: finite continuation generation exhausted",
-          );
-        let quantum = base;
-        let quantumCap = base;
-        let maxPass = 0;
-        let poolChunks = 0;
-        transportPassesStarted = 1;
-        if (transportLogIndex) {
-          // Every pool slot starts UNARMED (the kernel recomputes whole),
-          // and the log slots are all free. One write per pool run: the
-          // mirror is the source of truth the flush keeps current.
-          logIndexMirror.fill(0xffffffff);
-          for (let i = 0; i < SPHERE_INVERSION_TRANSPORT_LOG_SLOTS; i++)
-            logFree.push(i);
-          device.queue.writeBuffer(
-            transportLogIndex,
-            0,
-            logIndexMirror.buffer,
-            0,
-            logIndexMirror.byteLength,
-          );
-          logDirtyFrom = -1;
-          logDirtyTo = -1;
-        }
-        for (;;) {
-          if (token !== this.frameToken || this.isLost || this.destroyed)
-            return null;
-          if (performance.now() - wallStart > budgetMs) {
-            truncated = true;
-            // Every ray already had its slot: what the budget cut was the
-            // pool's serial tail, whose length no raster changes.
-            const tail =
-              queue.length - queueHead - queuedSpec.size - cancelled.size === 0;
-            if (tail) transportTailCut = "budget";
-            tr(`budget truncated (transport pool) tail=${tail}`);
-            break;
-          }
-          if (
-            opts.endTail &&
-            queue.length - queueHead - queuedSpec.size - cancelled.size === 0 &&
-            opts.endTail()
-          ) {
-            truncated = true;
-            transportTailCut = "yielded";
-            tr("tail yielded (transport pool)");
-            break;
-          }
-          // Refill up to the width the model asks for; a slot past it
-          // drains without a successor.
-          const wanted = Math.min(
-            transportBatchSize(transportSizer.cost, transportSizer.cap),
-            capacity,
-          );
-          const queueEmpty =
-            queue.length - queueHead - queuedSpec.size - cancelled.size === 0;
-          if (logOn && !armedDrain && queueEmpty) {
-            // THE DRAIN ARM: the queue's real work is gone while live
-            // slots still trace — the tail, whose chains are the frame's
-            // end. Arm every live slot now; a pass armed mid-flight
-            // latches its log's base ordinal at its next chunk, and the
-            // pre-arm pops recompute (the header's base is the design).
-            armedDrain = true;
-            for (let i = 0; i < capacity; i++) {
-              if (slotLive[i]) logArm(i);
-            }
-          }
-          for (let i = 0; i < wanted && queueHead < queue.length; i++) {
-            if (slotLive[i]) continue;
-            let next = queue[queueHead++];
-            while (cancelled.delete(next)) {
-              if (queueHead >= queue.length) {
-                next = -1;
-                break;
-              }
-              next = queue[queueHead++];
-            }
-            if (next < 0) break;
-            slotWord[i] = next;
-            slotLive[i] = true;
-            slotChunks[i] = 0;
-            slotFresh[i] = true;
-            slotSpec[i] = queuedSpec.delete(next);
-            if (slotSpec[i]) specSlotOf.set(next, i);
-            if (logOn && armedDrain) logArm(i);
-          }
-          const width = slotLive.lastIndexOf(true) + 1;
-          if (width === 0) break;
-          let live = 0;
-          const words = new Uint32Array(width);
-          for (let i = 0; i < width; i++) {
-            // A drained slot inside the width is re-dispatched on its old
-            // word: the kernel keeps its final status and returns.
-            const word = slotSpec[i]
-              ? (slotWord[i] | SPHERE_INVERSION_POOL_SPEC_BIT) >>> 0
-              : slotWord[i];
-            words[i] = slotFresh[i]
-              ? (word | SPHERE_INVERSION_POOL_FRESH_BIT) >>> 0
-              : word;
-            slotFresh[i] = false;
-            if (slotLive[i]) live++;
-          }
-          logFlush();
-          if (!(await stageDispatch(width, 0, words))) return null;
-          const header = new Uint32Array([
-            0,
-            0,
-            generation,
+
+        const pooled = await runTransportPool(
+          {
+            ...replay,
             width,
-            quantum,
-            0,
-            0,
-            0,
-          ]);
-          header[SPHERE_INVERSION_JOINT_STRIDE_OFFSET / 4] = jointStride;
-          stage(work, header);
-          const { t0 } = submitDispatch(
-            transportPipeline,
-            joint
-              ? (frameBuffers.jointShadeBindGroup ?? buffers.shadeBindGroup)
-              : buffers.shadeBindGroup,
-            width,
-            {
-              src: transportBuffers.status,
-              dst: transportBuffers.stagingStatus,
-              dstOffset: 0,
+            height,
+            joint,
+            sampleIndex,
+            jointStride,
+            speculate,
+            previous: this.transportPendingPrediction,
+            endTail: opts.endTail,
+            logSlots:
+              this.transportLogOn && transportLogIndex
+                ? transportLogIndex.size / 4
+                : 0,
+          },
+          {
+            ...checks,
+            writeLog: (values, offset, count) => {
+              if (transportLogIndex)
+                device.queue.writeBuffer(
+                  transportLogIndex,
+                  offset * 4,
+                  values.buffer,
+                  offset * 4,
+                  count * 4,
+                );
             },
-          );
-          // The status copy rides the chunk's own submission, so its map
-          // completion fences the chunk and every staged write before it.
-          const statusCopy = new Uint32Array(
-            await this.drainStaging(transportBuffers.stagingStatus, width * 4),
-          );
-          if (token !== this.frameToken || this.isLost || this.destroyed)
-            return null;
-          stagedBytes = 0;
-          const wallMs = performance.now() - t0;
-          transportBatchMs.push(wallMs);
-          const workMs = Math.max(0, wallMs - (this.fenceMs ?? 0));
-          let running = 0;
-          // Which slots ran SPECULATIVE in this chunk, and which of those
-          // finished: every one is known before any real slot resolves, so
-          // a promotion sees a same-chunk finish whatever the slot order.
-          const wasSpec = slotSpec.slice(0, width);
-          for (let i = 0; i < width; i++)
-            if (
-              slotLive[i] &&
-              wasSpec[i] &&
-              (statusCopy[i] & 0xff) !== FINITE_TRANSPORT_RUNNING
-            )
-              heldSpec.add(slotWord[i]);
-          for (let i = 0; i < width; i++) {
-            if (!slotLive[i]) continue;
-            const packedStatus = statusCopy[i];
-            const st = packedStatus & 0xff;
-            if (st === FINITE_TRANSPORT_RUNNING) {
-              running++;
-              if (++slotChunks[i] > guardChunks)
-                throw new Error(
-                  "Surface compute: transport continuation did not terminate",
-                );
-              continue;
-            }
-            // Finished speculatively, nothing written: held above, decided
-            // by its predecessor.
-            if (wasSpec[i]) continue;
-            committing.delete(slotWord[i]);
-            slotLive[i] = false;
-            // A joint pool's other samples tally into their own records.
-            const other = tallyOf(slotWord[i]);
-            if (other)
-              other.passes = Math.max(
-                other.passes,
-                ((slotWord[i] >>> SPHERE_INVERSION_POOL_RAY_BITS) &
-                  SPHERE_INVERSION_POOL_PASS_MASK) +
-                  1,
+            dispatch: async (words, quantum) => {
+              const width = words.length;
+              if (!(await stageDispatch(width, 0, words)) || frameCancelled())
+                return null;
+              const header = new Uint32Array([
+                0,
+                0,
+                generation,
+                width,
+                quantum,
+                0,
+                0,
+                0,
+              ]);
+              header[SPHERE_INVERSION_JOINT_STRIDE_OFFSET / 4] = jointStride;
+              stage(work, header);
+              const { t0 } = submitDispatch(
+                transportPipeline,
+                joint
+                  ? (frameBuffers.jointShadeBindGroup ?? buffers.shadeBindGroup)
+                  : buffers.shadeBindGroup,
+                width,
+                {
+                  src: transportBuffers.status,
+                  dst: transportBuffers.stagingStatus,
+                  dstOffset: 0,
+                },
               );
-            if (st === SURFACE_GPU_TRANSPORT_PENDING) {
-              const pass =
-                (slotWord[i] >>> SPHERE_INVERSION_POOL_RAY_BITS) &
-                SPHERE_INVERSION_POOL_PASS_MASK;
-              if (pass + 1 >= DIELECTRIC_REPLAY_PASSES)
-                throw new Error(
-                  "Surface compute: a transport trace stayed pending past the last replay pass",
-                );
-              const ray = keyRay(slotWord[i]);
-              const pixel = jointStride > 0 ? ray % jointStride : ray;
-              pendingPixels.set(
-                pixel,
-                Math.max(pendingPixels.get(pixel) ?? 0, pass + 1),
+              // The status copy rides the chunk's own submission, so its map
+              // completion fences the chunk and every staged write before it.
+              const statusCopy = new Uint32Array(
+                await this.drainStaging(
+                  transportBuffers.stagingStatus,
+                  width * 4,
+                ),
               );
-              const nextKey = sphereInversionPoolWord(ray, pass + 1, false);
-              const specs = specPasses.get(ray);
-              if (specs?.[0] === pass + 1) {
-                // The next pass is already speculated: it becomes real.
-                specs.shift();
-                if (specs.length === 0) specPasses.delete(ray);
-                specPromoted++;
-                if (!queuedSpec.delete(nextKey)) {
-                  const s = specSlotOf.get(nextKey);
-                  if (s === undefined)
-                    throw new Error(
-                      "Surface compute: a speculative pass lost its slot",
-                    );
-                  specSlotOf.delete(nextKey);
-                  slotSpec[s] = false;
-                  if (heldSpec.delete(nextKey)) committing.add(nextKey);
-                } else if (logOn) {
-                  // The speculated pass never got a slot: it becomes real
-                  // HERE, in the slot that just traced its predecessor,
-                  // so its consumption reads this slot's own log.
-                  const qi = queue.indexOf(nextKey, queueHead);
-                  if (qi >= 0) queue.splice(qi, 1);
-                  slotLive[i] = true;
-                  slotWord[i] = nextKey;
-                  slotSpec[i] = false;
-                  slotFresh[i] = true;
-                  slotChunks[i] = 0;
-                  logArm(i);
-                }
-              } else if (logOn) {
-                // THE CHAIN'S SLOT: the ray's next real pass takes the
-                // slot that just traced its predecessor — the log rides
-                // the slot, and the chain starts without a FIFO wait.
-                slotLive[i] = true;
-                slotWord[i] = nextKey;
-                slotSpec[i] = false;
-                slotFresh[i] = true;
-                slotChunks[i] = 0;
-                logArm(i);
-              } else {
-                queue.push(nextKey);
-              }
-              // Keep SPEC_AHEAD passes speculated beyond the real one: the
-              // ray's own pending outcome is the evidence (the constant's
-              // doc), so a cold frame's pending rays run their later passes
-              // side by side too.
-              if (speculate && !predictedRays.has(ray)) {
-                const ahead = specPasses.get(ray) ?? [];
-                const lastPass =
-                  ahead.length > 0 ? ahead[ahead.length - 1] : pass + 1;
-                for (
-                  let p = lastPass + 1;
-                  p <= pass + 1 + SURFACE_COMPUTE_TRANSPORT_SPEC_AHEAD &&
-                  p < DIELECTRIC_REPLAY_PASSES;
-                  p++
-                ) {
-                  const k = sphereInversionPoolWord(ray, p, false);
-                  queue.push(k);
-                  queuedSpec.add(k);
-                  ahead.push(p);
-                  specLaunched++;
-                }
-                if (ahead.length > 0) specPasses.set(ray, ahead);
-              }
-              if (other) other.passes = Math.max(other.passes, pass + 2);
-              else maxPass = Math.max(maxPass, pass + 1);
-            } else if (
-              st === SURFACE_GPU_TRANSPORT_COMPLETE ||
-              st === SURFACE_GPU_TRANSPORT_RESIDUAL
-            ) {
-              if (other) other.resolved++;
-              else transportResolved++;
-            } else if (st === SURFACE_GPU_TRANSPORT_UNRESOLVED) {
-              if (other) other.unresolved++;
-              else transportUnresolved++;
-              const failure = (packedStatus >>> 8) & 0xff;
-              const reason = (packedStatus >>> 16) & 0xff;
-              const key = `f${failure}/r${reason}`;
-              const failures = other ? other.failures : transportFailures;
-              failures.set(key, (failures.get(key) ?? 0) + 1);
-            } else if (st === SURFACE_GPU_TRANSPORT_INVALID) {
-              if (other) other.invalid++;
-              else transportInvalid++;
-            } else if (st === SURFACE_GPU_TRANSPORT_SKIPPED) {
-              if (!other) transportSkipped++;
-            } else {
-              throw new Error(
-                "Surface compute: unknown chunked transport status",
-              );
-            }
-            // SKIPPED: a classic slot — shadeRays owns the pixel.
-            // Anything but pending is the ray's last word: its speculative
-            // successors die unwritten, and the slot's log assignment
-            // returns to the free list.
-            if (st !== SURFACE_GPU_TRANSPORT_PENDING) {
-              killSpecs(keyRay(slotWord[i]));
-              logRelease(i);
-            }
-          }
-          logFlush();
-          if (running > 0) transportContinuationChunks++;
-          transportPassesStarted = maxPass + 1;
-          const firstPoolChunk = poolChunks === 0;
-          poolChunks++;
-          // The width model and its capacity ladder price the base-quantum
-          // chunks, the ones whose cost the width governs. A full-width one
-          // re-caps the quantum ladder (transportQuantumCap's doc), and so
-          // does the pool's first chunk, the widest a frame whose every
-          // ray fits in it will ever dispatch.
-          if (quantum === base) {
-            transportSizer.cost = nextShadeHitCost(
-              transportSizer.cost,
-              live,
-              workMs * 1000,
-            );
-            const grown = nextShadeBatchSize(
-              transportSizer.cap,
-              workMs,
-              SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS,
-              SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
-            );
-            transportSizer.cap =
-              live < wanted ? Math.min(transportSizer.cap, grown) : grown;
-            if (live >= wanted || firstPoolChunk)
-              quantumCap = transportQuantumCap(
-                base,
-                workMs,
-                this.transportMaxProcessed,
-              );
-          }
-          // WIDTH BEFORE DEPTH: the quantum grows only while the pool
-          // cannot widen — its queue drained, or its width at capacity.
-          // A grown quantum starves the width ladder of the base-quantum
-          // chunks it learns from (measured: the pool pinned at 256 rays,
-          // a few waves on a 96-CU card, and the 3D settle doubled).
-          const chunkQuantum = quantum;
-          // Speculative entries are not work the width holds back: counted,
-          // they pinned the quantum at the base through a tail of few lanes
-          // (measured: the 4D preview 0.57 -> 0.96 s at 32-path chunks).
-          const widthLimited =
-            queue.length - queueHead - queuedSpec.size - cancelled.size > 0 &&
-            Math.min(
-              transportBatchSize(transportSizer.cost, transportSizer.cap),
-              capacity,
-            ) < capacity;
-          quantum = widthLimited
-            ? base
-            : nextTransportQuantum(quantum, base, workMs, quantumCap);
-          tr(
-            `transport pool width=${width} wanted=${wanted} live=${live} queued=${queue.length - queueHead} running=${running} wallMs=${wallMs.toFixed(1)} workMs=${workMs.toFixed(1)} quantum=${chunkQuantum} maxPass=${maxPass} spec=${specLaunched}/${specPromoted}/${specKilled} cost=${transportSizer.cost.interceptUs.toFixed(0)}+n*${transportSizer.cost.marginalUs.toFixed(1)}us`,
-          );
-          transportLastResolved = transportResolved;
-          transportLastUnresolved = transportUnresolved;
-          if (
-            !(await maybePresent(
-              poolRays -
-                (queue.length - queueHead - queuedSpec.size - cancelled.size) -
-                (slotLive.filter(Boolean).length - specSlotOf.size),
-              joint ? joint.onProgress : opts.onProgress,
-              poolRays,
-            ))
-          )
-            return null;
-        }
-        // A budget-truncated pool records too: what went pending is true
-        // whatever did not finish, so its evidence merges into the last
-        // pool's at this raster rather than replacing it.
-        // The prediction is kept only while it keeps coming true: a view
-        // that moves shifts which pixels go pending, and a wrong guess is a
-        // slow lane beside real ones. A first record at a raster is trusted
-        // once.
-        const last = this.transportPendingPrediction;
-        const sameRaster = last?.width === width && last.height === height;
-        let stable = true;
-        if (sameRaster && last.passes.size > 0) {
-          let cameTrue = 0;
-          for (const pixel of last.passes.keys())
-            if (pendingPixels.has(pixel)) cameTrue++;
-          stable =
-            cameTrue >=
-            SURFACE_COMPUTE_TRANSPORT_SPEC_MIN_OVERLAP * last.passes.size;
-        }
-        if (truncated && sameRaster)
-          for (const [pixel, pass] of last.passes)
-            pendingPixels.set(
-              pixel,
-              Math.max(pendingPixels.get(pixel) ?? 0, pass),
-            );
-        this.transportPendingPrediction = {
-          width,
-          height,
-          passes: pendingPixels,
-          stable,
-        };
-        // Rays still queued or running were truncated mid-schedule: they
-        // keep their seed pixels, as the fixed batches' own truncation.
-        pending = [];
-      }
-      transportLane: while (
-        pending.length > 0 &&
-        transportPass < DIELECTRIC_REPLAY_PASSES
-      ) {
-        if (token !== this.frameToken || this.isLost || this.destroyed) {
-          return null;
-        }
-        if (performance.now() - wallStart > budgetMs) {
-          truncated = true;
-          tr("budget truncated (transport)");
-          break;
-        }
-        transportPassesStarted++;
-        // The pass word is the one per-pass quantity: re-pack the SAME
-        // uniform the frame staged (240/256 B against a full pass of
-        // traces).
-        stage(
-          this.shadeBuf,
-          packSurfaceGpuShade({
-            ...shadeParamsBase,
-            transport: [transportPass, DIELECTRIC_REPLAY_PASSES],
-          }),
+              if (frameCancelled()) return null;
+              stagedBytes = 0;
+              const wallMs = performance.now() - t0;
+
+              return { statusCopy, wallMs };
+            },
+          },
         );
-        const nextPending: number[] = [];
-        for (let offset = 0; offset < pending.length;) {
-          if (token !== this.frameToken || this.isLost || this.destroyed) {
-            return null;
-          }
-          if (performance.now() - wallStart > budgetMs) {
-            truncated = true;
-            tr("budget truncated (transport batch)");
-            break transportLane;
-          }
-          const wanted = transportBatchSize(
-            transportSizer.cost,
-            transportSizer.cap,
+        if (!pooled || frameCancelled()) return null;
+        this.transportPendingPrediction = pooled.prediction;
+        truncated ||= pooled.truncated;
+      } else {
+        const work = buffers.transportWork;
+        const runningReadback = buffers.stagingTransportRunning;
+        if (this.transportChunkPaths > 0 && (!work || !runningReadback))
+          throw new Error(
+            "Surface compute: transport continuation buffers missing",
           );
-          const batch = Math.min(
-            wanted,
-            pending.length - offset,
-            maxDispatchRays,
-          );
-          // The sphere-inversion kernel reads the pool's slot word (ray,
-          // pass, fresh bit); a fixed batch starts every slot through the
-          // header's initialize and carries the batch-wide pass.
-          const slice = Uint32Array.from(
-            pending.slice(offset, offset + batch),
-            this.transportChunkBackend === "sphereInversion"
-              ? (ray) => sphereInversionPoolWord(ray, transportPass, false)
-              : (ray) => ray,
-          );
-          if (!(await stageDispatch(slice.length, 0, slice))) return null;
-          const work = buffers.transportWork;
-          const runningReadback = buffers.stagingTransportRunning;
-          if (this.transportChunkPaths > 0 && (!work || !runningReadback))
-            throw new Error(
-              "Surface compute: transport continuation buffers missing",
-            );
-          let generation = 0;
-          if (work) {
-            generation = ++this.transportGeneration;
-            if (generation > 0xffffffff)
-              throw new Error(
-                "Surface compute: finite continuation generation exhausted",
-              );
-          }
-          let chunk = 0;
-          let running = slice.length;
-          let worstChunkWorkMs = 0;
-          const quantum = this.transportChunkPaths;
-          // Hold this exact list and slot mapping until the replay completes.
-          // A paused trace resumes at the SAME theta; only the outer PENDING
-          // queue starts a new trace at the next replay threshold.
-          do {
-            if (token !== this.frameToken || this.isLost || this.destroyed)
-              return null;
-            if (performance.now() - wallStart > budgetMs) {
-              truncated = true;
-              tr("budget truncated (transport chunk)");
-              break transportLane;
-            }
-            if (work) {
-              // Every invocation either finishes or advances the bounded
-              // processed-path counter. One extra chunk reaches a guard at
-              // the exact cap. Refuse a broken continuation that never drains.
-              if (
-                chunk >=
-                Math.ceil(
-                  this.transportMaxProcessed / this.transportChunkPaths,
-                ) +
-                  1
-              )
-                throw new Error(
-                  "Surface compute: transport continuation did not terminate",
-                );
+        let generation = 0;
+
+        const fixed = await runTransportBatches(
+          {
+            ...replay,
+            sphereInversion: this.transportChunkBackend === "sphereInversion",
+            continuation: !!work,
+          },
+          {
+            ...checks,
+            beginPass: (transportPass) => {
+              // The pass word is the one per-pass quantity: re-pack the SAME
+              // uniform the frame staged (240/256 B against a full pass of
+              // traces).
               stage(
-                work,
-                new Uint32Array([
-                  chunk === 0 ? 1 : 0,
-                  0,
-                  generation,
-                  slice.length,
-                  quantum,
-                  0,
-                  0,
-                  0,
-                ]),
+                this.shadeBuf,
+                packSurfaceGpuShade({
+                  ...shadeParamsBase,
+                  transport: [transportPass, DIELECTRIC_REPLAY_PASSES],
+                }),
               );
-            }
-            const { t0 } = submitDispatch(
-              transportPipeline,
-              buffers.shadeBindGroup,
-              slice.length,
-              {
-                src: transportBuffers.status,
-                dst: transportBuffers.stagingStatus,
-                dstOffset: offset * 4,
-                ...(work && runningReadback
-                  ? { running: { src: work, dst: runningReadback } }
-                  : {}),
-              },
-            );
-            const previousRunning = running;
-            running = 0;
-            if (runningReadback) {
-              // This copy follows the dispatch and status copy in the SAME
-              // submission. Its map completion fences the whole chunk and
-              // all prior staged writes, without a redundant queue fence.
-              const counter = new Uint32Array(
-                await this.drainStaging(runningReadback, 4),
-              );
-              if (token !== this.frameToken || this.isLost || this.destroyed)
-                return null;
-              if (counter.length !== 1 || counter[0] > previousRunning)
-                throw new Error(
-                  "Surface compute: invalid transport continuation running count",
+            },
+            beginBatch: async (slice) => {
+              if (
+                !(await stageDispatch(slice.length, 0, slice)) ||
+                frameCancelled()
+              )
+                return false;
+              if (work) generation = nextGeneration();
+              return true;
+            },
+            dispatch: async ({ offset, count, chunk }) => {
+              if (work) {
+                stage(
+                  work,
+                  new Uint32Array([
+                    chunk === 0 ? 1 : 0,
+                    0,
+                    generation,
+                    count,
+                    this.transportChunkPaths,
+                    0,
+                    0,
+                    0,
+                  ]),
                 );
-              running = counter[0];
-              if (running > 0) transportContinuationChunks++;
-            } else {
-              await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
-              if (token !== this.frameToken || this.isLost || this.destroyed)
-                return null;
-            }
-            stagedBytes = 0;
-            // Finite timing includes the completing map, not merely submit
-            // or a preceding fence. Keep one observation per real chunk.
-            const wallMs = performance.now() - t0;
-            transportBatchMs.push(wallMs);
-            const workMs = Math.max(0, wallMs - (this.fenceMs ?? 0));
-            worstChunkWorkMs = Math.max(worstChunkWorkMs, workMs);
-            if (running === 0) {
-              // Price the batch by its largest individual submission.
-              transportSizer.cost = nextShadeHitCost(
-                transportSizer.cost,
-                slice.length,
-                worstChunkWorkMs * 1000,
+              }
+              const { t0 } = submitDispatch(
+                transportPipeline,
+                buffers.shadeBindGroup,
+                count,
+                {
+                  src: transportBuffers.status,
+                  dst: transportBuffers.stagingStatus,
+                  dstOffset: offset * 4,
+                  ...(work && runningReadback
+                    ? { running: { src: work, dst: runningReadback } }
+                    : {}),
+                },
               );
-              // The capacity ladder, judged against the transport ceiling.
-              // A queue-limited batch may shrink it but never grow it (the
-              // shade lane's probe-width rule).
-              const grown = nextShadeBatchSize(
-                transportSizer.cap,
-                worstChunkWorkMs,
-                SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS,
-              );
-              transportSizer.cap =
-                slice.length < wanted
-                  ? Math.min(transportSizer.cap, grown)
-                  : grown;
-            }
-            tr(
-              `transport pass=${transportPass} batch=${slice.length} wallMs=${wallMs.toFixed(1)} workMs=${workMs.toFixed(1)} cost=${transportSizer.cost.interceptUs.toFixed(0)}+n*${transportSizer.cost.marginalUs.toFixed(1)}us` +
-                (work
-                  ? ` chunk=${chunk} running=${running} quantum=${quantum}`
-                  : ""),
-            );
-            chunk++;
-          } while (running > 0);
-          offset += batch;
-        }
-        // One readback per PASS (not per batch): every batch's copy
-        // landed at its own slot window.
-        const statusCopy = new Uint32Array(
-          await this.drainStaging(
-            transportBuffers.stagingStatus,
-            pending.length * 4,
-          ),
+
+              let running = 0;
+              if (runningReadback) {
+                // This copy follows the dispatch and status copy in the SAME
+                // submission. Its map completion fences the whole chunk and
+                // all prior staged writes, without a redundant queue fence.
+                const counter = new Uint32Array(
+                  await this.drainStaging(runningReadback, 4),
+                );
+                if (frameCancelled()) return null;
+                if (counter.length !== 1)
+                  throw new Error(
+                    "Surface compute: invalid transport continuation running count",
+                  );
+                running = counter[0];
+              } else {
+                await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
+                if (frameCancelled()) return null;
+              }
+              stagedBytes = 0;
+              // Finite timing includes the completing map, not merely submit
+              // or a preceding fence. Keep one observation per real chunk.
+              const wallMs = performance.now() - t0;
+
+              return { running, wallMs };
+            },
+            statuses: async (count) =>
+              new Uint32Array(
+                await this.drainStaging(
+                  transportBuffers.stagingStatus,
+                  count * 4,
+                ),
+              ),
+          },
         );
-        if (token !== this.frameToken || this.isLost || this.destroyed) {
-          return null;
-        }
-        for (let slot = 0; slot < pending.length; slot++) {
-          const packedStatus = statusCopy[slot];
-          const s = packedStatus & 0xff;
-          if (this.transportChunkPaths > 0 && s === FINITE_TRANSPORT_RUNNING)
-            throw new Error(
-              "Surface compute: running transport trace escaped its batch",
-            );
-          if (s === SURFACE_GPU_TRANSPORT_PENDING) {
-            nextPending.push(pending[slot]);
-          } else if (
-            s === SURFACE_GPU_TRANSPORT_COMPLETE ||
-            s === SURFACE_GPU_TRANSPORT_RESIDUAL
-          ) {
-            transportResolved++;
-          } else if (s === SURFACE_GPU_TRANSPORT_UNRESOLVED) {
-            transportUnresolved++;
-            const failure = (packedStatus >>> 8) & 0xff;
-            const reason = (packedStatus >>> 16) & 0xff;
-            const key = `f${failure}/r${reason}`;
-            transportFailures.set(key, (transportFailures.get(key) ?? 0) + 1);
-          } else if (s === SURFACE_GPU_TRANSPORT_INVALID) {
-            transportInvalid++;
-          } else if (s === SURFACE_GPU_TRANSPORT_SKIPPED) {
-            transportSkipped++;
-          } else if (this.transportChunkPaths > 0) {
-            throw new Error(
-              "Surface compute: unknown chunked transport status",
-            );
-          }
-          // SKIPPED: a classic slot — shadeRays owns the pixel; not
-          // transport work to count or re-dispatch.
-        }
-        // Accepted and unresolved rays leave the pending queue exactly once.
-        // These cumulative terminal counts are the final frame partition.
-        transportLastResolved = transportResolved;
-        transportLastUnresolved = transportUnresolved;
-        if (!(await maybePresent(rays - pending.length))) return null;
-        pending = nextPending;
-        transportPass++;
+        if (!fixed || frameCancelled()) return null;
+        truncated ||= fixed.truncated;
       }
-      // Rays still PENDING here were truncated mid-schedule: they keep
-      // their seed pixels under the documented truncation contract, and
-      // `truncated` above discloses the incompleteness. The full
-      // schedule's own exit classifies every ray — the kernel's last-pass
-      // write leaves no PENDING status behind.
     }
 
     if (this.optics && transportPipeline !== null && !deferTransport) {
@@ -9817,13 +6823,13 @@ export class SurfaceComputeRenderer {
       // unresolved / invalid split the black-pixel question three ways:
       // budget exhaustion, refused queries, and NaN paths respectively).
       tr(
-        `transport done final resolved=${transportLastResolved} unresolved=${transportLastUnresolved} (cumulative resolved=${transportResolved} unresolved=${transportUnresolved} invalid=${transportInvalid}) passes=${transportPassesStarted} skipped=${transportSkipped}`,
+        `transport done final resolved=${tally.resolved} unresolved=${tally.unresolved} (cumulative resolved=${tally.resolved} unresolved=${tally.unresolved} invalid=${tally.invalid}) passes=${tally.passes} skipped=${tally.skipped}`,
       );
     }
 
-    if (transportFailures.size > 0) {
+    if (tally.failures.size > 0) {
       tr(
-        `transport failures ${[...transportFailures].map(([key, count]) => `${key}=${count}`).join(" ")}`,
+        `transport failures ${[...tally.failures].map(([key, count]) => `${key}=${count}`).join(" ")}`,
       );
     }
     if (joint && !deferTransport) {
@@ -9845,8 +6851,7 @@ export class SurfaceComputeRenderer {
 
     let rawTransportState: Uint32Array | undefined;
     if (opts.transportReadback && buffers.transportState && !truncated) {
-      if (token !== this.frameToken || this.isLost || this.destroyed)
-        return null;
+      if (frameCancelled()) return null;
       const bytes = rays * SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES;
       const staging = device.createBuffer({
         label: "transport diagnostic readback",
@@ -9866,8 +6871,7 @@ export class SurfaceComputeRenderer {
         rawTransportState = new Uint32Array(
           await this.drainStaging(staging, bytes),
         );
-        if (token !== this.frameToken || this.isLost || this.destroyed)
-          return null;
+        if (frameCancelled()) return null;
       } finally {
         staging.destroy();
       }
@@ -9925,7 +6929,7 @@ export class SurfaceComputeRenderer {
         ? NO_PIXELS
         : encodeSurfaceComputeHdr(light);
     const layers = new Uint8Array(layerBytes);
-    if (token !== this.frameToken || this.isLost || this.destroyed) return null;
+    if (frameCancelled()) return null;
     // The tally is kept as rays LEAVE the active list, so it needs no
     // final pass over the ray states (there is none to read). ACTIVE is
     // what is left over — rays a budget cut stranded mid-march, rays no
@@ -9960,16 +6964,16 @@ export class SurfaceComputeRenderer {
       ...(this.optics
         ? {
             transport: {
-              resolved: transportResolved,
-              unresolved: transportUnresolved,
-              invalid: transportInvalid,
-              skipped: transportSkipped,
-              passes: transportPassesStarted,
-              batchMs: transportBatchMs,
+              resolved: tally.resolved,
+              unresolved: tally.unresolved,
+              invalid: tally.invalid,
+              skipped: tally.skipped,
+              passes: tally.passes,
+              batchMs: tally.batchMs,
               ...(this.transportChunkPaths > 0
-                ? { continuationChunks: transportContinuationChunks }
+                ? { continuationChunks: tally.continuationChunks }
                 : {}),
-              ...(transportTailCut ? { tailCut: transportTailCut } : {}),
+              ...(tally.tailCut ? { tailCut: tally.tailCut } : {}),
             },
           }
         : {}),
