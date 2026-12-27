@@ -7,6 +7,7 @@ import { flameNotesSuffix } from "./scene-library";
 import { createSceneAssets } from "./scene-assets";
 import { createSceneLibrary } from "./scene-library";
 import { createSceneRestore } from "./scene-restore";
+import { createXaosEditor } from "./xaos-editor";
 import { createSceneNavigation } from "./scene-navigation";
 import { GlassCompute } from "./glass-compute";
 import { glassCoreZoom } from "../fractal/glass-core";
@@ -175,11 +176,7 @@ import {
 import { parseSurfaceGridOverride } from "./surface-grid-pin";
 import { bundledEmitterShape } from "./bundled-shapes";
 import { defaultAuthoredShape } from "./authored-shape";
-import {
-  assertSceneCustomMeshBudget,
-  sceneCustomMeshIds,
-  sceneHasCustomMeshes,
-} from "./scene-mesh-assets";
+import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
 import {
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   pinCustomMeshAssets,
@@ -208,8 +205,6 @@ import { createOfflineEncoder, offlineExportSupported } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
 import {
   addTransform,
-  appendXaosBlock,
-  computeXaosBlockOffset,
   DEFAULT_BALLOON_RADIUS,
   DEFAULT_SYMMETRY_TWIST,
   initialState,
@@ -221,8 +216,6 @@ import {
   setBalloonRadius,
   setBalloonTint,
   setBalloonCustomPalette,
-  setChaosCell,
-  setChaosLeak,
   setCustomPalette,
   setFinalTransform,
   setPanelOpen,
@@ -3760,158 +3753,41 @@ async function main(): Promise<void> {
       });
   };
 
-  /**
-   * Resolve the Hybrid schedule picker's source value to the transform list
-   * system B will be stripped from: `"preset:<key>"` through the preset
-   * factories (validated against PRESET_NAMES — the picker's options are
-   * cloned from the preset menu, but the value is still a DOM string), or
-   * `"saved:<id>"` through the collection entry's encoded document. `null`
-   * for anything unresolvable (a deleted entry, a corrupt encoded string)
-   * — the caller discloses and snaps the picker back.
-   */
+  function savedSystem(id: string) {
+    const entry = collection.all().find((candidate) => candidate.id === id);
+    return entry ? decodeScene(entry.encoded) : null;
+  }
+
+  function presetSystem(source: string): Transform[] | null {
+    if (!source.startsWith("preset:")) return null;
+    const key = source.slice("preset:".length);
+    return (PRESET_NAMES as string[]).includes(key)
+      ? presetTransforms(key as Preset)
+      : null;
+  }
+
   function resolveScheduleSourceTransforms(source: string): Transform[] | null {
-    if (source.startsWith("preset:")) {
-      const key = source.slice("preset:".length);
-      if (!(PRESET_NAMES as string[]).includes(key)) return null;
-      return presetTransforms(key as Preset);
-    }
-    if (source.startsWith("saved:")) {
-      const id = source.slice("saved:".length);
-      const entry = collection.all().find((e) => e.id === id);
-      if (!entry) return null;
-      return decodeScene(entry.encoded)?.transforms ?? null;
-    }
-    return null;
+    return source.startsWith("saved:")
+      ? (savedSystem(source.slice("saved:".length))?.transforms ?? null)
+      : presetSystem(source);
   }
 
-  /**
-   * The Xaos "Add system as isolated block" picker's own resolver:
-   * `"__duplicate"` (the CURRENT system — `appendXaosBlock` conjugates its
-   * own copy apart, so handing back the live array is safe) on top of
-   * {@link resolveScheduleSourceTransforms}'s `preset:`/`saved:` cases,
-   * which this picker's Presets/Saved-scenes groups share verbatim
-   * (ui.ts's own clone of the same option list).
-   */
-  function resolveXaosSourceTransforms(source: string): Transform[] | null {
-    if (source === "__duplicate") return state.transforms;
-    return resolveScheduleSourceTransforms(source);
-  }
-
-  let xaosAddTicket = 0;
-  let pendingXaosSourceRelease: (() => void) | null = null;
-
-  async function addXaosBlockFromSource(
-    source: string,
-    balanceWeights: boolean,
-  ): Promise<void> {
-    const ticket = ++xaosAddTicket;
-    pendingXaosSourceRelease?.();
-    pendingXaosSourceRelease = null;
-    const baseline = encodeScene(toSnapshot(state));
-    let releaseSource = (): void => undefined;
-    let incoming: Transform[] | null;
-    if (source.startsWith("saved:")) {
-      const id = source.slice("saved:".length);
-      const entry = collection.all().find((candidate) => candidate.id === id);
-      const snapshot = entry ? decodeScene(entry.encoded) : null;
-      if (!snapshot) {
-        ui.flashToast(
-          "That source could not be read as a system to add — nothing appended.",
-        );
-        ui.resetXaosAddSource();
-        return;
-      }
-      const ids = sceneCustomMeshIds({
-        ...snapshot,
-        finalTransform: undefined,
-        schedule: undefined,
-        shapeTrap: undefined,
-        tiling: undefined,
-      });
-      try {
-        const releasePinnedSource = pinCustomMeshAssets(ids);
-        let sourcePinned = true;
-        releaseSource = () => {
-          if (!sourcePinned) return;
-          sourcePinned = false;
-          releasePinnedSource();
-          if (pendingXaosSourceRelease === releaseSource) {
-            pendingXaosSourceRelease = null;
-          }
-        };
-        pendingXaosSourceRelease = releaseSource;
-      } catch (error) {
-        ui.flashToast(
-          `System not appended: ${
-            error instanceof Error ? error.message : "asset cache is busy"
-          }`,
-        );
-        return;
-      }
-      try {
-        if (ids.length > 0) await hydrateCustomMeshIds(ids, assetStore());
-      } catch (error) {
-        ui.flashToast(
-          `System not appended: ${
-            error instanceof Error ? error.message : "local mesh asset failed"
-          }`,
-        );
-        releaseSource();
-        return;
-      }
-      if (ticket !== xaosAddTicket) {
-        releaseSource();
-        return;
-      }
-      if (encodeScene(toSnapshot(state)) !== baseline) {
-        releaseSource();
-        ui.flashToast("Scene changed while the saved system was loading");
-        return;
-      }
-      incoming = snapshot.transforms;
-    } else {
-      incoming = resolveXaosSourceTransforms(source);
-    }
-    try {
-      if (!incoming || incoming.length === 0) {
-        ui.flashToast(
-          "That source could not be read as a system to add — nothing appended.",
-        );
-        ui.resetXaosAddSource();
-        return;
-      }
-      const offsetX = computeXaosBlockOffset(state.transforms, incoming);
-      const result = appendXaosBlock(
-        state.transforms,
-        incoming,
-        offsetX,
-        balanceWeights,
-      );
-      if ("refused" in result) {
-        ui.flashToast(result.refused);
-        ui.resetXaosAddSource();
-        return;
-      }
-      const candidate = setTransforms(state, result.transforms);
-      try {
-        assertSceneCustomMeshBudget(toSnapshot(candidate));
-      } catch (error) {
-        ui.flashToast(
-          error instanceof Error
-            ? error.message
-            : "The combined system exceeds the local mesh limit",
-        );
-        return;
-      }
-      switchRenderMode("points");
-      applyEdit(() => {
-        state = candidate;
-      }, "always");
-      ui.resetXaosAddSource();
-    } finally {
-      releaseSource();
-    }
-  }
+  const xaos = createXaosEditor({
+    ui,
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    saved: savedSystem,
+    preset: presetSystem,
+    pin: pinCustomMeshAssets,
+    hydrate: (ids) => hydrateCustomMeshIds(ids, assetStore()),
+    points: () => switchRenderMode("points"),
+    applyEdit,
+    applyDiscreteTransformEdit,
+    applyTransformInput,
+    commitTransformEdit,
+  });
 
   /**
    * Install `transforms` as system B — the one edit both the picker and the
@@ -4177,38 +4053,7 @@ async function main(): Promise<void> {
       );
       trackAutoBackground();
     },
-    // The Xaos construction gesture: resolve the picked source, measure
-    // both systems' extent to seat the new block apart
-    // (computeXaosBlockOffset), then append with block-structured chaos
-    // rows (appendXaosBlock) — "always" like a preset load, since a
-    // successful add changes the visible extent enough that the camera
-    // should re-frame, and undo should restore the pre-gesture pose.
-    onXaosAddBlock: (source, balanceWeights) => {
-      if (source === "") {
-        ui.flashToast("Choose a system to add first.");
-        return;
-      }
-      void addXaosBlockFromSource(source, balanceWeights);
-    },
-    onXaosCell: (fromIndex, toIndex, value) => {
-      applyDiscreteTransformEdit(() => {
-        state = setChaosCell(state, fromIndex, toIndex, value);
-      }, true);
-    },
-    onXaosLeak: (blockA, blockB, leak, phase) => {
-      if (phase === "commit") {
-        commitTransformEdit("xaos");
-        ui.renderXaosSection(state.transforms);
-        return;
-      }
-      applyTransformInput(
-        "xaos",
-        () => {
-          state = setChaosLeak(state, blockA, blockB, leak);
-        },
-        () => {},
-      );
-    },
+    ...xaos.handlers,
     // A manual press is a manual replace-load, so applyEdit (inside) also
     // ends a running drift show — the show's own legs take the same path
     // with a longer morph.

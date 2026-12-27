@@ -1052,6 +1052,8 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/xaos-editor.ts",
+      "src/app/xaos-panel.ts",
       "src/app/ui.ts",
       "src/app/control-spec.ts",
       "src/app/range-number-control.ts",
