@@ -1,27 +1,18 @@
 import * as THREE from "three";
+import { installSolid } from "./scene-surface.fixture";
 import { FractalScene } from "./scene";
 import { initialState } from "./state";
-import {
-  createVoxelMaterial,
-  emptyVoxelTexture,
-  voxelFragmentFor,
-} from "./voxel-material";
+import { voxelFragmentFor } from "./voxel-material";
 
 function bareSolidScene(): {
   scene: FractalScene;
   material: THREE.ShaderMaterial;
 } {
   const scene = Object.create(FractalScene.prototype) as FractalScene;
-  const material = createVoxelMaterial(emptyVoxelTexture());
-  Reflect.set(scene, "voxelMaterial", material);
-  Reflect.set(scene, "solidPresentationSphere", new THREE.Sphere());
-  Reflect.set(scene, "solidPresentationSphereReady", false);
-  Reflect.set(scene, "solidThreshold", 0.3);
-  Reflect.set(scene, "solidBalloonCenterAlpha", 0);
+  const material = installSolid(scene)["voxelMaterial"];
   Reflect.set(scene, "balloonEchoEnabled", false);
   Reflect.set(scene, "balloonEchoPoints", { visible: false });
   Reflect.set(scene, "renderNeeded", false);
-  Reflect.set(scene, "solidCapturePxCostMs", null);
   return { scene, material };
 }
 
@@ -33,7 +24,6 @@ describe("FractalScene Solid presentation", () => {
     Reflect.set(scene, "setDrawCount", vi.fn());
     Reflect.set(scene, "setReplayCursor", vi.fn());
     Reflect.set(scene, "syncBalloonEchoUniforms", vi.fn());
-    Reflect.set(scene, "syncSolidBalloonUniforms", vi.fn());
     const base = initialState(true).solid;
     scene.setSolidParams({
       ...base,
@@ -61,7 +51,6 @@ describe("FractalScene Solid presentation", () => {
     Reflect.set(scene, "setDrawCount", vi.fn());
     Reflect.set(scene, "setReplayCursor", vi.fn());
     Reflect.set(scene, "syncBalloonEchoUniforms", vi.fn());
-    Reflect.set(scene, "syncSolidBalloonUniforms", vi.fn());
     Reflect.set(scene, "updateWAmp4", vi.fn());
     Reflect.set(scene, "updateFourDScaffoldPositions", vi.fn());
     const fourDMaterial = {
@@ -114,13 +103,7 @@ describe("FractalScene Solid presentation", () => {
 
   it("keeps scalar look edits uniform-only and Balloon suppresses/restores authored floor intent", () => {
     const { scene, material } = bareSolidScene();
-    const sphere = Reflect.get(
-      scene,
-      "solidPresentationSphere",
-    ) as THREE.Sphere;
-    sphere.center.set(1, 2, 3);
-    sphere.radius = 4;
-    Reflect.set(scene, "solidPresentationSphereReady", true);
+    scene["solid"].landCloud({ center: [1, 2, 3], radius: 4 });
     const base = initialState(true).solid;
     scene.setSolidParams({
       ...base,
@@ -143,13 +126,12 @@ describe("FractalScene Solid presentation", () => {
 
     Reflect.set(scene, "balloonEchoEnabled", true);
     Reflect.set(scene, "balloonBall", { center: [1, 2, 3], radius: 4 });
-    Reflect.set(scene, "solidBalloonCenterAlpha", 0);
-    Reflect.apply(Reflect.get(scene, "syncSolidBalloonUniforms"), scene, []);
+    scene["solid"].echoChanged();
     expect(material.fragmentShader).toBe(voxelFragmentFor(true, false, true));
     expect(material.fragmentShader).not.toContain("shadeVoxelFloor");
 
     Reflect.set(scene, "balloonEchoEnabled", false);
-    Reflect.apply(Reflect.get(scene, "syncSolidBalloonUniforms"), scene, []);
+    scene["solid"].echoChanged();
     expect(material.fragmentShader).toBe(
       voxelFragmentFor(false, false, true, true),
     );

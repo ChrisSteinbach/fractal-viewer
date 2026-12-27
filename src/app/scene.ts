@@ -1,3 +1,4 @@
+import { SolidScene } from "./solid-scene";
 import { SurfaceScene } from "./surface-scene";
 import { DRAW_SIZE } from "./surface-scene-job";
 import { exportImageFrom, type ExportImage } from "./scene-image";
@@ -17,7 +18,6 @@ import {
   backgroundImageUv,
   backgroundMeanColor,
   backgroundRadialScale,
-  backgroundShapeCode,
   DEFAULT_BACKGROUND_SHAPE_CENTER,
 } from "../fractal/background-shape";
 import type { BackgroundShapeSpec } from "../fractal/background-shape";
@@ -38,14 +38,10 @@ import {
 import { clamp, clone3 } from "../fractal/vec";
 import type { Transform, Vec3, Vec4 } from "../fractal/types";
 import type { Mat4 } from "../fractal/flame";
-import {
-  presentationFloorSpec,
-  type PresentationFloorSpec,
-} from "../fractal/presentation-floor";
+import { type PresentationFloorSpec } from "../fractal/presentation-floor";
 import type { SubjectGuideSpec } from "./subject-guides";
 export { SURFACE_CAPTURE_PREDICT_CEILING_MS } from "./surface-scene-job";
 
-import type { VoxelMaxHierarchy } from "../fractal/voxel-max-hierarchy";
 import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
 import { wSupport } from "./rotor4";
 import { sliceMiddle } from "./four-d-view";
@@ -69,11 +65,7 @@ import {
 } from "./points-look";
 import type { LegDipVeil } from "./leg-dip";
 import { contextAntialias } from "./constants";
-import {
-  predictCaptureMs,
-  solidCaptureMsPerPx,
-  SurfaceCaptureCostError,
-} from "./capture-cost";
+import { SurfaceCaptureCostError } from "./capture-cost";
 import {
   backgroundGradientsEqual,
   DEFAULT_BACKGROUND,
@@ -90,22 +82,7 @@ import {
   type PointsViewportKind,
   type PointsViewportRect,
 } from "./points-view-layout";
-import {
-  configureVoxelTexture,
-  createVoxelMaterial,
-  emptyVoxelTexture,
-  finiteTilingPresentationRadius,
-  installVoxelTiling,
-  lightDirection,
-  marchStepsForGrid,
-  materialVoxelTiling,
-  packVoxelBalloonPalette,
-  packVoxelBalloonTint,
-  packVoxelPresentation,
-  setVoxelBalloon,
-  solidBalloonCenterIsEmpty,
-  updateVoxelMaxHierarchyTexture,
-} from "./voxel-material";
+import { lightDirection } from "./voxel-material";
 import {
   packSurfaceBalloonPalette,
   packSurfaceBalloonTint,
@@ -113,11 +90,6 @@ import {
 import type { SurfaceGroundPlaneSpec } from "./surface-material";
 import type { SurfaceBall } from "../fractal/surface-de";
 import type { SurfaceLight } from "../fractal/surface-exposure";
-import { sampleSolidTiledVoxelAlpha } from "../fractal/solid-tiling-density";
-import {
-  isResolvedLatticeTiling,
-  type ResolvedTiling,
-} from "../fractal/tiling";
 import { unmaskedWebglRenderer } from "./render-backend";
 import { type TraceBackgroundImage } from "../fractal/surface-background-layer";
 import { flameBackdropWindow } from "./flame-backdrop-generator";
@@ -877,29 +849,6 @@ export class FractalScene {
    * policy), so the echo stays hidden over it while the authored flag keeps
    * the user's intent. */
   private landedSphereInversionCloud = false;
-  /** Solid's presentation ball, which its floor drops under: the cloud's
-   * bounding sphere in 3D, the origin with the full, slice-independent 4D
-   * radius in 4D. The balloon does not read it. */
-  private readonly solidPresentationSphere = new THREE.Sphere(
-    new THREE.Vector3(),
-    0,
-  );
-  private solidPresentationSphereReady = false;
-  /** Where the INSTALLED 4D grid displays the 4D origin. It arrives with the
-   * grid, because the grid keeps the pose it was accumulated at while the
-   * live rotor moves on. Null for a 3D grid. */
-  private solidOrigin4: Vec3 | null = null;
-  /** Finite Solid content keeps its certified origin ball across live clip
-   * edits and 4D slice/rotor rebuilds, independently of the Points request. */
-  private solidTilingOriginRadius: number | null = null;
-  /** Latest authored Solid look. Null only before boot's first settings push;
-   * cloud uploads re-derive presentation from it without consulting the
-   * camera-independent voxel grid. */
-  private solidParams: SolidParams | null = null;
-  /** Latest trilinear packed-alpha sample at the Solid ball centre. A filled
-   * centre makes the inverted isosurface unbounded and refuses the echo. */
-  private solidBalloonCenterAlpha = 0;
-  private solidThreshold = 0.3;
   // Normalized multiple of the cloud's enclosing-ball radius (see
   // fractal/balloon-de.ts's buildBalloon). Mirrors state.ts's
   // DEFAULT_BALLOON_RADIUS as a plain literal rather than an import — the
@@ -1058,137 +1007,7 @@ export class FractalScene {
   private readonly flameMaterial: THREE.MeshBasicMaterial;
   private readonly flameQuad: FullScreenQuad;
 
-  // The solid render: the chaos game's density volume raymarched on
-  // the GPU with lighting/shadows/AO (see voxel-material.ts). The volume is
-  // world-space and camera-independent, so — unlike the flame's frozen view —
-  // renderSolid reads the LIVE camera every frame and the user keeps orbiting.
-  private voxelTexture: THREE.Data3DTexture;
-  // GPU-side half of the exact progressive snapshot that produced
-  // `voxelTexture`. Null is an explicit unaccelerated fallback and,
-  // importantly, clears the preceding grid's hierarchy rather than pairing
-  // stale bounds with a newer density texture.
-  private voxelMaxHierarchyTexture: THREE.Data3DTexture | null = null;
-  private readonly voxelMaterial: THREE.ShaderMaterial;
-  private readonly voxelQuad: FullScreenQuad;
-  /**
-   * Measured per-pixel cost (ms) of the last COMPLETED
-   * {@link captureSolidFrame} — the solid twin of
-   * {@link surfaceFullPxCostMs}, and the only evidence
-   * {@link predictSolidCaptureMs} answers from. Null until an export has
-   * run, and again the moment anything below makes the last one a lie.
-   *
-   * SIMPLER than the surface twin, not merely analogous, and a reader
-   * should not go looking for the missing subtraction: a solid capture is
-   * ONE synchronous raymarch, so its wall IS its cost — no batch
-   * attribution over strips, no `SURFACE_STRIP_SYNC_TAX_MS` to take back
-   * out, and nothing partial to discard, because the draw either happened
-   * whole or the export produced no image at all. The wall covers the
-   * WHOLE export — buffer resize, march, readback, PNG encode — which is
-   * exactly the duration the export modal is deciding about.
-   *
-   * STALE WHEN THE MARCH'S OWN WORK CHANGES, which is two things and not
-   * the solid render's whole settings surface:
-   *  - {@link setVoxelGrid}: the grid's resolution sets `uMarchSteps`
-   *    (the stride count deliberately scales with it) and its density
-   *    field decides where each ray breaks out of that loop. A new volume
-   *    is a new cost, in both factors at once.
-   *  - {@link setSolidParams}: `uThreshold` IS the break condition of the
-   *    primary march and the shadow march both — raise it and every ray
-   *    travels further before anything stops it. Ambient and the light
-   *    direction ride the same setter while changing no loop count;
-   *    splitting them out would only buy a stale reading the right to
-   *    survive an edit nobody makes on its own.
-   *  - {@link setBalloonEchoEnabled}/{@link setBalloonEchoRadius}: the Solid
-   *    balloon replaces the box interval with the ten-radius horizon and
-   *    preserves the voxel stride by increasing the loop count. A toggle or
-   *    radius therefore invalidates the old price without rebuilding a grid.
-   * SURVIVES A POSE CHANGE, and that is the load-bearing decision here
-   * rather than an omission. The pose genuinely re-prices a solid ray —
-   * the span runs from "off screen, every ray a miss" to "filling the
-   * frame, every ray running the full loop" — so clearing on
-   * {@link applyCamera} is defensible on accuracy grounds, and was the
-   * first thing tried. It is wrong anyway, for two reasons.
-   *
-   * First, it is accuracy this decision cannot spend. The reading feeds
-   * ONE coarse question — is this export longer than the modal's grace
-   * period — and the measured span between a 320x240 scale-2 export and a
-   * 1920x1080 one is 3ms against 4482ms, about 1500x. A pose that
-   * re-prices a ray by 2x or 5x still lands the same side of that
-   * threshold nearly always.
-   *
-   * Second, clearing costs the very case this field exists for. Open a
-   * scene, ORBIT to frame the shot, Save PNG — the ordinary sequence —
-   * would then arrive with no evidence every single time, fall back to the
-   * `scale > 1` heuristic, and flash the modal on a 274ms export exactly
-   * as before.
-   * The win would narrow to "two exports from a pixel-identical pose",
-   * which is not how anyone uses it.
-   *
-   * The precedent agrees. The surface path keeps BOTH kinds and
-   * distinguishes them by role: `surfacePreviewPxCostMs` is a PRIOR that
-   * deliberately SURVIVES pose moves, while the strip evidence CHAIN
-   * deliberately dies on them, because a superseded job means the pose
-   * moved on. This field is a prior — there is no chain behind it — so it
-   * survives.
-   *
-   * And the risk is far smaller than it looks, which is what turns this
-   * from a gamble into the plainly right answer: AN UNDER-PREDICTION
-   * CANNOT LOSE THE MODAL. `predictedMs` decides one thing — whether to
-   * SKIP the grace period — and a value below the threshold, null
-   * included, still arms `export-progress.ts`'s grace timer, which still
-   * shows the modal {@link EXPORT_MODAL_GRACE_MS} in. So a pose change
-   * into much heavier geometry costs exactly one grace period of extra
-   * silence on an export that then discloses itself normally, and
-   * self-corrects at the next capture. OVER-prediction is the direction
-   * with teeth — a modal flashed over a 274ms export — and an absent
-   * reading falling back to `scale > 1` produces it every time. The two
-   * errors are not symmetric, so the field should survive everything it
-   * plausibly can.
-   *
-   * MEASURED, on the sequence the argument is about — export, ORBIT,
-   * export — at a 600x400 viewport sized so the export straddles the
-   * grace period but stays under the skip threshold, which makes the
-   * modal's show OFFSET the readout (~0ms = the scale heuristic answered,
-   * several hundred = a measured prediction let the grace period run):
-   *
-   *                          this build      pose-clearing build
-   *   first export here      +4ms            +3ms   (no evidence yet)
-   *   same pose again        +679ms          +596ms (evidence)
-   *   AFTER ORBITING         +645ms          +1ms   <- the whole point
-   *   same new pose again    +678ms          +618ms
-   *
-   * At the reported 320x240 the same result reads as modal vs no modal:
-   * the first export flashes at 273ms (the recorded 274ms, reproduced) and
-   * every export after it is silent, ORBIT INCLUDED.
-   *
-   * {@link resize} survives for the same reason and a stronger one, which
-   * is measured rather than argued: at one fixed pose the per-pixel cost
-   * came out 7.5e-4 at 640x480 (4:3) and 7.2e-4 at 3840x2160 (16:9) — a
-   * 27x change in pixel count and a change of aspect moving ms/px by ~4%.
-   * The field is per-PIXEL, so the count is already the prediction's own
-   * multiplier, and clearing here was discarding a predictor that
-   * transfers across viewports almost exactly in order to dodge a 4%
-   * error.
-   *
-   * Deliberately NOT cleared either by the adaptive resolution scale or the
-   * panel inset — a capture overrides both ({@link withPixelRatio},
-   * {@link withCenteredProjection}), so neither can reach it — nor by
-   * fog, backdrop or lighting colour, which are per-pixel arithmetic at a
-   * fixed instruction count. And deliberately not FED by
-   * {@link captureThumbnail}'s solid arm: that marches at the live ratio
-   * and spends most of its wall in the downscale and the JPEG encode, so
-   * its ms/px is a different quantity wearing the same units.
-   */
-  private solidCapturePxCostMs: number | null = null;
-  /** The scene-palette tie's pushed albedo for each presentation floor —
-   * `resolveFloorPaletteAlbedo`'s value (null = untied neutral), gated by
-   * each mode's own authored `floorPaletteTie` intent. Session state
-   * derived from the document's own backdrop/palette fields, never
-   * persisted; read at {@link applySolidPresentation}'s and
-   * {@link surfaceGroundPlaneSpec}'s spec builds, so every consumer
-   * (uGroundAlbedo, the WGSL `params.groundAlbedo`, the force-frame key's
-   * albedo field) moves through the spec's one albedo. */
-  private solidFloorPaletteAlbedo: Vec3 | null = null;
+  private readonly solid: SolidScene;
 
   /** Live viewport size, kept for {@link syncProjection}. */
   private viewportWidth: number;
@@ -1644,14 +1463,7 @@ export class FractalScene {
     });
     this.flameQuad = new FullScreenQuad(this.flameMaterial);
 
-    // 1x1x1 transparent placeholder until the first setVoxelGrid call.
-    this.voxelTexture = emptyVoxelTexture();
-    this.voxelMaterial = createVoxelMaterial(
-      this.voxelTexture,
-      this.backdropTexture,
-    );
-    this.voxelQuad = new FullScreenQuad(this.voxelMaterial);
-
+    this.solid = FractalScene.createSolid(this);
     this.surface = FractalScene.createSurface(this);
   }
 
@@ -1722,30 +1534,22 @@ export class FractalScene {
       this.pointGeometry.computeBoundingSphere();
     }
     const sphere = this.pointGeometry.boundingSphere;
-    if (positions.length > 0 && sphere) {
-      this.solidPresentationSphere.copy(sphere);
-      if (tilingKind === "finite" && tilingOriginRadius !== undefined) {
-        this.solidPresentationSphere.center.set(0, 0, 0);
-        this.solidPresentationSphere.radius = tilingOriginRadius;
-      }
-      this.solidPresentationSphereReady = true;
-    } else {
-      this.solidPresentationSphereReady = false;
-    }
     this.balloonBallSource = positions.length > 0 ? balloonSource : null;
     this.balloonBall = null;
     this.balloonBallIs4D = false;
-    this.applySolidPresentation();
-    // This ball belongs to a new cloud while the voxel texture still belongs
-    // to the previous Solid session. Treat eligibility as unknown/safe until
-    // setVoxelGrid samples the first matching progressive grid; carrying the
-    // previous cloud's refusal into this session would disable unrelated art.
-    this.solidBalloonCenterAlpha = 0;
+    this.solid.landCloud(
+      positions.length > 0 && sphere
+        ? {
+            center: [sphere.center.x, sphere.center.y, sphere.center.z],
+            radius: sphere.radius,
+          }
+        : null,
+      tilingKind === "finite" ? tilingOriginRadius : undefined,
+    );
     // The balloon echo's uEcho* uniforms are all derived from the balloon
     // sphere, which just moved. Off, this is a no-op: enabling re-derives
     // them before the echo becomes visible.
     this.syncBalloonEchoUniforms();
-    this.syncSolidBalloonUniforms();
     this.syncBalloonEchoVisibility();
   }
 
@@ -1826,20 +1630,11 @@ export class FractalScene {
     this.balloonBallSource = positions.length > 0 ? balloonSource : null;
     this.balloonBall = null;
     this.balloonBallIs4D = true;
-    // Solid's floor ball is the origin plus the full 4D radius, never the
-    // slice-aware voxel AABB: `originRadius` is the exact full-cloud maximum
-    // |p4| from chaos-game-4d.ts's existing radius pass and is invariant
-    // under the frozen rotor/slice snapshot.
-    this.solidPresentationSphere.center.set(0, 0, 0);
-    this.solidPresentationSphere.radius =
-      tilingKind === "finite" && tilingOriginRadius !== undefined
-        ? tilingOriginRadius
-        : originRadius;
-    this.solidPresentationSphereReady = positions.length > 0;
-    this.applySolidPresentation();
-    this.solidBalloonCenterAlpha = 0;
+    this.solid.landCloud(
+      positions.length > 0 ? { center: [0, 0, 0], radius: originRadius } : null,
+      tilingKind === "finite" ? tilingOriginRadius : undefined,
+    );
     this.syncBalloonEchoUniforms();
-    this.syncSolidBalloonUniforms();
     this.syncBalloonEchoVisibility();
 
     // The scaffold turns about the same pivot, which a fresh generation may
@@ -2506,17 +2301,7 @@ export class FractalScene {
     // edit must only move the compositor while that expensive frame remains
     // valid; mutating their uniforms here would tear a scissored frame across
     // old/new backgrounds. Solid still shades directly to the canvas.
-    for (const material of [this.voxelMaterial]) {
-      const u = material.uniforms;
-      (u.uBgTop.value as THREE.Vector3).set(...stops.top);
-      (u.uBgBottom.value as THREE.Vector3).set(...stops.bottom);
-      u.uBgShape.value = backgroundShapeCode(shape);
-      (u.uBgCenter.value as THREE.Vector2).set(
-        ...(spec.center ?? DEFAULT_BACKGROUND_SHAPE_CENTER),
-      );
-      (u.uBgScale.value as THREE.Vector2).set(...(spec.scale ?? [1, 1]));
-      u.uBgImageOn.value = 0;
-    }
+    this.solid.background(stops, spec);
   }
 
   /**
@@ -2548,7 +2333,7 @@ export class FractalScene {
     this.backdropImageActive = true;
     this.surface.backgroundChanged();
     this.applyFogColor();
-    this.voxelMaterial.uniforms.uBgImageOn.value = 1;
+    this.solid.backgroundImage();
   }
 
   /** The live projection's window on an image drawn for the centered view:
@@ -2688,13 +2473,7 @@ export class FractalScene {
       this.viewportHeight,
     );
     this.paintBackdrop();
-    for (const material of [this.voxelMaterial]) {
-      const u = material.uniforms;
-      (u.uBgCenter.value as THREE.Vector2).set(
-        ...(spec.center ?? DEFAULT_BACKGROUND_SHAPE_CENTER),
-      );
-      (u.uBgScale.value as THREE.Vector2).set(...(spec.scale ?? [1, 1]));
-    }
+    this.solid.backgroundShape(spec);
   }
 
   /**
@@ -2731,9 +2510,8 @@ export class FractalScene {
     this.balloonEchoEnabled = on;
     this.renderNeeded = true;
     this.syncBalloonEchoUniforms();
-    this.syncSolidBalloonUniforms();
+    this.solid.echoChanged();
     this.syncBalloonEchoVisibility();
-    this.solidCapturePxCostMs = null;
   }
 
   /** Mark whether the landed cloud is a sphere-inversion boundary sample,
@@ -2759,9 +2537,8 @@ export class FractalScene {
     this.balloonEchoRadius = rMult;
     this.renderNeeded = true;
     this.syncBalloonEchoUniforms();
-    this.syncSolidBalloonUniforms();
+    this.solid.echoChanged();
     this.syncBalloonEchoVisibility();
-    this.solidCapturePxCostMs = null;
   }
 
   /**
@@ -2785,7 +2562,7 @@ export class FractalScene {
       u.uEchoUsePalette.value = 0;
       packSurfaceBalloonPalette(this.surface.surfaceMaterial, null);
       packSurfaceBalloonPalette(this.surface.surfaceMaterial4, null);
-      packVoxelBalloonPalette(this.voxelMaterial, null);
+      this.solid.palette(null);
       if (this.balloonEchoEnabled || this.surface.surfaceBalloonOn) {
         this.renderNeeded = true;
       }
@@ -2844,7 +2621,7 @@ export class FractalScene {
       this.surface.surfaceMaterial4,
       this.balloonEchoPaletteTexture,
     );
-    packVoxelBalloonPalette(this.voxelMaterial, this.balloonEchoPaletteTexture);
+    this.solid.palette(this.balloonEchoPaletteTexture);
     if (changed) this.balloonPaletteLUTVersion++;
     if (
       (changed || enabling) &&
@@ -2900,53 +2677,8 @@ export class FractalScene {
     u.uEchoFadeEnd.value = echo.fadeEnd;
   }
 
-  /**
-   * Re-resolve Solid's shader variant from the shared balloon state, the
-   * shared sphere at the installed grid's pose, and the latest installed grid's centre-density
-   * refusal. The density texture itself is never duplicated or enlarged:
-   * {@link setVoxelBalloon} only changes the query program/uniforms.
-   */
-  private syncSolidBalloonUniforms(): void {
-    const available = this.solidBalloonAvailable();
-    const tiling = materialVoxelTiling(this.voxelMaterial);
-    const ball = this.balloonEchoEnabled ? this.solidBalloonBall() : null;
-    if (
-      ball === null ||
-      !available ||
-      (tiling !== null && isResolvedLatticeTiling(tiling))
-    ) {
-      setVoxelBalloon(this.voxelMaterial, null);
-      return;
-    }
-    const balloon = buildBalloonFromBall(ball, this.balloonEchoRadius);
-    setVoxelBalloon(this.voxelMaterial, {
-      center: balloon.center,
-      radius: ball.radius,
-      rho: balloon.rho,
-      R: balloon.R,
-    });
-  }
-
-  /** The sphere Solid inverts through: a live finite clip's own certified
-   * origin ball, else the shared one placed where the grid displays it. */
-  private solidBalloonBall(): SurfaceBall | null {
-    const finiteRadius = this.solidTilingOriginRadius ?? null;
-    if (finiteRadius !== null) {
-      return { center: [0, 0, 0], radius: finiteRadius };
-    }
-    const sphere = this.balloonSphere();
-    return sphere && this.balloonBallIs4D && this.solidOrigin4
-      ? { center: this.solidOrigin4, radius: sphere.radius }
-      : sphere;
-  }
-
-  /** Whether the installed Solid grid may be inverted without turning an
-   * occupied centre neighbourhood into above-threshold density at infinity. */
   solidBalloonAvailable(): boolean {
-    return solidBalloonCenterIsEmpty(
-      this.solidBalloonCenterAlpha,
-      this.solidThreshold,
-    );
+    return this.solid.solidBalloonAvailable();
   }
 
   /**
@@ -3208,11 +2940,11 @@ export class FractalScene {
   setFogDensity(v: number): void {
     if (this.fogDensity === v) return;
     this.fogDensity = v;
+    this.solid.fogDensity(v);
     this.renderNeeded = true;
     for (const material of [
       this.surface.surfaceMaterial,
       this.surface.surfaceMaterial4,
-      this.voxelMaterial,
     ]) {
       material.uniforms.uFogDensity.value = v;
     }
@@ -3243,11 +2975,11 @@ export class FractalScene {
     }
     this.fogTint = [tint[0], tint[1], tint[2]];
     this.fogTintStrength = strength;
+    this.solid.fogTint(tint, strength);
     this.renderNeeded = true;
     for (const material of [
       this.surface.surfaceMaterial,
       this.surface.surfaceMaterial4,
-      this.voxelMaterial,
     ]) {
       const u = material.uniforms;
       (u.uFogTint.value as THREE.Vector3).set(...tint);
@@ -3322,7 +3054,7 @@ export class FractalScene {
       this.balloonTint,
       strength,
     );
-    packVoxelBalloonTint(this.voxelMaterial, this.balloonTint, strength);
+    this.solid.tint(this.balloonTint, strength);
   }
 
   /**
@@ -4421,129 +4153,11 @@ export class FractalScene {
     this.flameTexture.dispose();
   }
 
-  /**
-   * Upload a freshly packed density volume (RGBA8 bytes from
-   * `voxelTextureData`, `size ** 3 * 4` long, x-fastest) so the next
-   * {@link renderSolid} call marches it. Re-uses the existing 3D texture
-   * when the resolution is unchanged (the common progressive-update case) and
-   * rebuilds it otherwise — a `Data3DTexture`'s dimensions are fixed at
-   * construction. `maxHierarchy` is transferred with these exact packed bytes;
-   * installing both in this one synchronous call keeps progressive snapshots
-   * matched. Null deliberately replaces, rather than preserves, an older
-   * hierarchy when construction or allocation fell back in the worker.
-   * `origin4` is where this grid's pose displays the 4D origin, null in 3D.
-   */
-  setVoxelGrid(
-    data: Uint8Array<ArrayBuffer>,
-    size: number,
-    boundsMin: Vec3,
-    boundsMax: Vec3,
-    maxHierarchy: VoxelMaxHierarchy | null,
-    origin4: Vec3 | null = null,
-  ): void {
-    this.renderNeeded = true;
-    this.solidOrigin4 = origin4;
-    if (this.voxelTexture.image.width !== size) {
-      this.voxelTexture.dispose();
-      this.voxelTexture = new THREE.Data3DTexture(data, size, size, size);
-      configureVoxelTexture(this.voxelTexture);
-      this.voxelMaterial.uniforms.uVolume.value = this.voxelTexture;
-    } else {
-      this.voxelTexture.image.data = data;
-      this.voxelTexture.needsUpdate = true;
-    }
-    this.voxelMaxHierarchyTexture = updateVoxelMaxHierarchyTexture(
-      this.voxelMaterial,
-      this.voxelMaxHierarchyTexture,
-      maxHierarchy?.sourceSize === size ? maxHierarchy : null,
-    );
-    const u = this.voxelMaterial.uniforms;
-    (u.uBoundsMin.value as THREE.Vector3).set(...boundsMin);
-    (u.uBoundsSize.value as THREE.Vector3).set(
-      boundsMax[0] - boundsMin[0],
-      boundsMax[1] - boundsMin[1],
-      boundsMax[2] - boundsMin[2],
-    );
-    u.uTexel.value = 1 / size;
-    u.uMarchSteps.value = marchStepsForGrid(size);
-    // The finite arm's presentation carrier radius derives from THIS grid's
-    // AABB; a grid event moves the bounds (and the reflected copies with
-    // them), so re-derive it after every upload while a finite arm is live.
-    this.syncVoxelTilingPresentationRadius();
-    this.syncSolidBalloonCenterAlpha();
-    // A progressive upload can cross (or clear) the centre-density refusal
-    // as log normalization converges, so re-answer it on every grid event.
-    this.syncSolidBalloonUniforms();
-    // Both factors of a solid capture's per-pixel cost just moved: the
-    // step count above, and the density that decides where a ray leaves
-    // the loop. See {@link solidCapturePxCostMs}.
-    this.solidCapturePxCostMs = null;
+  setVoxelGrid(...args: Parameters<SolidScene["setVoxelGrid"]>): void {
+    this.solid.setVoxelGrid(...args);
   }
-
-  /**
-   * Push the solid render's lighting/surface settings to the raymarcher.
-   * Pure GPU uniforms — live-reactive at full frame rate, no worker restart
-   * or re-accumulation for any of them (`resolution`/`iterations`, the
-   * accumulation-side params, are the worker's business, not this one's).
-   */
   setSolidParams(params: SolidParams): void {
-    this.renderNeeded = true;
-    this.solidParams = params;
-    const u = this.voxelMaterial.uniforms;
-    u.uThreshold.value = params.threshold;
-    this.solidThreshold = params.threshold;
-    u.uAmbient.value = params.ambient;
-    (u.uLightDir.value as THREE.Vector3).copy(
-      lightDirection(params.lightAzimuth, params.lightElevation),
-    );
-    this.applySolidPresentation();
-    // Threshold is also the centre-density refusal boundary. Raising it can
-    // make a previously filled-centre grid safe to invert, and lowering it
-    // can refuse one, without any worker round-trip.
-    this.syncSolidBalloonUniforms();
-    // uThreshold is where both marches stop, so an edit here re-prices
-    // every ray. See {@link solidCapturePxCostMs} for why the
-    // whole setter clears rather than the threshold alone.
-    this.solidCapturePxCostMs = null;
-  }
-
-  /** Derive Solid's environment/floor payload from authored look and the
-   * neutral presentation sphere retained by the cloud upload. In 3D that is
-   * the cloud sphere; in 4D it is the origin/full-radius sphere installed by
-   * {@link setPoints4}, stable across rotor and slice edits. */
-  private applySolidPresentation(): void {
-    const params = this.solidParams;
-    if (!params) return;
-    packVoxelPresentation(this.voxelMaterial, {
-      envLight: params.envLight,
-      floor: this.solidFloorSpec(),
-    });
-  }
-
-  /** Solid's floor payload, null while the floor is off or the cloud has
-   * not yet installed its presentation sphere. */
-  private solidFloorSpec(): PresentationFloorSpec | null {
-    const params = this.solidParams;
-    if (!params) return null;
-    const sphere = this.solidPresentationSphere;
-    const ball =
-      params.floorEnabled &&
-      this.solidPresentationSphereReady &&
-      sphere.radius > 0
-        ? {
-            center: [sphere.center.x, sphere.center.y, sphere.center.z] as Vec3,
-            radius: sphere.radius,
-          }
-        : null;
-    return presentationFloorSpec(ball, {
-      pattern: params.floorPattern,
-      tileScale: params.floorTileScale,
-      emission: params.floorEmission,
-      pentagrid: params.floorPentagrid,
-      ...(this.solidFloorPaletteAlbedo !== null
-        ? { albedo: this.solidFloorPaletteAlbedo }
-        : {}),
-    });
+    this.solid.setSolidParams(params);
   }
 
   /** The floors Solid and Surface are handed right now, for the
@@ -4556,7 +4170,7 @@ export class FractalScene {
     surface: SurfaceGroundPlaneSpec | null;
   } {
     return {
-      solid: this.solidFloorSpec(),
+      solid: this.solid.solidFloorSpec(),
       surface: this.surface.surfaceComputeActive
         ? this.surface.surfaceComputeGroundPlane
           ? this.surface.surfaceGroundPlaneSpec()
@@ -4565,158 +4179,17 @@ export class FractalScene {
     };
   }
 
-  /**
-   * Install or clear the Solid query-space tiling arm. The density volume and
-   * the worker are never touched: tiling is pure material state, so edits are
-   * live. A finite origin radius also accompanies worker-baked 4D tiling,
-   * whose material deliberately has no query fold. Infinite lattices retain
-   * their Balloon refusal.
-   */
-  setVoxelTiling(
-    tiling: ResolvedTiling | null,
-    finiteOriginRadius: number | null = null,
-  ): void {
-    this.renderNeeded = true;
-    if (tiling && isResolvedLatticeTiling(tiling)) {
-      setVoxelBalloon(this.voxelMaterial, null);
-    }
-    this.solidTilingOriginRadius = finiteOriginRadius;
-    installVoxelTiling(this.voxelMaterial, tiling);
-    this.syncVoxelTilingPresentationRadius();
-    this.syncSolidBalloonCenterAlpha();
-    this.syncSolidBalloonUniforms();
+  setVoxelTiling(...args: Parameters<SolidScene["setVoxelTiling"]>): void {
+    this.solid.setVoxelTiling(...args);
   }
-
-  /** Probe the same displayed density the material inverts. A live finite
-   * clip can remove an occupied centre without rebuilding its source grid. */
-  private syncSolidBalloonCenterAlpha(): void {
-    // Resolved with the echo off too: a filled centre disables the checkbox
-    // before it is ticked.
-    const ball = this.solidBalloonBall();
-    if (ball === null) {
-      this.solidBalloonCenterAlpha = 0;
-      return;
-    }
-    const u = this.voxelMaterial.uniforms;
-    const min = u.uBoundsMin.value as THREE.Vector3;
-    const size = u.uBoundsSize.value as THREE.Vector3;
-    const tiling = materialVoxelTiling(this.voxelMaterial);
-    const image = this.voxelTexture.image;
-    this.solidBalloonCenterAlpha = sampleSolidTiledVoxelAlpha(
-      image.data as Uint8Array,
-      image.width,
-      [min.x, min.y, min.z],
-      [min.x + size.x, min.y + size.y, min.z + size.z],
-      ball.center,
-      tiling && !isResolvedLatticeTiling(tiling) ? tiling : null,
-    );
-  }
-
-  /** Re-derive the finite arm's presentation carrier radius from the CURRENT
-   * grid's AABB — the fold's isometry confines every reflected copy to the
-   * ball of the farthest corner norm, and the AABB moves per grid event. */
-  private syncVoxelTilingPresentationRadius(): void {
-    const tiling = materialVoxelTiling(this.voxelMaterial);
-    if (!tiling || isResolvedLatticeTiling(tiling)) return;
-    const u = this.voxelMaterial.uniforms;
-    const boundsMin = u.uBoundsMin.value as THREE.Vector3;
-    const boundsSize = u.uBoundsSize.value as THREE.Vector3;
-    u.uTilingPresentationR.value = finiteTilingPresentationRadius(
-      [boundsMin.x, boundsMin.y, boundsMin.z],
-      [boundsSize.x, boundsSize.y, boundsSize.z],
-    );
-  }
-
-  /**
-   * Raymarch the density volume from the CURRENT camera, filling the canvas —
-   * used in place of {@link render} while the solid render is active. Reads
-   * the live camera each call, so orbit/zoom keep working mid-render.
-   */
   renderSolid(): void {
-    this.renderNeeded = false;
-    this.camera.updateMatrixWorld();
-    const u = this.voxelMaterial.uniforms;
-    (u.uCamPos.value as THREE.Vector3).copy(this.camera.position);
-    (u.uInvProjView.value as THREE.Matrix4)
-      .multiplyMatrices(
-        this.camera.projectionMatrix,
-        this.camera.matrixWorldInverse,
-      )
-      .invert();
-    // The frame's angular pixel footprint at THIS render's buffer — the
-    // Solid path has no tier, so the live buffer IS the full-resolution
-    // frame and the pentagrid floor's grout reads this directly.
-    const drawingBuffer = this.renderer.getDrawingBufferSize(
-      new THREE.Vector2(),
-    );
-    u.uPixelEps.value =
-      (2 * Math.tan((this.camera.fov * Math.PI) / 360)) /
-      Math.max(drawingBuffer.y, 1);
-    this.renderer.setRenderTarget(null);
-    this.voxelQuad.render(this.renderer);
-    this.renderSurfaceLightGuides(this.camera, this.viewportHeight);
-    this.paintVeil();
+    this.solid.renderSolid();
   }
-
-  /**
-   * Save-PNG source while the solid render is active: render synchronously
-   * right before the read so the drawing buffer is intact, exactly like
-   * {@link captureFrame} (the renderer runs without `preserveDrawingBuffer`)
-   * — including its export-resolution raymarch (the volume is
-   * camera-independent, so one bigger frame is just more rays).
-   *
-   * Times itself into {@link solidCapturePxCostMs}, so the NEXT
-   * export's modal decides from evidence instead of from export scale. The
-   * clock spans the whole promise — a capture's wall is what the modal is
-   * about, and the readback and PNG encode are part of the wait whether or
-   * not they are part of the march. A capture that produced no image
-   * teaches nothing and leaves the previous reading standing.
-   */
   captureSolidFrame(exportScale = 1): Promise<ExportImage | null> {
-    const started = performance.now();
-    return this.withPixelRatio(this.exportPixelRatio(exportScale), () =>
-      this.withCenteredProjection(() => {
-        this.renderSolid();
-        return exportImageFrom(this.renderer.domElement);
-      }),
-    ).then((image) => {
-      if (image !== null) {
-        // Null from a poisoned reading leaves the field null, which is
-        // the "no evidence" state the fallback already handles — see
-        // capture-cost.ts for why that beats keeping a defensible-looking
-        // number nobody can defend.
-        this.solidCapturePxCostMs = solidCaptureMsPerPx(
-          performance.now() - started,
-          image.width * image.height,
-        );
-      }
-      return image;
-    });
+    return this.solid.captureSolidFrame(exportScale);
   }
-
-  /**
-   * Measured evidence for what a solid capture at `exportScale` would
-   * cost, or null when none survives (nothing exported yet against this
-   * volume and isosurface — the POSE is deliberately not an invalidator,
-   * see {@link solidCapturePxCostMs}) — the solid twin of
-   * {@link predictSurfaceCaptureMs}, feeding the same ONE
-   * decision: whether the export modal skips its grace period and shows
-   * at once. Never displayed, for the same reason its surface sibling
-   * isn't — coverage and elapsed are measured, a predicted total is a
-   * guess at the user's patience.
-   *
-   * Linear in the pixel count, which is what the march is: the same rays,
-   * more of them. A capture's FIXED part — the drawing-buffer resize, the
-   * encoder's own setup — rides inside the measured ms/px and is
-   * therefore charged per pixel, so a 1x measurement predicting a 4x
-   * export reads slightly high. Both directions are mild: reading high
-   * opens a modal the grace period would have opened a third of a second
-   * later anyway, and reading low merely declines to skip that grace
-   * period, after which the modal appears on its own.
-   */
   predictSolidCaptureMs(exportScale = 1): number | null {
-    const { width, height } = this.exportSize(exportScale);
-    return predictCaptureMs(this.solidCapturePxCostMs, width * height);
+    return this.solid.predictSolidCaptureMs(exportScale);
   }
 
   /** Push the scene-palette tie for ONE presentation floor — main.ts's
@@ -4731,7 +4204,7 @@ export class FractalScene {
   setFloorPaletteAlbedo(mode: "solid" | "surface", albedo: Vec3 | null): void {
     const current =
       mode === "solid"
-        ? this.solidFloorPaletteAlbedo
+        ? this.solid.solidFloorPaletteAlbedo
         : this.surface.surfaceFloorPaletteAlbedo;
     const same =
       albedo === null
@@ -4742,14 +4215,14 @@ export class FractalScene {
           current[2] === albedo[2];
     if (same) return;
     if (mode === "solid") {
-      this.solidFloorPaletteAlbedo = albedo === null ? null : [...albedo];
+      this.solid.solidFloorPaletteAlbedo = albedo === null ? null : [...albedo];
     } else {
       this.surface.surfaceFloorPaletteAlbedo =
         albedo === null ? null : [...albedo];
     }
     this.renderNeeded = true;
     if (mode === "solid") {
-      this.applySolidPresentation();
+      this.solid.applySolidPresentation();
     } else {
       this.surface.applySurfaceGroundPlane();
     }
@@ -4818,6 +4291,42 @@ export class FractalScene {
     u.cameraNear.value = this.camera.near;
     u.cameraFar.value = this.camera.far;
     this.edlQuad.render(this.renderer);
+  }
+
+  private static createSolid(scene: FractalScene): SolidScene {
+    return new SolidScene(
+      {
+        get camera() {
+          return scene.camera;
+        },
+        get renderer() {
+          return scene.renderer;
+        },
+        set renderNeeded(value: boolean) {
+          scene.renderNeeded = value;
+        },
+        get balloonEchoEnabled() {
+          return scene.balloonEchoEnabled;
+        },
+        get balloonEchoRadius() {
+          return scene.balloonEchoRadius;
+        },
+        get balloonBallIs4D() {
+          return scene.balloonBallIs4D;
+        },
+        balloonSphere: () => scene.balloonSphere(),
+        overlay() {
+          scene.renderSurfaceLightGuides(scene.camera, scene.viewportHeight);
+          scene.paintVeil();
+        },
+        capture: (scale, draw) =>
+          scene.withPixelRatio(scene.exportPixelRatio(scale), () =>
+            scene.withCenteredProjection(draw),
+          ),
+        exportSize: (scale) => scene.exportSize(scale),
+      },
+      scene.backdropTexture,
+    );
   }
 
   private static createSurface(scene: FractalScene): SurfaceScene {

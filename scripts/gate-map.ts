@@ -65,6 +65,8 @@ export interface GateMapEntry {
 export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/main.ts",
   "src/app/scene.ts",
+  "src/app/solid-scene.ts",
+  "src/app/solid-placement.ts",
   // Every gate boots a scene, restores its document and runs the frame loop.
   "src/app/app-clock.ts",
   "src/app/build-showcase.ts",

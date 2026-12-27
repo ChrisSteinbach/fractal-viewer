@@ -4,5 +4,13 @@ import { FractalScene } from "./scene";
 export function sceneWithSurface() {
   const scene = Object.create(FractalScene.prototype) as FractalScene;
   Reflect.set(scene, "surface", FractalScene["createSurface"](scene));
+  installSolid(scene);
   return scene;
+}
+
+/** Production Solid presentation with no GPU context. */
+export function installSolid(scene: FractalScene) {
+  const solid = FractalScene["createSolid"](scene);
+  Reflect.set(scene, "solid", solid);
+  return solid;
 }

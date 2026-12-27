@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { installSolid } from "./scene-surface.fixture";
+import { describe, expect, it } from "vitest";
 import { resolveTiling } from "../fractal/tiling";
 import { FractalScene } from "./scene";
 import {
-  createVoxelMaterial,
-  emptyVoxelTexture,
   finiteTilingPresentationRadius,
   materialVoxelTiling,
   setVoxelBalloon,
@@ -12,11 +11,9 @@ import {
 describe("FractalScene Solid tiling lifecycle", () => {
   it("can invert finite Solid content when the held Points cloud was empty", () => {
     const scene = Object.create(FractalScene.prototype) as FractalScene;
-    const texture = emptyVoxelTexture();
-    const material = createVoxelMaterial(texture);
-    Reflect.set(scene, "voxelMaterial", material);
-    Reflect.set(scene, "voxelTexture", texture);
-    Reflect.set(scene, "solidThreshold", 0.3);
+    const solid = installSolid(scene);
+    const texture = solid["voxelTexture"];
+    const material = solid["voxelMaterial"];
     Reflect.set(scene, "balloonEchoEnabled", true);
     Reflect.set(scene, "balloonEchoRadius", 0.7);
     scene.setVoxelTiling(null, 2);
@@ -28,7 +25,8 @@ describe("FractalScene Solid tiling lifecycle", () => {
   });
 
   it("retains Balloon while installing finite tiling and its certified origin ball", () => {
-    const material = createVoxelMaterial(emptyVoxelTexture());
+    const scene = Object.create(FractalScene.prototype) as FractalScene;
+    const material = installSolid(scene)["voxelMaterial"];
     setVoxelBalloon(material, {
       center: [0, 0, 0],
       radius: 1,
@@ -37,11 +35,8 @@ describe("FractalScene Solid tiling lifecycle", () => {
     });
     expect(material.fragmentShader).toContain("densityAtEcho");
 
-    const scene = Object.create(FractalScene.prototype) as FractalScene;
-    Reflect.set(scene, "voxelMaterial", material);
-    Reflect.set(scene, "voxelTexture", emptyVoxelTexture());
     Reflect.set(scene, "balloonBall", { center: [1, 0, 0], radius: 1 });
-    Reflect.set(scene, "solidThreshold", 0.3);
+
     Reflect.set(scene, "balloonEchoEnabled", true);
     Reflect.set(scene, "balloonEchoRadius", 0.7);
     Reflect.set(scene, "renderNeeded", false);
@@ -62,15 +57,8 @@ describe("FractalScene Solid tiling lifecycle", () => {
   });
 
   it("re-derives the finite carrier radius from every grid's AABB", () => {
-    const material = createVoxelMaterial(emptyVoxelTexture());
     const scene = Object.create(FractalScene.prototype) as FractalScene;
-    Reflect.set(scene, "voxelMaterial", material);
-    Reflect.set(scene, "renderNeeded", false);
-    Reflect.set(scene, "voxelTexture", emptyVoxelTexture());
-    Reflect.set(scene, "voxelMaxHierarchyTexture", null);
-    Reflect.set(scene, "solidBalloonCenterAlpha", 0);
-    Reflect.set(scene, "syncSolidBalloonUniforms", vi.fn());
-    Reflect.set(scene, "solidCapturePxCostMs", null);
+    const material = installSolid(scene)["voxelMaterial"];
 
     const tiling = resolveTiling({ group: "a3" })!;
     scene.setVoxelTiling(tiling);
