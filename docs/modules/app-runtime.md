@@ -139,6 +139,16 @@ they say more.
   cost sizes each intermediate to ~one frame's chaos game, clamped
   `[MIN, MAX]`. The session-owned Performance → Morph Detail select trades
   smoothness for density. Pure, tested.
+- `live-camera.ts` — an arrival uses a preset view, fits the cloud or an
+  empty construction’s subject ball, or tracks a morph. A camera grab
+  cancels the glide. While held, a late arrival cannot re-arm it. Saved
+  poses restore the lens and roll. The zoom disclosure follows the actual
+  renderer and Surface depth cap.
+- `live-view.ts` — one browser motion preference for 3D orbit and 4D
+  tumble, independent session speeds. Owns the live slice, Surface capture
+  hold, and worker entry and settled snapshots. Entry reads the displayed
+  cloud for support and its canonical color source for normalization.
+  Manual input releases an armed pose and its glide before editing.
 - `points-generation.ts` owns the requested system, seeds, coalesced edits,
   fit intent and morph budget. A replacement or restore starts a document
   in `cloud-generator.ts`: discard pending requests and fit flags and drain
