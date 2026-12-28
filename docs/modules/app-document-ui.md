@@ -461,16 +461,6 @@ they say more.
   exactly, and shows the hint the select is described by.
   `presetSectionOpen` and `presetMenuValues` are what is asked first:
   marks are judged only while Systems is open.
-  A FOLD variation's weight row carries the lengths that fold actually
-  reads nested under it (box limit for a box fold, the sphere pair for a
-  sphere fold, all three for a mandelbox — a box fold's `mR`/`fR`
-  measured inert). Two rules keep `types.ts`'s "absent means classic
-  BYTE-IDENTICALLY" true through an editing session:
-  a length is written only once its own slider moves, and
-  dragging one back to its classic value REMOVES it. The min-radius
-  slider's ceiling IS the fixed radius and moves with it — the fold's
-  domain `0 < mR <= fR` enforced in the row, so the readout is never a
-  length `resolveFoldRadii` would silently clamp.
   A transform's FINISH group carries the same two rules one level up
   (to within half a slider step — a value round-trips through the
   slider's string and persist's rounding), plus a bundle select that is
@@ -486,6 +476,26 @@ they say more.
   and the backdrop is the only reflection source. Physically right, a
   mirror in an unlit room, so the hint and `docs/controls.md` DISCLOSE it
   rather than the BRDF fudging it.
+- `editor-range.ts` defines the paired slider and exact input used by the
+  transform editor. It keeps both bounds in sync on external edits.
+- `variation-fields.ts` defines row order, display labels and edit ranges.
+  It imports classic values from the fractal core. The parameter and fold
+  keys also drive draft comparisons, including values hidden on a formula.
+- `variation-rows.ts` owns one transform's variation draft, picker and
+  controls. The form reads a fresh copy for each geometry edit and owns
+  gesture completion. A change to weights alone keeps the existing rows
+  and focus, including during compensated Swirl radius edits in 3D and 4D.
+  A changed field or formula rebuilds rows from the incoming scene.
+  A FOLD variation's weight row carries the lengths that fold actually
+  reads nested under it (box limit for a box fold, the sphere pair for a
+  sphere fold, all three for a mandelbox — a box fold's `mR`/`fR`
+  measured inert). Two rules keep `types.ts`'s "absent means classic
+  BYTE-IDENTICALLY" true through an editing session:
+  a length is written only once its own slider moves, and
+  dragging one back to its classic value REMOVES it. The min-radius
+  slider's ceiling IS the fixed radius and moves with it — the fold's
+  domain `0 < mR <= fR` enforced in the row, so the readout is never a
+  length `resolveFoldRadii` would silently clamp.
 - `variation-picker.ts` — Edit Transform's "Add variation…" picker,
   replacing the native select once the catalog outgrew a dropdown: inline
   region (no popover), filter box, catalog groups, roving-tabindex tiles.

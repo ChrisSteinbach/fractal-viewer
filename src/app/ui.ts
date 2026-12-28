@@ -17,7 +17,7 @@ import { meanContraction } from "../fractal/affine4";
 import { SchedulePanel } from "./schedule-panel";
 import type { ScheduleHandlers } from "./schedule-editor";
 import { twistWIsNonTrivial } from "../fractal/twist";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
+
 import type { FinalSwirlRadiusControlAnalysis } from "./swirl-radius-control";
 import {
   DEFAULT_COLOR_SPEED,
@@ -34,58 +34,16 @@ import {
   transformColors,
 } from "../fractal/color";
 import type { PaletteSelection } from "../fractal/palette";
-import { VARIATION_TYPES } from "../fractal/types";
 import {
-  buildVariationPicker,
-  paintVariationThumbnail,
-} from "./variation-picker";
-import type { VariationPicker } from "./variation-picker";
+  type AxisControl,
+  type EditorRangeOptions,
+  syncLinearEditorValue,
+} from "./editor-range";
+import { variationSummary } from "./variation-fields";
+import { VariationRows } from "./variation-rows";
 import type { VariationSurfaceOutlook } from "./variation-surface-probe";
 import { shapeMeshIds, type ShapeSpec } from "../fractal/shapes";
-import {
-  CLASSIC_BIPOLAR_SHIFT,
-  CLASSIC_CURL_PARAMS,
-  CLASSIC_FOLD_RADII,
-  CLASSIC_JULIA_PARAMS,
-  CLASSIC_PDJ_PARAMS,
-  CLASSIC_PERSPECTIVE_ANGLE,
-  CLASSIC_PERSPECTIVE_DIST,
-  CLASSIC_RADIAL_BLUR_ANGLE,
-  CLASSIC_RECTANGLES_PARAMS,
-  CLASSIC_RINGS2_VAL,
-  CLASSIC_SUPER_SHAPE_PARAMS,
-  CLASSIC_DISC2_ROT,
-  CLASSIC_DISC2_TWIST,
-  CLASSIC_PARABOLA_PARAMS,
-  CLASSIC_WAVES2_PARAMS,
-  CLASSIC_FLOWER_PARAMS,
-  CLASSIC_BLOB_PARAMS,
-  CLASSIC_NGON_PARAMS,
-  CLASSIC_FAN2_PARAMS,
-  CLASSIC_PIE_PARAMS,
-  CLASSIC_BENT2_PARAMS,
-  CLASSIC_CONIC_PARAMS,
-  CLASSIC_SPLIT_PARAMS,
-  CLASSIC_WEDGE_SPH_PARAMS,
-  CLASSIC_CELL_PARAMS,
-  CLASSIC_ESCHER_PARAMS,
-  CLASSIC_MODULUS_PARAMS,
-  CLASSIC_SPLITS_PARAMS,
-  CLASSIC_STRIPES_PARAMS,
-  CLASSIC_WHORL_PARAMS,
-  CLASSIC_FLUX_PARAMS,
-  CLASSIC_CPOW_PARAMS,
-  CLASSIC_CURVE_PARAMS,
-  CLASSIC_LAZYSUSAN_PARAMS,
-  CLASSIC_OSCILLOSCOPE_PARAMS,
-  CLASSIC_POPCORN2_PARAMS,
-  CLASSIC_SEPARATION_PARAMS,
-  CLASSIC_WEDGE_PARAMS,
-  CLASSIC_WEDGE_JULIA_PARAMS,
-  CLASSIC_AUGER_PARAMS,
-  CLASSIC_MOBIUS_PARAMS,
-  isFoldVariationType,
-} from "../fractal/variations";
+
 import {
   CLASSIC_SURFACE_FINISH,
   isClassicSurfaceFinish,
@@ -111,7 +69,6 @@ import type {
 import type {
   SurfaceFinish,
   Transform,
-  Variation,
   VariationType,
   Vec3,
   WExtension,
@@ -190,7 +147,7 @@ import {
 } from "./state";
 import type { XaosHandlers } from "./xaos-editor";
 import { XaosPanel } from "./xaos-panel";
-import { MAX_VARIATION_WEIGHT } from "./persist";
+
 import {
   formatIterationCount,
   SCALAR_CONTROLS,
@@ -253,7 +210,6 @@ import { installSliderScrollGuard } from "./slider-scroll-guard";
 import {
   enhanceRangeWithNumber,
   normalizeRangeWrappingLabel,
-  type RangeNumberAdapter,
   type RangeNumberControl,
 } from "./range-number-control";
 import {
@@ -1047,692 +1003,10 @@ function sliderToWeight(slider: number): number {
   return 10 ** slider;
 }
 
-/**
- * Variation blend-weight slider bounds. Linear (not log like selection
- * weight): a variation's strength reads naturally as a `-2…2` coefficient.
- * Negative weights are real objects, not degenerate ones — the classic
- * Mandelbox is `s = -1.5`, and reflection blends need `w < 0` — so the slider
- * reaches them directly instead of leaving them URL/`.flame`-import-only. `0`
- * contributes nothing but keeps the row; removal is the row's × button.
- */
-const VARIATION_WEIGHT_MIN = -2;
-const VARIATION_WEIGHT_MAX = 2;
-/** How far a typed weight stretches that span: what a saved file keeps. */
-const VARIATION_WEIGHT_WIDEN = {
-  limit: { min: -MAX_VARIATION_WEIGHT, max: MAX_VARIATION_WEIGHT },
-};
 /** Position W and Post Position W, like the 3D position: any finite value. */
 const W_POSITION_WIDEN: Widen = {};
 /** Scale W down to a flat 0, up to what a saved file keeps. */
 const W_SCALE_WIDEN: Widen = { limit: { min: 0, max: MAX_W_SCALE } };
-const DEFAULT_VARIATION_WEIGHT = 1;
-
-/** The fold family's three authored lengths. */
-type FoldRadiusKey = "minRadius" | "fixedRadius" | "boxLimit";
-
-/**
- * Which of the three lengths each fold actually READS. A box fold has no
- * sphere and a sphere fold has no wall, and a sweep measured exactly that:
- * "a box-fold link's mR/fR are inert, so a per-variation schema hands
- * boxfold two fields it cannot use". Handing them to the user anyway would
- * be worse than handing them nothing — a control that does not move the
- * picture teaches that the group does not work.
- */
-const FOLD_RADIUS_FIELDS: Record<
-  "boxfold" | "spherefold" | "mandelbox",
-  FoldRadiusKey[]
-> = {
-  boxfold: ["boxLimit"],
-  spherefold: ["minRadius", "fixedRadius"],
-  mandelbox: ["minRadius", "fixedRadius", "boxLimit"],
-};
-
-const FOLD_RADIUS_LABELS: Record<FoldRadiusKey, string> = {
-  minRadius: "Min radius",
-  fixedRadius: "Fixed radius",
-  boxLimit: "Box limit",
-};
-
-/**
- * Fold-length slider bounds. The two SPHERE radii are lengths in the fold's
- * own u-space, floored well above `variations.ts`'s relative domain floor —
- * the magnification is `fR²/mR²`, so the bottom of this range is already a
- * 22500x fold and nothing below it is a picture. The BOX wall floors at 0
- * instead, which is a real authored fold rather than a degenerate one:
- * `2·clamp(t, 0, 0) − t = −t` is a point reflection (`resolveFoldRadii`
- * keeps it deliberately).
- *
- * The min-radius ceiling is NOT `FOLD_RADIUS_MAX`: the fold's domain is
- * `0 < mR <= fR`, so that slider's own max is the current fixed radius and
- * moves with it. Enforced in the row rather than left to
- * `resolveFoldRadii`'s clamp, so the readout never shows a length the
- * renderer is not using.
- */
-const FOLD_RADIUS_MIN = 0.01;
-const FOLD_RADIUS_MAX = 3;
-const BOX_LIMIT_MIN = 0;
-const BOX_LIMIT_MAX = 3;
-const FOLD_RADIUS_STEP = 0.005;
-
-/**
- * Parameterized variations' authored fields, in row order per type — the
- * fold family's {@link FOLD_RADIUS_FIELDS} one feature over.
- */
-type VariationParamKey =
-  | "julianPower"
-  | "julianDist"
-  | "juliascopePower"
-  | "juliascopeDist"
-  | "curlC1"
-  | "curlC2"
-  | "bipolarShift"
-  | "pdjA"
-  | "pdjB"
-  | "pdjC"
-  | "pdjD"
-  | "rectanglesX"
-  | "rectanglesY"
-  | "rings2Val"
-  | "radialBlurAngle"
-  | "perspectiveAngle"
-  | "perspectiveDist"
-  | "superShapeRnd"
-  | "superShapeM"
-  | "superShapeN1"
-  | "superShapeN2"
-  | "superShapeN3"
-  | "superShapeHoles"
-  | "parabolaHeight"
-  | "parabolaWidth"
-  | "waves2ScaleX"
-  | "waves2ScaleY"
-  | "waves2FreqX"
-  | "waves2FreqY"
-  | "disc2Rot"
-  | "disc2Twist"
-  | "flowerPetals"
-  | "flowerHoles"
-  | "blobLow"
-  | "blobHigh"
-  | "blobWaves"
-  | "ngonSides"
-  | "ngonPower"
-  | "ngonCorners"
-  | "ngonCircle"
-  | "fan2X"
-  | "fan2Y"
-  | "pieSlices"
-  | "pieRotation"
-  | "pieThickness"
-  | "conicEccentricity"
-  | "conicHoles"
-  | "splitXSize"
-  | "splitYSize"
-  | "bent2X"
-  | "bent2Y"
-  | "wedgeSphAngle"
-  | "wedgeSphHole"
-  | "wedgeSphCount"
-  | "wedgeSphSwirl"
-  | "cellSize"
-  | "escherBeta"
-  | "modulusX"
-  | "modulusY"
-  | "splitsX"
-  | "splitsY"
-  | "stripesSpace"
-  | "stripesWarp"
-  | "whorlInside"
-  | "whorlOutside"
-  | "fluxSpread"
-  | "cpowR"
-  | "cpowI"
-  | "cpowPower"
-  | "curveXAmp"
-  | "curveYAmp"
-  | "curveXLength"
-  | "curveYLength"
-  | "lazysusanSpace"
-  | "lazysusanTwist"
-  | "lazysusanSpin"
-  | "lazysusanX"
-  | "lazysusanY"
-  | "oscilloscopeSeparation"
-  | "oscilloscopeFrequency"
-  | "oscilloscopeAmplitude"
-  | "oscilloscopeDamping"
-  | "popcorn2X"
-  | "popcorn2Y"
-  | "popcorn2C"
-  | "separationX"
-  | "separationXInside"
-  | "separationY"
-  | "separationYInside"
-  | "wedgeAngle"
-  | "wedgeHole"
-  | "wedgeCount"
-  | "wedgeSwirl"
-  | "wedgeJuliaPower"
-  | "wedgeJuliaDist"
-  | "wedgeJuliaCount"
-  | "wedgeJuliaAngle"
-  | "augerFreq"
-  | "augerWeight"
-  | "augerSym"
-  | "augerScale"
-  | "mobiusReA"
-  | "mobiusImA"
-  | "mobiusReB"
-  | "mobiusImB"
-  | "mobiusReC"
-  | "mobiusImC"
-  | "mobiusReD"
-  | "mobiusImD";
-
-type EditorParametricVariationType =
-  | "julian"
-  | "juliascope"
-  | "curl"
-  | "bipolar"
-  | "pdj"
-  | "rectangles"
-  | "rings2"
-  | "radial_blur"
-  | "perspective"
-  | "super_shape"
-  | "parabola"
-  | "waves2"
-  | "disc2"
-  | "flower"
-  | "blob"
-  | "ngon"
-  | "fan2"
-  | "pie"
-  | "conic"
-  | "split"
-  | "bent2"
-  | "wedge_sph"
-  | "cell"
-  | "escher"
-  | "modulus"
-  | "splits"
-  | "stripes"
-  | "whorl"
-  | "flux"
-  | "cpow"
-  | "curve"
-  | "lazysusan"
-  | "oscilloscope"
-  | "popcorn2"
-  | "separation"
-  | "wedge"
-  | "wedge_julia"
-  | "auger"
-  | "mobius";
-
-const PARAMETRIC_PARAM_FIELDS: Record<
-  EditorParametricVariationType,
-  readonly (readonly [VariationParamKey, string])[]
-> = {
-  julian: [
-    ["julianPower", "Power"],
-    ["julianDist", "Dist"],
-  ],
-  juliascope: [
-    ["juliascopePower", "Power"],
-    ["juliascopeDist", "Dist"],
-  ],
-  curl: [
-    ["curlC1", "C1"],
-    ["curlC2", "C2"],
-  ],
-  bipolar: [["bipolarShift", "Shift"]],
-  pdj: [
-    ["pdjA", "A"],
-    ["pdjB", "B"],
-    ["pdjC", "C"],
-    ["pdjD", "D"],
-  ],
-  rectangles: [
-    ["rectanglesX", "Width"],
-    ["rectanglesY", "Height"],
-  ],
-  rings2: [["rings2Val", "Value"]],
-  radial_blur: [["radialBlurAngle", "Angle"]],
-  perspective: [
-    ["perspectiveAngle", "Angle"],
-    ["perspectiveDist", "Distance"],
-  ],
-  super_shape: [
-    ["superShapeRnd", "Randomness"],
-    ["superShapeM", "Symmetry"],
-    ["superShapeN1", "Exponent 1"],
-    ["superShapeN2", "Exponent 2"],
-    ["superShapeN3", "Exponent 3"],
-    ["superShapeHoles", "Holes"],
-  ],
-  parabola: [
-    ["parabolaHeight", "Height"],
-    ["parabolaWidth", "Width"],
-  ],
-  waves2: [
-    ["waves2ScaleX", "X scale"],
-    ["waves2ScaleY", "Y scale"],
-    ["waves2FreqX", "X frequency"],
-    ["waves2FreqY", "Y frequency"],
-  ],
-  disc2: [
-    ["disc2Rot", "Rotation"],
-    ["disc2Twist", "Twist"],
-  ],
-  flower: [
-    ["flowerPetals", "Petals"],
-    ["flowerHoles", "Holes"],
-  ],
-  blob: [
-    ["blobLow", "Low"],
-    ["blobHigh", "High"],
-    ["blobWaves", "Waves"],
-  ],
-  ngon: [
-    ["ngonSides", "Sides"],
-    ["ngonPower", "Power"],
-    ["ngonCorners", "Corners"],
-    ["ngonCircle", "Circle"],
-  ],
-  fan2: [
-    ["fan2X", "X"],
-    ["fan2Y", "Y"],
-  ],
-  pie: [
-    ["pieSlices", "Slices"],
-    ["pieRotation", "Rotation"],
-    ["pieThickness", "Thickness"],
-  ],
-  conic: [
-    ["conicEccentricity", "Eccentricity"],
-    ["conicHoles", "Holes"],
-  ],
-  split: [
-    ["splitXSize", "X size"],
-    ["splitYSize", "Y size"],
-  ],
-  bent2: [
-    ["bent2X", "X"],
-    ["bent2Y", "Y"],
-  ],
-  wedge_sph: [
-    ["wedgeSphAngle", "Angle"],
-    ["wedgeSphHole", "Hole"],
-    ["wedgeSphCount", "Count"],
-    ["wedgeSphSwirl", "Swirl"],
-  ],
-  cell: [["cellSize", "Size"]],
-  escher: [["escherBeta", "Beta"]],
-  modulus: [
-    ["modulusX", "X"],
-    ["modulusY", "Y"],
-  ],
-  splits: [
-    ["splitsX", "X"],
-    ["splitsY", "Y"],
-  ],
-  stripes: [
-    ["stripesSpace", "Space"],
-    ["stripesWarp", "Warp"],
-  ],
-  whorl: [
-    ["whorlInside", "Inside"],
-    ["whorlOutside", "Outside"],
-  ],
-  flux: [["fluxSpread", "Spread"]],
-  cpow: [
-    ["cpowR", "Real"],
-    ["cpowI", "Imaginary"],
-    ["cpowPower", "Power"],
-  ],
-  curve: [
-    ["curveXAmp", "X amp"],
-    ["curveYAmp", "Y amp"],
-    ["curveXLength", "X length"],
-    ["curveYLength", "Y length"],
-  ],
-  lazysusan: [
-    ["lazysusanSpace", "Space"],
-    ["lazysusanTwist", "Twist"],
-    ["lazysusanSpin", "Spin"],
-    ["lazysusanX", "X"],
-    ["lazysusanY", "Y"],
-  ],
-  oscilloscope: [
-    ["oscilloscopeSeparation", "Separation"],
-    ["oscilloscopeFrequency", "Frequency"],
-    ["oscilloscopeAmplitude", "Amplitude"],
-    ["oscilloscopeDamping", "Damping"],
-  ],
-  popcorn2: [
-    ["popcorn2X", "X"],
-    ["popcorn2Y", "Y"],
-    ["popcorn2C", "C"],
-  ],
-  separation: [
-    ["separationX", "X"],
-    ["separationXInside", "X inside"],
-    ["separationY", "Y"],
-    ["separationYInside", "Y inside"],
-  ],
-  wedge: [
-    ["wedgeAngle", "Angle"],
-    ["wedgeHole", "Hole"],
-    ["wedgeCount", "Count"],
-    ["wedgeSwirl", "Swirl"],
-  ],
-  wedge_julia: [
-    ["wedgeJuliaPower", "Power"],
-    ["wedgeJuliaDist", "Dist"],
-    ["wedgeJuliaCount", "Count"],
-    ["wedgeJuliaAngle", "Angle"],
-  ],
-  auger: [
-    ["augerFreq", "Freq"],
-    ["augerWeight", "Weight"],
-    ["augerSym", "Sym"],
-    ["augerScale", "Scale"],
-  ],
-  mobius: [
-    ["mobiusReA", "Re A"],
-    ["mobiusImA", "Im A"],
-    ["mobiusReB", "Re B"],
-    ["mobiusImB", "Im B"],
-    ["mobiusReC", "Re C"],
-    ["mobiusImC", "Im C"],
-    ["mobiusReD", "Re D"],
-    ["mobiusImD", "Im D"],
-  ],
-};
-
-function isEditorParametricVariationType(
-  type: VariationType,
-): type is EditorParametricVariationType {
-  return type in PARAMETRIC_PARAM_FIELDS;
-}
-
-/**
- * Parametric-parameter slider bounds — the classic value each row's
- * write/remove rule compares against lives in
- * {@link PARAMETRIC_PARAM_CLASSIC} below, imported from `variations.ts`
- * (the CLASSIC_JULIA_*, CLASSIC_CURL_*, CLASSIC_BIPOLAR_SHIFT and
- * CLASSIC_PDJ_PARAMS constants), never re-typed. The
- * powers span flam3's real-valued domain with its usual integer sweet spot
- * centered (negative power runs the spiral backwards, a legal flam3
- * authoring); the dist exponent and the curl coefficients span the values
- * that actually move the shape (the classic 1 / 1 / 0 sit inside
- * comfortably). Bipolar spans its one non-duplicated period `[-1, 1]`; PDJ
- * follows flam3's `[-3, 3]` coefficient randomizer; rectangles' cell size
- * spans `[-2, 2]` around flam3's unit default (0 passes the axis through,
- * negative mirrors the cell). Batch 2 follows flam3's randomizers: rings2's
- * value `[-2, 2]` (flam3 rolls `[0, 2]`; the band squares the sign away),
- * the radial-blur and perspective angles `[-1, 1]` quarter turns, and the
- * perspective distance `[-4, 4]` around flam3's rolled `[1, 3]`. Batch 3's
- * super_shape follows the Electric Sheep corpus: rnd `[0, 1]` (flam3's
- * parser clamp), m `[0, 12]`, the three exponents `[-2, 40]` and holes
- * `[-1, 4]`. Batch 5 follows the same corpus: parabola amplitudes and
- * waves2 scales `[-2, 2]`, waves2 frequencies `[-25, 25]`, disc2 rotation
- * `[-5, 5]` and twist `[-7, 7]` (past ±2π, flam3's precalc branch). Batch 4
- * likewise: flower petals `[0, 12]`/holes `[-1, 4]`, blob low/high `[-1, 2]`
- * and waves `[0, 16]`, ngon sides `[-4, 16]`/power `[-2, 4]`/corners
- * `[-6, 9]`/circle `[-1, 5]`, fan2 x `[-2, 2]`/y `[-10, 10]`, pie slices
- * `[-6, 12]`/rotation `[-7, 7]`/thickness `[0, 1]`. Batch 6 likewise:
- * conic eccentricity `[0, 2]` (the corpus spans `[0, 1]`; past 1 the pole
- * line opens)/holes `[-1, 4]`, split sizes `[-3, 3]`, bent2 factors
- * `[-2, 2]`, wedge_sph angle `[-4, 4]`/hole `[-1, 1]`/count `[-8, 8]`/swirl
- * `[-2, 2]`. Batch 9 follows the Electric Sheep corpus (measured
- * 2026-12-05, its observed span in brackets): cell size `[0, 3]`
- * (`[0.53, 2.49]`; 0 is the planar-zero edge), escher beta `[-3.2, 3.2]`
- * (one turn), modulus half-widths `[-1, 1]` (`[-1, 0.99]`), splits offsets
- * `[-2, 2]` (±1 only), stripes space `[0, 1]` and warp `[-5, 5]` (`[0,
- * 5]`), whorl twists `[-1, 1]` (`[0, 1]`), flux spread `[0, 1]` (`[0.5,
- * 1]`). Batch 10 likewise (2026-12-05): cpow real `[-3, 3]` (`[0.03,
- * 2.96]`)/imaginary `[-1, 1]` (±0.49)/power `[-6, 6]` (`[1, 4]`; 0 is the
- * planar-zero pole), curve amps `[-3, 3]` (±2.5)/lengths `[0, 3]` (`[1.01,
- * 3]`), lazysusan space/twist/x/y `[-2, 2]` (±2)/spin `[-3.2, 3.2]`,
- * oscilloscope separation `[0, 2]`/frequency `[-3.2, 3.2]`/amplitude `[0,
- * 3]` (`[1, 2.98]`)/damping `[0, 1]`, popcorn2 x/y `[-0.5, 0.5]` (`[0,
- * 0.2]`)/c `[-5, 5]` (`[0.02, 4.99]`), separation `[-2, 2]` (the corpus
- * writes none), wedge as wedge_sph's span but angle `[-3.2, 3.2]` and hole
- * `[-1, 1]` (±0.49), wedge_julia power/count `[-8, 8]` (`[2, 6]`, `[1,
- * 3]`)/dist `[-3, 3]` (1)/angle `[-3.2, 3.2]`, auger freq `[-6, 6]` (`[1,
- * 5]`)/weight, sym, scale `[-1, 1]`, mobius' eight `[-1, 1]` (±1). `step` is the Arrow
- * increment only — the exact-value companions keep PRECISION the domain,
- * never the step. An imported value outside these authoring bounds widens
- * its own row just far enough to remain visible and editable without clamp.
- */
-const PARAMETRIC_PARAM_BOUNDS: Record<
-  VariationParamKey,
-  { min: number; max: number; step: number }
-> = {
-  julianPower: { min: -12, max: 12, step: 0.05 },
-  julianDist: { min: -3, max: 3, step: 0.005 },
-  juliascopePower: { min: -12, max: 12, step: 0.05 },
-  juliascopeDist: { min: -3, max: 3, step: 0.005 },
-  curlC1: { min: -3, max: 3, step: 0.005 },
-  curlC2: { min: -3, max: 3, step: 0.005 },
-  bipolarShift: { min: -1, max: 1, step: 0.005 },
-  pdjA: { min: -3, max: 3, step: 0.005 },
-  pdjB: { min: -3, max: 3, step: 0.005 },
-  pdjC: { min: -3, max: 3, step: 0.005 },
-  pdjD: { min: -3, max: 3, step: 0.005 },
-  rectanglesX: { min: -2, max: 2, step: 0.005 },
-  rectanglesY: { min: -2, max: 2, step: 0.005 },
-  rings2Val: { min: -2, max: 2, step: 0.005 },
-  radialBlurAngle: { min: -1, max: 1, step: 0.005 },
-  perspectiveAngle: { min: -1, max: 1, step: 0.005 },
-  perspectiveDist: { min: -4, max: 4, step: 0.005 },
-  superShapeRnd: { min: 0, max: 1, step: 0.005 },
-  superShapeM: { min: 0, max: 12, step: 0.005 },
-  superShapeN1: { min: -2, max: 40, step: 0.005 },
-  superShapeN2: { min: -2, max: 40, step: 0.005 },
-  superShapeN3: { min: -2, max: 40, step: 0.005 },
-  superShapeHoles: { min: -1, max: 4, step: 0.005 },
-  parabolaHeight: { min: -2, max: 2, step: 0.005 },
-  parabolaWidth: { min: -2, max: 2, step: 0.005 },
-  waves2ScaleX: { min: -2, max: 2, step: 0.005 },
-  waves2ScaleY: { min: -2, max: 2, step: 0.005 },
-  waves2FreqX: { min: -25, max: 25, step: 0.005 },
-  waves2FreqY: { min: -25, max: 25, step: 0.005 },
-  disc2Rot: { min: -5, max: 5, step: 0.005 },
-  disc2Twist: { min: -7, max: 7, step: 0.005 },
-  flowerPetals: { min: 0, max: 12, step: 0.005 },
-  flowerHoles: { min: -1, max: 4, step: 0.005 },
-  blobLow: { min: -1, max: 2, step: 0.005 },
-  blobHigh: { min: -1, max: 2, step: 0.005 },
-  blobWaves: { min: 0, max: 16, step: 0.005 },
-  ngonSides: { min: -4, max: 16, step: 0.005 },
-  ngonPower: { min: -2, max: 4, step: 0.005 },
-  ngonCorners: { min: -6, max: 9, step: 0.005 },
-  ngonCircle: { min: -1, max: 5, step: 0.005 },
-  fan2X: { min: -2, max: 2, step: 0.005 },
-  fan2Y: { min: -10, max: 10, step: 0.005 },
-  pieSlices: { min: -6, max: 12, step: 0.005 },
-  pieRotation: { min: -7, max: 7, step: 0.005 },
-  pieThickness: { min: 0, max: 1, step: 0.005 },
-  conicEccentricity: { min: 0, max: 2, step: 0.005 },
-  conicHoles: { min: -1, max: 4, step: 0.005 },
-  splitXSize: { min: -3, max: 3, step: 0.005 },
-  splitYSize: { min: -3, max: 3, step: 0.005 },
-  bent2X: { min: -2, max: 2, step: 0.005 },
-  bent2Y: { min: -2, max: 2, step: 0.005 },
-  wedgeSphAngle: { min: -4, max: 4, step: 0.005 },
-  wedgeSphHole: { min: -1, max: 1, step: 0.005 },
-  wedgeSphCount: { min: -8, max: 8, step: 0.005 },
-  wedgeSphSwirl: { min: -2, max: 2, step: 0.005 },
-  cellSize: { min: 0, max: 3, step: 0.005 },
-  escherBeta: { min: -3.2, max: 3.2, step: 0.005 },
-  modulusX: { min: -1, max: 1, step: 0.005 },
-  modulusY: { min: -1, max: 1, step: 0.005 },
-  splitsX: { min: -2, max: 2, step: 0.005 },
-  splitsY: { min: -2, max: 2, step: 0.005 },
-  stripesSpace: { min: 0, max: 1, step: 0.005 },
-  stripesWarp: { min: -5, max: 5, step: 0.005 },
-  whorlInside: { min: -1, max: 1, step: 0.005 },
-  whorlOutside: { min: -1, max: 1, step: 0.005 },
-  fluxSpread: { min: 0, max: 1, step: 0.005 },
-  cpowR: { min: -3, max: 3, step: 0.005 },
-  cpowI: { min: -1, max: 1, step: 0.005 },
-  cpowPower: { min: -6, max: 6, step: 0.05 },
-  curveXAmp: { min: -3, max: 3, step: 0.005 },
-  curveYAmp: { min: -3, max: 3, step: 0.005 },
-  curveXLength: { min: 0, max: 3, step: 0.005 },
-  curveYLength: { min: 0, max: 3, step: 0.005 },
-  lazysusanSpace: { min: -2, max: 2, step: 0.005 },
-  lazysusanTwist: { min: -2, max: 2, step: 0.005 },
-  lazysusanSpin: { min: -3.2, max: 3.2, step: 0.005 },
-  lazysusanX: { min: -2, max: 2, step: 0.005 },
-  lazysusanY: { min: -2, max: 2, step: 0.005 },
-  oscilloscopeSeparation: { min: 0, max: 2, step: 0.005 },
-  oscilloscopeFrequency: { min: -3.2, max: 3.2, step: 0.005 },
-  oscilloscopeAmplitude: { min: 0, max: 3, step: 0.005 },
-  oscilloscopeDamping: { min: 0, max: 1, step: 0.005 },
-  popcorn2X: { min: -0.5, max: 0.5, step: 0.001 },
-  popcorn2Y: { min: -0.5, max: 0.5, step: 0.001 },
-  popcorn2C: { min: -5, max: 5, step: 0.005 },
-  separationX: { min: -2, max: 2, step: 0.005 },
-  separationXInside: { min: -2, max: 2, step: 0.005 },
-  separationY: { min: -2, max: 2, step: 0.005 },
-  separationYInside: { min: -2, max: 2, step: 0.005 },
-  wedgeAngle: { min: -3.2, max: 3.2, step: 0.005 },
-  wedgeHole: { min: -1, max: 1, step: 0.005 },
-  wedgeCount: { min: -8, max: 8, step: 0.05 },
-  wedgeSwirl: { min: -2, max: 2, step: 0.005 },
-  wedgeJuliaPower: { min: -8, max: 8, step: 0.05 },
-  wedgeJuliaDist: { min: -3, max: 3, step: 0.005 },
-  wedgeJuliaCount: { min: -8, max: 8, step: 0.05 },
-  wedgeJuliaAngle: { min: -3.2, max: 3.2, step: 0.005 },
-  augerFreq: { min: -6, max: 6, step: 0.005 },
-  augerWeight: { min: -1, max: 1, step: 0.005 },
-  augerSym: { min: -1, max: 1, step: 0.005 },
-  augerScale: { min: -1, max: 1, step: 0.005 },
-  mobiusReA: { min: -1, max: 1, step: 0.005 },
-  mobiusImA: { min: -1, max: 1, step: 0.005 },
-  mobiusReB: { min: -1, max: 1, step: 0.005 },
-  mobiusImB: { min: -1, max: 1, step: 0.005 },
-  mobiusReC: { min: -1, max: 1, step: 0.005 },
-  mobiusImC: { min: -1, max: 1, step: 0.005 },
-  mobiusReD: { min: -1, max: 1, step: 0.005 },
-  mobiusImD: { min: -1, max: 1, step: 0.005 },
-};
-
-const PARAMETRIC_PARAM_CLASSIC: Record<VariationParamKey, number> = {
-  julianPower: CLASSIC_JULIA_PARAMS.power,
-  julianDist: CLASSIC_JULIA_PARAMS.dist,
-  juliascopePower: CLASSIC_JULIA_PARAMS.power,
-  juliascopeDist: CLASSIC_JULIA_PARAMS.dist,
-  curlC1: CLASSIC_CURL_PARAMS.c1,
-  curlC2: CLASSIC_CURL_PARAMS.c2,
-  bipolarShift: CLASSIC_BIPOLAR_SHIFT,
-  pdjA: CLASSIC_PDJ_PARAMS.a,
-  pdjB: CLASSIC_PDJ_PARAMS.b,
-  pdjC: CLASSIC_PDJ_PARAMS.c,
-  pdjD: CLASSIC_PDJ_PARAMS.d,
-  rectanglesX: CLASSIC_RECTANGLES_PARAMS.x,
-  rectanglesY: CLASSIC_RECTANGLES_PARAMS.y,
-  rings2Val: CLASSIC_RINGS2_VAL,
-  radialBlurAngle: CLASSIC_RADIAL_BLUR_ANGLE,
-  perspectiveAngle: CLASSIC_PERSPECTIVE_ANGLE,
-  perspectiveDist: CLASSIC_PERSPECTIVE_DIST,
-  superShapeRnd: CLASSIC_SUPER_SHAPE_PARAMS.rnd,
-  superShapeM: CLASSIC_SUPER_SHAPE_PARAMS.m,
-  superShapeN1: CLASSIC_SUPER_SHAPE_PARAMS.n1,
-  superShapeN2: CLASSIC_SUPER_SHAPE_PARAMS.n2,
-  superShapeN3: CLASSIC_SUPER_SHAPE_PARAMS.n3,
-  superShapeHoles: CLASSIC_SUPER_SHAPE_PARAMS.holes,
-  parabolaHeight: CLASSIC_PARABOLA_PARAMS.height,
-  parabolaWidth: CLASSIC_PARABOLA_PARAMS.width,
-  waves2ScaleX: CLASSIC_WAVES2_PARAMS.scaleX,
-  waves2ScaleY: CLASSIC_WAVES2_PARAMS.scaleY,
-  waves2FreqX: CLASSIC_WAVES2_PARAMS.freqX,
-  waves2FreqY: CLASSIC_WAVES2_PARAMS.freqY,
-  disc2Rot: CLASSIC_DISC2_ROT,
-  disc2Twist: CLASSIC_DISC2_TWIST,
-  flowerPetals: CLASSIC_FLOWER_PARAMS.petals,
-  flowerHoles: CLASSIC_FLOWER_PARAMS.holes,
-  blobLow: CLASSIC_BLOB_PARAMS.low,
-  blobHigh: CLASSIC_BLOB_PARAMS.high,
-  blobWaves: CLASSIC_BLOB_PARAMS.waves,
-  ngonSides: CLASSIC_NGON_PARAMS.sides,
-  ngonPower: CLASSIC_NGON_PARAMS.power,
-  ngonCorners: CLASSIC_NGON_PARAMS.corners,
-  ngonCircle: CLASSIC_NGON_PARAMS.circle,
-  fan2X: CLASSIC_FAN2_PARAMS.x,
-  fan2Y: CLASSIC_FAN2_PARAMS.y,
-  pieSlices: CLASSIC_PIE_PARAMS.slices,
-  pieRotation: CLASSIC_PIE_PARAMS.rotation,
-  pieThickness: CLASSIC_PIE_PARAMS.thickness,
-  conicEccentricity: CLASSIC_CONIC_PARAMS.eccentricity,
-  conicHoles: CLASSIC_CONIC_PARAMS.holes,
-  splitXSize: CLASSIC_SPLIT_PARAMS.xSize,
-  splitYSize: CLASSIC_SPLIT_PARAMS.ySize,
-  bent2X: CLASSIC_BENT2_PARAMS.x,
-  bent2Y: CLASSIC_BENT2_PARAMS.y,
-  wedgeSphAngle: CLASSIC_WEDGE_SPH_PARAMS.angle,
-  wedgeSphHole: CLASSIC_WEDGE_SPH_PARAMS.hole,
-  wedgeSphCount: CLASSIC_WEDGE_SPH_PARAMS.count,
-  wedgeSphSwirl: CLASSIC_WEDGE_SPH_PARAMS.swirl,
-  cellSize: CLASSIC_CELL_PARAMS.size,
-  escherBeta: CLASSIC_ESCHER_PARAMS.beta,
-  modulusX: CLASSIC_MODULUS_PARAMS.x,
-  modulusY: CLASSIC_MODULUS_PARAMS.y,
-  splitsX: CLASSIC_SPLITS_PARAMS.x,
-  splitsY: CLASSIC_SPLITS_PARAMS.y,
-  stripesSpace: CLASSIC_STRIPES_PARAMS.space,
-  stripesWarp: CLASSIC_STRIPES_PARAMS.warp,
-  whorlInside: CLASSIC_WHORL_PARAMS.inside,
-  whorlOutside: CLASSIC_WHORL_PARAMS.outside,
-  fluxSpread: CLASSIC_FLUX_PARAMS.spread,
-  cpowR: CLASSIC_CPOW_PARAMS.r,
-  cpowI: CLASSIC_CPOW_PARAMS.i,
-  cpowPower: CLASSIC_CPOW_PARAMS.power,
-  curveXAmp: CLASSIC_CURVE_PARAMS.xAmp,
-  curveYAmp: CLASSIC_CURVE_PARAMS.yAmp,
-  curveXLength: CLASSIC_CURVE_PARAMS.xLength,
-  curveYLength: CLASSIC_CURVE_PARAMS.yLength,
-  lazysusanSpace: CLASSIC_LAZYSUSAN_PARAMS.space,
-  lazysusanTwist: CLASSIC_LAZYSUSAN_PARAMS.twist,
-  lazysusanSpin: CLASSIC_LAZYSUSAN_PARAMS.spin,
-  lazysusanX: CLASSIC_LAZYSUSAN_PARAMS.x,
-  lazysusanY: CLASSIC_LAZYSUSAN_PARAMS.y,
-  oscilloscopeSeparation: CLASSIC_OSCILLOSCOPE_PARAMS.separation,
-  oscilloscopeFrequency: CLASSIC_OSCILLOSCOPE_PARAMS.frequency,
-  oscilloscopeAmplitude: CLASSIC_OSCILLOSCOPE_PARAMS.amplitude,
-  oscilloscopeDamping: CLASSIC_OSCILLOSCOPE_PARAMS.damping,
-  popcorn2X: CLASSIC_POPCORN2_PARAMS.x,
-  popcorn2Y: CLASSIC_POPCORN2_PARAMS.y,
-  popcorn2C: CLASSIC_POPCORN2_PARAMS.c,
-  separationX: CLASSIC_SEPARATION_PARAMS.x,
-  separationXInside: CLASSIC_SEPARATION_PARAMS.xInside,
-  separationY: CLASSIC_SEPARATION_PARAMS.y,
-  separationYInside: CLASSIC_SEPARATION_PARAMS.yInside,
-  wedgeAngle: CLASSIC_WEDGE_PARAMS.angle,
-  wedgeHole: CLASSIC_WEDGE_PARAMS.hole,
-  wedgeCount: CLASSIC_WEDGE_PARAMS.count,
-  wedgeSwirl: CLASSIC_WEDGE_PARAMS.swirl,
-  wedgeJuliaPower: CLASSIC_WEDGE_JULIA_PARAMS.power,
-  wedgeJuliaDist: CLASSIC_WEDGE_JULIA_PARAMS.dist,
-  wedgeJuliaCount: CLASSIC_WEDGE_JULIA_PARAMS.count,
-  wedgeJuliaAngle: CLASSIC_WEDGE_JULIA_PARAMS.angle,
-  augerFreq: CLASSIC_AUGER_PARAMS.freq,
-  augerWeight: CLASSIC_AUGER_PARAMS.weight,
-  augerSym: CLASSIC_AUGER_PARAMS.sym,
-  augerScale: CLASSIC_AUGER_PARAMS.scale,
-  mobiusReA: CLASSIC_MOBIUS_PARAMS.reA,
-  mobiusImA: CLASSIC_MOBIUS_PARAMS.imA,
-  mobiusReB: CLASSIC_MOBIUS_PARAMS.reB,
-  mobiusImB: CLASSIC_MOBIUS_PARAMS.imB,
-  mobiusReC: CLASSIC_MOBIUS_PARAMS.reC,
-  mobiusImC: CLASSIC_MOBIUS_PARAMS.imC,
-  mobiusReD: CLASSIC_MOBIUS_PARAMS.reD,
-  mobiusImD: CLASSIC_MOBIUS_PARAMS.imD,
-};
 
 /** The surface finish's six authored fields, in row order. */
 type FinishKey = keyof ResolvedSurfaceFinish;
@@ -2268,198 +1542,6 @@ function forwardHeadIndex(transforms: readonly Transform[]): number {
   );
 }
 
-/**
- * Display names for variation types whose identifier does not title-case into
- * readable English. Only types that need it appear here; everything else
- * falls through to {@link variationLabel}'s title-case, which is why the
- * existing names are untouched.
- */
-const VARIATION_LABELS: Partial<Record<VariationType, string>> = {
-  qsquare: "Quaternion square",
-  bulb: "Mandelbulb power 8",
-  pdj: "PDJ",
-  gaussian_blur: "Gaussian blur",
-  rings2: "Rings 2",
-  radial_blur: "Radial blur",
-  super_shape: "Super shape",
-  waves2: "Waves 2",
-  disc2: "Disc 2",
-  secant2: "Secant 2",
-  fan2: "Fan 2",
-  pre_blur: "Pre blur",
-  ngon: "N-gon",
-  bent2: "Bent 2",
-  wedge_sph: "Wedge sph",
-  // flam3 batch 7: "Cos" alone would read as flam3's older `cosine` warp.
-  exp: "Complex exp",
-  log: "Complex log",
-  sin: "Complex sin",
-  cos: "Complex cos",
-  tan: "Complex tan",
-  sec: "Complex sec",
-  csc: "Complex csc",
-  cot: "Complex cot",
-  sinh: "Complex sinh",
-  cosh: "Complex cosh",
-  tanh: "Complex tanh",
-  sech: "Complex sech",
-  csch: "Complex csch",
-  coth: "Complex coth",
-  polar2: "Polar 2",
-};
-
-/** Title-case a variation type for display, e.g. "handkerchief" → "Handkerchief". */
-function variationLabel(type: VariationType): string {
-  return VARIATION_LABELS[type] ?? type.charAt(0).toUpperCase() + type.slice(1);
-}
-
-/**
- * Structural equality for a variation list, so the editor only rebuilds on
- * real change.
- *
- * It compares EVERY persisted field, not only the ones the rows render. The
- * fold's three lengths have no row of their own, but this predicate
- * also decides whether the editor's WORKING COPY is refreshed from the
- * document — and the working copy is what the next slider drag emits back. A
- * comparison that ignored them would let a morph, an undo or a timeline leg
- * change a radius under a stable selection, leave the working copy holding
- * the old one, and silently revert the author's value on the next unrelated
- * edit.
- */
-function variationsEqual(
-  a: Variation[],
-  b: Variation[],
-  ignoreWeight = false,
-): boolean {
-  return (
-    a.length === b.length &&
-    a.every(
-      (v, i) =>
-        v.type === b[i].type &&
-        (ignoreWeight || v.weight === b[i].weight) &&
-        v.minRadius === b[i].minRadius &&
-        v.fixedRadius === b[i].fixedRadius &&
-        v.boxLimit === b[i].boxLimit &&
-        v.julianPower === b[i].julianPower &&
-        v.julianDist === b[i].julianDist &&
-        v.juliascopePower === b[i].juliascopePower &&
-        v.juliascopeDist === b[i].juliascopeDist &&
-        v.curlC1 === b[i].curlC1 &&
-        v.curlC2 === b[i].curlC2 &&
-        v.bipolarShift === b[i].bipolarShift &&
-        v.pdjA === b[i].pdjA &&
-        v.pdjB === b[i].pdjB &&
-        v.pdjC === b[i].pdjC &&
-        v.pdjD === b[i].pdjD &&
-        v.rectanglesX === b[i].rectanglesX &&
-        v.rectanglesY === b[i].rectanglesY &&
-        v.rings2Val === b[i].rings2Val &&
-        v.radialBlurAngle === b[i].radialBlurAngle &&
-        v.perspectiveAngle === b[i].perspectiveAngle &&
-        v.perspectiveDist === b[i].perspectiveDist &&
-        v.superShapeRnd === b[i].superShapeRnd &&
-        v.superShapeM === b[i].superShapeM &&
-        v.superShapeN1 === b[i].superShapeN1 &&
-        v.superShapeN2 === b[i].superShapeN2 &&
-        v.superShapeN3 === b[i].superShapeN3 &&
-        v.superShapeHoles === b[i].superShapeHoles &&
-        v.parabolaHeight === b[i].parabolaHeight &&
-        v.parabolaWidth === b[i].parabolaWidth &&
-        v.waves2ScaleX === b[i].waves2ScaleX &&
-        v.waves2ScaleY === b[i].waves2ScaleY &&
-        v.waves2FreqX === b[i].waves2FreqX &&
-        v.waves2FreqY === b[i].waves2FreqY &&
-        v.disc2Rot === b[i].disc2Rot &&
-        v.disc2Twist === b[i].disc2Twist &&
-        v.flowerPetals === b[i].flowerPetals &&
-        v.flowerHoles === b[i].flowerHoles &&
-        v.blobLow === b[i].blobLow &&
-        v.blobHigh === b[i].blobHigh &&
-        v.blobWaves === b[i].blobWaves &&
-        v.ngonSides === b[i].ngonSides &&
-        v.ngonPower === b[i].ngonPower &&
-        v.ngonCorners === b[i].ngonCorners &&
-        v.ngonCircle === b[i].ngonCircle &&
-        v.fan2X === b[i].fan2X &&
-        v.fan2Y === b[i].fan2Y &&
-        v.pieSlices === b[i].pieSlices &&
-        v.pieRotation === b[i].pieRotation &&
-        v.pieThickness === b[i].pieThickness &&
-        v.conicEccentricity === b[i].conicEccentricity &&
-        v.conicHoles === b[i].conicHoles &&
-        v.splitXSize === b[i].splitXSize &&
-        v.splitYSize === b[i].splitYSize &&
-        v.bent2X === b[i].bent2X &&
-        v.bent2Y === b[i].bent2Y &&
-        v.wedgeSphAngle === b[i].wedgeSphAngle &&
-        v.wedgeSphHole === b[i].wedgeSphHole &&
-        v.wedgeSphCount === b[i].wedgeSphCount &&
-        v.wedgeSphSwirl === b[i].wedgeSphSwirl &&
-        v.cellSize === b[i].cellSize &&
-        v.escherBeta === b[i].escherBeta &&
-        v.modulusX === b[i].modulusX &&
-        v.modulusY === b[i].modulusY &&
-        v.splitsX === b[i].splitsX &&
-        v.splitsY === b[i].splitsY &&
-        v.stripesSpace === b[i].stripesSpace &&
-        v.stripesWarp === b[i].stripesWarp &&
-        v.whorlInside === b[i].whorlInside &&
-        v.whorlOutside === b[i].whorlOutside &&
-        v.fluxSpread === b[i].fluxSpread &&
-        v.cpowR === b[i].cpowR &&
-        v.cpowI === b[i].cpowI &&
-        v.cpowPower === b[i].cpowPower &&
-        v.curveXAmp === b[i].curveXAmp &&
-        v.curveYAmp === b[i].curveYAmp &&
-        v.curveXLength === b[i].curveXLength &&
-        v.curveYLength === b[i].curveYLength &&
-        v.lazysusanSpace === b[i].lazysusanSpace &&
-        v.lazysusanTwist === b[i].lazysusanTwist &&
-        v.lazysusanSpin === b[i].lazysusanSpin &&
-        v.lazysusanX === b[i].lazysusanX &&
-        v.lazysusanY === b[i].lazysusanY &&
-        v.oscilloscopeSeparation === b[i].oscilloscopeSeparation &&
-        v.oscilloscopeFrequency === b[i].oscilloscopeFrequency &&
-        v.oscilloscopeAmplitude === b[i].oscilloscopeAmplitude &&
-        v.oscilloscopeDamping === b[i].oscilloscopeDamping &&
-        v.popcorn2X === b[i].popcorn2X &&
-        v.popcorn2Y === b[i].popcorn2Y &&
-        v.popcorn2C === b[i].popcorn2C &&
-        v.separationX === b[i].separationX &&
-        v.separationXInside === b[i].separationXInside &&
-        v.separationY === b[i].separationY &&
-        v.separationYInside === b[i].separationYInside &&
-        v.wedgeAngle === b[i].wedgeAngle &&
-        v.wedgeHole === b[i].wedgeHole &&
-        v.wedgeCount === b[i].wedgeCount &&
-        v.wedgeSwirl === b[i].wedgeSwirl &&
-        v.wedgeJuliaPower === b[i].wedgeJuliaPower &&
-        v.wedgeJuliaDist === b[i].wedgeJuliaDist &&
-        v.wedgeJuliaCount === b[i].wedgeJuliaCount &&
-        v.wedgeJuliaAngle === b[i].wedgeJuliaAngle &&
-        v.augerFreq === b[i].augerFreq &&
-        v.augerWeight === b[i].augerWeight &&
-        v.augerSym === b[i].augerSym &&
-        v.augerScale === b[i].augerScale &&
-        v.mobiusReA === b[i].mobiusReA &&
-        v.mobiusImA === b[i].mobiusImA &&
-        v.mobiusReB === b[i].mobiusReB &&
-        v.mobiusImB === b[i].mobiusImB &&
-        v.mobiusReC === b[i].mobiusReC &&
-        v.mobiusImC === b[i].mobiusImC &&
-        v.mobiusReD === b[i].mobiusReD &&
-        v.mobiusImD === b[i].mobiusImD,
-    )
-  );
-}
-
-/** One "Var: …" line naming a transform's active variations, for the list row. */
-function variationSummary(t: Transform): string[] {
-  const active = (t.variations ?? []).filter((v) => v.weight !== 0);
-  if (active.length === 0) return [];
-  return [`Var: ${active.map((v) => v.type).join(", ")}`];
-}
-
 type EmitterSelectValue = "" | BundledEmitterKind | "custom" | "authored";
 
 /** Resolve a document emitter to the editor's built-in or analytic-composer
@@ -2539,27 +1621,6 @@ function paletteDisplayName(
     if (option.value === id) return (option.textContent ?? "").trim() || id;
   }
   return id;
-}
-
-interface AxisControl {
-  slider: HTMLInputElement;
-  readout: HTMLElement;
-  numeric: RangeNumberControl;
-}
-
-/** Convenience spans may widen to an authored value. Coupled radius edits
- * can shrink Scale below the guide-box span or grow a variation above it. */
-function syncLinearEditorValue(
-  control: AxisControl,
-  value: number,
-  bounds: { min: number; max: number; step: number },
-): void {
-  const min = Math.min(bounds.min, value);
-  const max = Math.max(bounds.max, value);
-  control.slider.min = String(min);
-  control.slider.max = String(max);
-  control.numeric.setBounds({ min, max, step: bounds.step });
-  control.numeric.setValue(value);
 }
 
 /**
@@ -2808,16 +1869,7 @@ interface EditorState {
   /** The "Pattern" group, or `null` for the final transform — the lens is
    * not a shading slot, so no tracer reads a pattern authored on it. */
   patternControls: PatternControls | null;
-  /** Working copy of the transform's variation blend, edited in place. */
-  variations: Variation[];
-  /** Retained across weight-only edits, including compensated swirl edits. */
-  variationControls: AxisControl[];
-  swirlRadius:
-    (AxisControl & { note: HTMLElement; fit: HTMLButtonElement }) | null;
-  /** Container the variation rows are (re)built into on add/remove. */
-  variationList: HTMLElement;
-  /** The "Add variation…" picker: thumbnails, filter and Surface badges. */
-  variationPicker: VariationPicker;
+  variations: VariationRows;
   /** The collapsed "4D" group's row controls — always built, whether
    * or not this transform currently carries a `w` block. */
   fourD: FourDControls;
@@ -4794,25 +3846,7 @@ export class Ui {
    * forwards only number-originated edits, preventing duplicate live updates.
    * The formatted readout remains visible and is an accessible description:
    * it carries units (%, °, ×) and derived state such as Scale W's “auto”. */
-  private pairDynamicRange(options: {
-    slider: HTMLInputElement;
-    readout: HTMLElement;
-    min: number;
-    max: number;
-    step: number;
-    value: number;
-    ariaLabel: string;
-    adapter?: RangeNumberAdapter;
-    /** Exact-entry precision; defaults to the step's decimals. */
-    precision?: number;
-    formatValue?: (value: number) => string;
-    /** See `range-number-control.ts`: typed values beyond a convenience
-     * span widen it instead of being refused. */
-    widenToDraft?: boolean;
-    widenLimit?: { min: number; max: number };
-    onNumberInput(value: number): void;
-    onNumberCommit?: (value: number) => void;
-  }): RangeNumberControl {
+  private pairDynamicRange(options: EditorRangeOptions): RangeNumberControl {
     if (!options.readout.id) {
       let candidate: string;
       do {
@@ -9546,7 +8580,7 @@ export class Ui {
   /** Refresh from authored geometry, never from the currently rendered cloud. */
   setFinalSwirlRadius(state: FinalSwirlRadiusState | null): void {
     this.finalSwirlRadiusState = state;
-    this.syncSwirlRadiusControl();
+    this.editor?.variations.syncRadius(state);
   }
 
   /**
@@ -9794,7 +8828,28 @@ export class Ui {
       target === "final"
         ? null
         : this.buildPatternControls(geometry.surfacePattern, openGroup);
-    const { list, picker } = this.buildVariationsGroup(openGroup, target);
+    const group = this.createEditorGroup("Variations", openGroup);
+    this.transformEditor.appendChild(group);
+    const variations = new VariationRows(
+      group,
+      target === "final",
+      transform.variations ?? [],
+      {
+        pair: (options) => this.pairDynamicRange(options),
+        explain: (host, summary, body) =>
+          this.appendPanelExplainer(host, summary, body),
+        probe: (types, weight) =>
+          this.handlers?.onProbeVariationSurface(target, types, weight) ?? null,
+        input: () => this.emitGeometry(),
+        changeList: () => {
+          this.updatePostNote();
+          this.emitGeometryAndCommit();
+        },
+        radius: () => this.finalSwirlRadiusState,
+        setRadius: (value) => this.handlers?.onFinalSwirlRadius(value),
+        commitRadius: () => this.handlers?.onTransformCommit("final"),
+      },
+    );
     // Post sits directly below Variations: the pipeline order a step runs
     // (affine -> variations -> POST), and the group whose note depends on
     // whether the Variations above are empty.
@@ -9827,15 +8882,11 @@ export class Ui {
       colorControls,
       finishControls,
       patternControls,
-      variations: (transform.variations ?? []).map((v) => ({ ...v })),
-      variationControls: [],
-      swirlRadius: null,
-      variationList: list,
-      variationPicker: picker,
+      variations,
       fourD,
     };
-    this.renderVariationRows();
-    this.refreshAddOptions();
+    this.updatePostNote();
+    variations.refreshPicker();
     // The rows were built from the working copy already; this applies the
     // head-only disclosure and the family-none enablement, which need
     // `this.editor` to exist.
@@ -10917,452 +9968,6 @@ export class Ui {
   }
 
   /**
-   * Build the "Variations" group: a title, the (initially empty) row list, and
-   * the add-variation dropdown. Rows themselves are filled by
-   * {@link renderVariationRows} once the editor state exists.
-   */
-  private buildVariationsGroup(
-    openGroup: string,
-    target: number | "final",
-  ): {
-    list: HTMLElement;
-    picker: VariationPicker;
-  } {
-    const group = this.createEditorGroup("Variations", openGroup);
-
-    const list = this.doc.createElement("div");
-    list.className = "variation-list";
-    group.appendChild(list);
-
-    // The picker replaced a native select once the catalog outgrew a
-    // dropdown (variation-picker.ts). Already-added types stay visible but
-    // inert; the Surface outlook is main.ts's, asked fresh on every open.
-    const picker = buildVariationPicker({
-      doc: this.doc,
-      label: variationLabel,
-      used: () => new Set(this.editor?.variations.map((v) => v.type) ?? []),
-      surfaceOutlook: () =>
-        this.handlers?.onProbeVariationSurface(
-          target,
-          VARIATION_TYPES,
-          DEFAULT_VARIATION_WEIGHT,
-        ) ?? null,
-      pick: (type, weight) => this.addVariation(type, weight),
-    });
-    group.appendChild(picker.root);
-
-    this.transformEditor.appendChild(group);
-    return { list, picker };
-  }
-
-  /** Rebuild the variation rows from `editor.variations` (called on add/remove). */
-  private renderVariationRows(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    // The Post note reads the variation count; every add/remove/sync
-    // lands here.
-    this.updatePostNote();
-    editor.variationList.replaceChildren();
-    editor.variationControls = [];
-    editor.swirlRadius = null;
-    editor.variations.forEach((variation, i) => {
-      const row = this.doc.createElement("div");
-      row.className = "editor-row variation-row";
-
-      const name = this.doc.createElement("span");
-      name.className = "axis";
-      // The picker's thumbnail, small, so applied rows stay recognisable
-      // after the picker closes.
-      const icon = this.doc.createElement("canvas");
-      icon.className = "variation-row-thumb";
-      icon.setAttribute("aria-hidden", "true");
-      paintVariationThumbnail(icon, variation.type);
-      name.append(icon, variationLabel(variation.type));
-
-      const slider = this.doc.createElement("input");
-      slider.type = "range";
-      // Imported and compensated weights can exceed the convenience span.
-      // Keep their actual values editable instead of throwing while opening
-      // the editor (the swirl showcases both start above +2).
-      slider.min = String(Math.min(VARIATION_WEIGHT_MIN, variation.weight));
-      slider.max = String(Math.max(VARIATION_WEIGHT_MAX, variation.weight));
-      slider.step = "0.05";
-      slider.value = String(variation.weight);
-      slider.setAttribute("aria-label", `Variation ${variation.type}`);
-
-      const readout = this.doc.createElement("span");
-      readout.className = "value";
-      readout.textContent = variation.weight.toFixed(2);
-
-      const remove = this.doc.createElement("button");
-      remove.type = "button";
-      remove.className = "variation-remove";
-      remove.textContent = "×";
-      remove.setAttribute("aria-label", `Remove ${variation.type}`);
-
-      slider.addEventListener("input", () => {
-        const weight = Number(slider.value);
-        editor.variations[i].weight = weight;
-        readout.textContent = weight.toFixed(2);
-        this.emitGeometry();
-      });
-      remove.addEventListener("click", () => this.removeVariation(i));
-
-      row.append(name, slider, readout, remove);
-      const numeric = this.pairDynamicRange({
-        slider,
-        readout,
-        min: Number(slider.min),
-        max: Number(slider.max),
-        step: 0.05,
-        value: variation.weight,
-        ariaLabel: `Variation ${variation.type}`,
-        widenToDraft: true,
-        widenLimit: VARIATION_WEIGHT_WIDEN.limit,
-        onNumberInput: (weight) => {
-          editor.variations[i].weight = weight;
-          readout.textContent = weight.toFixed(2);
-          this.emitGeometry();
-        },
-      });
-      editor.variationControls.push({ slider, readout, numeric });
-      editor.variationList.appendChild(row);
-      if (variation.type === "swirl" && editor.target === "final") {
-        this.appendSwirlRadiusControl();
-      } else if (isFoldVariationType(variation.type)) {
-        this.appendFoldRadiusRows(variation.type, i);
-      } else if (isEditorParametricVariationType(variation.type)) {
-        this.appendVariationParamRows(variation.type, i);
-      }
-    });
-  }
-
-  /** Scene / Look; authored pre-affine and variation weight, with no new
-   * document field. Points/Flame/Solid consume it in 3D and 4D; Surface IFS
-   * consumes a supported pure swirl final (escape/bulb refuse a final).
-   * Editing follows transformTimingHint: Points follows Auto-update; flat
-   * Flame/Solid restart on release, their non-flat/Balloon sessions apply on
-   * next entry; Surface restarts on release or returns to Points if refused.
-   * Placement and disclosure: docs/panel-ia.md. */
-  private appendSwirlRadiusControl(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const row = this.doc.createElement("div");
-    row.className =
-      "editor-row variation-row variation-fold-row swirl-radius-row";
-    const name = this.doc.createElement("label");
-    name.className = "axis";
-    name.textContent = "Radius";
-    name.htmlFor = "finalSwirlRadiusSlider";
-    const slider = this.doc.createElement("input");
-    slider.type = "range";
-    slider.id = name.htmlFor;
-    slider.min = "0.01";
-    slider.max = "2";
-    slider.step = "0.001";
-    slider.value = String(SWIRL_LENS_MAX_RADIUS);
-    slider.setAttribute("aria-label", "Swirl radius");
-    slider.setAttribute(
-      "aria-describedby",
-      "transformTimingHint finalSwirlRadiusNote",
-    );
-    const readout = this.doc.createElement("span");
-    readout.className = "value";
-    slider.addEventListener("input", () =>
-      this.handlers?.onFinalSwirlRadius(Number(slider.value)),
-    );
-    row.append(name, slider, readout);
-    const numeric = this.pairDynamicRange({
-      slider,
-      readout,
-      min: 0.01,
-      max: 2,
-      step: 0.001,
-      value: SWIRL_LENS_MAX_RADIUS,
-      ariaLabel: "Swirl radius",
-      onNumberInput: (radius) => this.handlers?.onFinalSwirlRadius(radius),
-    });
-    const note = this.doc.createElement("p");
-    note.id = "finalSwirlRadiusNote";
-    note.className = "flame-note-info";
-    const fit = this.doc.createElement("button");
-    fit.type = "button";
-    fit.className = "btn btn-ghost";
-    fit.id = "finalSwirlRadiusFit";
-    fit.textContent = "Fit for Surface";
-    fit.setAttribute(
-      "aria-describedby",
-      "transformTimingHint finalSwirlRadiusNote",
-    );
-    fit.addEventListener("click", () => {
-      this.handlers?.onFinalSwirlRadius(SWIRL_LENS_MAX_RADIUS);
-      this.handlers?.onTransformCommit("final");
-    });
-    editor.variationList.append(row, note, fit);
-    this.appendPanelExplainer(
-      editor.variationList,
-      "How swirl radius works",
-      "A larger radius makes a stronger bend. Radius is derived from the " +
-        "fractal and the final transform's Scale and Position. This control " +
-        "adjusts both together, including W in 4D, and compensates Swirl's " +
-        "weight to retain the output size. Weight alone only resizes the output.",
-    );
-    editor.swirlRadius = { slider, readout, numeric, note, fit };
-    this.syncSwirlRadiusControl();
-  }
-
-  private syncSwirlRadiusControl(): void {
-    const control = this.editor?.swirlRadius;
-    if (!control) return;
-    const state = this.finalSwirlRadiusState;
-    control.numeric.setDisabled(!state?.available);
-    control.fit.disabled = true;
-    if (!state?.available) {
-      control.readout.textContent = "—";
-      control.note.textContent =
-        state?.reason ?? "Select a pure Swirl final to set its radius.";
-      return;
-    }
-    control.slider.min = String(state.min);
-    control.slider.max = String(state.max);
-    control.numeric.setBounds({ min: state.min, max: state.max, step: 0.001 });
-    control.numeric.setValue(state.radius);
-    control.readout.textContent = state.radius.toFixed(3);
-    const overLimit = state.radius > SWIRL_LENS_MAX_RADIUS;
-    const canFit = state.fitAvailable;
-    control.fit.disabled = !overLimit || !canFit;
-    control.note.textContent =
-      `Adjusts twist and compensates output size. Surface limit: ${SWIRL_LENS_MAX_RADIUS.toFixed(3)}.` +
-      (overLimit
-        ? canFit
-          ? " Reduce Radius or choose Fit for Surface."
-          : " Reduce the Swirl weight or adjust Scale and Position to fit."
-        : "");
-  }
-
-  /**
-   * The fold's three authored lengths, as rows nested under their
-   * own variation's weight row — only the ones that fold reads
-   * ({@link FOLD_RADIUS_FIELDS}).
-   *
-   * A length is written into the document ONLY once its slider moves, and
-   * dragging one back to its classic value REMOVES it again. That is what
-   * keeps `types.ts`'s "absent means the classic Mandelbox values
-   * BYTE-IDENTICALLY" true through an editing session: opening the editor
-   * on an old scene, or touching a neighbouring control, leaves an
-   * unparameterized fold with no keys at all — not three keys that happen
-   * to hold the defaults.
-   */
-  private appendFoldRadiusRows(
-    type: "boxfold" | "spherefold" | "mandelbox",
-    index: number,
-  ): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const valueOf = (key: FoldRadiusKey): number =>
-      editor.variations[index][key] ?? CLASSIC_FOLD_RADII[key];
-    const write = (key: FoldRadiusKey, value: number): void => {
-      if (value === CLASSIC_FOLD_RADII[key]) {
-        delete editor.variations[index][key];
-      } else {
-        editor.variations[index][key] = value;
-      }
-    };
-    const minRow: AxisControl[] = [];
-    // The fold's domain is 0 < mR <= fR: lowering the fixed radius past the
-    // min radius carries the min radius down with it, rather than leaving a
-    // readout the estimator would silently clamp.
-    const followFixedRadius = (): void => {
-      const row = minRow[0];
-      if (!row) return;
-      const fR = valueOf("fixedRadius");
-      row.slider.max = String(fR);
-      row.numeric.setBounds({
-        min: FOLD_RADIUS_MIN,
-        max: fR,
-        step: FOLD_RADIUS_STEP,
-      });
-      if (valueOf("minRadius") > fR) {
-        write("minRadius", fR);
-        row.slider.value = String(fR);
-        row.readout.textContent = fR.toFixed(3);
-        row.numeric.setValue(fR, { force: true });
-      }
-    };
-    for (const key of FOLD_RADIUS_FIELDS[type]) {
-      const row = this.doc.createElement("div");
-      row.className = "editor-row variation-row variation-fold-row";
-
-      const name = this.doc.createElement("span");
-      name.className = "axis";
-      name.textContent = FOLD_RADIUS_LABELS[key];
-
-      const slider = this.doc.createElement("input");
-      slider.type = "range";
-      slider.min = String(key === "boxLimit" ? BOX_LIMIT_MIN : FOLD_RADIUS_MIN);
-      slider.max = String(
-        key === "boxLimit"
-          ? BOX_LIMIT_MAX
-          : key === "minRadius"
-            ? valueOf("fixedRadius")
-            : FOLD_RADIUS_MAX,
-      );
-      slider.step = String(FOLD_RADIUS_STEP);
-      slider.value = String(valueOf(key));
-      slider.setAttribute(
-        "aria-label",
-        `${variationLabel(type)} ${FOLD_RADIUS_LABELS[key].toLowerCase()}`,
-      );
-
-      const readout = this.doc.createElement("span");
-      readout.className = "value";
-      readout.textContent = valueOf(key).toFixed(3);
-
-      slider.addEventListener("input", () => {
-        const value = Number(slider.value);
-        write(key, value);
-        readout.textContent = value.toFixed(3);
-        if (key === "fixedRadius") followFixedRadius();
-        this.emitGeometry();
-      });
-
-      row.append(name, slider, readout);
-      const numeric = this.pairDynamicRange({
-        slider,
-        readout,
-        min: Number(slider.min),
-        max: Number(slider.max),
-        step: FOLD_RADIUS_STEP,
-        value: valueOf(key),
-        ariaLabel: `${variationLabel(type)} ${FOLD_RADIUS_LABELS[key].toLowerCase()}`,
-        onNumberInput: (value) => {
-          write(key, value);
-          readout.textContent = value.toFixed(3);
-          if (key === "fixedRadius") followFixedRadius();
-          this.emitGeometry();
-        },
-      });
-      if (key === "minRadius") minRow.push({ slider, readout, numeric });
-      editor.variationList.appendChild(row);
-    }
-  }
-
-  /**
-   * Parameterized variations' authored fields, as rows
-   * nested under their own variation's weight row — only the ones that type
-   * reads ({@link PARAMETRIC_PARAM_FIELDS}), the fold lengths' rows one
-   * feature over.
-   *
-   * The SAME TWO RULES keep `types.ts`'s "absent means classic
-   * byte-identically" true through an editing session: a parameter is
-   * written into the document ONLY once its own slider moves, and dragging
-   * one back to its classic value REMOVES it again (the classic value being
-   * flam3's own param default — {@link PARAMETRIC_PARAM_CLASSIC}, imported
-   * so the row can never disagree with the resolver about what "classic"
-   * is). Opening the editor on an unparameterized import, or touching a
-   * neighbouring control, leaves it with no parameter keys at all.
-   */
-  private appendVariationParamRows(
-    type: EditorParametricVariationType,
-    index: number,
-  ): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const valueOf = (key: VariationParamKey): number =>
-      editor.variations[index][key] ?? PARAMETRIC_PARAM_CLASSIC[key];
-    const write = (key: VariationParamKey, value: number): void => {
-      if (value === PARAMETRIC_PARAM_CLASSIC[key]) {
-        delete editor.variations[index][key];
-      } else {
-        editor.variations[index][key] = value;
-      }
-    };
-    for (const [key, label] of PARAMETRIC_PARAM_FIELDS[type]) {
-      const bounds = PARAMETRIC_PARAM_BOUNDS[key];
-      const value = valueOf(key);
-      // Import/persistence intentionally accept every finite flam3 parameter.
-      // Keep that authored value exact instead of letting <input type=range>
-      // sanitize it to the ordinary editor domain (or making the numeric
-      // companion reject it during initialization).
-      const min = Math.min(bounds.min, value);
-      const max = Math.max(bounds.max, value);
-      const row = this.doc.createElement("div");
-      row.className = "editor-row variation-row variation-fold-row";
-
-      const name = this.doc.createElement("span");
-      name.className = "axis";
-      name.textContent = label;
-
-      const slider = this.doc.createElement("input");
-      slider.type = "range";
-      slider.min = String(min);
-      slider.max = String(max);
-      slider.step = String(bounds.step);
-      slider.value = String(value);
-      slider.setAttribute(
-        "aria-label",
-        `${variationLabel(type)} ${label.toLowerCase()}`,
-      );
-
-      const readout = this.doc.createElement("span");
-      readout.className = "value";
-      readout.textContent = value.toFixed(3);
-
-      slider.addEventListener("input", () => {
-        const value = Number(slider.value);
-        write(key, value);
-        readout.textContent = value.toFixed(3);
-        this.emitGeometry();
-      });
-
-      row.append(name, slider, readout);
-      this.pairDynamicRange({
-        slider,
-        readout,
-        min,
-        max,
-        step: bounds.step,
-        value,
-        ariaLabel: `${variationLabel(type)} ${label.toLowerCase()}`,
-        onNumberInput: (value) => {
-          write(key, value);
-          readout.textContent = value.toFixed(3);
-          this.emitGeometry();
-        },
-      });
-      editor.variationList.appendChild(row);
-    }
-  }
-
-  /** Re-read the picker's used set and Surface outlook. The outlook probes
-   * the APP's document, so call this only after an edit has been emitted:
-   * called before, it re-reads the pre-edit scene (a removed fold kept the
-   * picker's marks hidden). Commits refresh it, so a settled scale or weight
-   * edit re-marks too. */
-  private refreshAddOptions(): void {
-    this.editor?.variationPicker.refresh();
-  }
-
-  private addVariation(
-    type: VariationType,
-    weight: number = DEFAULT_VARIATION_WEIGHT,
-  ): void {
-    const editor = this.editor;
-    if (!editor) return;
-    editor.variations.push({ type, weight });
-    this.renderVariationRows();
-    this.emitGeometryAndCommit();
-  }
-
-  private removeVariation(index: number): void {
-    const editor = this.editor;
-    if (!editor) return;
-    editor.variations.splice(index, 1);
-    this.renderVariationRows();
-    this.emitGeometryAndCommit();
-  }
-
-  /**
    * Build the "Post" group: the post-affine (`Transform.post`, flam3's
    * `post=`) through the pre-affine's own Position/Rotation/Scale/Shear
    * channels and ranges, plus a reset to the identity. The rows edit
@@ -12202,28 +10807,8 @@ export class Ui {
     this.syncPatternControls();
     this.syncFourDControls();
 
-    // Radius changes also compensate the swirl weight. Keep weight-only
-    // edits in place so a synchronous document refresh cannot replace the
-    // focused radius field or interrupt its drag / trailing commit.
-    const incoming = transform.variations ?? [];
-    if (!variationsEqual(incoming, editor.variations)) {
-      const retainRows = variationsEqual(incoming, editor.variations, true);
-      editor.variations = incoming.map((v) => ({ ...v }));
-      if (retainRows) {
-        editor.variationControls.forEach((control, index) => {
-          const weight = editor.variations[index].weight;
-          syncLinearEditorValue(control, weight, {
-            min: VARIATION_WEIGHT_MIN,
-            max: VARIATION_WEIGHT_MAX,
-            step: 0.05,
-          });
-          control.readout.textContent = weight.toFixed(2);
-        });
-      } else {
-        this.renderVariationRows();
-        this.refreshAddOptions();
-      }
-    }
+    editor.variations.sync(transform.variations ?? []);
+    this.updatePostNote();
   }
 
   private onAxisInput(
@@ -12344,7 +10929,7 @@ export class Ui {
     if (target === undefined) return;
     this.emitGeometry();
     this.handlers?.onTransformCommit(target);
-    this.refreshAddOptions();
+    this.editor?.variations.refreshPicker();
   }
 
   /** Commit whichever transform the current editor represents. Used only by
@@ -12353,7 +10938,7 @@ export class Ui {
     const target = this.editor?.target;
     if (target === undefined) return;
     this.handlers?.onTransformCommit(target);
-    this.refreshAddOptions();
+    this.editor?.variations.refreshPicker();
   }
 
   /** Push the editor's current geometry back to the matching handler — the final
@@ -12366,7 +10951,7 @@ export class Ui {
       rotation: clone3(editor.geometry.rotation),
       scale: clone3(editor.geometry.scale),
       shear: clone3(editor.geometry.shear),
-      variations: editor.variations.map((v) => ({ ...v })),
+      variations: editor.variations.snapshot(),
       // Sparse by construction: only include `w` when the working copy
       // actually has one, so a transform the user never touched the 4D group
       // on emits geometry with NO `w` key at all — not `undefined`, not `{}`
