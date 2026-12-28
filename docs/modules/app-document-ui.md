@@ -88,7 +88,7 @@ they say more.
   scene). A new composition block belongs there. After a scene with
   `composedLook` it first puts the look of a fresh visit in place of the
   whole look, whatever fields that comes to have, and keeps only the point
-  count and what is not in a document. `main.ts` hands every replaced document
+  count and what is not in a document. `document-edits.ts` hands every replaced document
   to the scene's materials whole (`pushDocumentLook`). `scene-navigation.ts`'s menu
   handler calls it inside its edit, and the preset menu's morph marks
   judge the documents it returns, so a mark cannot describe a load the
@@ -163,7 +163,7 @@ they say more.
   does.
 - `opened-link.ts` — what a link asks of the page that opened it, until its
   visitor decides otherwise. THE VIEW STANDS STILL UNTIL SOMEBODY MOVES IT:
-  automatic motion waits (`main.ts`'s `viewWaits`, in Points, flat Solid and
+  automatic motion waits (`compose-renderers.ts`'s `viewWaits`, in Points, flat Solid and
   "Watch it build") and the stored preference is never written. The camera is
   compared, not its inputs, so every way of moving it counts; a hand on the 4D
   turn or slice says so itself. Any address with a camera holds its view, asking
@@ -372,7 +372,7 @@ they say more.
   framing. So two quick steps end where two slow ones do, and an edit undone
   while its scene is still morphing in does not leave that scene in the last
   one's view. The hints also hold automatic motion while a renderer is on its
-  way, so a saved camera arrives as it was saved; `main.ts`'s `viewWaits` holds
+  way, so a saved camera arrives as it was saved; `compose-renderers.ts`'s `viewWaits` holds
   it on while a Surface entry still asks for a WebGPU adapter, in which time a
   scene used to turn by up to 0.12 radians a second. Verified in a browser
   (`scripts/scene-restore.verify.mjs`, `scripts/isolation-reload.verify.mjs`).
@@ -619,7 +619,7 @@ they say more.
 - `variation-surface-probe.ts` — the picker's Surface badge. Compatibility
   is CONTEXTUAL (lone fold while the map still contracts, fold/swirl on the
   final, chain links, never a blend), so there is no static per-variation
-  flag: `main.ts` hands it `surfaceEligibilityWith` — the Surface button's
+  flag: `compose-editing.ts` hands it `surfaceEligibilityWith` — the Surface button's
   own `deriveSurfaceEligibility` call with only transforms/final swapped —
   and it derives one trial document per candidate. The badge therefore
   cannot disagree with the button, 4D documents get the 4D answer, and a

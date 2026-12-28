@@ -61,7 +61,7 @@ export interface ControlSceneEffects {
   setBalloonEchoEnabled(on: boolean): void;
   /** Set the balloon echo's normalized radius — see `scene.ts`'s
    * `setBalloonEchoRadius`. Also called every tick of the "Inflate" sweep
-   * (`main.ts`'s `onBalloonInflate`), so it must stay cheap when the value
+   * (`balloon-inflate.ts`), so it must stay cheap when the value
    * hasn't actually changed (the scene method's own equality guard). */
   setBalloonEchoRadius(rMult: number): void;
   /** Set the balloon tint — `tint` an rgb01 tuple, `strength` its 0..1
@@ -154,7 +154,7 @@ export interface ControlEffects {
   /**
    * Re-derive the Surface mode button's eligibility gate from the current
    * document — for effects whose edit can move the system across an
-   * analyzer seam without passing through main.ts's refreshUi: the
+   * analyzer seam without passing through panel-refresh.ts's refreshUi: the
    * symmetry controls flip the document's flatness (a w-plane or a twist)
    * and close the Mandelbulb arm (order > 1). Cheap per input event —
    * `deriveSurfaceEligibility` is the probe-free marchability arithmetic
@@ -219,7 +219,7 @@ export interface ControlEffects {
    */
   trackAutoBackground(): void;
   /**
-   * Cancel an in-flight "Inflate" sweep (`main.ts`'s `onBalloonInflate`),
+   * Cancel an in-flight "Inflate" sweep (`balloon-inflate.ts`),
    * if one is running. The balloon echo's checkbox and radius-slider
    * effects call this so a genuine user edit — drag the slider, or turn the
    * echo off — takes over from the replay instead of being overwritten by

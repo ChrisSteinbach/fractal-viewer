@@ -716,7 +716,7 @@ export interface AppState {
    * same meaning). Persisted alongside {@link balloonEcho}
    * — a shared link carries the cave at the size it was authored — and
    * still live per-frame-updatable exactly as before: the "Inflate" replay
-   * (`main.ts`'s `onBalloonInflate`) sweeps it every tick via direct
+   * (`balloon-inflate.ts`) sweeps it every tick via direct
    * reducer + scene calls that bypass the persisted control pipeline
    * entirely (no undo checkpoint or debounced save per sweep frame —
    * exactly like a camera drag: the motion itself is unrecorded, and only

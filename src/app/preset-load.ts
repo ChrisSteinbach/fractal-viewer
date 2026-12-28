@@ -1,6 +1,6 @@
 /**
  * THE DOCUMENT A PRESET LOAD PRODUCES. {@link presetLoadState} is the whole
- * document edit of the Systems section's "Replace with preset": `main.ts`'s
+ * document edit of the Systems section's "Replace with preset": `scene-navigation.ts`'s
  * preset handler runs it inside its undoable edit, and a caller that asks
  * what a load WOULD make reads the same definition rather than restating
  * it. The preset menu's morph marks are that caller: each entry is judged

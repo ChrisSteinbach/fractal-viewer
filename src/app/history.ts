@@ -42,7 +42,7 @@ import type { CameraPose } from "./orbit";
  */
 export interface ViewPose {
   camera: CameraPose;
-  /** Absent when the checkpointed system was flat — mirroring how `main.ts`
+  /** Absent when the checkpointed system was flat — mirroring how `live-document.ts`
    * attaches `SceneSnapshot.fourD` only while the system is non-flat. */
   fourD?: FourDPose;
 }
