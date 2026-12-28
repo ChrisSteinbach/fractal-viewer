@@ -693,6 +693,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/dialog-focus.ts",
+      "src/app/gallery-panel.ts",
+      "src/app/ui.ts",
       "src/app/scene-library.ts",
       "src/app/surface-scene*",
       "src/app/thumbnail-patch.ts",
@@ -736,6 +739,8 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/gallery-panel.ts",
+      "src/app/dialog-focus.ts",
       ...TRANSFORM_EDITOR,
       "src/app/flame-session.ts",
       "src/app/scene-library.ts",
@@ -1103,6 +1108,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/gallery-panel.ts",
+      "src/app/evolution-panel.ts",
+      "src/app/dialog-focus.ts",
       ...VARIATION_EDITOR,
       "src/app/ui.ts",
       "src/app/control-spec*",

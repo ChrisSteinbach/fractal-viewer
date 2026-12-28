@@ -198,6 +198,19 @@ they say more.
   with the progress row's one-shot Skip button as the in-the-moment
   escape (both engines). Pure, tested.
 - `history.ts` — session-only undo/redo stacks (pure, tested).
+- `dialog-focus.ts` keeps a stack of dialogs, each with its opener and
+  Escape action. Tab follows the newest dialog and recalculates its stops
+  as previews arrive. Escape goes to the oldest so closing a dialog under an
+  export leaves the job running. The export inherits the underlying opener
+  if its own focus target would disappear. When a gallery refresh replaces
+  the focused card during export, the still-open gallery gets focus back
+  on its close button.
+- `gallery-panel.ts` renders collection cards, routes load and delete by
+  saved id, and combines collection size with reduced motion to explain
+  when the slideshow is unavailable.
+- `evolution-panel.ts` presents workspace actions, comparisons, locks and
+  the nine preview cells. It forwards user actions to the lab and retains
+  focus and native controls while preview and status updates arrive.
 - `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
   happens and in which order. It holds the family, the tickets that drop late
   loads, and nothing of the page: `main.ts` hands it the scene on screen, a
