@@ -2,10 +2,12 @@ import {
   encodeSurfaceComputeHdr,
   encodeSurfaceComputeLayerMean,
   foldSurfaceComputeLayerSample,
+  mixSurfaceComputeLights,
   resampleSurfacePixels,
   subPixelSample,
   surfaceComputeLightingVisibility,
 } from "./surface-compute-samples";
+import type { SurfaceComputeFrame } from "./surface-compute-types";
 
 describe("the composite layer sidecar across samples", () => {
   it("averages coefficient lanes but keeps the nearest covered signed CoC", () => {
@@ -172,5 +174,60 @@ describe("surfaceComputeLightingVisibility", () => {
     expect(
       surfaceComputeLightingVisibility(new Float32Array([0, 0, 0, NaN])),
     ).toEqual({ exhausted: 0, invalid: 1 });
+  });
+});
+
+describe("mixSurfaceComputeLights", () => {
+  const picture = (level: number, truncated: boolean) =>
+    ({
+      width: 1,
+      height: 1,
+      pixels: new Uint8Array([level, level, level, 255]),
+      light: new Float32Array([level / 255, level / 255, level / 255, 1]),
+      layers: new Uint8Array([255, 0, 255, 255]),
+      wallMs: 1,
+      gpuMs: 2,
+      marchMs: 3,
+      shadeMs: 4,
+      passes: 5,
+      truncated,
+    }) as SurfaceComputeFrame & { light: Float32Array };
+
+  it("mixes the two as light, by the real one's share", () => {
+    const mixed = mixSurfaceComputeLights(
+      picture(0, false),
+      picture(255, true),
+      0.25,
+      false,
+    );
+    expect(mixed.light?.[0]).toBeCloseTo(0.25);
+    expect(mixed.pixels[0]).toBeGreaterThan(0);
+  });
+
+  it("counts both pictures' work and is complete as the ordinary one is", () => {
+    const mixed = mixSurfaceComputeLights(
+      picture(0, false),
+      picture(255, true),
+      0.5,
+      false,
+    );
+    expect(mixed).toMatchObject({
+      wallMs: 2,
+      gpuMs: 4,
+      marchMs: 6,
+      shadeMs: 8,
+      passes: 10,
+      truncated: false,
+    });
+  });
+
+  it("makes no bytes for a caller that wants light alone", () => {
+    const mixed = mixSurfaceComputeLights(
+      picture(0, false),
+      picture(255, false),
+      0.5,
+      true,
+    );
+    expect(mixed.pixels).toHaveLength(0);
   });
 });

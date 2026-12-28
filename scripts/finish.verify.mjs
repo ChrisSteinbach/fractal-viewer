@@ -76,7 +76,7 @@
  *
  * The stage is therefore defined by the RENDER, not the clock, and the
  * render makes it exact: both engines present only COMPLETED passes after
- * pass 0 (`surface-compute.ts`'s `runSamples` — "later samples present only
+ * pass 0 (`SurfaceComputeSampleJob.passOptions` — "later samples present only
  * their finished mean"; `scene.ts`'s `presentSurfaceSampleImage` — "the
  * last COMPLETED image, never the half-traced pass"), so from the end of
  * pass 0 the canvas is PIECEWISE-CONSTANT: the 1-sample frame, then the

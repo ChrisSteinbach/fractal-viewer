@@ -3107,7 +3107,8 @@ So the transport is LATENCY-bound. From ~0.7 s on, a sample leaves the card
 mostly idle, and four samples do that one after another.
 
 THE JOINT POOL (`finite-transport-work.ts`'s module doc,
-`surface-compute.ts`'s `jointTransportJob`) runs one pool over every sample.
+`surface-compute-sample-job.ts`'s `surfaceComputeJointJob`) runs one pool over
+every sample.
 Samples 0..N−2 trace their primary rays and seed their glass hits as before,
 then queue their glass rays instead of running a pool. The last sample's frame
 loop runs ONE pool over all N samples' rays, so their tails overlap. The four
@@ -3294,7 +3295,8 @@ record already final stops quietly, where a real one would reject, since it
 can read its predecessor's final write within the same dispatch. The finite
 kernels' text is untouched (the digest pins it).
 
-THE HOST HALF (`surface-compute.ts`'s pool) HOLDS every finished speculative
+THE HOST HALF (`surface-compute-transport.ts`'s pool) HOLDS every finished
+speculative
 trace until its predecessor's outcome: pending promotes it (a finished one
 commits next dispatch, a running one continues unflagged); anything final
 kills it unwritten, parking a running slot on the ray-field sentinel the

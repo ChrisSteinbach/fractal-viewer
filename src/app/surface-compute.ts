@@ -50,19 +50,21 @@
  * settle-park trapdoor at every width below the occupancy knee rather
  * than only at n=1.
  *
- * Division of labor: this module owns the DEVICE — acquisition, the
- * per-session pipeline (the DE is frozen at session enter, matching the
- * surface session's snapshot semantics), the bounded pass loop, readback —
- * and returns finished RGBA8 frames. scene.ts owns presentation (DataTexture
- * upload + the shared surface blit to the one WebGL canvas, so capture and
- * the recorder keep working unchanged) and assembles frame specs (camera,
- * tier budgets, live SurfaceParams). `surface-session.ts` owns the routing and
- * the fallback to the WebGL tracer, `surface-compute-frames.ts` the cadence of
- * previews and settles.
+ * Division of labor: this module owns the live DEVICE and the one
+ * cancellation boundary, and runs a frame — the sweep, the transport lane and
+ * publication, in that order — and returns finished RGBA8 frames. What a
+ * session is built from is `surface-compute-setup.ts`; how a frame reaches the
+ * queue and comes back is `surface-compute-submissions.ts`, `-commands.ts`,
+ * `-clock.ts` and `-readback.ts`; what it becomes is `-results.ts` and
+ * `-sample-job.ts`. scene.ts owns presentation (DataTexture upload + the
+ * shared surface blit to the one WebGL canvas, so capture and the recorder
+ * keep working unchanged) and assembles frame specs (camera, tier budgets,
+ * live SurfaceParams). `surface-session.ts` owns the routing and the fallback
+ * to the WebGL tracer, `surface-compute-frames.ts` the cadence of previews and
+ * settles.
  *
  * No Three.js here, deliberately: inputs are plain arrays and numbers, so
- * the module's contract is the kernel's byte-layout contract plus a handful
- * of pure helpers (seed tiling, pass sizing) that carry unit tests.
+ * the module's contract is the kernel's byte-layout contract.
  *
  * Failure taxonomy follows flame-gpu-backend.ts: a context with no usable
  * WebGPU throws {@link SurfaceComputeUnavailableError} (the session routes
@@ -73,61 +75,25 @@
  * re-enters via the WebGL path.
  */
 
+import { newTransportTally } from "./surface-compute-transport";
 import {
-  runTransportBatches,
-  runTransportPool,
-  newTransportTally,
-  type TransportPrediction,
-} from "./surface-compute-transport";
-import {
-  surfaceComputeFenceGroupStagedFull,
-  SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
-  SURFACE_COMPUTE_WORKGROUP_SIZE,
   initialShadeHitCost,
-  SURFACE_COMPUTE_COVER_HIT_CEILING_MS,
   SURFACE_COMPUTE_SHADE_HIT_CAP_START,
   type ShadeSizerState,
-  SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
   surfaceComputeMaxDispatchRays,
 } from "./surface-compute-batches";
-import {
-  SurfaceDispatchSchedule,
-  type PendingDispatch,
-  type PendingDispatchBase,
-} from "./surface-compute-schedule";
+import { SurfaceDispatchSchedule } from "./surface-compute-schedule";
 import { SurfaceRaySweep } from "./surface-compute-sweep";
-import {
-  FINITE_TRANSPORT_RUNNING_OFFSET,
-  SPHERE_INVERSION_POOL_RAY_MASK,
-  sphereInversionPoolWord,
-  SPHERE_INVERSION_JOINT_SAMPLES_MAX,
-  SPHERE_INVERSION_JOINT_STRIDE_OFFSET,
-  resolveSphereInversionTransportChunkPaths,
-} from "../fractal/finite-transport-work";
 import {
   packSurfaceGpuSeed,
   packSurfaceGpuShade,
 } from "../fractal/surface-de-gpu";
-import { SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS } from "../fractal/surface-de-gpu";
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
 import { surfaceOpacityPasses } from "../fractal/surface-opacity";
-import {
-  SURFACE_BYTE_TO_LIGHT,
-  surfaceLightFloats,
-  surfaceMeanLight,
-} from "../fractal/surface-exposure";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import {
-  cloneSurfaceLighting,
-  resolveSurfaceLighting,
-  surfaceLightingRuntime,
-} from "../fractal/surface-lighting";
-import { slabExact4 } from "../fractal/surface-de-4d";
-import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
+import { cloneSurfaceLighting } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
-import { gpuDone, gpuUnnoticed } from "./gpu-wait";
 import { depthInOrdinaryLight, placeAtDepth } from "./surface-focus";
-import { webgpuAdapterStatus } from "./render-backend";
 import {
   surfaceComputePins,
   surfaceComputeTraceSink,
@@ -138,27 +104,11 @@ import {
   type SurfaceComputeSessionSystem,
 } from "./surface-compute-plan";
 import {
-  surfaceComputeJointArenaBytes,
   surfaceComputeMaxFrameRays,
   surfaceComputeSeedDispatches,
-  SURFACE_COMPUTE_RAY_STATE_BYTES,
   SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES,
 } from "./surface-compute-raster";
-import {
-  isDescentTarget,
-  isFourDTarget,
-  isSphereInversionTarget,
-  type SurfaceComputeAnyTarget,
-} from "./surface-compute-target";
-import {
-  surfaceComputeFenceRoundTripMs,
-  surfaceComputePassDurationsMs,
-  SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES,
-  SURFACE_COMPUTE_FENCE_PROBES,
-  SURFACE_COMPUTE_TS_FENCE_COST_MS,
-  SURFACE_COMPUTE_TS_QUERY_CAPACITY,
-  type SurfaceComputeTimestampInstrument,
-} from "./surface-compute-timing";
+import { type SurfaceComputeAnyTarget } from "./surface-compute-target";
 import type {
   JointTransportJob,
   SurfaceComputeFrame,
@@ -172,15 +122,7 @@ import {
 } from "./surface-compute-bindings";
 import { SurfaceComputeFrameResources } from "./surface-compute-frame-buffers";
 import { SurfaceComputeRealLight } from "./surface-compute-real-light";
-import {
-  encodeLinearMean,
-  encodeSurfaceComputeHdr,
-  encodeSurfaceComputeLayerMean,
-  foldSurfaceComputeLayerSample,
-  NO_PIXELS,
-  subPixelSample,
-  surfaceComputeLightingVisibility,
-} from "./surface-compute-samples";
+import { subPixelSample } from "./surface-compute-samples";
 import {
   buildSurfaceComputeSession,
   type SurfaceComputeRendererInit,
@@ -193,6 +135,44 @@ import {
   surfaceComputeShadeParams,
   type SurfaceComputeShadeSession,
 } from "./surface-compute-uniforms";
+import { surfaceComputeSeedCommands } from "./surface-compute-commands";
+import {
+  surfaceComputeFrameChoices,
+  surfaceComputeFrameLighting,
+  surfaceComputeSlabPipeline,
+} from "./surface-compute-frame-choices";
+import {
+  queueSurfaceComputeJointRays,
+  runSurfaceComputeTransport,
+  surfaceComputeTransportGates,
+  SurfaceComputeTransportHistory,
+  traceSurfaceComputeTransport,
+  type SurfaceComputeTransportGates,
+} from "./surface-compute-frame-transport";
+import { SurfaceComputeClock } from "./surface-compute-clock";
+import { SurfaceComputeReadback } from "./surface-compute-readback";
+import {
+  decodeSurfaceComputeReadback,
+  surfaceComputeActiveRays,
+  surfaceComputeDeferredSample,
+  surfaceComputeFinishedSample,
+  surfaceComputeJointSample,
+  surfaceComputePresenter,
+} from "./surface-compute-results";
+import {
+  surfaceComputeJointJob,
+  SurfaceComputeSampleJob,
+  SurfaceComputeSampleStore,
+} from "./surface-compute-sample-job";
+import { mixSurfaceComputeLights } from "./surface-compute-samples";
+import {
+  SurfaceComputeStaging,
+  SurfaceComputeSubmissions,
+} from "./surface-compute-submissions";
+import {
+  acquireSurfaceComputeDevice,
+  surfaceComputeSupported,
+} from "./surface-compute-setup";
 export {
   transportBatchSize,
   nextTransportQuantum,
@@ -225,15 +205,16 @@ export {
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
 } from "./surface-compute-pins";
-export type { SurfaceComputeRendererInit } from "./surface-compute-setup";
+export {
+  SurfaceComputeUnavailableError,
+  type SurfaceComputeRendererInit,
+} from "./surface-compute-setup";
 export { meshSdfTexture } from "./surface-compute-tables";
-export class SurfaceComputeUnavailableError extends Error {}
-
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`
    * never even attempts {@link create}. */
   static supported(): boolean {
-    return typeof navigator !== "undefined" && !!navigator.gpu;
+    return surfaceComputeSupported();
   }
 
   /** One UNCACHED adapter probe: whether a fresh `requestAdapter()` yields
@@ -261,7 +242,9 @@ export class SurfaceComputeRenderer {
       .requestAdapter({ powerPreference: "high-performance" })
       .then((adapter) => adapter !== null)
       .catch(() => false);
-  } /**
+  }
+
+  /**
    * Acquire a device and build the session pipeline for `target` (frozen
    * — a system edit re-enters the session; the one in-place retarget is a
    * continuous-motion block's {@link setSystem}, admitted only within the
@@ -318,63 +301,8 @@ export class SurfaceComputeRenderer {
       transportLogOff?: boolean;
     } = {},
   ): Promise<SurfaceComputeRenderer> {
-    if (!SurfaceComputeRenderer.supported()) {
-      throw new SurfaceComputeUnavailableError(
-        "Surface compute: WebGPU is not available (navigator.gpu is undefined)",
-      );
-    }
-    const adapter = await navigator.gpu.requestAdapter({
-      powerPreference: "high-performance",
-    });
-    if (!adapter) {
-      throw new SurfaceComputeUnavailableError(
-        "Surface compute: requestAdapter() returned null — no compatible GPU adapter",
-      );
-    }
-    // Without requiredLimits the device silently defaults to WebGPU's
-    // conservative spec minimums — the flame accumulation spike's lesson.
-    // A full-resolution settle's state buffer (16 bytes/ray) fits the
-    // 128MiB default comfortably, but pass the adapter's real ceiling
-    // anyway so a hi-res export never trips a limit the hardware doesn't
-    // have. The pass-duration instrument rides along when the adapter
-    // exposes it ({@link SurfaceComputeTimestampInstrument}): its GPU-side
-    // currency is the one the driver's deadline is denominated in, and it
-    // is opt-in per browser flag (Chrome gates the feature behind
-    // `--enable-dawn-features=allow_unsafe_apis`), so absence is the
-    // normal path and the wall currency stays exactly as shipped.
-    //
-    // The OPTICS sessions need one more ceiling: the transport lane's
-    // three buffers (13/14/15) take the shade stage's storage-buffer count
-    // to 9, past the spec-default per-stage limit of 8 — a default device
-    // fails the shade bind group layout's validation and poisons every
-    // layout and pipeline derived from it ("[Invalid PipelineLayout] is
-    // invalid due to a previous error"; the renderer-envelope leg's
-    // finding, which is what made the merged transport reachable). The
-    // adapter's real ceiling rides the same way the buffer-size ceilings
-    // do; an adapter that cannot grant it fails create into the classic
-    // fallback, disclosed.
-    const device = await adapter.requestDevice({
-      requiredLimits: {
-        maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
-        maxBufferSize: adapter.limits.maxBufferSize,
-        ...(opts.materials?.optics
-          ? {
-              maxStorageBuffersPerShaderStage:
-                adapter.limits.maxStorageBuffersPerShaderStage,
-            }
-          : {}),
-      },
-      ...(adapter.features.has("timestamp-query")
-        ? { requiredFeatures: ["timestamp-query"] as GPUFeatureName[] }
-        : {}),
-    });
-    // Capture the adapter's identity before the reference is dropped —
-    // the renderer discloses label + software verdict to the UI (the
-    // shared render-backend derivation, same as the flame worker's; the
-    // older spec kept `isFallbackAdapter` on the adapter itself).
-    const adapterStatus = webgpuAdapterStatus(
-      adapter.info,
-      (adapter as { isFallbackAdapter?: boolean }).isFallbackAdapter,
+    const { device, adapterStatus } = await acquireSurfaceComputeDevice(
+      !!opts.materials?.optics,
     );
     try {
       const session = await buildSurfaceComputeSession(device, {
@@ -483,37 +411,9 @@ export class SurfaceComputeRenderer {
    * either path from calling `device.destroy()` a second time. */
   private deviceDestroyed = false;
   private frameToken = 0;
-  /** Monotonic across frames and AA samples; never reused for a new batch. */
-  private transportGeneration = 0;
-  /** The speculative replay passes' PREDICTION (the pool's doc): the last
-   * completed transport pool's raster and, per pixel that went pending, the
-   * deepest replay pass it reached. */
-  private transportPendingPrediction: TransportPrediction | null = null;
-  /** The session's own fence round-trip in ms, measured once by the first
-   * frame's calibration probes and subtracted from every later dispatch
-   * before a sizing model sees it — {@link surfaceComputeDispatchWorkMs}
-   * for what that buys and why it is measured per SESSION rather than
-   * assumed per browser. `null` means "not calibrated yet", which is a
-   * zero subtraction. On the pass-duration instrument's GPU currency
-   * ({@link SURFACE_COMPUTE_TS_FENCE_COST_MS}) the sizers do not read
-   * fence-subtracted wall, but the calibration still runs: the fallback
-   * groups (slot exhaustion under a group pin, a broken instrument) need
-   * it, and `scripts/surface-fence-cost.verify.mjs` reads the calibrated
-   * figure as its regression signal in both currencies. It is also the
-   * instrument's ENGAGEMENT gate — a fence expensive enough that the
-   * resolve's own submission+map would cost a second poll keeps the wall
-   * currency. */
-  private fenceMs: number | null = null;
-  /** That gate's verdict, from the calibration on. */
-  private readsClock = false;
-  /** The GPU-side pass-duration instrument when the device exposes the
-   * feature (see {@link SurfaceComputeTimestampInstrument}); null sizes
-   * everything from the fence-subtracted wall share exactly as shipped. */
-  private readonly timestamps: SurfaceComputeTimestampInstrument | null;
-  /** Latched by one failed timestamp readback: the instrument stops
-   * answering for the rest of the session and every group reverts to the
-   * wall currency, rather than paying a failed map per group. */
-  private tsBroken = false;
+  private readonly transportHistory = new SurfaceComputeTransportHistory();
+  private readonly clock: SurfaceComputeClock;
+  private readonly readback: SurfaceComputeReadback;
   /** Frames between their {@link renderFrame} call and their final
    * unwind. A frame parks on LIVE submitted GPU work (`mapAsync` over a
    * submitted `copyBufferToBuffer`, `onSubmittedWorkDone` over a
@@ -534,11 +434,7 @@ export class SurfaceComputeRenderer {
    * rebinds its local at each sweep's rebuild. (The ray STATES are seeded on
    * the device instead — {@link SurfaceComputeRendererInit.seedPipeline}.) */
   private activeSeed: Uint32Array<ArrayBuffer> | null = null;
-  /** {@link runSamples}' supersampling accumulators, zero-filled per job —
-   * the sibling of scene.ts's `beginSurfaceSamples` reuse. */
-  private sampleAccum: Float32Array | null = null;
-  private sampleLayerAccum: Float32Array | null = null;
-  private sampleCoc: Uint8Array | null = null;
+  private readonly sampleStore = new SurfaceComputeSampleStore();
   private readonly device: GPUDevice;
   /** The live system, replaced in place only by {@link setSystem}. */
   private readonly system: SurfaceComputeSystem;
@@ -556,20 +452,7 @@ export class SurfaceComputeRenderer {
    * for every classic session. */
   private readonly transportPipeline: GPUComputePipeline | null;
   private readonly transportPipelineNoSlab: GPUComputePipeline | null;
-  /** Processed paths per continuation submission (0: uninterrupted), the
-   * backend whose continuation it is, and that backend's stack stride. */
-  private readonly transportChunkPaths: number;
-  /** The adaptive transport schedule is live (the init field's doc). */
-  private readonly transportAdaptiveSchedule: boolean;
-  /** The pending chain's replay log ON (init.transportLogOn): the pool
-   * arms log slots, pins pending chains to their slot, and binds the two
-   * log buffers the kernel's generated text expects. */
-  private readonly transportLogOn: boolean;
-  private readonly transportChunkBackend: "sphereInversion" | null;
-  private readonly transportMaxProcessed: number;
-  /** The session's optics gate — the wire's own state, frozen at create
-   * like the materials it derives from. */
-  private readonly optics: boolean;
+  private readonly transport: SurfaceComputeTransportGates;
   /** See {@link SurfaceComputeRendererInit.seedPipeline}. */
   private readonly seedPipeline: GPUComputePipeline;
   private readonly seedLayout: GPUBindGroupLayout;
@@ -607,24 +490,7 @@ export class SurfaceComputeRenderer {
     this.shadePipelineNoSlab = init.shadePipelineNoSlab;
     this.transportPipeline = init.transportPipeline;
     this.transportPipelineNoSlab = init.transportPipelineNoSlab;
-    this.optics = init.transportPipeline !== null;
-    const siChunk = this.optics && isSphereInversionTarget(init.target);
-    this.transportChunkPaths = siChunk
-      ? resolveSphereInversionTransportChunkPaths(
-          init.sphereInversionTransportChunkPaths,
-        )
-      : 0;
-    this.transportAdaptiveSchedule =
-      siChunk &&
-      this.transportChunkPaths > 0 &&
-      init.sphereInversionAdaptiveSchedule === true;
-    this.transportLogOn =
-      siChunk && this.transportChunkPaths > 0 && init.transportLogOn === true;
-    this.transportChunkBackend =
-      this.transportChunkPaths === 0 ? null : "sphereInversion";
-    // The shader uses the same limit for path and interface counts.
-    this.transportMaxProcessed =
-      init.transportMaxPaths ?? SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS;
+    this.transport = surfaceComputeTransportGates(init);
     this.seedPipeline = init.seedPipeline;
     this.seedLayout = init.seedLayout;
     this.seedBuf = init.seedBuf;
@@ -654,10 +520,10 @@ export class SurfaceComputeRenderer {
       init.device,
       {
         lighting: this.lighting,
-        optics: this.optics,
-        chunkPaths: this.transportChunkPaths,
-        adaptiveSchedule: this.transportAdaptiveSchedule,
-        transportLog: this.transportLogOn,
+        optics: this.transport.optics,
+        chunkPaths: this.transport.chunkPaths,
+        adaptiveSchedule: this.transport.adaptiveSchedule,
+        transportLog: this.transport.logOn,
       },
       (set) =>
         surfaceComputeFrameBindGroups(this.device, this.bindSources(), set),
@@ -669,7 +535,8 @@ export class SurfaceComputeRenderer {
       shade: this.shadeSession,
       rebind: () => this.frames.rebind(),
     });
-    this.timestamps = init.timestamps ?? null;
+    this.clock = new SurfaceComputeClock(init.timestamps ?? null);
+    this.readback = new SurfaceComputeReadback(init.device, this.lighting);
     this.adapterLabel = init.adapterLabel;
     this.software = init.software;
     void this.device.lost.then(() => {
@@ -746,7 +613,7 @@ export class SurfaceComputeRenderer {
       lightingBackgroundTex: tables.lightingBackgroundTex,
       lutSamp: tables.lutSamp,
       lighting: this.lighting,
-      sphereInversionWork: this.transportChunkBackend === "sphereInversion",
+      sphereInversionWork: this.transport.chunkBackend === "sphereInversion",
     };
   }
 
@@ -806,40 +673,16 @@ export class SurfaceComputeRenderer {
 
   /**
    * The supersampling wrapper: `opts.samples` passes of {@link runFrame}
-   * at {@link subPixelSample} offsets, averaged in LINEAR light. At
-   * `samples <= 1` it is {@link runFrame} itself, call for call.
-   *
-   * AVERAGING IS LINEAR, NOT sRGB. Both tracers finish with the
-   * `pow(lit, 1/2.2)` encode (surface-material.ts's shade path, mirrored
-   * in the WGSL), so the bytes coming back are gamma-encoded; averaging
-   * them directly is the classic edge-darkening antialiasing bug. Decode
-   * through a 256-entry table (exact, free), accumulate, re-encode once
-   * per completed sample.
-   *
-   * A SUPERSEDED JOB KEEPS WHAT IT FINISHED. `runFrame` resolves null the
-   * moment the token moves, so a camera nudge mid-refinement returns the
-   * mean of the samples already taken rather than throwing them away —
-   * and sample 0 alone is exactly the frame this renderer produced before
-   * supersampling, so the caller can never end up with less than it used
-   * to get. A TRUNCATED sample (a wall budget cut mid-pass) ends the
-   * refinement too: its unresolved pixels still carry the frame seed's
-   * uncovered backdrop, so folding it in would dilute the mean with
-   * pixels that were never traced.
-   *
-   * FADED MAPS RIDE THE SAME PASSES (`surface-opacity.ts`). With several
-   * opacity states a job is whole ROUNDS, each tracing every state once, and
-   * its mean weighs each pass by its state's share. Two rules change. No
-   * mean exists until a round is complete, so nothing is presented or
-   * returned before the first one. And the first round always runs to its
-   * end under a shared wall budget, reporting `truncated` if any of it was
-   * cut, because half a round is a picture with the piece wrongly solid or
-   * wrongly gone.
+   * at {@link subPixelSample} offsets, folded by one
+   * {@link SurfaceComputeSampleJob}. At `samples <= 1` it is
+   * {@link runFrame} itself, call for call.
    */
   private async runSamples(
     token: number,
     spec: SurfaceComputeFrameSpec,
     opts: SurfaceComputeFrameOptions,
   ): Promise<SurfaceComputeFrame | null> {
+    const alive = this.aliveFor(token);
     const requested = Math.max(1, Math.floor(opts.samples ?? 1));
     const states = Number.isFinite(opts.budgetMs ?? Infinity)
       ? this.system.opacityStates.preview
@@ -852,24 +695,6 @@ export class SurfaceComputeRenderer {
       return frame;
     }
     const rays = spec.width * spec.height;
-    const accum =
-      this.sampleAccum?.length === rays * 3
-        ? this.sampleAccum.fill(0)
-        : (this.sampleAccum = new Float32Array(rays * 3));
-    const layerAccum =
-      this.sampleLayerAccum?.length === rays * 3
-        ? this.sampleLayerAccum.fill(0)
-        : (this.sampleLayerAccum = new Float32Array(rays * 3));
-    const frontmostCoc =
-      this.sampleCoc?.length === rays
-        ? this.sampleCoc.fill(255)
-        : (this.sampleCoc = new Uint8Array(rays).fill(255));
-    let taken = 0;
-    let out: SurfaceComputeFrame | null = null;
-    let wallMs = 0;
-    let gpuMs = 0;
-    let lightingExhausted = 0;
-    let lightingInvalid = 0;
     // ONE hit-shade sizer for the whole job. Every pass here traces the
     // SAME pose at the SAME raster with the SAME DE — only the sub-pixel
     // offset moves — so the cost model pass 0 measured is exactly the
@@ -886,148 +711,32 @@ export class SurfaceComputeRenderer {
     // sample would finish its glass against another state's scene.
     const joint = faded
       ? undefined
-      : this.jointTransportJob(spec, opts, samples);
-    const jobStart = performance.now();
-    /** The lit job's mean light, rewritten by each completed pass. */
-    let meanLight: Float32Array | null = null;
-    /** A faded job's first frame, the one hiding the least: the census the
-     * job reports. */
-    let census: SurfaceComputeSample | null = null;
-    let cut = false;
-    /** Fold one completed sample into the job; false ends the job. */
-    const take = (frame: SurfaceComputeSample, s: number): boolean => {
-      const state = states[s % states.length];
-      const firstRound = s < states.length;
-      if (!frame.truncated) opts.onSample?.(frame, s);
-      wallMs += frame.wallMs;
-      gpuMs += frame.gpuMs;
-      if (s > 0 && frame.truncated && !(faded && firstRound)) return false;
-      lightingExhausted += frame.lightingVisibility?.exhausted ?? 0;
-      lightingInvalid += frame.lightingVisibility?.invalid ?? 0;
-      const px = frame.pixels;
-      const layers = frame.layers;
-      const light = frame.light;
-      for (let i = 0, p = 0, a = 0; i < rays; i++, p += 4, a += 3) {
-        accum[a] += state.weight * (light?.[p] ?? SURFACE_BYTE_TO_LIGHT[px[p]]);
-        accum[a + 1] +=
-          state.weight * (light?.[p + 1] ?? SURFACE_BYTE_TO_LIGHT[px[p + 1]]);
-        accum[a + 2] +=
-          state.weight * (light?.[p + 2] ?? SURFACE_BYTE_TO_LIGHT[px[p + 2]]);
-      }
-      foldSurfaceComputeLayerSample(
-        layerAccum,
-        frontmostCoc,
-        layers,
-        state.weight,
-        state.leads,
-      );
-      if (faded) {
-        census ??= frame;
-        cut ||= frame.truncated;
-        if ((s + 1) % states.length !== 0) {
-          if (firstRound) opts.onHeldProgress?.((s + 1) * rays, samples * rays);
-          return true;
-        }
-      }
-      // Passes for an ordinary job, completed rounds for a faded one: what
-      // the weights summed so far come to.
-      taken++;
-      if (s === 0) {
-        // Pass 0 IS the pre-supersampling frame — hand it back untouched
-        // (its own runFrame already presented its partials), so a job
-        // superseded here delivers exactly what this
-        // renderer delivered before supersampling existed.
-        out = { ...frame, wallMs, gpuMs };
-      } else {
-        if (light) meanLight = surfaceMeanLight(accum, 1 / taken, meanLight);
-        const mean =
-          light && opts.lightOnly
-            ? NO_PIXELS
-            : encodeLinearMean(accum, taken, px);
-        const layerMean = encodeSurfaceComputeLayerMean(
-          layerAccum,
-          taken,
-          frontmostCoc,
-        );
-        out = {
-          ...(census ?? frame),
-          pixels: mean,
-          ...(meanLight ? { light: meanLight } : {}),
-          layers: layerMean,
-          wallMs,
-          gpuMs,
-          truncated: cut || frame.truncated,
-          ...(faded ? { opacityStates: states.length } : {}),
-        };
-        // The completed mean is what later samples present; their in-flight
-        // prefill remains deliberately uncovered background.
-        opts.onProgress?.(
-          mean,
-          layerMean,
-          (s + 1) * rays,
-          samples * rays,
-          meanLight ?? undefined,
-        );
-      }
-      if (out && this.lighting)
-        out.lightingVisibility = {
-          exhausted: lightingExhausted,
-          invalid: lightingInvalid,
-        };
-      return !frame.truncated && !cut;
-    };
+      : surfaceComputeJointJob(spec, opts, samples, {
+          adaptiveSchedule: this.transport.adaptiveSchedule,
+          lighting: this.lighting,
+          limits: this.device.limits,
+        });
+    const job = new SurfaceComputeSampleJob({
+      states,
+      rays,
+      samples,
+      opts,
+      lighting: this.lighting,
+      store: this.sampleStore,
+    });
     // A joint job's earlier samples, waiting on the last one's pool.
     const deferred: SurfaceComputeSample[] = [];
     for (let s = 0; s < samples; s++) {
       if (faded) {
         // A job superseded by setSystem must not write its old system's
         // flags over the maps the swap just installed.
-        if (token !== this.frameToken || this.isLost || this.destroyed) break;
+        if (!alive()) break;
         this.system.writeOpacityState(states[s % states.length]);
       }
-      const firstRoundLeft = faded ? states.length - s : 0;
       const frame = await this.runFrame(
         token,
         spec,
-        {
-          ...opts,
-          ...(opts.budgetMs !== undefined && firstRoundLeft > 0
-            ? {
-                budgetMs: Math.max(
-                  0,
-                  (opts.budgetMs - (performance.now() - jobStart)) /
-                    firstRoundLeft,
-                ),
-              }
-            : {}),
-          // Sample 0 presents its partials exactly as a single-sample
-          // frame does — the image has to develop the way it always has —
-          // and its ray tallies are stretched over the whole job so the
-          // progress row stays monotone across every sample. Later samples
-          // present only their finished mean: a partial pass would repaint
-          // aliased pixels over the smoothed ones and read as the render
-          // getting worse. (A joint job's pool presents sample 0's arena
-          // through its own sink.)
-          // A faded job's first round has no picture to develop, so its
-          // passes report their coverage alone.
-          onProgress: !opts.onProgress
-            ? undefined
-            : firstRoundLeft > 0
-              ? (_pixels, _layers, done, total) => {
-                  opts.onHeldProgress?.(s * total + done, total * samples);
-                }
-              : s === 0
-                ? (pixels, layers, done, total, light) => {
-                    opts.onProgress?.(
-                      pixels,
-                      layers,
-                      done,
-                      total * samples,
-                      light,
-                    );
-                  }
-                : undefined,
-        },
+        job.passOptions(s),
         // One sample per pixel stays at the centre for every state.
         subPixelSample(requested === 1 ? 0 : s),
         jobSizer,
@@ -1050,63 +759,14 @@ export class SurfaceComputeRenderer {
             joint,
             rays,
           );
-          if (!filled) return out;
-          if (!take(filled, d)) return out;
+          if (!filled) return job.result;
+          if (!job.take(filled, d)) return job.result;
         }
       }
-      if (!take(frame, s)) break;
+      if (!job.take(frame, s)) break;
     }
-    if (
-      opts.transportReadback &&
-      (token !== this.frameToken || this.isLost || this.destroyed)
-    )
-      return null;
-    return out;
-  }
-
-  /** Point the live maps at one opacity state's root visibility. */
-  /**
-   * The joint pool for this supersampled frame, or undefined for one pool
-   * per sample. Joint only where it is a schedule and nothing else: an
-   * adaptive sphere-inversion glass session, unlit (the arenas carry RGBA8
-   * color), unbudgeted (a budget cut would strand every sample at once,
-   * where one sample at a time keeps the finished ones), no diagnostic
-   * record readback, and every sample's arena inside
-   * {@link SURFACE_COMPUTE_JOINT_ARENA_BYTES}, the device's binding limit
-   * and the pool word's ray field.
-   */
-  private jointTransportJob(
-    spec: SurfaceComputeFrameSpec,
-    opts: SurfaceComputeFrameOptions,
-    samples: number,
-  ): JointTransportJob | undefined {
-    if (
-      !this.transportAdaptiveSchedule ||
-      this.lighting ||
-      Number.isFinite(opts.budgetMs ?? Infinity) ||
-      opts.endTail ||
-      opts.transportReadback ||
-      surfaceComputeJointArenaBytes(
-        spec.width * spec.height,
-        samples,
-        this.device.limits,
-      ) === 0
-    )
-      return undefined;
-    const onProgress = opts.onProgress;
-    return {
-      slots: samples,
-      jitters: Array.from({ length: samples }, (_, s) => subPixelSample(s)),
-      words: [],
-      tallies: Array.from({ length: samples }, () => ({
-        resolved: 0,
-        unresolved: 0,
-        invalid: 0,
-        passes: 0,
-        failures: new Map<string, number>(),
-      })),
-      ...(onProgress ? { onProgress } : {}),
-    };
+    if (opts.transportReadback && !alive()) return null;
+    return job.result;
   }
 
   /** A joint frame's earlier sample, completed from its arena and its
@@ -1121,7 +781,7 @@ export class SurfaceComputeRenderer {
     const buffers = this.frames.current;
     if (!buffers || buffers.sampleSlots < joint.slots)
       throw new Error("Surface compute: joint arenas were released mid-job");
-    const [pixelBytes, layerBytes] = await this.readbackFrame(
+    const [pixelBytes, layerBytes] = await this.readback.frame(
       buffers.color,
       buffers.stagingColor,
       buffers.layer,
@@ -1130,21 +790,13 @@ export class SurfaceComputeRenderer {
       rays * 4,
       sample * buffers.sampleStride,
     );
-    if (token !== this.frameToken || this.isLost || this.destroyed) return null;
-    const tally = joint.tallies[sample];
-    const { deferred: _deferred, ...rest } = frame;
-    return {
-      ...rest,
-      pixels: new Uint8Array(pixelBytes),
-      layers: new Uint8Array(layerBytes),
-      transport: {
-        ...(frame.transport ?? { batchMs: [] }),
-        resolved: tally.resolved,
-        unresolved: tally.unresolved,
-        invalid: tally.invalid,
-        passes: tally.passes,
-      },
-    };
+    if (!this.aliveFor(token)()) return null;
+    return surfaceComputeJointSample(
+      frame,
+      pixelBytes,
+      layerBytes,
+      joint.tallies[sample],
+    );
   }
 
   /** Supersede any in-flight and queued frames — they resolve null at
@@ -1209,7 +861,7 @@ export class SurfaceComputeRenderer {
     // The speculative replay's prediction describes the old geometry's
     // pending pixels: stale, it would only cost speculation, but nothing
     // in it carries over to the new system.
-    this.transportPendingPrediction = null;
+    this.transportHistory.prediction = null;
     return null;
   }
 
@@ -1270,102 +922,6 @@ export class SurfaceComputeRenderer {
     this.device.destroy();
   }
 
-  /** Copy the immutable reference and its layer sidecar in one submission,
-   * then map both staging buffers together. Their row/ray order is identical
-   * by construction, so callers always receive an aligned pair. */
-  private async readbackFrame(
-    color: GPUBuffer,
-    stagingColor: GPUBuffer,
-    layer: GPUBuffer,
-    stagingLayer: GPUBuffer,
-    bytes: number,
-    colorBytes = bytes,
-    /** The first ray read: a joint frame's sample arena offset. */
-    fromRay = 0,
-  ): Promise<[ArrayBuffer, ArrayBuffer]> {
-    const encoder = this.device.createCommandEncoder();
-    encoder.copyBufferToBuffer(
-      color,
-      fromRay * (this.lighting ? 16 : 4),
-      stagingColor,
-      0,
-      colorBytes,
-    );
-    encoder.copyBufferToBuffer(layer, fromRay * 4, stagingLayer, 0, bytes);
-    this.device.queue.submit([encoder.finish()]);
-    return Promise.all([
-      this.drainStaging(stagingColor, colorBytes),
-      this.drainStaging(stagingLayer, bytes),
-    ]);
-  }
-
-  /** Map, copy out and unmap a staging buffer whose bytes are ALREADY on
-   * the queue — the march statuses arrive that way, one copy per slice
-   * riding the slice's own submission, and the resolved timestamp pairs
-   * the same way, one resolve+copy per group riding
-   * {@link resolvePassTimestamps}'s own submission — so the caller pays
-   * one `mapAsync` round trip rather than one per piece. `mapAsync` queues
-   * behind everything already submitted, which is the same ordering
-   * guarantee {@link readbackFrame} leans on. */
-  private async drainStaging(
-    staging: GPUBuffer,
-    bytes: number,
-    offset = 0,
-  ): Promise<ArrayBuffer> {
-    await gpuDone(
-      this.device.queue,
-      staging.mapAsync(GPUMapMode.READ, offset, bytes),
-    );
-    // Copy out BEFORE unmap(): unmap() detaches the range getMappedRange()
-    // views, and a throw between map and unmap would leave the buffer
-    // wedged mapped for every later mapAsync.
-    try {
-      return staging.getMappedRange(offset, bytes).slice(0);
-    } finally {
-      staging.unmap();
-    }
-  }
-
-  /** Resolve one fence group's recorded begin/end pairs — `pairs` passes
-   * starting at query slot `tsFrom` — and read them off the MAP_READ
-   * staging. The resolve+copy is its OWN submission, submitted here AFTER
-   * the group's fence has resolved: MEASURED on Chrome/Dawn (see
-   * `submitDispatch`), a resolve riding the pass's own submission zeroes
-   * every later pass's readings, while this shape reads every pair. The
-   * `mapAsync` is requested right after the resolve submission, so the
-   * group pays the fence it already waited on plus one tiny submission;
-   * on a polled backend both deliver on the next poll — which is what
-   * {@link SURFACE_COMPUTE_TS_FENCE_COST_MS} gates. Returns the passes'
-   * device durations in ms, in submission order. */
-  private async resolvePassTimestamps(
-    tsFrom: number,
-    pairs: number,
-  ): Promise<number[]> {
-    const timestamps = this.timestamps;
-    if (timestamps === null || pairs <= 0) return [];
-    const bytes = pairs * 2 * 8;
-    const encoder = this.device.createCommandEncoder();
-    encoder.resolveQuerySet(
-      timestamps.querySet,
-      tsFrom,
-      pairs * 2,
-      timestamps.resolveBuf,
-      0,
-    );
-    encoder.copyBufferToBuffer(
-      timestamps.resolveBuf,
-      0,
-      timestamps.readBuf,
-      0,
-      bytes,
-    );
-    this.device.queue.submit([encoder.finish()]);
-    const raw = new BigUint64Array(
-      await this.drainStaging(timestamps.readBuf, bytes),
-    );
-    return surfaceComputePassDurationsMs(raw, pairs);
-  }
-
   /** Compile real light while the first previews are drawn, so the first
    * finished picture need not wait for it. `thick` is whether the 4D slice
    * has a thickness. */
@@ -1409,29 +965,12 @@ export class SurfaceComputeRenderer {
         onHeldProgress?.((rays * (1 + done / Math.max(1, total))) / 2, rays),
     });
     if (!plain) return null;
-    const light = new Float32Array(rays * 4);
-    const lit = surfaceLightFloats(real.light);
-    const classic = plain.light ? surfaceLightFloats(plain.light) : null;
-    for (let i = 0; i < light.length; i++) {
-      const own = classic?.[i] ?? SURFACE_BYTE_TO_LIGHT[plain.pixels[i]];
-      light[i] = own + (lit[i] - own) * share;
-    }
-    const layers = new Float32Array(rays * 3);
-    const nearest = new Uint8Array(rays).fill(255);
-    foldSurfaceComputeLayerSample(layers, nearest, plain.layers, 1 - share);
-    foldSurfaceComputeLayerSample(layers, nearest, real.layers, share);
-    return {
-      ...real,
-      pixels: opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
-      light,
-      layers: encodeSurfaceComputeLayerMean(layers, 1, nearest),
-      wallMs: plain.wallMs + real.wallMs,
-      gpuMs: plain.gpuMs + real.gpuMs,
-      marchMs: plain.marchMs + real.marchMs,
-      shadeMs: plain.shadeMs + real.shadeMs,
-      passes: plain.passes + real.passes,
-      truncated: plain.truncated,
-    };
+    return mixSurfaceComputeLights(
+      plain,
+      { ...real, light: real.light },
+      share,
+      opts.lightOnly,
+    );
   }
 
   private async findPlace(
@@ -1502,62 +1041,35 @@ export class SurfaceComputeRenderer {
     const tsPin = surfaceComputePins().timestamps;
     const tsPinOff = tsPin === false;
     // The instrument's per-frame verdict: present, unbroken, unpinned.
-    // (`tsBroken` is additionally checked live per dispatch, since it can
-    // latch mid-frame, and the fence-cost gate is checked per group in
-    // flushGroup — the calibration can complete mid-frame.)
-    const tsInstrumentLive =
-      this.timestamps !== null && !this.tsBroken && !tsPinOff;
-    // The pass-duration instrument's slot cursor and the open group's
-    // first slot — two per instrumented pass, reset after each group's
-    // read ({@link SURFACE_COMPUTE_TS_QUERY_CAPACITY} bounds them).
-    let tsNext = 0;
-    let tsGroupStartSlot = -1;
+    // (A broken instrument is additionally checked live per dispatch, since
+    // it can latch mid-frame, and the fence-cost gate is checked per group at
+    // its fence — the calibration can complete mid-frame.)
+    const tsInstrumentLive = this.clock.instrument !== null && !tsPinOff;
     const traceT0 = performance.now();
     const tr = (line: string): void => {
       trace?.(`[${(performance.now() - traceT0).toFixed(0)}ms] ${line}`);
     };
-    const frameCancelled = () =>
-      token !== this.frameToken || this.isLost || this.destroyed;
+    const alive = this.aliveFor(token);
+    const frameCancelled = () => !alive();
     if (frameCancelled()) return null;
     const wallStart = performance.now();
     const budgetMs = opts.budgetMs ?? Infinity;
     const { width, height } = spec;
     const rays = width * height;
     const device = this.device;
-    if (this.lighting !== (spec.lighting !== undefined)) {
-      throw new Error(
-        "Surface compute: lighting presence must match the session compile gate",
-      );
-    }
-    const lighting = spec.lighting
-      ? resolveSurfaceLighting(spec.lighting)
-      : undefined;
-    const runtime = lighting
-      ? {
-          ...(spec.lightingRuntime ??
-            surfaceLightingRuntime({
-              dimension: isFourDTarget(this.system.target) ? 4 : 3,
-              boundingRadius: this.system.target.de.boundingRadius,
-            })),
-          sampleIndex: (spec.lightingRuntime?.sampleIndex ?? 0) + sampleIndex,
-        }
-      : undefined;
-    const colorBytes = rays * (this.lighting ? 16 : 4);
-    /** Bytes put through `queue.writeBuffer`/`writeTexture` since the last
-     * fence — the fence group's second closing rule
-     * ({@link surfaceComputeFenceGroupStagedFull}). Everything this frame
-     * stages goes through {@link stage} or adds itself here. */
-    let stagedBytes = this.tables.uploadLightingBackground(
-      spec.lightingBackground,
-      () => this.frames.rebind(),
+    const { lighting, runtime } = surfaceComputeFrameLighting(
+      this.system.target,
+      spec,
+      this.lighting,
+      sampleIndex,
     );
-    const stage = (
-      buffer: GPUBuffer,
-      data: ArrayBuffer | ArrayBufferView<ArrayBuffer>,
-    ): void => {
-      device.queue.writeBuffer(buffer, 0, data);
-      stagedBytes += data.byteLength;
-    };
+    const colorBytes = rays * (this.lighting ? 16 : 4);
+    const staging = new SurfaceComputeStaging(device.queue);
+    staging.add(
+      this.tables.uploadLightingBackground(spec.lightingBackground, () =>
+        this.frames.rebind(),
+      ),
+    );
     const frameBuffers = await this.frames.allocate(rays, joint?.slots ?? 1);
     if (frameCancelled()) return null;
     // A joint sample traces into its own arena sub-range; everything else
@@ -1568,7 +1080,7 @@ export class SurfaceComputeRenderer {
     const jointStride = joint ? frameBuffers.sampleStride : 0;
     const deferTransport = joint !== undefined && sampleIndex < joint.slots - 1;
 
-    stagedBytes += this.tables.uploadRamps(spec);
+    staging.add(this.tables.uploadRamps(spec));
     // Hoisted so the optical transport's replay lane can re-pack the SAME
     // uniform with a new replay-pass word per pass — the transport word is
     // the one per-pass quantity, and the write is 240/256 B against the
@@ -1580,10 +1092,10 @@ export class SurfaceComputeRenderer {
       lighting,
       runtime,
     );
-    stage(
+    staging.write(
       this.shadeBuf,
       packSurfaceGpuShade(
-        this.optics
+        this.transport.optics
           ? {
               ...shadeParamsBase,
               transport: [0, DIELECTRIC_REPLAY_PASSES] as [number, number],
@@ -1613,16 +1125,16 @@ export class SurfaceComputeRenderer {
       height,
       device.limits,
     )) {
-      stage(
+      staging.write(
         this.seedBuf,
         packSurfaceGpuSeed(width, height, tile.originX, tile.originY),
       );
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginComputePass();
-      pass.setPipeline(this.seedPipeline);
-      pass.setBindGroup(0, buffers.seedBindGroup);
-      pass.dispatchWorkgroups(tile.groupsX, tile.groupsY);
-      pass.end();
+      const encoder = surfaceComputeSeedCommands(
+        device,
+        this.seedPipeline,
+        buffers.seedBindGroup,
+        tile,
+      );
       device.queue.submit([encoder.finish()]);
     }
 
@@ -1634,72 +1146,8 @@ export class SurfaceComputeRenderer {
       for (let i = 0; i < rays; i++) active[i] = i;
       this.activeSeed = active;
     }
-    // A fold FINAL lens multiplies every march step by its branch sweep
-    // — 27 boxfold / 3 spherefold / 81 mandelbox branches around the
-    // core, discounted /8 for the prunes' measured-typical survival
-    // (surfaceDescentCostWeight's factor, surface-de.ts) — so
-    // first-slice sizing starts from a proportionally raised prior and
-    // stays watchdog-safe before the EMA takes over. The SHADE side
-    // carries no prior at all (see SURFACE_COMPUTE_SHADE_HIT_CAP_START):
-    // its first batch is one workgroup whatever a prior would have said,
-    // so scaling one only lengthened the climb back out. (Both FORWARD
-    // kinds scale nothing: the orbit is phone-cheap — the bulb measured
-    // 3.5x CHEAPER per eval than the fold mode (bulb-de.ts's verdict) —
-    // and the pessimistic base prior only errs toward smaller first
-    // slices. Affine 4D targets scale nothing either — the affine4
-    // ladder starts from the same pessimistic base prior the 3D affine
-    // class would. FOLD-shaped 4D targets scale: the base
-    // prior absorbed the 3D fold class's 27/81-branch fans, and the 4D
-    // fans are 3x wider — 81 boxfold / 243 mandelbox — so the first
-    // slice scales by maxFan/27 (spherefold's 3 stays at the floor); a
-    // 4D fold FINAL multiplies its own fan/8 exactly like the 3D lens.)
-    const lensKind = isDescentTarget(this.system.target)
-      ? this.system.target.de.foldFinal?.foldKind
-      : undefined;
-    const lensFan4 =
-      this.system.target.kind === "ifs4" && lensKind !== undefined
-        ? lensKind === 1
-          ? 81
-          : lensKind === 2
-            ? 3
-            : 243
-        : undefined;
-    const baseFoldScale =
-      this.system.target.kind === "ifs4"
-        ? Math.max(
-            1,
-            this.system.target.de.maps.reduce(
-              (acc, m) =>
-                Math.max(
-                  acc,
-                  m.foldKind === 1 ? 81 : m.foldKind === 3 ? 243 : 1,
-                ),
-              1,
-            ) / 27,
-          )
-        : 1;
-    const lensCostScale =
-      baseFoldScale *
-      (lensKind === undefined || lensKind === SURFACE_LENS_SWIRL
-        ? 1
-        : Math.max(
-            1,
-            (lensFan4 ?? (lensKind === 1 ? 27 : lensKind === 2 ? 3 : 81)) / 8,
-          ));
-    // The balloon union pays the inverted shell eval on top of the
-    // fractal term — the balloon spike measured rest-state march steps
-    // x1.25-2.06 over plain (value queries x1.00-1.27) — so the first
-    // march slice's prior starts doubled; erring toward smaller first
-    // slices is the safe direction, and the EMA takes over from the
-    // first measurement.
-    const balloonCostScale =
-      (this.system.target.kind === "ifs" ||
-        this.system.target.kind === "ifs4") &&
-      this.system.target.balloon === true
-        ? 2
-        : 1;
-    let passes = 0;
-
+    const { slabFrame, hitCeilingMs, initialRayStepUs } =
+      surfaceComputeFrameChoices(this.system.target, spec);
     const packParams = surfaceComputeParamsPacker(this.system.target, spec);
     // An ifs4 frame at the shipped sliceHalfW 0 rides the slab-free
     // kernel pair (measured 2.2-2.4x cheaper at every kaleidoscope order
@@ -1710,187 +1158,21 @@ export class SurfaceComputeRenderer {
     // resolve to the main one. The h = 0 outputs are bit-identical
     // between the pairs (segmentRadius4 at e = 0 IS length(q)), pinned
     // by the bench's aff4 sweep agreement gate.
-    const slabFrame = (spec.view4?.sliceHalfW ?? 0) > 0;
-    // A thick frame of a fold set the exact segment refuses: every DE eval
-    // is the sixteen-piece midpoint cover, so its hit batches aim at
-    // {@link SURFACE_COMPUTE_COVER_HIT_CEILING_MS}.
-    const coverFrame =
-      slabFrame &&
-      this.system.target.kind === "ifs4" &&
-      !slabExact4(this.system.target.de);
-    const hitCeilingMs = coverFrame
-      ? SURFACE_COMPUTE_COVER_HIT_CEILING_MS
-      : SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS;
-    const marchPipeline =
-      !slabFrame && this.marchPipelineNoSlab !== null
-        ? this.marchPipelineNoSlab
-        : this.marchPipeline;
-    const shadePipeline =
-      !slabFrame && this.shadePipelineNoSlab !== null
-        ? this.shadePipelineNoSlab
-        : this.shadePipeline;
-    const transportPipeline =
-      !slabFrame && this.transportPipelineNoSlab !== null
-        ? this.transportPipelineNoSlab
-        : this.transportPipeline;
-    /** One dispatch's params block, packed but not yet staged —
-     * `stageDispatch` below decides whether a fence must come first. */
-    const packRunParams = (itemCount: number, steps: number): ArrayBuffer => {
-      return packParams(surfaceComputeRunParams(spec, itemCount, steps));
-    };
-    const submitDispatch = (
-      pipeline: GPUComputePipeline,
-      bindGroup: GPUBindGroup,
-      count: number,
-      /** A device-local copy appended to the SAME submission — the
-       * march slice's `count` statuses, staged at the slice's own
-       * offset in the sweep's readback. Riding the dispatch costs no
-       * extra submission and no extra fence; it lands in the measured
-       * pass time, which is the honest place for it (a `count`-word
-       * copy
-       * against a `count`×`stepsThisPass` DE march). */
-      copyAfter?: {
-        src: GPUBuffer;
-        dst: GPUBuffer;
-        dstOffset: number;
-        /** Finite-only continuation counter, copied beside the statuses. */
-        running?: { src: GPUBuffer; dst: GPUBuffer };
-        /** The inside-miss dump's per-slot records, copied beside the
-         * statuses (`dstOffset` in record bytes). */
-      },
-    ): { t0: number; tsSlot: number } => {
-      const encoder = device.createCommandEncoder();
-      // The pass-duration instrument: a begin/end timestamp pair for THIS
-      // pass in the next two free slots of the session's query set. The
-      // pairs are RESOLVED LATER — one `resolveQuerySet` per fence group,
-      // in its own submission after the group's fence resolves
-      // (`flushGroup`), never inside this one. MEASURED (Chrome/Dawn on
-      // this machine's RX 7900 XTX): a resolve riding the pass's OWN
-      // submission zeroes every later pass's readings — even within one
-      // fence group — while one resolve after the fence reads every pair
-      // correctly; `docs/surface-compute-renderer.md` carries the
-      // isolation matrix. A pass that does not fit the capacity (a
-      // pin-built group past {@link SURFACE_COMPUTE_TS_QUERY_CAPACITY})
-      // gets -1 and prices its group from the wall currency instead.
-      const tsActive =
-        this.timestamps !== null &&
-        !this.tsBroken &&
-        !tsPinOff &&
-        tsNext + 2 <= SURFACE_COMPUTE_TS_QUERY_CAPACITY;
-      const tsSlot = tsActive ? tsNext : -1;
-      if (tsActive) tsNext += 2;
-      const pass = encoder.beginComputePass(
-        tsActive && this.timestamps !== null
-          ? {
-              timestampWrites: {
-                querySet: this.timestamps.querySet,
-                beginningOfPassWriteIndex: tsSlot,
-                endOfPassWriteIndex: tsSlot + 1,
-              },
-            }
-          : undefined,
-      );
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.dispatchWorkgroups(
-        Math.ceil(count / SURFACE_COMPUTE_WORKGROUP_SIZE),
-      );
-      pass.end();
-      if (copyAfter) {
-        encoder.copyBufferToBuffer(
-          copyAfter.src,
-          0,
-          copyAfter.dst,
-          copyAfter.dstOffset,
-          count * 4,
-        );
-        if (copyAfter.running)
-          encoder.copyBufferToBuffer(
-            copyAfter.running.src,
-            FINITE_TRANSPORT_RUNNING_OFFSET,
-            copyAfter.running.dst,
-            0,
-            4,
-          );
-      }
-      const t0 = performance.now();
-      device.queue.submit([encoder.finish()]);
-      return { t0, tsSlot };
-    };
-    /**
-     * THE SESSION'S OWN FENCE ROUND-TRIP, measured once and thereafter
-     * subtracted from every dispatch the sizers read
-     * ({@link surfaceComputeDispatchWorkMs}). A NULL dispatch — this
-     * frame's real pipeline and bind group at ZERO workgroups, so it is a
-     * genuine submit-and-fence with no GPU work, no side effect and no
-     * dependence on what the params buffer happens to hold — repeated
-     * {@link SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES} +
-     * {@link SURFACE_COMPUTE_FENCE_PROBES} times: the leading alignment
-     * probe(s) put every later probe at the phase a real dispatch actually
-     * lands at, and only {@link surfaceComputeFenceRoundTripMs} gets to
-     * see which is which (it discards the leading one(s) itself — see its
-     * own doc for the tick-phase finding this fixes).
-     *
-     * MEASURED rather than assumed per browser: the constant is the
-     * PLATFORM's (~2.4 ms Chrome, ~100 ms Firefox, same AMD adapter, same
-     * build, measured by this very probe) and this renderer has no
-     * business hard-coding either. It is paid INSIDE the frame's own
-     * in-flight accounting so {@link destroy} still drains it, the token
-     * is re-checked between probes so cancellation stays responsive, and
-     * it hangs off the first real dispatch rather than the top of
-     * `runFrame` so a frame that never reaches one — the params-write
-     * seam the tiling tests stop at — never pays for it either.
-     *
-     * IT STAYS UNCONDITIONAL, instrument or not. With the pass-duration
-     * instrument live the sizers no longer read fence-subtracted wall —
-     * but the calibration is once per session, it keeps the fallback
-     * currency calibrated for the groups that must still use it (slot
-     * exhaustion under a group pin, a mid-session instrument failure),
-     * and `scripts/surface-fence-cost.verify.mjs` reads the calibrated
-     * figure as its own regression signal in both currencies.
-     *
-     * Returns false when the frame was cancelled mid-calibration.
-     */
-    const ensureFenceCalibrated = async (
-      pipeline: GPUComputePipeline,
-      bindGroup: GPUBindGroup,
-    ): Promise<boolean> => {
-      if (this.fenceMs !== null) return true;
-      const probes: number[] = [];
-      const totalProbes =
-        SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES + SURFACE_COMPUTE_FENCE_PROBES;
-      for (let i = 0; i < totalProbes; i++) {
-        const { t0 } = submitDispatch(pipeline, bindGroup, 0);
-        await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
-        if (frameCancelled()) {
-          return false;
-        }
-        probes.push(performance.now() - t0);
-      }
-      // Each probe paid a real fence, so nothing staged before them is
-      // still outstanding.
-      stagedBytes = 0;
-      this.fenceMs = surfaceComputeFenceRoundTripMs(probes);
-      this.readsClock =
-        this.fenceMs <= SURFACE_COMPUTE_TS_FENCE_COST_MS &&
-        !(await gpuUnnoticed(device.queue));
-      // The trace lists EVERY timed probe, the alignment one included —
-      // cheap context for reading a session's own calibration.
-      // `surfaceComputeFenceRoundTripMs` is what discards the leading
-      // one(s), not this line.
-      tr(
-        `fence calibrated ms=${this.fenceMs.toFixed(2)} probes=${probes
-          .map((ms) => ms.toFixed(2))
-          .join(",")} clock=${this.readsClock ? "gpu" : "wall"}`,
-      );
-      return true;
-    };
-
-    let pending: PendingDispatch[] = [];
-    /** `performance.now()` at the group's FIRST submit — the group's wall
-     * clock is measured from there across the one fence, so it is the
-     * honest "time the frame spent on this group". */
-    let groupStart = 0;
+    const marchPipeline = surfaceComputeSlabPipeline(
+      slabFrame,
+      this.marchPipeline,
+      this.marchPipelineNoSlab,
+    );
+    const shadePipeline = surfaceComputeSlabPipeline(
+      slabFrame,
+      this.shadePipeline,
+      this.shadePipelineNoSlab,
+    );
+    const transportPipeline = surfaceComputeSlabPipeline(
+      slabFrame,
+      this.transportPipeline,
+      this.transportPipelineNoSlab,
+    );
     // The device's own ceiling on ONE dispatch — the last clamp on every
     // sizing path below (the hit sizers, the march slice, and the LIT
     // ladder's climb ceiling). See {@link surfaceComputeMaxDispatchRays}.
@@ -1902,8 +1184,7 @@ export class SurfaceComputeRenderer {
       budgetMs,
       progressIntervalMs: opts.progressIntervalMs,
       progressive: !!opts.onProgress,
-      initialRayStepUs:
-        SURFACE_COMPUTE_INITIAL_RAY_STEP_US * lensCostScale * balloonCostScale,
+      initialRayStepUs,
       lighting: this.lighting,
       hitCeilingMs,
       marchChunkPin,
@@ -1915,235 +1196,63 @@ export class SurfaceComputeRenderer {
     });
     const sweep = new SurfaceRaySweep({
       seed: active,
-      optics: !!this.optics,
+      optics: this.transport.optics,
       marchSteps: spec.marchSteps,
       schedule,
     });
-    /** Submit one dispatch into the current group. Returns false only
-     * when the frame was cancelled during the session's one-time fence
-     * calibration. */
-    const queueDispatch = async (
-      pipeline: GPUComputePipeline,
-      bindGroup: GPUBindGroup,
-      count: number,
-      record: PendingDispatchBase,
-      copyAfter?: { src: GPUBuffer; dst: GPUBuffer; dstOffset: number },
-    ): Promise<boolean> => {
-      if (!(await ensureFenceCalibrated(pipeline, bindGroup))) return false;
-      if (frameCancelled()) return false;
-      const { t0, tsSlot } = submitDispatch(
-        pipeline,
-        bindGroup,
-        count,
-        copyAfter,
-      );
-      if (pending.length === 0) {
-        groupStart = t0;
-        tsGroupStartSlot = tsSlot;
-      }
-      pending.push({ ...record, ts: tsSlot });
-      passes++;
-      // WRITTEN AT SUBMIT, NOT AT THE FENCE, and that is the whole of why
-      // it exists. Every other number a frame records is taken in
-      // `flushGroup` when `onSubmittedWorkDone` RESOLVES, so a submission
-      // that never resolves — the one that lost the device — is never
-      // recorded at all, and "the worst dispatch we measured was 40 ms"
-      // is a statement about the survivors alone. A session that dies
-      // mid-frame now leaves its last line naming the dispatch it died
-      // on: the lane, what was handed to the queue, and how much work the
-      // host believed was already outstanding behind this fence — the
-      // interval quantity {@link surfaceComputeFenceGroupAllowanceMs}
-      // bounds, which nothing else here prints. Diagnostic only, and it
-      // costs nothing when it is not wanted: the sink is null unless
-      // `?surfacetrace` installed one, and the prediction is not walked
-      // at all in that case.
-      if (trace) {
-        const detail =
-          record.kind === "march"
-            ? `steps=${record.steps}`
-            : `isFree=${record.free}`;
-        tr(
-          `${record.kind} SUBMIT len=${count} ${detail} ahead=${pending.length - 1} predicted=${schedule.predictedWorkMs(pending).toFixed(1)}`,
-        );
-      }
-      return true;
-    };
-    /**
-     * Fence the group, then hand its ONE measurement to the models the
-     * dispatches behind it belong to. Returns false when the frame was
-     * cancelled (the caller returns null, exactly as a null dispatch
-     * timing used to mean).
-     *
-     *
-     * THE RESOLVE IS ITS OWN SUBMISSION, AFTER THE FENCE, and the same
-     * matrix that forced that shape also prices it. MEASURED (Chrome/Dawn,
-     * RX 7900 XTX): resolving inside the pass's own submission zeroes every
-     * later pass's readings, so the resolve cannot ride the dispatches; it
-     * costs one tiny resolve+copy submission after the fence instead, and
-     * the map waits on it. On a polled backend (Firefox resolves fences and
-     * delivers maps on one ~100 ms poll) that submission+map adds one more
-     * poll to every group — MEASURED 201 ms per group against the 100 ms
-     * the group already pays — so THE INSTRUMENT ENGAGES ONLY WHERE A FENCE
-     * IS CHEAP: the session's own calibrated round-trip
-     * ({@link SURFACE_COMPUTE_TS_FENCE_COST_MS}) decides, the same measured
-     * per-session constant the wall currency subtracts, and a polled
-     * backend, even one made to look (`gpu-wait.ts`), keeps the wall
-     * currency exactly as shipped. The `?surfacets` pins override either way.
-     */
-    const flushGroup = async (): Promise<boolean> => {
-      if (pending.length === 0) return true;
-      const instrumented =
-        tsInstrumentLive &&
-        (tsPin === true || this.readsClock) &&
-        pending.every((d) => d.ts >= 0) &&
-        tsGroupStartSlot >= 0;
-      await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
-      if (frameCancelled()) {
-        return false;
-      }
-      let memberGpuMs: number[] | null = null;
-      if (instrumented && this.timestamps !== null) {
-        try {
-          // One resolve+copy submission for the group's pairs, then the
-          // map. AFTER the fence by measurement (the same-submission
-          // resolve zeroes later readings); the map's completion is
-          // event-driven where the fence is, so the group pays one fence
-          // plus a sub-ms resolve on this class of stack.
-          memberGpuMs = await this.resolvePassTimestamps(
-            tsGroupStartSlot,
-            pending.length,
-          );
-        } catch {
-          // One failed readback ends the instrument for the session; a
-          // rejected `mapAsync` always leaves the buffer unmapped, so no
-          // wedge is left behind.
-          this.tsBroken = true;
-          memberGpuMs = null;
-          tr("ts readback failed; wall currency for the rest of the session");
-        }
-      }
-
-      if (frameCancelled()) return false;
-      tsNext = 0;
-      tsGroupStartSlot = -1;
-      const group = pending;
-      pending = [];
-      // The fence released everything staged ahead of it.
-      stagedBytes = 0;
-      schedule.measure({
-        group,
-        wallMs: performance.now() - groupStart,
-        memberGpuMs,
-        fenceMs: this.fenceMs ?? 0,
-      });
-      return true;
-    };
     // Progress presents fire BETWEEN bounded pieces of work — march
-    // slices and shade batches alike — never only at iteration ends: a
-    // full-depth shade drain can grind for minutes, and the whole point
-    // of progressive presents is that the screen develops through it.
-    // `doneOverride` — the optical transport lane's own tally: the march
-    // and shade queues are empty there, so the formula would read
-    // complete while the replay passes still have pending rays; the
-    // lane reports rays-minus-pending instead.
-    const maybePresent = async (
-      doneOverride?: number,
-      sink = opts.onProgress,
-      total = rays,
-    ): Promise<boolean> => {
-      if (!sink) return true;
-      if (!schedule.presentDue(performance.now())) return true;
-      // The present's whole span is the cost the share cap prices —
-      // readback, encode and the sink's upload — so it starts at the
-      // decision, not at the readback.
-      const presentStart = performance.now();
-      tr("present readback BEGIN");
-      const [partialBytes, partialLayerBytes] = await this.readbackFrame(
-        buffers.color,
-        buffers.stagingColor,
-        buffers.layer,
-        buffers.stagingLayer,
-        rays * 4,
-        colorBytes,
-      );
-      const light = this.lighting ? new Float32Array(partialBytes) : undefined;
-      const partial = !light
-        ? new Uint8Array(partialBytes)
-        : opts.lightOnly
-          ? NO_PIXELS
-          : encodeSurfaceComputeHdr(light);
-      const partialLayers = new Uint8Array(partialLayerBytes);
-      tr("present readback END");
-      if (frameCancelled()) {
-        return false;
-      }
-      // March credit accrues per consumed step, shade credit on shaded
-      // pixels — surfaceComputeProgressDone owns the formula and the
-      // monotonicity argument.
-      sink(
-        partial,
-        partialLayers,
-        doneOverride ?? sweep.progress,
-        total,
-        light,
-      );
-      schedule.presented(presentStart, performance.now());
-      return !frameCancelled();
-    };
-
-    /**
-     * Stage one dispatch's params block and ray list — fencing the open
-     * group FIRST when adding them would carry its staged bytes to
-     * {@link SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES}, so a raster-sized
-     * list never joins a group already holding staging (the rule's
-     * pre-check; `groupClosed` is its post-check). An empty group is never
-     * fenced here, so an oversized dispatch still goes out, alone. Returns
-     * false when the frame was cancelled during that fence or its present.
-     */
-    const stageDispatch = async (
-      itemCount: number,
-      steps: number,
-      list: Uint32Array<ArrayBuffer>,
-    ): Promise<boolean> => {
-      if (frameCancelled()) return false;
-      const params = packRunParams(itemCount, steps);
-      const nextBytes = params.byteLength + list.byteLength;
-      if (
-        surfaceComputeFenceGroupStagedFull(
-          pending.length,
-          stagedBytes,
-          nextBytes,
-        )
-      ) {
-        tr(`fence staged=${stagedBytes} next=${nextBytes}`);
-        if (!(await flushGroup())) return false;
-        if (!(await maybePresent())) return false;
-      }
-      stage(this.paramsBuf, params);
-      stage(buffers.active, list);
-      return true;
-    };
+    // slices and shade batches alike — never only at iteration ends.
+    const maybePresent = surfaceComputePresenter({
+      readback: this.readback,
+      buffers,
+      rays,
+      colorBytes,
+      lighting: this.lighting,
+      lightOnly: opts.lightOnly,
+      sink: opts.onProgress,
+      schedule,
+      progress: () => sweep.progress,
+      cancelled: frameCancelled,
+      trace: tr,
+    });
+    const submissions = new SurfaceComputeSubmissions({
+      device,
+      clock: this.clock,
+      readback: this.readback,
+      staging,
+      schedule,
+      cancelled: frameCancelled,
+      instrumented: tsInstrumentLive,
+      tsPin,
+      tracing: trace !== null,
+      trace: tr,
+      params: (itemCount, steps) =>
+        packParams(surfaceComputeRunParams(spec, itemCount, steps)),
+      paramsBuf: this.paramsBuf,
+      active: buffers.active,
+      present: () => maybePresent(),
+    });
 
     const { sizer, rayStepEmaUs } = schedule;
     tr(
-      `frame start sample=${sampleIndex} samples=${Math.max(1, Math.floor(opts.samples ?? 1))} token=${token} rays=${rays} marchSteps=${spec.marchSteps} budgetMs=${budgetMs} fenceMs=${(this.fenceMs ?? 0).toFixed(2)} ts=${tsInstrumentLive ? "on" : "off"} shadeCost0=${sizer.cost.interceptUs.toFixed(0)}+n*${sizer.cost.marginalUs.toFixed(1)}us rayStepEmaUs0=${rayStepEmaUs} shadeHitCap0=${sizer.cap}`,
+      `frame start sample=${sampleIndex} samples=${Math.max(1, Math.floor(opts.samples ?? 1))} token=${token} rays=${rays} marchSteps=${spec.marchSteps} budgetMs=${budgetMs} fenceMs=${(this.clock.fenceMs ?? 0).toFixed(2)} ts=${tsInstrumentLive ? "on" : "off"} shadeCost0=${sizer.cost.interceptUs.toFixed(0)}+n*${sizer.cost.marginalUs.toFixed(1)}us rayStepEmaUs0=${rayStepEmaUs} shadeHitCap0=${sizer.cap}`,
     );
 
     const outcome = await sweep.run({
       now: () => performance.now(),
       cancelled: frameCancelled,
-      stageDispatch,
-      groupClosed: () =>
-        schedule.groupClosed(pending, stagedBytes, performance.now()),
-      flushGroup,
-      maybePresent,
+      stageDispatch: (itemCount, steps, list) =>
+        submissions.stageDispatch(itemCount, steps, list),
+      groupClosed: () => submissions.closed(),
+      flushGroup: () => submissions.flush(),
+      maybePresent: () => maybePresent(),
       readStatus: async (count) =>
         new Uint32Array(
-          await this.drainStaging(buffers.stagingStatus, count * 4),
+          await this.readback.staging(buffers.stagingStatus, count * 4),
         ),
       submit: (record) =>
         record.kind === "march"
-          ? queueDispatch(
+          ? submissions.queue(
               marchPipeline,
               buffers.marchBindGroup,
               record.rays,
@@ -2154,7 +1263,7 @@ export class SurfaceComputeRenderer {
                 dstOffset: record.offset * 4,
               },
             )
-          : queueDispatch(
+          : submissions.queue(
               shadePipeline,
               buffers.shadeBindGroup,
               record.hits,
@@ -2164,378 +1273,103 @@ export class SurfaceComputeRenderer {
     if (outcome === "cancelled" || frameCancelled()) return null;
     let truncated = outcome === "truncated";
     const { transportQueue, counts, exhaustedIndices } = sweep;
+    // What the march and shade cost, as the sweep left it.
     const { fences, gpuMs, marchGpuMs, shadeGpuMs } = schedule;
 
-    // Optical replay is scheduled in surface-compute-transport.ts.
-    // The contract's GPU resumption shape: each pass dispatches the
-    // still-pending rays and every pending sample re-traces FROM SCRATCH
-    // at the halved theta; an accepted sample never reprocesses. Six
-    // passes and a still-pending sample is final UNRESOLVED — the kernel
-    // writes that itself on the last pass — and the frame's counts
-    // disclose every terminal kind. One dispatch is one submission (the
-    // watchdog's unit), completed and checked for cancellation independently,
-    // including finite chunks at the same theta. This is not a fence-group
-    // lane: the group machinery's measurement attribution is
-    // keyed to the march/shade lanes, and a transport pass has no
-    // sibling work to share a fence with.
-
     const tally = newTransportTally();
-    // A joint frame's earlier samples queue their glass rays for the last
-    // sample's pool, as global rays over the arenas.
     if (deferTransport)
-      for (const ray of transportQueue)
-        joint.words.push(
-          sphereInversionPoolWord(sampleIndex * jointStride + ray, 0, false),
-        );
-    if (
-      this.optics &&
-      transportPipeline !== null &&
-      !deferTransport &&
-      (transportQueue.length > 0 || (joint?.words.length ?? 0) > 0) &&
-      buffers.transportStatus !== undefined &&
-      buffers.stagingTransportStatus !== undefined
-    ) {
-      const transportBuffers = {
-        status: buffers.transportStatus,
-        stagingStatus: buffers.stagingTransportStatus,
-      };
-
-      const replay = {
+      queueSurfaceComputeJointRays(
+        joint,
+        transportQueue,
+        sampleIndex,
+        jointStride,
+      );
+    const ownLane =
+      this.transport.optics && transportPipeline !== null && !deferTransport;
+    if (ownLane) {
+      const ran = await runSurfaceComputeTransport({
+        gates: this.transport,
+        history: this.transportHistory,
+        device,
+        submissions,
+        staging,
+        readback: this.readback,
+        pipeline: transportPipeline,
+        frameBuffers,
+        buffers,
+        opticsMapsBuf: this.system.opticsMapsBuf,
+        shadeBuf: this.shadeBuf,
+        shadeParams: shadeParamsBase,
         rays,
+        width,
+        height,
+        sampleIndex,
+        jointStride,
+        joint,
         transportQueue,
         maxDispatchRays,
-        maxProcessed: this.transportMaxProcessed,
-        chunkPaths: this.transportChunkPaths,
-        fenceMs: this.fenceMs ?? 0,
-        tr,
+        fenceMs: this.clock.fenceMs ?? 0,
         tally,
-      };
-      const checks = {
-        frameCancelled,
+        endTail: opts.endTail,
+        cancelled: frameCancelled,
         expired: () => schedule.expired(performance.now()),
-        present: (done: number, total: number) =>
+        present: (done, total) =>
           maybePresent(done, joint ? joint.onProgress : opts.onProgress, total),
-      };
-      const nextGeneration = () => {
-        const generation = ++this.transportGeneration;
-        if (generation > 0xffffffff)
-          throw new Error(
-            "Surface compute: finite continuation generation exhausted",
-          );
-
-        return generation;
-      };
-      if (this.transportAdaptiveSchedule) {
-        const work = buffers.transportWork;
-        if (!work)
-          throw new Error("Surface compute: transport pool buffers missing");
-        const transportLogIndex = buffers.transportLogIndex;
-        if (joint) {
-          const opticsMaps = this.system.opticsMapsBuf;
-          if (!opticsMaps)
-            throw new Error(
-              "Surface compute: joint pool lost its optics lanes",
-            );
-          const jitters = new Float32Array(
-            SPHERE_INVERSION_JOINT_SAMPLES_MAX * 4,
-          );
-          joint.jitters.forEach(([x, y], i) => {
-            jitters[i * 4] = x;
-            jitters[i * 4 + 1] = y;
-          });
-          device.queue.writeBuffer(
-            opticsMaps,
-            opticsMaps.size - jitters.byteLength,
-            jitters,
-          );
-          stagedBytes += jitters.byteLength;
-        }
-
-        const generation = nextGeneration();
-        const speculate =
-          !surfaceComputePins().siSpecOff &&
-          frameBuffers.states.size / SURFACE_COMPUTE_RAY_STATE_BYTES <=
-            SPHERE_INVERSION_POOL_RAY_MASK;
-
-        const pooled = await runTransportPool(
-          {
-            ...replay,
-            width,
-            height,
-            joint,
-            sampleIndex,
-            jointStride,
-            speculate,
-            previous: this.transportPendingPrediction,
-            endTail: opts.endTail,
-            logSlots:
-              this.transportLogOn && transportLogIndex
-                ? transportLogIndex.size / 4
-                : 0,
-          },
-          {
-            ...checks,
-            writeLog: (values, offset, count) => {
-              if (transportLogIndex)
-                device.queue.writeBuffer(
-                  transportLogIndex,
-                  offset * 4,
-                  values.buffer,
-                  offset * 4,
-                  count * 4,
-                );
-            },
-            dispatch: async (words, quantum) => {
-              const width = words.length;
-              if (!(await stageDispatch(width, 0, words)) || frameCancelled())
-                return null;
-              const header = new Uint32Array([
-                0,
-                0,
-                generation,
-                width,
-                quantum,
-                0,
-                0,
-                0,
-              ]);
-              header[SPHERE_INVERSION_JOINT_STRIDE_OFFSET / 4] = jointStride;
-              stage(work, header);
-              const { t0 } = submitDispatch(
-                transportPipeline,
-                joint
-                  ? (frameBuffers.jointShadeBindGroup ?? buffers.shadeBindGroup)
-                  : buffers.shadeBindGroup,
-                width,
-                {
-                  src: transportBuffers.status,
-                  dst: transportBuffers.stagingStatus,
-                  dstOffset: 0,
-                },
-              );
-              // The status copy rides the chunk's own submission, so its map
-              // completion fences the chunk and every staged write before it.
-              const statusCopy = new Uint32Array(
-                await this.drainStaging(
-                  transportBuffers.stagingStatus,
-                  width * 4,
-                ),
-              );
-              if (frameCancelled()) return null;
-              stagedBytes = 0;
-              const wallMs = performance.now() - t0;
-
-              return { statusCopy, wallMs };
-            },
-          },
-        );
-        if (!pooled || frameCancelled()) return null;
-        this.transportPendingPrediction = pooled.prediction;
-        truncated ||= pooled.truncated;
-      } else {
-        const work = buffers.transportWork;
-        const runningReadback = buffers.stagingTransportRunning;
-        if (this.transportChunkPaths > 0 && (!work || !runningReadback))
-          throw new Error(
-            "Surface compute: transport continuation buffers missing",
-          );
-        let generation = 0;
-
-        const fixed = await runTransportBatches(
-          {
-            ...replay,
-            sphereInversion: this.transportChunkBackend === "sphereInversion",
-            continuation: !!work,
-          },
-          {
-            ...checks,
-            beginPass: (transportPass) => {
-              // The pass word is the one per-pass quantity: re-pack the SAME
-              // uniform the frame staged (240/256 B against a full pass of
-              // traces).
-              stage(
-                this.shadeBuf,
-                packSurfaceGpuShade({
-                  ...shadeParamsBase,
-                  transport: [transportPass, DIELECTRIC_REPLAY_PASSES],
-                }),
-              );
-            },
-            beginBatch: async (slice) => {
-              if (
-                !(await stageDispatch(slice.length, 0, slice)) ||
-                frameCancelled()
-              )
-                return false;
-              if (work) generation = nextGeneration();
-              return true;
-            },
-            dispatch: async ({ offset, count, chunk }) => {
-              if (work) {
-                stage(
-                  work,
-                  new Uint32Array([
-                    chunk === 0 ? 1 : 0,
-                    0,
-                    generation,
-                    count,
-                    this.transportChunkPaths,
-                    0,
-                    0,
-                    0,
-                  ]),
-                );
-              }
-              const { t0 } = submitDispatch(
-                transportPipeline,
-                buffers.shadeBindGroup,
-                count,
-                {
-                  src: transportBuffers.status,
-                  dst: transportBuffers.stagingStatus,
-                  dstOffset: offset * 4,
-                  ...(work && runningReadback
-                    ? { running: { src: work, dst: runningReadback } }
-                    : {}),
-                },
-              );
-
-              let running = 0;
-              if (runningReadback) {
-                // This copy follows the dispatch and status copy in the SAME
-                // submission. Its map completion fences the whole chunk and
-                // all prior staged writes, without a redundant queue fence.
-                const counter = new Uint32Array(
-                  await this.drainStaging(runningReadback, 4),
-                );
-                if (frameCancelled()) return null;
-                if (counter.length !== 1)
-                  throw new Error(
-                    "Surface compute: invalid transport continuation running count",
-                  );
-                running = counter[0];
-              } else {
-                await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
-                if (frameCancelled()) return null;
-              }
-              stagedBytes = 0;
-              // Finite timing includes the completing map, not merely submit
-              // or a preceding fence. Keep one observation per real chunk.
-              const wallMs = performance.now() - t0;
-
-              return { running, wallMs };
-            },
-            statuses: async (count) =>
-              new Uint32Array(
-                await this.drainStaging(
-                  transportBuffers.stagingStatus,
-                  count * 4,
-                ),
-              ),
-          },
-        );
-        if (!fixed || frameCancelled()) return null;
-        truncated ||= fixed.truncated;
-      }
+        trace: tr,
+      });
+      if (!ran || frameCancelled()) return null;
+      truncated ||= ran.truncated;
     }
-
-    if (this.optics && transportPipeline !== null && !deferTransport) {
-      // The transport lane's own per-frame tally — the failure-mode
-      // diagnostic the field-qualification work reads (resolved /
-      // unresolved / invalid split the black-pixel question three ways:
-      // budget exhaustion, refused queries, and NaN paths respectively).
-      tr(
-        `transport done final resolved=${tally.resolved} unresolved=${tally.unresolved} (cumulative resolved=${tally.resolved} unresolved=${tally.unresolved} invalid=${tally.invalid}) passes=${tally.passes} skipped=${tally.skipped}`,
-      );
-    }
-
-    if (tally.failures.size > 0) {
-      tr(
-        `transport failures ${[...tally.failures].map(([key, count]) => `${key}=${count}`).join(" ")}`,
-      );
-    }
-    if (joint && !deferTransport) {
-      // The joint pool finished every earlier sample too. Their tallies
-      // are tagged with the sample they belong to, so a reader of the feed
-      // files each under that sample's own frame (surface-transport-trace.mjs).
-      for (let k = 0; k < joint.slots; k++) {
-        if (k === sampleIndex) continue;
-        const t = joint.tallies[k];
-        tr(
-          `transport done final sample=${k} resolved=${t.resolved} unresolved=${t.unresolved} (cumulative resolved=${t.resolved} unresolved=${t.unresolved} invalid=${t.invalid}) passes=${t.passes}`,
-        );
-        if (t.failures.size > 0)
-          tr(
-            `transport failures sample=${k} ${[...t.failures].map(([key, count]) => `${key}=${count}`).join(" ")}`,
-          );
-      }
-    }
+    traceSurfaceComputeTransport(
+      tr,
+      tally,
+      ownLane,
+      deferTransport ? undefined : joint,
+      sampleIndex,
+    );
 
     let rawTransportState: Uint32Array | undefined;
     if (opts.transportReadback && buffers.transportState && !truncated) {
       if (frameCancelled()) return null;
-      const bytes = rays * SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES;
-      const staging = device.createBuffer({
-        label: "transport diagnostic readback",
-        size: bytes,
-        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-      });
-      try {
-        const encoder = device.createCommandEncoder();
-        encoder.copyBufferToBuffer(
+      rawTransportState = new Uint32Array(
+        await this.readback.once(
           buffers.transportState,
-          0,
-          staging,
-          0,
-          bytes,
-        );
-        device.queue.submit([encoder.finish()]);
-        rawTransportState = new Uint32Array(
-          await this.drainStaging(staging, bytes),
-        );
-        if (frameCancelled()) return null;
-      } finally {
-        staging.destroy();
-      }
+          rays * SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES,
+          "transport diagnostic readback",
+        ),
+      );
+      if (frameCancelled()) return null;
     }
 
-    if (deferTransport) {
-      // The joint pool has not run yet: renderFrame reads this sample's
-      // arena, and its tally, once the last sample's pool finishes.
-      counts.active =
-        rays - counts.hit - counts.miss - counts.exhausted - counts.plane;
-      // Its march is done; its transport tally arrives, tagged, with the
-      // last sample's pool.
-      tr("transport deferred (joint pool)");
+    /** What the frame reports, as its counts stand once the sweep is over. */
+    const report = () => {
+      counts.active = surfaceComputeActiveRays(counts, rays);
       tr(
-        `frame done passes=${passes} fences=${fences} truncated=${truncated} hit=${counts.hit} miss=${counts.miss} exhausted=${counts.exhausted} active=${counts.active} plane=${counts.plane}`,
+        `frame done passes=${submissions.passes} fences=${fences} truncated=${truncated} hit=${counts.hit} miss=${counts.miss} exhausted=${counts.exhausted} active=${counts.active} plane=${counts.plane}`,
       );
       return {
-        pixels: new Uint8Array(0),
-        layers: new Uint8Array(0),
-        deferred: true,
         width,
         height,
-        wallMs: performance.now() - wallStart,
+        wallStart,
         gpuMs,
-        marchMs: marchGpuMs,
-        shadeMs: shadeGpuMs,
-        passes,
+        marchGpuMs,
+        shadeGpuMs,
+        passes: submissions.passes,
         truncated,
         counts,
         exhaustedIndices,
-        transport: {
-          resolved: 0,
-          unresolved: 0,
-          invalid: 0,
-          passes: 0,
-          batchMs: [],
-          continuationChunks: 0,
-        },
       };
+    };
+    if (deferTransport) {
+      // The joint pool has not run yet: renderFrame reads this sample's
+      // arena, and its tally, once the last sample's pool finishes. Its
+      // march is done; its transport tally arrives, tagged, with the last
+      // sample's pool.
+      tr("transport deferred (joint pool)");
+      return surfaceComputeDeferredSample(report());
     }
     tr("final readback BEGIN");
-    const [pixelBytes, layerBytes] = await this.readbackFrame(
+    const [pixelBytes, layerBytes] = await this.readback.frame(
       buffers.color,
       buffers.stagingColor,
       buffers.layer,
@@ -2544,61 +1378,17 @@ export class SurfaceComputeRenderer {
       colorBytes,
       sampleIndex * jointStride,
     );
-    const light = this.lighting ? new Float32Array(pixelBytes) : undefined;
-    const pixels = !light
-      ? new Uint8Array(pixelBytes)
-      : opts.lightOnly
-        ? NO_PIXELS
-        : encodeSurfaceComputeHdr(light);
-    const layers = new Uint8Array(layerBytes);
-    if (frameCancelled()) return null;
-    // The tally is kept as rays LEAVE the active list, so it needs no
-    // final pass over the ray states (there is none to read). ACTIVE is
-    // what is left over — rays a budget cut stranded mid-march, rays no
-    // sweep ever classified, and (unreachably) any status outside the
-    // vocabulary, which is exactly what the whole-buffer scan used to
-    // count as active.
-    counts.active =
-      rays - counts.hit - counts.miss - counts.exhausted - counts.plane;
-    tr(
-      `frame done passes=${passes} fences=${fences} truncated=${truncated} hit=${counts.hit} miss=${counts.miss} exhausted=${counts.exhausted} active=${counts.active} plane=${counts.plane}`,
+    const picture = decodeSurfaceComputeReadback(
+      pixelBytes,
+      layerBytes,
+      this.lighting,
+      opts.lightOnly,
     );
-    return {
-      pixels,
-      layers,
-      ...(light
-        ? {
-            light,
-            lightingVisibility: surfaceComputeLightingVisibility(light),
-          }
-        : {}),
-      width,
-      height,
-      wallMs: performance.now() - wallStart,
-      gpuMs,
-      marchMs: marchGpuMs,
-      shadeMs: shadeGpuMs,
-      passes,
-      truncated,
-      counts,
-      exhaustedIndices,
-      ...(rawTransportState ? { transportState: rawTransportState } : {}),
-      ...(this.optics
-        ? {
-            transport: {
-              resolved: tally.resolved,
-              unresolved: tally.unresolved,
-              invalid: tally.invalid,
-              skipped: tally.skipped,
-              passes: tally.passes,
-              batchMs: tally.batchMs,
-              ...(this.transportChunkPaths > 0
-                ? { continuationChunks: tally.continuationChunks }
-                : {}),
-              ...(tally.tailCut ? { tailCut: tally.tailCut } : {}),
-            },
-          }
-        : {}),
-    };
+    if (frameCancelled()) return null;
+    return surfaceComputeFinishedSample(report(), picture, {
+      transportState: rawTransportState,
+      transport: this.transport.optics ? tally : undefined,
+      continuation: this.transport.chunkPaths > 0,
+    });
   }
 }

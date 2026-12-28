@@ -58,6 +58,7 @@ import {
 } from "./surface-compute";
 import type { SurfaceComputeFrameResources } from "./surface-compute-frame-buffers";
 import { buildSurfaceComputeSession } from "./surface-compute-setup";
+import type { SurfaceComputeReadback } from "./surface-compute-readback";
 import type { SurfaceComputeSystem } from "./surface-compute-system";
 import type { SurfaceComputeTables } from "./surface-compute-tables";
 import type {
@@ -1531,6 +1532,10 @@ const systemOf = (renderer: SurfaceComputeRenderer): SurfaceComputeSystem =>
   Reflect.get(renderer, "system") as SurfaceComputeSystem;
 const tablesOf = (renderer: SurfaceComputeRenderer): SurfaceComputeTables =>
   Reflect.get(renderer, "tables") as SurfaceComputeTables;
+/** The renderer's readback owner, whose drains a harness with no mappable
+ * buffers answers. */
+const readbackOf = (renderer: SurfaceComputeRenderer) =>
+  Reflect.get(renderer, "readback") as SurfaceComputeReadback;
 
 interface PaletteResourceHarness {
   renderer: SurfaceComputeRenderer;
@@ -3774,16 +3779,16 @@ function lightingDispatchHarness(
     software: false,
     lighting: true,
   });
-  const answer = (name: string, stub: unknown): void => {
-    if (!holdReadbacks) Reflect.set(renderer, name, stub);
+  const answer = (name: "staging" | "frame", stub: unknown): void => {
+    if (!holdReadbacks) Reflect.set(readbackOf(renderer), name, stub);
   };
   answer(
-    "drainStaging",
+    "staging",
     async (_buffer: GPUBuffer, bytes: number) =>
       new Uint32Array(bytes / 4).fill(SURFACE_GPU_RAY_MISS).buffer,
   );
   answer(
-    "readbackFrame",
+    "frame",
     async (
       _color: GPUBuffer,
       _staging: GPUBuffer,
@@ -4476,8 +4481,8 @@ function frameStagingHarness(
     software: false,
   });
   Reflect.set(
-    renderer,
-    "drainStaging",
+    readbackOf(renderer),
+    "staging",
     async (_buffer: GPUBuffer, bytes: number) => {
       const statuses = new Uint32Array(bytes / 4).fill(SURFACE_GPU_RAY_MISS);
       const { status } = opts;
@@ -4500,8 +4505,8 @@ function frameStagingHarness(
     },
   );
   Reflect.set(
-    renderer,
-    "readbackFrame",
+    readbackOf(renderer),
+    "frame",
     async (
       _color: GPUBuffer,
       _staging: GPUBuffer,

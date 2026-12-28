@@ -437,8 +437,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   const tsRead = hasTs ? device.createBuffer({ size: tsCapacity * 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }) : null;
   let tsNext = 0;
 
-  /** One encoder, one compute pass, one dispatch — submitDispatch's
-   * shape in surface-compute.ts, with a timestamp pair when available. */
+  /** One encoder, one compute pass, one dispatch — the shape of
+   * surface-compute-commands.ts, with a timestamp pair when available. */
   const encodeSpin = () => {
     const enc = device.createCommandEncoder();
     const slot = hasTs && tsNext + 2 <= tsCapacity ? tsNext : -1;
