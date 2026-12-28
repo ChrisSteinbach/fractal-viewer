@@ -547,6 +547,10 @@ they say more.
 - `scene-backdrop.ts` — follows the active palette and view, keeps the floor
   tied to the visible source and suspends the generator during morphs. The
   4D view key includes the rotor and the active slice.
+- `renderer-eligibility.ts` — tells the panel which renderers the document
+  can use (tested): Surface's verdict after Glass's gate, the subject blocks'
+  Flame and Solid refusals, and the session changes a new block owes. A
+  refused Flame or Solid is left for Points after the refresh returns.
 - `renderer-switch.ts` — coordinates mode requests and routes exact sphere
   Glass through Surface. Returning to Points cancels a pending entry even
   when the previous document still shows Points. A click on a running

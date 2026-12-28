@@ -26,7 +26,7 @@ const LIMITS: Record<string, number> = {
   "src/app/flame-gpu-backend.ts": 1_300,
   "src/app/flame-worker-core.ts": 2_100,
   "src/app/glass-compute.ts": 1_100,
-  "src/app/main.ts": 2_850,
+  "src/app/main.ts": 2_750,
   "src/app/real-light-copy.ts": 1_300,
   "src/app/scene.ts": 1_350,
   "src/app/surface-compute.ts": 4_750,
