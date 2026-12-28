@@ -35,7 +35,7 @@ function harness(
       setFourDActive: (on) => calls.push(`4D ${on}`),
       setPoints4: note("upload 4D"),
       setPoints: note("upload 3D"),
-      fourDSliceMiddle: () => undefined,
+      fourDSliceMiddle: () => [0, 0, 0, 0],
       setLandedSphereInversionCloud: () => {},
       setBalloonEchoEnabled: () => {},
     },
@@ -47,7 +47,7 @@ function harness(
     },
     lightGuides: { refresh: () => {} },
     loadHints,
-    fourDView: { landMiddle: () => {}, sliceAnchor: undefined },
+    fourDView: { landMiddle: () => {}, sliceAnchor: [0, 0, 0, 0] },
     fourDTween: { active: options.tweening ?? false },
     camera: {
       frameArrival: ({ fit, held }) =>
