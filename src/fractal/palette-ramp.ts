@@ -257,7 +257,7 @@ export function fillRampRange(
  * Apophysis `<palette format="RGB">` block, whitespace already stripped).
  * Trailing digits short of a whole entry are ignored; past
  * {@link MAX_RAMP_ENTRIES} truncates. `null` when the string holds anything
- * but hex digits. Shared with `.flame` import (`flame-file.ts`).
+ * but hex digits. Shared with `.flame` import (`flame-file-import.ts`).
  */
 export function rampEntriesFromHex(hex: string): RgbStop[] | null {
   if (!/^[0-9a-fA-F]*$/.test(hex)) return null;
@@ -281,7 +281,7 @@ export function rampEntriesFromHex(hex: string): RgbStop[] | null {
  * 0–255 scale, clamped), placed by index and compacted in index order — a
  * gap is skipped, not filled. Invalid indices (negative, non-integer, past
  * 4096) and malformed triples are dropped; past {@link MAX_RAMP_ENTRIES}
- * truncates. Shared with `.flame` import (`flame-file.ts`).
+ * truncates. Shared with `.flame` import (`flame-file-import.ts`).
  */
 export function rampEntriesFromIndexed(
   pairs: readonly { readonly index: number; readonly rgb: readonly number[] }[],

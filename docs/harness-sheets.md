@@ -1078,7 +1078,7 @@ found the sheet's restated copy of the importer's known-attribute set stale
 (`rectangles_x`/`rectangles_y` scanned as unimplemented in 9 genomes while
 the importer read them; the cross-check missed it because the importer's
 warning truncates at eight names). The sheet now imports
-`flame-file.ts`'s `KNOWN_XFORM_ATTRS`.
+`flame-file-vocabulary.ts`'s `KNOWN_XFORM_ATTRS`.
 
 FLAM3 BATCH 2 RERUN (2026-12-01, same seed, fresh 200-genome sample, leg B
 skipped for want of the provisioned flam3): 11/200 of the sample clean
