@@ -266,6 +266,19 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   the map each point records (`surface-root-hidden.test.ts`, 3D and 4D),
   beside a bit-for-bit twin: the hidden system IS a one-level schedule over
   its visible maps.
+- `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
+  `surface-de-inverses.ts`, `surface-de-build.ts`, `surface-de-query.ts` —
+  the parts of `surface-de.ts`, which stays the import path and re-exports
+  every public name. State: the prepared descriptor, the fold radii and the
+  constants the 4D twin imports. Transforms: singular values, fold and
+  variation classification and the whole-system refusals. Bounds: probe
+  windows, fitted and origin balls, the analytic closure, component frames,
+  schedule depth bounds and the enclosure. Inverses: recursive, schedule and
+  emitter records, chaos masks and the final lens. Build: eligibility and
+  `buildSurfaceDE`, together because a swirl lens's eligibility builds a raw
+  descriptor. Query: the rules every descent asks. The 4D twins carry the
+  same names with `-4d`, import what has one definition in both dimensions,
+  and keep the 4D arithmetic and its reduction order.
 - `surface-opacity.ts` — what `Transform.opacity` means to the renderers
   that descend the maps, 3D and 4D alike: the share of what lies behind
   that the map's top-level piece covers, the RAW value
