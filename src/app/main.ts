@@ -10,7 +10,6 @@ import { createFlameSession } from "./flame-session";
 import { createSolidSession } from "./solid-session";
 import { createGlassSession } from "./glass-session";
 import { createWorkerHost } from "./worker-host";
-import { flameNotesSuffix } from "./scene-library";
 import { createSceneAssets } from "./scene-assets";
 import { createSceneLibrary } from "./scene-library";
 import { createSceneRestore } from "./scene-restore";
@@ -37,8 +36,6 @@ import { LightGuides } from "./light-guides";
 import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
-import { authoredPickerInversion } from "./sphairahedron-authoring";
-import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
 import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
 import type { FlameBalloonEcho } from "../fractal/flame";
 import { PendingLoadHints } from "./load-hints";
@@ -65,6 +62,9 @@ import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
 import { createFrameLoop } from "./frame-loop";
 import { composeShows } from "./compose-shows";
+import { createExportHandlers } from "./export-handlers";
+import { createSubjectEdits } from "./subject-edits";
+import { createViewHandlers } from "./view-handlers";
 import { createScalarEdit } from "./scalar-edit";
 import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
 import { createSurfaceFocusControl } from "./surface-focus-control";
@@ -119,8 +119,6 @@ import {
   resolveBalloonPalette,
   selectTransform,
   setPanelOpen,
-  setShapeTrap,
-  setSphairahedron,
   systemIsNonFlat,
   RENDERER_NAMES,
 } from "./state";
@@ -136,7 +134,6 @@ import {
 import type { SceneSnapshot } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection } from "./collection";
-import { encodeFlameFile } from "./flame-file";
 import { hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
 import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
@@ -1898,48 +1895,55 @@ async function main(): Promise<void> {
     beginEdit: () => editSession.beginEdit("tweak"),
     flush: () => editSession.flush(),
   });
+  const subjectEdits = createSubjectEdits({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    applyEdit,
+    ui,
+    stopShows: () => stopShows({ notify: true }),
+    beginEdit: () => editSession.beginEdit(),
+    pinCustomMeshes: pinCurrentCustomMeshes,
+    scene,
+    restartSurface: () => controlEffects.restartSurfaceRender(),
+  });
+  const exportHandlers = createExportHandlers({
+    document: currentDocument,
+    aspect: () => scene.camera.aspect,
+    ui,
+    download: downloadBlob,
+    now: () => Date.now(),
+    still,
+    recorder,
+    motionClip,
+    clipNotes,
+    clips,
+    exportProgress,
+  });
+  const viewHandlers = createViewHandlers({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    ui,
+    openingPanel: () => showcase.openingPanel(),
+    loadHints,
+    openedLink,
+    flush: () => editSession.flush(),
+    switchRenderMode,
+    layout,
+    pendingMode: () => surfaceSession.pendingMode,
+    setAxisProjection: (projection) => {
+      pointsAxisProjection = projection;
+      scene.setPointsAxisProjection(projection);
+    },
+  });
   ui.bind({
     ...maps.handlers,
     ...navigation.handlers,
     ...schedule,
-    // The sphairahedron J picker's authoring action: resolve the block,
-    // pick the deterministic inversion sphere, author it — an ordinary
-    // undoable document edit ("always": the construction's framing ball
-    // moves with J, so the camera should re-fit; the Surface restart rides
-    // the block-JSON comparison). A picker refusal is a toast, nothing
-    // authored.
-    onSphairahedronPick: () => {
-      if (!state.sphairahedron) return;
-      const inversion = authoredPickerInversion(state.sphairahedron);
-      if (!inversion) {
-        ui.flashToast(
-          "No bounded inversion sphere found for this construction — the sphere stays as authored.",
-        );
-        return;
-      }
-      applyEdit(() => {
-        state = setSphairahedron(state, {
-          ...state.sphairahedron!,
-          inversion,
-        });
-      }, "always");
-    },
-    // The per-face finish select's authoring action: the write rule strips
-    // classic-valued fields (Classic clears the entry outright, trailing
-    // nulls trimmed, the field dropped when every entry is null) — an
-    // ordinary undoable document edit. The Surface restart rides the
-    // block-JSON comparison; the construction itself never moves, so the
-    // deterministic regen "auto" asks for is harmless and keeps the panel
-    // path identical to every other block edit.
-    onSphairahedronFaceFinish: (face, finish) => {
-      if (!state.sphairahedron) return;
-      applyEdit(() => {
-        state = setSphairahedron(
-          state,
-          withSphairahedronFaceFinish(state.sphairahedron!, face, finish),
-        );
-      }, "auto");
-    },
+    ...subjectEdits,
     ...xaos.handlers,
     ...evolutionLab.handlers,
     onDriftToggle: () => drift.toggle(),
@@ -1968,108 +1972,13 @@ async function main(): Promise<void> {
     onRegenerate: () => regenerate(),
     onWatchBuild: showcase.watch,
     onBalloonInflate: () => balloonInflate.start(),
-    onRecordVideoToggle: () => {
-      // That clip may be of another size, and the recorder films one size only.
-      void motionClip.giveWay().then(() => recorder.toggle());
-    },
-    onRecordMotionToggle: () => void motionClip.toggle(),
-    onMotionClipDurationInput: (seconds) => {
-      motionClip.seconds = seconds;
-      ui.setMotionClipDuration(seconds);
-      clipNotes.refresh();
-    },
-    onMotionClipFpsInput: (rate) => {
-      motionClip.rate = rate;
-      ui.setMotionClipFps(motionClip.rate);
-      clipNotes.refresh();
-    },
+    ...exportHandlers,
     ...libraryHandlers,
     ...timelineEditor.handlers,
 
     ...describe.handlers,
 
-    // flam3/Apophysis interop: the system's XY shadow as a .flame file
-    // (flame-file.ts; docs/flame-interop.md). Projection compromises — 3D/4D
-    // structure, x/y-axis kaleidoscopes — surface exactly like the import
-    // path's notes: a toast suffix + the console list.
-    onSaveFlameFile: () => {
-      if (sceneHasCustomMeshes(currentDocument())) {
-        ui.flashToast(
-          "Local mesh scenes cannot be exported as portable .flame files",
-        );
-        return;
-      }
-      const stamp = Date.now();
-      // The canvas aspect sizes the header's frame, so the flam3 crop is
-      // the one on screen (the camera itself rides currentDocument()).
-      const { xml, warnings } = encodeFlameFile(
-        currentDocument(),
-        `fractal-${stamp}`,
-        scene.camera.aspect,
-      );
-      downloadBlob(
-        new Blob([xml], { type: "application/xml" }),
-        `fractal-${stamp}.flame`,
-      );
-      ui.flashToast(`Flame file saved${flameNotesSuffix("export", warnings)}`);
-    },
-
-    onSavePng: () => void still.save(),
-    onExportCancel: () => {
-      exportProgress.requestCancel();
-    },
-    onClipExportStop: () => clips.stop(),
-    onExportDeliverEarly: () => {
-      exportProgress.requestDeliverEarly();
-    },
-    onShapeTrapShape: (shape) => {
-      if (!state.shapeTrap) return;
-      stopShows({ notify: true });
-      editSession.beginEdit();
-      state = setShapeTrap(state, { ...state.shapeTrap, shape });
-      pinCurrentCustomMeshes();
-      ui.updateLabels(state);
-      scene.setSurfaceShapeTrap(state.shapeTrap ?? null);
-      controlEffects.restartSurfaceRender();
-    },
-    onTogglePanel: () => {
-      // Opening the panel mid-replay is reaching back in: end the
-      // replay first — same philosophy as the drift show's stop-on-edit —
-      // so the controls the panel reveals always show settings that are
-      // actually in effect (the showcase overrides disarm with the replay).
-      // The replay's own panel memory is consumed un-applied: the user just
-      // took manual control of the panel, so their toggle wins over both
-      // the replay's own restore and this handler's flip-from-closed below.
-      if (!state.panelOpen) showcase.openingPanel();
-      state = setPanelOpen(state, !state.panelOpen);
-      ui.updateLabels(state);
-    },
-    onClosePanel: () => {
-      state = setPanelOpen(state, false);
-      ui.updateLabels(state);
-    },
-    onRenderMode: (mode) => {
-      // A manual switch outranks a preset hint still waiting for its cloud —
-      // and drops a 4D pose waiting for one: whatever load armed it, the user
-      // just reached in over it.
-      loadHints.clearAll();
-      if (openedLink.rendererChosen(mode)) editSession.flush();
-      switchRenderMode(mode);
-    },
-    onPointsViewLayout: (preferred) => {
-      layout.points = preferred;
-      ui.setPointsViewLayout(preferred);
-      layout.show(surfaceSession.pendingMode ?? state.renderMode);
-      // Layout-specific help distinguishes the three fixed panes from
-      // Current, and 4D copy discloses its panel-only transform editing.
-      ui.updateLabels(state);
-    },
-    onPointsAxisProjection: (projection) => {
-      pointsAxisProjection = projection;
-      ui.setPointsAxisProjection(projection);
-      scene.setPointsAxisProjection(projection);
-      ui.updateLabels(state);
-    },
+    ...viewHandlers,
     ...liveView.handlers,
     ...camera.handlers,
     onPresetSectionToggle: () => legForecasts.menuToggled(),
