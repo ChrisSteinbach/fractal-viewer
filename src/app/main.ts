@@ -101,12 +101,11 @@ import {
 } from "./cloud-worker-core";
 import type { CloudRequest, CloudResult } from "./cloud-worker-core";
 import { glowExposure } from "./exposure";
-import { describeScene } from "./describe";
+import { createDescribeSession } from "./describe-session";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
 import { buildPaletteLUT } from "../fractal/palette";
-import { mulberry32 } from "../fractal/rng";
 import { EvolutionLab } from "./evolution-lab";
 import { randomSystem } from "../fractal/random-system";
 import { BOOT_CAMERA_POSITION, OrbitCamera } from "./orbit";
@@ -165,7 +164,6 @@ import {
   setShapeTrap,
   setSphairahedron,
   systemIsNonFlat,
-  displayedIsNonFlat,
   RENDERER_NAMES,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
@@ -2681,95 +2679,14 @@ async function main(): Promise<void> {
   // loads a preset/ Surprise-Me system, or selects a transform stays a
   // bespoke handler and is UNGUARDED: the single editor and transform list
   // are live for a non-flat system exactly like a flat one.
-  // The scene description's share text: composed fresh on open and per
-  // reroll from the LIVE state (describe.ts's pure derivation), then
-  // optionally extended with the scene link. The seed is a fresh random
-  // draw per open/reroll — the reroll's whole point is a new phrasing, and
-  // describeScene is deterministic in its seed, so the same seed always
-  // re-yields the same text within a session.
-  let describeSeed = 0;
-  let describeIncludeLink = false;
-
-  // The optional link is the SAME one Copy link makes, but a
-  // multi-kilobyte #v1= hash is far past what a microblog post can carry,
-  // so it SHORTENS through da.gd (shorten-url.ts; is.gd and v.gd refuse
-  // this domain outright — one shared backend, one blocklist, measured).
-  // The link is HELD
-  // ONCE per dialog session: the describe modal blocks every scene edit,
-  // so the pose at hold time is the scene being posted, and the only thing
-  // that moves behind the modal is automatic motion — a moving destination
-  // must not churn the link (or re-ask the shortener) under the user's
-  // composing. The hold carries its own short link once the service
-  // answers (rerolls then recompose instantly, same URL), a pending flag
-  // so overlapping recomposes never double-ask, and the swap lands only
-  // when the user has not edited the textarea meanwhile — their edits beat
-  // our refinement, the stale-but-honest rule thumbnail-patch.ts carries.
-  let describeLinkHold: {
-    long: string;
-    renderMode: RenderMode;
-    short: string | null;
-    pending: boolean;
-  } | null = null;
-  let describeLastDescription = "";
-  let describeLastWritten = "";
-  const refreshDescribeText = () => {
-    const description = describeScene({
-      state,
-      nonFlat: displayedIsNonFlat(state),
-      renderMode: state.renderMode,
-      paletteName: (control, id) => ui.paletteNameFor(control, id),
-      rng: mulberry32(describeSeed),
-    });
-    describeLastDescription = description;
-    // The link is refused for mesh scenes exactly as Copy link refuses
-    // them (the checkbox is disabled there; this guard keeps a stale
-    // checked state from shipping one anyway).
-    const withLink =
-      describeIncludeLink && !sceneHasCustomMeshes(currentDocument());
-    if (!withLink) {
-      describeLinkHold = null;
-      describeLastWritten = description;
-      ui.setDescribeText(description);
-      return;
-    }
-    if (describeLinkHold === null) {
-      const { url, renderMode } = linkToScreen();
-      describeLinkHold = { long: url, renderMode, short: null, pending: false };
-    }
-    const hold = describeLinkHold;
-    const note = (): string | undefined => {
-      const facts = [
-        hold.renderMode === "points"
-          ? null
-          : `opens in ${RENDERER_NAMES[hold.renderMode]}`,
-        hold.short ? "shortened via da.gd" : null,
-      ].filter((fact) => fact !== null);
-      return facts.length > 0 ? `link ${facts.join(", ")}` : undefined;
-    };
-    const text = `${description}\n\n${hold.short ?? hold.long}`;
-    describeLastWritten = text;
-    ui.setDescribeText(text, note());
-    if (hold.short === null && !hold.pending) {
-      hold.pending = true;
-      void shortenUrl(hold.long).then((outcome) => {
-        hold.pending = false;
-        if (!outcome.ok) return; // keep the full link for this hold
-        hold.short = outcome.shortUrl;
-        // The swap lands only if the box is still on, this hold is still
-        // the dialog's, and the user has not edited the textarea.
-        if (
-          !describeIncludeLink ||
-          describeLinkHold !== hold ||
-          ui.describeTextValue() !== describeLastWritten
-        ) {
-          return;
-        }
-        const swapped = `${describeLastDescription}\n\n${hold.short}`;
-        describeLastWritten = swapped;
-        ui.setDescribeText(swapped, note());
-      });
-    }
-  };
+  const describe = createDescribeSession({
+    state: () => state,
+    meshScene: () => sceneHasCustomMeshes(currentDocument()),
+    linkToScreen,
+    shorten: shortenUrl,
+    copy: copyToClipboard,
+    ui,
+  });
 
   ui.bind({
     ...maps.handlers,
@@ -2958,33 +2875,7 @@ async function main(): Promise<void> {
     ...libraryHandlers,
     ...timelineEditor.handlers,
 
-    onDescribeOpen: () => {
-      describeSeed = Math.floor(Math.random() * 0x7fffffff);
-      describeIncludeLink = false;
-      describeLinkHold = null; // a fresh dialog session re-holds the link
-      ui.setDescribeLinkAvailability(!sceneHasCustomMeshes(currentDocument()));
-      ui.openDescribe();
-      refreshDescribeText();
-    },
-    onDescribeReroll: () => {
-      describeSeed = Math.floor(Math.random() * 0x7fffffff);
-      refreshDescribeText(); // the hold survives: a reroll re-words, not re-links
-    },
-    onDescribeCopy: () => {
-      void copyToClipboard(ui.describeTextValue()).then((ok) =>
-        ui.flashToast(
-          ok ? "Description copied" : "Couldn't copy the description",
-        ),
-      );
-    },
-    onDescribeLinkChange: (includeLink) => {
-      describeIncludeLink = includeLink;
-      // Turning the link off (and therefore back on) re-holds at the
-      // CURRENT pose — the checkbox is the user's "link to what I see
-      // now" gesture, same as Copy link's.
-      if (!includeLink) describeLinkHold = null;
-      refreshDescribeText();
-    },
+    ...describe.handlers,
 
     // flam3/Apophysis interop: the system's XY shadow as a .flame file
     // (flame-file.ts; docs/flame-interop.md). Projection compromises — 3D/4D

@@ -706,6 +706,9 @@ they say more.
   prose policies and mode dormancy; the subject precedence copies
   `scene-dimension.ts`'s and the family comes from the SAME analyzers
   the renderers route through.
+- `describe-session.ts` — the Describe dialog while it is open (tested): the
+  seed, whether the link is included, and one link held per session. A short
+  link that arrives late replaces only text the user has not edited.
 - `surface-focus-controls.ts` — what Depth of Field keeps sharp, in the Depth
   section of Surface and Glass: Pick focus, Use centre and the distance (tested).
   THE DOCUMENT

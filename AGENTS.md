@@ -348,7 +348,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
   `ramp-editor`, `toast`, `legend-view`, `output-panel`, `progress-view`, `help-box`, `scalar-controls`, `mode-switch`, `preset-menu`, `panel-dialogs`, `*-section*`, `*-rows`, `variation-*`, `editor-*`, `transform-*`,
   `scene-file*`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui*`, `control-spec*`,
-  `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
+  `range-number-control`, `legend-spec`, `describe*`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,
   `focus-picker`, `canvas-pick`, `color-*`,
   `surface-lighting-starters`, `glass-panel`, `formula-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-*`, `xaos-*`, `edit-hints`, `panel-applicability`.
