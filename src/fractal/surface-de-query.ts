@@ -1,9 +1,10 @@
 import {
   condensationHasFutureDepth,
   condensationTerm3,
+  condensationTraversalDepth,
 } from "./condensation-de";
-import { SHAPE_MARCH_SAFETY, shapeSdf } from "./shapes";
 import {
+  FOOTPRINT_DEPTH_FLOOR,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
@@ -13,6 +14,7 @@ import type {
   SurfaceDE,
   SurfaceFoldKind,
 } from "./surface-de-state";
+import { SHAPE_MARCH_SAFETY, shapeSdf } from "./shapes";
 import type { SymmetryPlane } from "./types";
 
 /**
@@ -229,4 +231,46 @@ export function condensationLastLevel(
   return (
     de.condensation !== undefined && de.maps.length > 0 && !futureCondensation
   );
+}
+
+/**
+ * Depth needed before every chain's tracked piece is smaller than the
+ * caller's own resolution (brief §3.3): a chain at depth `d`
+ * tracks a piece of diameter `<= 2R·slowestSigma^d`, so once that is
+ * under `footprint` — the marcher's cone width `eps·t` at the current
+ * step — deeper levels resolve sub-footprint detail and an in-sphere cap
+ * terminal is a hit AT THAT RESOLUTION (`previewMaxDepth`'s own
+ * argument, made per-query instead of per-frame). `footprint <= 0` (and
+ * NaN) disables the cap: today's frame-wide depth, bit-identical.
+ * Validity is depth-independent — every cap terminal is a certified
+ * bound for its chain's piece at ANY depth — so a capped estimate is
+ * still a true lower bound, merely coarser.
+ */
+export function footprintDepthCap(de: SurfaceDE, footprint: number): number {
+  if (de.maps.length === 0) {
+    return condensationTraversalDepth(de, de.maxDepth);
+  }
+  // A finite prefix has a non-stationary alphabet/bound sequence; the
+  // classic logarithmic exponent prices repeated A levels only.
+  if (de.schedule) return de.maxDepth;
+  if (!(footprint > 0)) return de.maxDepth;
+  const cap = Math.ceil(
+    Math.log(footprint / (2 * de.boundingRadius)) / Math.log(de.slowestSigma),
+  );
+  return Math.min(de.maxDepth, Math.max(FOOTPRINT_DEPTH_FLOOR, cap));
+}
+
+/** The descent's return value for a running min: the folded terms' min
+ * floored by the depth-0 sphere bound, then un-scaled by the final lens.
+ * The loop's own tail and every {@link estimateDistanceRefined} cutoff exit
+ * land here, so an early exit cannot drift from the full result it stands
+ * in for. */
+export function descentValue(
+  best: number,
+  sphereBound: number,
+  finalScale: number,
+): number {
+  let d = best;
+  if (sphereBound > d) d = sphereBound;
+  return d * finalScale;
 }
