@@ -1796,8 +1796,8 @@ or a WebGPU compute-shader backend, chosen per render behind a
 `navigator.gpu` capability check (on phones too, since the on-device
 validation passed), with CPU as the universal fallback and the ground truth
 the GPU path is measured against. The WGSL kernel and its pure packing/
-dispatch-planning/histogram-conversion layer live in
-`src/fractal/flame-gpu.ts` (dependency-free and Vitest-tested, like the rest of `src/fractal/`); `src/app/
+dispatch-planning/histogram-conversion layer live behind
+`src/fractal/flame-gpu.ts` and its `flame-gpu-*` parts (dependency-free and Vitest-tested, like the rest of `src/fractal/`); `src/app/
 flame-gpu-backend.ts` drives it from inside the worker behind the
 `FlameAccumBackend` seam. The kernel is a line-for-line WGSL port of
 `accumulateFlame`'s inlined stepping logic (same transform pick, affine/

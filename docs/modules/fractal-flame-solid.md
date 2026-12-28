@@ -48,6 +48,16 @@ they say more.
   re-derives the balloon sphere on a live system edit and re-poses its
   centre on a view edit (`balloon-ball.ts`).
 - `flame-gpu.ts` — WebGPU kernels, CPU-oracle pinned by `npm run bench:gpu`.
+  It is the 3D kernel's text and the public door of the family; importers
+  outside it name `flame-gpu.ts` or `flame-gpu-4d.ts`, never a part.
+  `-wire` holds the constants, case indices, strides and byte layouts (and the
+  4D half's dimension-free ones); `-lanes` the sparse variation lanes and
+  their capacity check; `-emitters` the triangle tables and `EmitterPart`
+  writer (both dimension-free); `-pack` the per-system buffers, chain seeds,
+  Params and dispatch plan; `-histogram` the four readback converters;
+  `-downsample` and `-adaptive` each a display kernel with its params layout
+  and packer, over either dimension's resident histogram. `-wire` is a leaf:
+  its values are interpolated into WGSL strings while modules initialize.
   CI fails closed over the 3D/4D import graph; full runs nightly and at
   dispatch/deploy, REUSED per already-swept TREE. Each scenario owns its
   CI deadline. Browser exits are
@@ -279,10 +289,13 @@ they say more.
   that skipped the lens pass-through 0.81; both failed.
 - `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
-  harness, all old offsets frozen. `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
+  harness, all old offsets frozen. Its strides and layouts are
+  `flame-gpu-4d-wire.ts`, its per-system buffers `flame-gpu-4d-pack.ts`,
+  which calls the 3D lane, emitter, color and chaos-row writers.
+  `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
   3D Slot's sparse lane block appends at 1296 (its legacy lanes, like the
   3D Slot's, written zero and unread; `postTrans` remains at 1216), written
-  by `flame-gpu.ts`'s shared `writeSlotLanes` so the two kernels cannot
+  by `flame-gpu-lanes.ts`'s shared `writeSlotLanes` so the two kernels cannot
   disagree about a lane's encoding.
   DEPTH LIFT: Params4 byte 380 (the old pad) is `depthZ`, and the unused
   `colorMin.w` lane (byte 396) is the w amount; zeros pack
