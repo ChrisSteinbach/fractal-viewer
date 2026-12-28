@@ -9,6 +9,7 @@ import {
   type TimelineHandlers,
   type TimelineLegVerdict,
 } from "./timeline-view";
+import { SubjectSections, type SubjectHandlers } from "./subject-sections";
 import {
   ProgressView,
   type ProgressHandlers,
@@ -31,13 +32,7 @@ import {
   type TransformHandlers,
   type FinalSwirlRadiusState,
 } from "./transform-editor";
-import {
-  FINISH_BUNDLES,
-  FINISH_CUSTOM_ID,
-  finishBundleOf,
-  finishSummary,
-  patternSummary,
-} from "./editor-material-values";
+import { finishSummary, patternSummary } from "./editor-material-values";
 import { emitterSummary, colorSummary } from "./editor-appearance";
 import { surfaceForwardSlot } from "./surface-slots";
 export type {
@@ -54,7 +49,6 @@ import { FormulaPanel } from "./formula-panel";
 import { glassContext, GlassPanel } from "./glass-panel";
 import { SchedulePanel } from "./schedule-panel";
 import type { ScheduleHandlers } from "./schedule-editor";
-import { twistWIsNonTrivial } from "../fractal/twist";
 
 import { MAX_TRANSFORMS } from "../fractal/chaos-game";
 import {
@@ -70,7 +64,7 @@ import { type EditorRangeOptions } from "./editor-range";
 import { variationSummary } from "./variation-fields";
 import { shapeMeshIds, type ShapeSpec } from "../fractal/shapes";
 
-import type { SurfaceFinish, Transform, Vec3 } from "../fractal/types";
+import type { Transform, Vec3 } from "../fractal/types";
 import { to255 } from "../fractal/vec";
 import type { Preset } from "../fractal/presets";
 import {
@@ -125,15 +119,7 @@ import {
   tilingClipSelectValue,
 } from "./control-spec";
 import type { ScalarControlSpec } from "./control-spec";
-import {
-  SPHERE_INVERSION_AUTHORED_OPTION,
-  SPHERE_INVERSION_CONTROLS_MODE_REASON,
-  SPHERE_INVERSION_DORMANT_REASON,
-  sphereInversionControlNotes,
-  sphereInversionSeedKind,
-  sphereInversionVisibleRows,
-  type SphereInversionNoteRow,
-} from "./sphere-inversion-controls";
+import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
 import {
   MENGER_SLAB_REFUSAL,
   SPHERE_INVERSION_SLAB_REFUSAL,
@@ -142,16 +128,7 @@ import {
   type SurfaceEligibilityResult,
   type SurfaceRouteKind,
 } from "./surface-eligibility";
-import {
-  sphairahedronControlNotes,
-  sphairahedronFaceLabels,
-  sphairahedronIsFinite,
-  sphairahedronVisibleRows,
-  SPHAIRAHEDRON_AUTHORED_OPTION,
-  SPHAIRAHEDRON_CONTROLS_MODE_REASON,
-  SPHAIRAHEDRON_DORMANT_REASON,
-  type SphairahedronNoteRow,
-} from "./sphairahedron-controls";
+import { SPHAIRAHEDRON_DORMANT_REASON } from "./sphairahedron-controls";
 import {
   BALLOON_CENTRE_REFUSAL_REASON,
   resolvePanelApplicability,
@@ -184,63 +161,6 @@ import {
   type BundledShapeDefinition,
 } from "./bundled-shapes";
 
-/** The Sphairahedron section's slider ids (the menger list's shape; the
- * enable checkbox is driven by its spec, the Pick button and the per-face
- * finish selects by their handlers). */
-const SPHAIRAHEDRON_ROW_CONTROL_IDS: readonly string[] = [
-  "sphairahedronFamily",
-  "sphairahedronZaSlider",
-  "sphairahedronZbSlider",
-  "sphairahedronZ2Slider",
-  "sphairahedronFiniteCheckbox",
-  "sphairahedronCxSlider",
-  "sphairahedronCySlider",
-  "sphairahedronCzSlider",
-  "sphairahedronCwSlider",
-  "sphairahedronRSlider",
-  "sphairahedronPickButton",
-  "sphairahedronFaceFinish0",
-  "sphairahedronFaceFinish1",
-  "sphairahedronFaceFinish2",
-  "sphairahedronFaceFinish3",
-  "sphairahedronFaceFinish4",
-  "sphairahedronFaceFinish5",
-];
-
-/** The row-control ids with NO control-spec entry (the scalar disable pass
- * throws on them): the handler-driven Pick button and the six hand-built
- * finish selects, disabled directly beside it. */
-const SPHAIRAHEDRON_DIRECT_CONTROL_IDS: readonly string[] = [
-  "sphairahedronPickButton",
-  "sphairahedronFaceFinish0",
-  "sphairahedronFaceFinish1",
-  "sphairahedronFaceFinish2",
-  "sphairahedronFaceFinish3",
-  "sphairahedronFaceFinish4",
-  "sphairahedronFaceFinish5",
-];
-
-/** The Menger-carve section's shared wordings — the Flame/Solid mode
- * refusal and the dormancy pass's canonical reason (the sphere-inversion
- * pair's shape, one subject over). */
-const MENGER_CONTROLS_MODE_REASON =
-  "Flame and Solid cannot draw a Menger carve. Use Points or Surface.";
-const MENGER_DORMANT_REASON = "Turn off Menger carve to edit.";
-const MENGER_TWIST_CONTROL_IDS: readonly string[] = [
-  "mengerTwistEnabledCheckbox",
-  "mengerLevelsSlider",
-  "mengerTwistRotationXSlider",
-  "mengerTwistRotationYSlider",
-  "mengerTwistRotationZSlider",
-  "mengerTwistOffsetXSlider",
-  "mengerTwistOffsetYSlider",
-  "mengerTwistOffsetZSlider",
-  "mengerTwistXWSlider",
-  "mengerTwistYWSlider",
-  "mengerTwistZWSlider",
-  "mengerTwistWOffsetSlider",
-];
-
 export type { Preset };
 export type { SurfaceSessionKind } from "./panel-applicability";
 
@@ -249,6 +169,7 @@ type EditTarget = number | "final" | null;
 
 export interface UiHandlers
   extends
+    SubjectHandlers,
     OutputHandlers,
     TimelineHandlers,
     ProgressHandlers,
@@ -267,23 +188,6 @@ export interface UiHandlers
   /** Step the scene document forward one edit burst. */
   onRedo: () => void;
   onPreset: (preset: Preset) => void;
-  /**
-   * The Sphairahedron section's "Choose sphere" button was clicked: run the
-   * deterministic J picker (`sphairahedron-authoring.ts`) and author its
-   * first accepted sphere as the block's inversion sphere — an ordinary
-   * undoable document edit. main.ts reports a picker refusal as a toast.
-   */
-  onSphairahedronPick?: () => void;
-  /**
-   * The Sphairahedron section's per-face finish select changed: `face` is
-   * the construction's scan position, `finish` the picked bundle's values
-   * (null = Classic). main.ts applies the write rule
-   * (`withSphairahedronFaceFinish`) as an ordinary undoable document edit.
-   */
-  onSphairahedronFaceFinish?: (
-    face: number,
-    finish: SurfaceFinish | null,
-  ) => void;
   /** Complete authored rig edit; absence restores the legacy light path.
    * Input is live; commit closes the undo burst and restarts convergence. */
   onSurfaceLighting?: (
@@ -681,6 +585,7 @@ export class Ui {
   private readonly output: OutputPanel;
   private readonly timeline: TimelineView;
   private readonly progress: ProgressView;
+  private readonly subjects: SubjectSections;
   private readonly gallery: GalleryPanel;
   private readonly evolution: EvolutionPanel;
   private dynamicRangeSequence = 0;
@@ -756,20 +661,6 @@ export class Ui {
   private readonly solidSections: readonly HTMLDetailsElement[];
   /** Shape copies need an emitter on an IFS route. */
   private readonly surfaceCondensationSection: HTMLDetailsElement;
-  // The Menger carve section (the second subject block): the owner's
-  // checkbox + field sliders, the Flame/Solid refusal note, and the 4D rows
-  // the block's own w extension reaches.
-  private readonly mengerTwistSection: HTMLDetailsElement;
-  private readonly mengerTwistControls: HTMLElement;
-  private readonly mengerTwistNote: HTMLElement;
-  private readonly mengerTwist4DRows: HTMLElement;
-  /** Whether the DOCUMENT carries a Menger-carve block — keys the transform
-   * sections' dormancy (the sphereInversion pass's shape, one subject over)
-   * and the Points/Surface dimension. */
-  private mengerTwistPresent = false;
-  /** Whether {@link applyMengerDormancy} has disabled anything the release
-   * pass must restore. */
-  private mengerDormancyApplied = false;
   /** The render-mode segmented control's three buttons, keyed by the mode
    * each one switches to — the single entry/exit surface that replaced the
    * flame/solid modal islands' four separate buttons. */
@@ -792,71 +683,7 @@ export class Ui {
    * query-space echo. Session routing owns this transient result; it is not
    * authored AppState and never changes the shared Balloon editor's value. */
   private solidBalloonAvailable = true;
-  /** Whether the document carries a sphere-inversion block (set with the
-   * Flame/Solid refusal): Points draws its boundary sample, over which the
-   * Balloon echo stays dormant. */
-  private sphereInversionScene = false;
-  /** Whether the DOCUMENT carries a sphere-inversion block, read straight
-   * off the state updateLabels last synced (the Flame/Solid refusal above is
-   * pushed later in refreshUi). Keys every dormant-section disclosure. */
-  private sphereInversionPresent = false;
-  // The Sphere inversion section (sphere-inversion-controls.ts's record):
-  // the row containers its seed kind shows or hides, the kind-dependent size
-  // caption, the selects' authored-value options, and one disclosure per row.
-  private readonly sphereInversionControls: HTMLElement;
-  private readonly sphereInversionNote: HTMLElement;
-  private readonly sphereInversionSizeRow: HTMLElement;
-  private readonly sphereInversionSizeCaption: HTMLElement;
-  private readonly sphereInversionRows: Record<
-    "thickness" | "cutRadius" | "cutOffset",
-    HTMLElement
-  >;
-  private readonly sphereInversionNotes: Record<
-    Exclude<SphereInversionNoteRow, "block">,
-    HTMLElement
-  >;
   private readonly finalLensNote: HTMLElement;
-  /** The replaced transform system's sections, disabled while a
-   * sphere-inversion block is the subject (docs/panel-ia.md: a dormant
-   * authored capability stays visible but disabled beside its reason). */
-  private readonly sphereInversionDormantSections: readonly {
-    section: HTMLElement;
-    note: HTMLElement;
-  }[];
-  /** Whether {@link applySphereInversionDormancy} has disabled anything the
-   * release pass must restore. */
-  private sphereInversionDormancyApplied = false;
-  // The Sphairahedron section (sphairahedron-controls.ts's record): the
-  // third subject block, the sphere-inversion section's shape one family
-  // over — the row containers its family shows or hides, and one
-  // disclosure per row.
-  private readonly sphairahedronSection: HTMLDetailsElement;
-  private readonly sphairahedronControls: HTMLElement;
-  private readonly sphairahedronNote: HTMLElement;
-  private readonly sphairahedronRows: Record<
-    "za" | "zb" | "z2" | "inversion" | "cw",
-    HTMLElement
-  >;
-  private readonly sphairahedronNotes: Record<
-    Exclude<SphairahedronNoteRow, "block">,
-    HTMLElement
-  >;
-  private readonly sphairahedronPickButton: HTMLButtonElement;
-  /** The per-face finish rows: the selects, their row divs and the label
-   * spans, indexed by scan position (six static rows in index.html; the
-   * sync shows as many as the construction folds). */
-  private readonly sphairahedronFaceFinishSelects: HTMLSelectElement[] = [];
-  private readonly sphairahedronFaceFinishRows: HTMLElement[] = [];
-  private readonly sphairahedronFaceFinishLabels: HTMLElement[] = [];
-  /** Whether the DOCUMENT carries a sphairahedron block — keys the
-   * transform sections' dormancy (the sphereInversionPresent twin). */
-  private sphairahedronPresent = false;
-  /** Whether the document carries a sphairahedron block (set with the
-   * Flame/Solid refusal): the Balloon echo stays dormant over the family. */
-  private sphairahedronScene = false;
-  /** Whether {@link applySphairahedronDormancy} has disabled anything the
-   * release pass must restore. */
-  private sphairahedronDormancyApplied = false;
 
   /** Glass's own section and colors, its mode button and its status line. */
   readonly glass: GlassPanel;
@@ -1281,6 +1108,11 @@ export class Ui {
     this.output = new OutputPanel(this.focus, byId, reason);
     this.timeline = new TimelineView(doc, byId, reason);
     this.progress = new ProgressView(byId);
+    this.subjects = new SubjectSections(byId, {
+      setDisabled: (id, disabled) => this.setScalarDisabled(id, disabled),
+      select: (id) => this.scalarSelect(id),
+      reason,
+    });
     this.gallery = new GalleryPanel(
       doc,
       this.focus,
@@ -1354,8 +1186,8 @@ export class Ui {
       material: () => ({
         eligibility: this.surfaceEligibility,
         forwardHead: this.forwardHead,
-        sphereInversionPresent: this.sphereInversionPresent,
-        sphairahedronPresent: this.sphairahedronPresent,
+        sphereInversionPresent: this.subjects.sphereInversionPresent,
+        sphairahedronPresent: this.subjects.sphairahedronPresent,
         realLight: this.surfaceLightingControls.real,
       }),
     });
@@ -1376,11 +1208,6 @@ export class Ui {
     this.surfaceCondensationSection = this.byId<HTMLDetailsElement>(
       "surfaceCondensationSection",
     );
-    this.mengerTwistSection =
-      this.byId<HTMLDetailsElement>("mengerTwistSection");
-    this.mengerTwistControls = this.byId("mengerTwistControls");
-    this.mengerTwistNote = this.byId("mengerTwistNote");
-    this.mengerTwist4DRows = this.byId("mengerTwist4DRows");
     this.surfaceRendererLightingGroup = this.byId(
       "surfaceRendererLightingGroup",
     );
@@ -1406,88 +1233,7 @@ export class Ui {
     this.formula = new FormulaPanel(doc, (id, disabled) => {
       this.setScalarDisabled(id, disabled);
     });
-    this.sphereInversionControls = this.byId("sphereInversionControls");
-    this.sphereInversionNote = this.byId("sphereInversionNote");
-    this.sphereInversionSizeRow = this.byId("sphereInversionSizeRow");
-    this.sphereInversionSizeCaption = this.byId("sphereInversionSizeCaption");
-    this.sphereInversionRows = {
-      thickness: this.byId("sphereInversionThicknessRow"),
-      cutRadius: this.byId("sphereInversionCutRadiusRow"),
-      cutOffset: this.byId("sphereInversionCutOffsetRow"),
-    };
-    this.sphereInversionNotes = {
-      arrangement: this.byId("sphereInversionArrangementNote"),
-      radiusFraction: this.byId("sphereInversionRadiusNote"),
-      kind: this.byId("sphereInversionKindNote"),
-      size: this.byId("sphereInversionSizeNote"),
-      thickness: this.byId("sphereInversionThicknessNote"),
-      cutRadius: this.byId("sphereInversionCutRadiusNote"),
-      cutOffset: this.byId("sphereInversionCutOffsetNote"),
-      seed: this.byId("sphereInversionSeedNote"),
-      depth: this.byId("sphereInversionDepthNote"),
-    };
     this.finalLensNote = this.byId("finalLensNote");
-    this.sphereInversionDormantSections = [
-      ["transformsSection", "transformsDormantNote"],
-      ["xaosSection", "xaosDormantNote"],
-      ["symmetrySection", "symmetryDormantNote"],
-      ["scheduleSection", "scheduleDormantNote"],
-    ].map(([section, note]) => ({
-      section: this.byId(section),
-      note: this.byId(note),
-    }));
-    this.sphairahedronSection = this.byId<HTMLDetailsElement>(
-      "sphairahedronSection",
-    );
-    this.sphairahedronControls = this.byId("sphairahedronControls");
-    this.sphairahedronNote = this.byId("sphairahedronNote");
-    this.sphairahedronPickButton = this.byId<HTMLButtonElement>(
-      "sphairahedronPickButton",
-    );
-    for (let face = 0; face < 6; face++) {
-      const select = this.byId<HTMLSelectElement>(
-        `sphairahedronFaceFinish${face}`,
-      );
-      for (const entry of FINISH_BUNDLES) {
-        const option = select.ownerDocument.createElement("option");
-        option.value = entry.id;
-        option.textContent = entry.label;
-        select.appendChild(option);
-      }
-      const custom = select.ownerDocument.createElement("option");
-      custom.value = FINISH_CUSTOM_ID;
-      custom.textContent = "Custom";
-      custom.disabled = true;
-      select.appendChild(custom);
-      this.sphairahedronFaceFinishSelects.push(select);
-      this.sphairahedronFaceFinishRows.push(
-        this.byId(`sphairahedronFaceFinishRow${face}`),
-      );
-      this.sphairahedronFaceFinishLabels.push(
-        this.byId(`sphairahedronFaceFinishLabel${face}`),
-      );
-    }
-    this.sphairahedronRows = {
-      za: this.byId("sphairahedronZaRow"),
-      zb: this.byId("sphairahedronZbRow"),
-      z2: this.byId("sphairahedronZ2Row"),
-      inversion: this.byId("sphairahedronInversionRows"),
-      cw: this.byId("sphairahedronCwRow"),
-    };
-    this.sphairahedronNotes = {
-      family: this.byId("sphairahedronFamilyNote"),
-      za: this.byId("sphairahedronZaNote"),
-      zb: this.byId("sphairahedronZbNote"),
-      z2: this.byId("sphairahedronZ2Note"),
-      finite: this.byId("sphairahedronFiniteNote"),
-      pick: this.byId("sphairahedronPickNote"),
-      finishes: this.byId("sphairahedronFaceFinishNote"),
-      "inversion.cx": this.byId("sphairahedronCxNote"),
-      "inversion.cy": this.byId("sphairahedronCyNote"),
-      "inversion.cz": this.byId("sphairahedronCzNote"),
-      "inversion.cw": this.byId("sphairahedronCwNote"),
-      "inversion.r": this.byId("sphairahedronRNote"),
-    };
     this.surfaceEligibilityRecoveryBtn = this.byId(
       "surfaceEligibilityRecoveryBtn",
     );
@@ -1985,6 +1731,7 @@ export class Ui {
     this.output.bind(handlers);
     this.timeline.bind(handlers);
     this.progress.bind(handlers);
+    this.subjects.bind(handlers);
     // The About dialog is the same kind of pure view concern: opening
     // it needs no handler (the dialog is static content), and closing
     // it mirrors the gallery's ✕/backdrop/Escape trio exactly.
@@ -2048,31 +1795,6 @@ export class Ui {
     this.finalTransformToggle.addEventListener("change", () =>
       handlers.onToggleFinalTransform(this.finalTransformToggle.checked),
     );
-    this.sphairahedronPickButton.addEventListener("click", () =>
-      handlers.onSphairahedronPick?.(),
-    );
-    for (
-      let face = 0;
-      face < this.sphairahedronFaceFinishSelects.length;
-      face++
-    ) {
-      const select = this.sphairahedronFaceFinishSelects[face];
-      select.addEventListener("change", () => {
-        // Classic is the explicit null — the write rule's clearing entry —
-        // never the classic record itself (the document stays minimal).
-        if (select.value === "classic") {
-          handlers.onSphairahedronFaceFinish?.(face, null);
-          return;
-        }
-        const bundle = FINISH_BUNDLES.find(
-          (entry) => entry.id === select.value,
-        );
-        handlers.onSphairahedronFaceFinish?.(
-          face,
-          bundle ? bundle.finish : null,
-        );
-      });
-    }
     for (const mode of RENDER_MODES) {
       this.modeButtons[mode].addEventListener("click", () =>
         handlers.onRenderMode(mode),
@@ -2494,7 +2216,7 @@ export class Ui {
     const heldSphereInversion =
       context.renderMode === "points" &&
       this.balloonEchoCheckbox.checked &&
-      (this.sphereInversionScene || this.sphairahedronScene);
+      this.subjects.holdsSubjectScene;
     const pendingReason = heldLattice
       ? "Balloon stays dormant over the earlier lattice cloud until regeneration installs finite or ordinary Points. Use Regenerate if Auto-update is off."
       : heldSphereInversion
@@ -2663,328 +2385,6 @@ export class Ui {
   }
 
   /**
-   * Disable the replaced transform system's sections while a sphere-inversion
-   * block is the subject (refused blocks included): every control stays
-   * visible, is disabled, and is described by its section's one shared
-   * canonical reason, which names the action that re-enables it. Auto-update
-   * is exempt — it is a session preference that also governs the block's own
-   * Points regeneration. Controls this pass disabled are MARKED, so the
-   * release pass restores exactly those and never an owner's own refusal.
-   * Runs after every owner (the end of updateLabels, and after each section
-   * re-render).
-   */
-  private applySphereInversionDormancy(): void {
-    if (!this.sphereInversionPresent) return;
-    for (const { section, note } of this.sphereInversionDormantSections) {
-      this.setReasonNote(note, SPHERE_INVERSION_DORMANT_REASON);
-      note.classList.remove("hidden");
-      for (const control of this.dormantSectionControls(section)) {
-        if (!control.disabled) {
-          control.disabled = true;
-          control.dataset.sphereInversionDormant = "true";
-        }
-        const ids = (control.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
-          .filter(Boolean);
-        if (!ids.includes(note.id)) {
-          control.setAttribute("aria-describedby", [...ids, note.id].join(" "));
-        }
-      }
-    }
-    this.sphereInversionDormancyApplied = true;
-  }
-
-  /** Undo {@link applySphereInversionDormancy}: re-enable what it marked and
-   * drop its reason from every description. */
-  private releaseSphereInversionDormancy(): void {
-    if (!this.sphereInversionDormancyApplied) return;
-    for (const { section, note } of this.sphereInversionDormantSections) {
-      this.setReasonNote(note, "");
-      note.classList.add("hidden");
-      for (const control of this.dormantSectionControls(section)) {
-        if (control.dataset.sphereInversionDormant !== undefined) {
-          control.disabled = false;
-          delete control.dataset.sphereInversionDormant;
-        }
-        const ids = (control.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
-          .filter((id) => id && id !== note.id);
-        if (ids.length > 0) {
-          control.setAttribute("aria-describedby", ids.join(" "));
-        } else {
-          control.removeAttribute("aria-describedby");
-        }
-      }
-    }
-    this.sphereInversionDormancyApplied = false;
-  }
-
-  private dormantSectionControls(
-    section: HTMLElement,
-  ): (
-    | HTMLInputElement
-    | HTMLSelectElement
-    | HTMLButtonElement
-    | HTMLTextAreaElement
-  )[] {
-    return Array.from(
-      section.querySelectorAll<
-        | HTMLInputElement
-        | HTMLSelectElement
-        | HTMLButtonElement
-        | HTMLTextAreaElement
-      >("input, select, button, textarea"),
-    ).filter((control) => control.id !== "autoUpdate");
-  }
-
-  /**
-   * Paint the Menger carve section from the document. The table-driven sync
-   * has already put every value on its control; this adds the checkbox's
-   * and sliders' Flame/Solid refusal (the family renders in neither — the
-   * sphere-inversion section's own refusal, one family over) and the
-   * controls' visibility behind the checkbox.
-   */
-  private syncMengerTwistSection(state: AppState, nonFlat: boolean): void {
-    const block = state.mengerTwist;
-    const refusedMode =
-      state.renderMode === "flame" || state.renderMode === "solid";
-    this.setScalarDisabled("mengerTwistEnabledCheckbox", refusedMode);
-    this.mengerTwistControls.classList.toggle("hidden", !block);
-    for (const id of MENGER_TWIST_CONTROL_IDS) {
-      if (id !== "mengerTwistEnabledCheckbox") {
-        this.setScalarDisabled(id, refusedMode || !block);
-      }
-    }
-    this.setReasonNote(
-      this.mengerTwistNote,
-      refusedMode ? MENGER_CONTROLS_MODE_REASON : "",
-    );
-    this.mengerTwistPresent = block !== undefined;
-    // The transform sections' dormancy rides the same pass the
-    // sphere-inversion subject runs — the two subject blocks share it.
-    if (this.mengerTwistPresent) this.applyMengerDormancy();
-    else this.releaseMengerDormancy();
-    if (!refusedMode) return;
-    // In Flame/Solid the whole section is inert beside its reason — the
-    // panel-ia disable-with-adjacent-reason contract.
-    for (const id of MENGER_TWIST_CONTROL_IDS) {
-      this.setScalarDisabled(id, true);
-    }
-    if (nonFlat) {
-      // A 4D block in a transforms-following renderer: the refusal note
-      // already names the mode's inability, nothing more to say.
-    }
-  }
-
-  /**
-   * Disable the replaced transform system's sections while a Menger-carve
-   * block is the subject (refused blocks included) — {@link
-   * applySphereInversionDormancy}'s pass, one subject over: every control
-   * stays visible, is disabled, and is described by the section's one
-   * shared canonical reason naming the action that re-enables it.
-   */
-  private applyMengerDormancy(): void {
-    if (!this.mengerTwistPresent) return;
-    for (const { section, note } of this.sphereInversionDormantSections) {
-      this.setReasonNote(note, MENGER_DORMANT_REASON);
-      note.classList.remove("hidden");
-      for (const control of this.dormantSectionControls(section)) {
-        if (!control.disabled) {
-          control.disabled = true;
-          control.dataset.mengerDormant = "true";
-        }
-        const ids = (control.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
-          .filter(Boolean);
-        if (!ids.includes(note.id)) {
-          control.setAttribute("aria-describedby", [...ids, note.id].join(" "));
-        }
-      }
-    }
-    this.mengerDormancyApplied = true;
-  }
-
-  /** Undo {@link applyMengerDormancy}: re-enable what it marked and drop
-   * its reason from every description. */
-  private releaseMengerDormancy(): void {
-    if (!this.mengerDormancyApplied) return;
-    for (const { section, note } of this.sphereInversionDormantSections) {
-      this.setReasonNote(note, "");
-      note.classList.add("hidden");
-      for (const control of this.dormantSectionControls(section)) {
-        if (control.dataset.mengerDormant !== undefined) {
-          control.disabled = false;
-          delete control.dataset.mengerDormant;
-        }
-        const ids = (control.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
-          .filter((id) => id && id !== note.id);
-        if (ids.length > 0) {
-          control.setAttribute("aria-describedby", ids.join(" "));
-        } else {
-          control.removeAttribute("aria-describedby");
-        }
-      }
-    }
-    this.mengerDormancyApplied = false;
-  }
-
-  /**
-   * Paint the Sphairahedron section from the document
-   * (sphairahedron-controls.ts decides; this only writes the DOM) — the
-   * sphere-inversion sync's shape one subject over: the Flame/Solid
-   * refusal, the controls' visibility behind the checkbox, the family's
-   * own modulus rows, the finite rows' visibility, and the per-row
-   * disclosures.
-   */
-  private syncSphairahedronSection(state: AppState): void {
-    const block = state.sphairahedron;
-    const refusedMode =
-      state.renderMode === "flame" || state.renderMode === "solid";
-    this.setScalarDisabled("sphairahedronEnabledCheckbox", refusedMode);
-    this.sphairahedronControls.classList.toggle("hidden", !block);
-    const notes = block ? sphairahedronControlNotes(block) : null;
-    const sectionNote = refusedMode
-      ? SPHAIRAHEDRON_CONTROLS_MODE_REASON
-      : (notes?.block ?? "");
-    this.setReasonNote(this.sphairahedronNote, sectionNote);
-    if (!block || !notes) {
-      for (const id of SPHAIRAHEDRON_ROW_CONTROL_IDS) {
-        if (SPHAIRAHEDRON_DIRECT_CONTROL_IDS.includes(id)) continue;
-        this.setScalarDisabled(id, true);
-      }
-      this.sphairahedronPickButton.disabled = true;
-      for (const select of this.sphairahedronFaceFinishSelects) {
-        select.disabled = true;
-      }
-      for (const note of Object.values(this.sphairahedronNotes)) {
-        this.setReasonNote(note, "");
-      }
-      this.sphairahedronPresent = false;
-      this.applySphairahedronDormancy();
-      return;
-    }
-    const visible = sphairahedronVisibleRows(block);
-    this.sphairahedronRows.za.classList.toggle("hidden", !visible.za);
-    this.sphairahedronRows.zb.classList.toggle("hidden", !visible.zb);
-    this.sphairahedronRows.z2.classList.toggle("hidden", !visible.z2);
-    this.sphairahedronRows.cw.classList.toggle("hidden", !visible.cw);
-    const finite = sphairahedronIsFinite(block);
-    this.sphairahedronRows.inversion.classList.toggle("hidden", !finite);
-    for (const id of SPHAIRAHEDRON_ROW_CONTROL_IDS) {
-      // The handler-driven controls (the Pick button, the finish selects)
-      // are not scalar controls — their availability is set directly.
-      if (SPHAIRAHEDRON_DIRECT_CONTROL_IDS.includes(id)) continue;
-      this.setScalarDisabled(id, refusedMode);
-    }
-    for (const select of this.sphairahedronFaceFinishSelects) {
-      select.disabled = refusedMode;
-    }
-    this.sphairahedronPickButton.disabled = refusedMode || !finite;
-    // The family select's authored-value option names the raw block (the
-    // sphere-inversion select's discipline).
-    const familyOption = Array.from(
-      this.scalarSelect("sphairahedronFamily").options,
-    ).find((o) => o.value === SPHAIRAHEDRON_AUTHORED_OPTION);
-    if (familyOption) {
-      familyOption.textContent = `Authored: ${JSON.stringify(
-        (block as Record<string, unknown>).family ?? null,
-      )}`;
-    }
-    // The per-face finish rows: labels from the resolved construction's
-    // scan order (the face colors' attribution), one select per face, rows
-    // past the construction's face count hidden. The select reflects the
-    // block's authored entry — a bundle match names it, a non-bundle
-    // authored value shows the disabled Custom option.
-    const faceLabels = sphairahedronFaceLabels(block);
-    for (let face = 0; face < this.sphairahedronFaceFinishRows.length; face++) {
-      const known = faceLabels !== null && face < faceLabels.length;
-      this.sphairahedronFaceFinishRows[face].classList.toggle("hidden", !known);
-      if (!known) continue;
-      this.sphairahedronFaceFinishLabels[face].textContent = faceLabels[face];
-      const entry = block.finishes?.[face];
-      const bundle = finishBundleOf(entry ?? undefined);
-      this.sphairahedronFaceFinishSelects[face].value = bundle
-        ? bundle.id
-        : FINISH_CUSTOM_ID;
-    }
-    for (const [row, note] of Object.entries(this.sphairahedronNotes) as [
-      Exclude<SphairahedronNoteRow, "block">,
-      HTMLElement,
-    ][]) {
-      this.setReasonNote(note, notes[row]);
-      note.classList.toggle("hidden", notes[row] === "");
-    }
-    this.sphairahedronPresent = true;
-    this.applySphairahedronDormancy();
-    if (!refusedMode) return;
-    // In Flame/Solid the whole section is inert beside its reason — the
-    // panel-ia disable-with-adjacent-reason contract.
-    for (const id of SPHAIRAHEDRON_ROW_CONTROL_IDS) {
-      if (SPHAIRAHEDRON_DIRECT_CONTROL_IDS.includes(id)) continue;
-      this.setScalarDisabled(id, true);
-    }
-    for (const select of this.sphairahedronFaceFinishSelects) {
-      select.disabled = true;
-    }
-    this.sphairahedronPickButton.disabled = true;
-  }
-
-  /**
-   * Disable the replaced transform system's sections while a
-   * sphairahedron block is the subject (refused blocks included) —
-   * {@link applyMengerDormancy}'s pass, one subject over.
-   */
-  private applySphairahedronDormancy(): void {
-    if (!this.sphairahedronPresent) {
-      this.releaseSphairahedronDormancy();
-      return;
-    }
-    for (const { section, note } of this.sphereInversionDormantSections) {
-      this.setReasonNote(note, SPHAIRAHEDRON_DORMANT_REASON);
-      note.classList.remove("hidden");
-      for (const control of this.dormantSectionControls(section)) {
-        if (!control.disabled) {
-          control.disabled = true;
-          control.dataset.sphairahedronDormant = "true";
-        }
-        const ids = (control.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
-          .filter(Boolean);
-        if (!ids.includes(note.id)) {
-          control.setAttribute("aria-describedby", [...ids, note.id].join(" "));
-        }
-      }
-    }
-    this.sphairahedronDormancyApplied = true;
-  }
-
-  /** Undo {@link applySphairahedronDormancy}: re-enable what it marked and
-   * drop its reason from every description. */
-  private releaseSphairahedronDormancy(): void {
-    if (!this.sphairahedronDormancyApplied) return;
-    for (const { section, note } of this.sphereInversionDormantSections) {
-      this.setReasonNote(note, "");
-      note.classList.add("hidden");
-      for (const control of this.dormantSectionControls(section)) {
-        if (control.dataset.sphairahedronDormant !== undefined) {
-          control.disabled = false;
-          delete control.dataset.sphairahedronDormant;
-        }
-        const ids = (control.getAttribute("aria-describedby") ?? "")
-          .split(/\s+/)
-          .filter((id) => id && id !== note.id);
-        if (ids.length > 0) {
-          control.setAttribute("aria-describedby", ids.join(" "));
-        } else {
-          control.removeAttribute("aria-describedby");
-        }
-      }
-    }
-    this.sphairahedronDormancyApplied = false;
-  }
-
-  /**
    * Reflect the sphairahedron family's mode refusal: disable both mode
    * buttons with the reason on their tooltips and key the Balloon rows'
    * dormancy — the sphere-inversion setter's twin.
@@ -2995,82 +2395,8 @@ export class Ui {
    * `setSubjectModeRefusal`, one writer for the shared buttons).
    */
   setSphairahedronScenePresent(present: boolean): void {
-    this.sphairahedronScene = present;
+    this.subjects.setSphairahedronScenePresent(present);
     this.syncBalloonRows();
-  }
-
-  /**
-   * Paint the Sphere inversion section from the document
-   * (sphere-inversion-controls.ts decides; this only writes the DOM). The
-   * table-driven sync has already put every value on its control; this adds
-   * which rows the seed kind reads, the selects' authored-value options, the
-   * per-row disclosures, and the Flame/Solid refusal.
-   */
-  private syncSphereInversionSection(state: AppState): void {
-    const block = state.sphereInversion;
-    const refusedMode =
-      state.renderMode === "flame" || state.renderMode === "solid";
-    for (const id of [
-      "sphereInversionEnabledCheckbox",
-      "sphereInversionArrangement",
-      "sphereInversionRadiusSlider",
-      "sphereInversionSeedKind",
-      "sphereInversionSizeSlider",
-      "sphereInversionThicknessSlider",
-      "sphereInversionCutRadiusSlider",
-      "sphereInversionCutOffsetSlider",
-      "sphereInversionDepthSlider",
-    ]) {
-      this.setScalarDisabled(id, refusedMode);
-    }
-    this.sphereInversionControls.classList.toggle("hidden", !block);
-    const notes = block ? sphereInversionControlNotes(block) : null;
-    const sectionNote = refusedMode
-      ? SPHERE_INVERSION_CONTROLS_MODE_REASON
-      : (notes?.block ?? "");
-    this.setReasonNote(this.sphereInversionNote, sectionNote);
-    if (!block || !notes) {
-      for (const note of Object.values(this.sphereInversionNotes)) {
-        this.setReasonNote(note, "");
-        note.classList.add("hidden");
-      }
-      return;
-    }
-    const visible = sphereInversionVisibleRows(block);
-    this.sphereInversionSizeRow.classList.toggle("hidden", !visible.size);
-    for (const key of ["thickness", "cutRadius", "cutOffset"] as const) {
-      this.sphereInversionRows[key].classList.toggle("hidden", !visible[key]);
-    }
-    const kind = sphereInversionSeedKind(block);
-    this.sphereInversionSizeCaption.textContent =
-      kind === "shell" || kind === "cutShell" ? "Shell radius" : "Ball radius";
-    const authored = block as Record<string, unknown>;
-    const seed = authored.seed;
-    const authoredOption = (id: string, text: string): void => {
-      const option = Array.from(this.scalarSelect(id).options).find(
-        (o) => o.value === SPHERE_INVERSION_AUTHORED_OPTION,
-      );
-      if (option) option.textContent = text;
-    };
-    authoredOption(
-      "sphereInversionArrangement",
-      `Authored: ${JSON.stringify(authored.arrangement ?? null)}`,
-    );
-    authoredOption(
-      "sphereInversionSeedKind",
-      `Authored: ${JSON.stringify(
-        typeof seed === "object" && seed !== null && !Array.isArray(seed)
-          ? ((seed as Record<string, unknown>).kind ?? null)
-          : null,
-      )}`,
-    );
-    for (const [row, note] of Object.entries(this.sphereInversionNotes) as [
-      Exclude<SphereInversionNoteRow, "block">,
-      HTMLElement,
-    ][]) {
-      this.setReasonNote(note, notes[row]);
-      note.classList.toggle("hidden", notes[row] === "");
-    }
   }
 
   /** A map editor's own line of the same table, which exists only while the
@@ -3356,8 +2682,7 @@ export class Ui {
   updateLabels(state: AppState): void {
     // Release the replaced system's sections BEFORE their owners re-sync, so
     // an owner's own disabled state (a one-transform Remove) wins afterwards.
-    this.sphereInversionPresent = state.sphereInversion !== undefined;
-    if (!this.sphereInversionPresent) this.releaseSphereInversionDormancy();
+    this.subjects.releaseReplaced(state);
     // What the ACTIVE mode draws: a sphere-inversion block's dimension in
     // Surface, the preserved transforms' in Points/Flame/Solid (state.ts).
     const nonFlat = displayedIsNonFlat(state);
@@ -3439,7 +2764,6 @@ export class Ui {
     this.schedule.sync(state, panelContext);
 
     this.finalTransformToggle.checked = state.finalTransform !== undefined;
-    this.sphereInversionPresent = state.sphereInversion !== undefined;
     const dormantLens =
       state.sphereInversion !== undefined && state.finalTransform !== undefined;
     this.setReasonNote(
@@ -3447,7 +2771,7 @@ export class Ui {
       dormantLens ? SPHERE_INVERSION_DORMANT_REASON : "",
     );
     this.finalLensNote.classList.toggle("hidden", !dormantLens);
-    this.syncSphereInversionSection(state);
+    this.subjects.syncSphereInversion(state);
 
     // The render-mode segmented control is the panel's one fixed switch
     // between the three sibling renderers; each mode's own params show
@@ -3577,16 +2901,12 @@ export class Ui {
     // the block already carries a w extension (the same both-ways rule the
     // chain twist's 4D rows read; the block IS the scene's dimension, so
     // nonFlat alone would be circular with it).
-    this.syncMengerTwistSection(state, nonFlat);
-    this.mengerTwist4DRows.classList.toggle(
-      "hidden",
-      !nonFlat && !twistWIsNonTrivial(state.mengerTwist ?? {}),
-    );
+    this.subjects.syncMengerTwist(state, nonFlat);
     // The Sphairahedron section — always reachable (it AUTHORS the third
     // subject block), its controls disabled beside the mode reason in
     // Flame/Solid, whose renders refuse the family. Its moduli rows show
     // what the block's family reads; the sphere-inversion sync's shape.
-    this.syncSphairahedronSection(state);
+    this.subjects.syncSphairahedron(state);
     this.shapeComposer.sync(
       this.surfaceTrapPrimitiveEditor,
       state.shapeTrap?.shape,
@@ -3937,7 +3257,7 @@ export class Ui {
       state.panelOpen ? "Close controls" : "Open controls",
     );
     // Last, after every owner above has synced its own availability.
-    this.applySphereInversionDormancy();
+    this.subjects.applySphereInversionDormancy();
   }
 
   setPointCount(
@@ -4646,7 +3966,7 @@ export class Ui {
    * `setSubjectModeRefusal`, one writer for the shared buttons).
    */
   setSphereInversionScenePresent(present: boolean): void {
-    this.sphereInversionScene = present;
+    this.subjects.setSphereInversionScenePresent(present);
     this.syncBalloonRows();
   }
 
@@ -4759,7 +4079,7 @@ export class Ui {
     finalTransform: Transform | null,
   ): void {
     this.renderTransformListRows(transforms, selected, finalTransform);
-    this.applySphereInversionDormancy();
+    this.subjects.applySphereInversionDormancy();
   }
 
   private renderTransformListRows(
@@ -4850,7 +4170,7 @@ export class Ui {
    */
   renderXaosSection(transforms: Transform[]): void {
     this.xaos.render(transforms);
-    this.applySphereInversionDormancy();
+    this.subjects.applySphereInversionDormancy();
   }
 
   private transformButton(options: TransformButtonOptions): HTMLButtonElement {
@@ -4897,7 +4217,7 @@ export class Ui {
     transformCount: number,
   ): void {
     this.transformEditor.render(transform, target, transformCount);
-    this.applySphereInversionDormancy();
+    this.subjects.applySphereInversionDormancy();
   }
 
   setFinalSwirlRadius(state: FinalSwirlRadiusState | null): void {
