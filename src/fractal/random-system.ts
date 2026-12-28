@@ -766,7 +766,7 @@ function randomSymmetry(rng: Rng): SymmetryParams | null {
  *   `order - 1` are the two isoclinic cases). A rolled twist is never
  *   `0` by construction, and even so the field is never STORED as `0`:
  *   absent means simple rotation, matching `state.ts`'s `setSymmetryTwist`
- *   and `persist.ts`'s `decodeSymmetry`, which both normalize a `0` twist to
+ *   and `persist-look.ts`'s `decodeSymmetry`, which both normalize a `0` twist to
  *   an absent field rather than storing it.
  *
  * No `blend` here, same as {@link randomSymmetry}: that field only ever

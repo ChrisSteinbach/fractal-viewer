@@ -1,7 +1,7 @@
 /** Shared scene fields for live editing, portable storage and exact snapshots.
  * Projection deals only in typed values. The portable codec and the exact
  * parent validator decide independently which inputs to admit. The wire
- * helpers named below live in `persist.ts`. */
+ * helpers named below live in `persist-*.ts`. */
 import type { PositionAxisColors } from "../fractal/color";
 import type {
   CustomPalette,

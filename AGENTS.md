@@ -344,7 +344,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state*`,
-  `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist`, `opened-link`, `address-scenes`,
+  `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist*`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
   `ramp-editor`, `output-panel`, `progress-view`, `variation-*`, `editor-*`, `transform-editor`,
   `scene-file`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui`, `control-spec*`,
