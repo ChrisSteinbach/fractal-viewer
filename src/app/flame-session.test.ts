@@ -141,3 +141,33 @@ it("a failed worker allocation during restart releases the old flame and restore
     report.mockRestore();
   }
 });
+
+it("a lost picture without a shared frame is asked for again", () => {
+  const { flame, workers } = setup();
+  vi.mocked(workers[0].postMessage).mockClear();
+  flame.restorePicture();
+  expect(workers[0].postMessage).toHaveBeenCalledWith({
+    type: "setExposure",
+    exposure: initialState(false).flame.exposure,
+  });
+});
+
+it("a lost picture with a shared frame is redrawn without asking", () => {
+  const { app, flame, workers } = setup(true);
+  workers[0].onmessage!(
+    new MessageEvent("message", {
+      data: {
+        type: "sharedFrame",
+        slot: 0,
+        maxHits: 1,
+        hitMass: 1,
+        iterationsDone: 1,
+        iterationsBudget: 10,
+      },
+    }),
+  );
+  vi.mocked(workers[0].postMessage).mockClear();
+  flame.restorePicture();
+  expect(app.scene.setFlameImage).toHaveBeenCalledTimes(2);
+  expect(workers[0].postMessage).not.toHaveBeenCalled();
+});

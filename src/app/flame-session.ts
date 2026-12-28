@@ -518,11 +518,21 @@ export function createFlameSession(app: FlameSessionDeps) {
     presentSharedFrame();
     return true;
   }
+  /** The canvas lost the flame picture: draw it again, from the shared frame
+   * where there is one, else as a move of the exposure slider does. */
+  function restorePicture(): void {
+    if (presentSharedFlameFrame()) return;
+    flameSession.post({
+      type: "setExposure",
+      exposure: app.state.flame.exposure,
+    });
+  }
   return {
     flameSession,
     restart,
     restartFlameTilingRender,
     presentSharedFlameFrame,
+    restorePicture,
     get seed() {
       return activeFlameSeed;
     },
