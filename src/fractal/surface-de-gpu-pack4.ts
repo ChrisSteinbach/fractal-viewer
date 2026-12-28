@@ -93,7 +93,7 @@ export interface SurfaceGpu4View {
  * core-specific meanings: `boundCenter` packs the ORIGIN (the 4D oracle
  * is origin-anchored by construction — `buildSurfaceDE4`'s probe) and
  * `visibleRadius` packs the SLICE-ADJUSTED sliceVisR — the slab's
- * widest 3D shadow, `surface-material-4d.ts`'s march gate — so the
+ * widest 3D shadow, `surface-material-4d-glsl-march.ts`'s march gate — so the
  * shared march entry's sphere gate is the 4D GLSL's, textually
  * unchanged; repacked per pass, which is what keeps it live as the
  * rotor/slice move. The 208.. tail is the 4D variant block (layout

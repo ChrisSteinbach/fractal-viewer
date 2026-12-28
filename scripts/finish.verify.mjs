@@ -8,7 +8,7 @@
  * routes, `Transform.finish` (types.ts) rides the document into
  * `surface-slots.ts`'s gated slot list, which the session hands to
  * `surface-compute.ts`'s `create()` (the WGSL shade entry compiled with
- * `finish: true`, stride-3 shadeMaps) and to `surface-material.ts`'s
+ * `finish: true`, stride-3 shadeMaps) and to `surface-material-glsl-shading.ts`'s
  * `SURFACE_FINISH` arm (the `uMapFinishA/B` uniforms over the same emitted
  * BRDF body). Forward escape routes instead take the head transform through
  * `surfaceForwardSlot()` and hand its one slot to the compute

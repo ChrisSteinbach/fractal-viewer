@@ -25,6 +25,8 @@ export const SURFACE_GRID_SKIP_CAP = 256;
  * root ball continues to use the classic uniforms; this is the number of
  * inner (depth 1..k) balls carried only by the resolved schedule arm. */
 export const SURFACE_MAX_SCHEDULE_DEPTH = 5;
+/** The 4D twin's cap on the same clamped prefix. */
+export const SURFACE4_MAX_SCHEDULE_DEPTH = 5;
 
 /** Largest positive GLSL `int`, used as the wire sentinel for an unbounded
  * condensation depth band. JavaScript's MAX_SAFE_INTEGER would wrap through

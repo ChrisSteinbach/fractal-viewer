@@ -2,7 +2,7 @@
  * Erosion measurement harness: view-dependent erosion in the 3D surface
  * render (sierpinski tetra + menger sponge screenshots: geometry on one
  * side of the frame dissolved into dropout speckle while the rest stayed
- * crisp). Mirrors the GLSL march loop (`surface-material.ts` main():
+ * crisp). Mirrors the GLSL march loop (`surface-material-glsl-march.ts`:
  * sphere gate, cone eps, empty-space grid skip, budgets, stepScale) on
  * the CPU against the tested oracles.
  *

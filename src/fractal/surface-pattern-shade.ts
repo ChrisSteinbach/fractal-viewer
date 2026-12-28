@@ -27,7 +27,8 @@ import type { Vec3 } from "./types";
  * carrier, calibration, pixel footprint). This module owns:
  *
  * - {@link surfacePatternShadeSource}, the emitted GLSL both GLSL tracers
- *   (surface-material.ts and surface-material-4d.ts) splice under their own
+ *   (surface-material-glsl-uniforms.ts and surface-material-4d-glsl-shading.ts)
+ *   splice under their own
  *   `#if SURFACE_PATTERN` arms, and
  *   {@link surfacePatternShadeSourceWgsl}, the WGSL twin the shared WGSL
  *   shade kernel (surface-de-gpu.ts) splices under its `pattern` codegen

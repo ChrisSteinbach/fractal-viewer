@@ -9,7 +9,7 @@ import {
 import { DARK_BACKDROP, hexToRgb01 } from "./constants";
 import { LATTICE_PRESENTATION_RADIUS_MULT } from "../fractal/lattice-march";
 import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
-import { SURFACE4_MAX_SCHEDULE_DEPTH } from "./surface-material-4d-fragment";
+import { SURFACE4_MAX_SCHEDULE_DEPTH } from "./surface-material-limits";
 import {
   SURFACE_FULL_AO_TAPS,
   SURFACE_FULL_HIT_FLOOR,

@@ -424,6 +424,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/glass-compute.ts",
       "src/app/glass-device.ts",
       "src/app/scene.ts",
+      ...SURFACE_GL,
     ],
   },
   // ---- The frame cache's wired gates (the third child) --------------------
@@ -438,6 +439,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...COMPUTE_RENDERER,
       "src/app/surface-grid.ts",
       "src/app/resolution-governor.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -452,6 +454,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/surface-pattern.ts",
       "src/app/surface-slots.ts",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -471,6 +474,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/sphere-inversion-controls.ts",
       "src/app/subject-sections.ts",
       ...PANEL_VIEWS,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -487,6 +491,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/presets*",
       "src/app/subject-sections.ts",
       ...PANEL_VIEWS,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -553,6 +558,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -602,6 +608,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -617,6 +624,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -629,6 +637,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/shapes.ts",
       ...SURFACE_DE,
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -641,6 +650,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -655,6 +665,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
       ...PANEL_VIEWS,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -670,6 +681,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...COMPUTE_RENDERER,
       "src/app/capture-cost.ts",
       "src/app/export-progress.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -731,6 +743,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/surface-de-gpu*",
       "src/app/light-guides.ts",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -762,6 +775,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/surface-lighting.ts",
       ...PANEL_VIEWS,
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -775,6 +789,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/surface-lighting.ts",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -820,6 +835,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/gpu-wait.ts",
       ...COMPUTE_RENDERER,
       "src/app/surface-lighting-controls.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -844,6 +860,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/presets*",
       "src/fractal/real-light.ts",
       "src/fractal/real-light-gpu*",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1003,6 +1020,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/tiling-de.ts",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1033,6 +1051,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...COMPUTE_RENDERER,
       "src/app/subject-sections.ts",
       ...PANEL_VIEWS,
+      ...SURFACE_GL,
     ],
   },
   // ---- Tiling family -------------------------------------------------------
@@ -1068,6 +1087,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/tiling.ts",
       "src/fractal/balloon-de.ts",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1079,6 +1099,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/tiling.ts",
       "src/fractal/lattice-march.ts",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   // ---- Sphere-inversion extras ---------------------------------------------
@@ -1179,6 +1200,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/four-d-worker-view.ts",
       ...FLAME_WORKER,
       "src/app/main.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1228,6 +1250,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/real-light-*",
       ...PANEL_VIEWS,
       "src/app/main.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1275,6 +1298,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/balloon-de.ts",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1392,6 +1416,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       ...PANEL_VIEWS,
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1417,6 +1442,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/still-export.ts",
       "src/app/strip-planner.ts",
       "src/app/capture-cost.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1434,6 +1460,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/strip-planner.ts",
       "src/app/capture-cost.ts",
       "src/app/export-progress.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1481,6 +1508,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
+      ...SURFACE_GL,
     ],
   },
   // ---- Lifecycle: the renderer's own session, never the frame -------------
@@ -1493,6 +1521,7 @@ export const GATE_MAP: GateMapEntry[] = [
       ...COMPUTE_RENDERER,
       "src/app/gpu-wait.ts",
       "src/fractal/surface-de-gpu*",
+      ...SURFACE_GL,
     ],
   },
   {

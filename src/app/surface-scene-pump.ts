@@ -54,7 +54,7 @@ import type { SurfaceScene } from "./surface-scene";
  * settle/capture buffer): hit acceptance derives its epsilon from THAT,
  * tier-independently, so a preview can never accept a hit the settle frame
  * would reject (the fold-phantom fix; see uAcceptPixelEps's doc in
- * surface-material-fragment.ts). The tier knobs are all tracer-side (march/shadow/AO
+ * surface-material-glsl-uniforms.ts). The tier knobs are all tracer-side (march/shadow/AO
  * budgets, hit floor, depth clamp — plain uniform writes); the
  * oracle-mirrored DE bodies never change.
  */

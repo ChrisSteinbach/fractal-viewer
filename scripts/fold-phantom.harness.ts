@@ -395,7 +395,7 @@ describe("fold phantom faces", () => {
 //    native eps — every hole count (a ray the fixed policy misses that
 //    the settle frame would have hit) is measured against.
 //
-// This emulates surface-material.ts's SURFACE_FOLDS march loop (ray
+// This emulates surface-material-glsl-march.ts's SURFACE_FOLDS march loop (ray
 // setup, `eps = max(pixelEps * t, R * hitFloor)`, `t += d * stepScale`)
 // on the CPU; the GLSL is the mirror SOURCE, so keep this in lockstep by
 // hand if that shader body's march changes.
@@ -416,7 +416,7 @@ const ACCEPT_FULL_HIT_FLOOR = 1e-5;
 /** CPU emulation of the GLSL fold march's accept/step loop: ray-sphere
  * entry against the visible bound, then `estimateDistance` steps with
  * `eps = max(pixelEps * t, R * hitFloor)` until a hit or the step budget
- * runs out. Mirrors surface-material.ts's SURFACE_FOLDS march body. */
+ * runs out. Mirrors surface-material-glsl-march.ts's SURFACE_FOLDS march body. */
 function acceptMarch(
   de: SurfaceDE,
   ro: Vec3,
