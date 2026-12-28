@@ -20,7 +20,10 @@ import ts from "typescript";
  */
 const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
-  "src/app/surface-compute.ts": 4_750,
+  // Planning and memory layouts are out. Next: session setup, the per-system
+  // and per-frame GPU resources, lookup tables and real light preparation;
+  // then sample accumulation and the frame loop's encoding and presentation.
+  "src/app/surface-compute.ts": 3_450,
   "src/app/surface-material-4d.ts": 4_050,
   "src/app/surface-material.ts": 9_800,
 };

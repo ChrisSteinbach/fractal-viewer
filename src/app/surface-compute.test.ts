@@ -2,9 +2,6 @@ import {
   encodeSurfaceComputeHdr,
   setSurfaceComputeSchedulePins,
   surfaceComputeLightingVisibility,
-  fitSurfaceComputeRaster,
-  surfaceComputeJointArenaBytes,
-  SURFACE_COMPUTE_JOINT_ARENA_BYTES,
   foldSurfaceComputeLayerSample,
   encodeSurfaceComputeLayerMean,
   initialShadeHitCost,
@@ -28,9 +25,7 @@ import {
   SURFACE_COMPUTE_SHADE_HIT_CAP_FLOOR,
   SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND,
   SURFACE_COMPUTE_MAX_STEPS_PER_PASS,
-  SURFACE_COMPUTE_MAX_TILE_RAYS,
   SURFACE_COMPUTE_PASS_TARGET_MS,
-  SURFACE_COMPUTE_RAY_STATE_BYTES,
   SURFACE_COMPUTE_RAY_BYTES,
   SURFACE_COMPUTE_LIGHTING_RAY_BYTES,
   SURFACE_COMPUTE_SHADE_COST_PIVOT,
@@ -44,7 +39,6 @@ import {
   surfaceComputeFenceGroupSize,
   surfaceComputeFenceGroupStagedFull,
   SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES,
-  surfaceComputeFenceRoundTripMs,
   surfaceComputeGpuGroupMs,
   surfaceComputeGroupDispatchMs,
   SURFACE_COMPUTE_FENCE_GROUP_MAX,
@@ -59,16 +53,11 @@ import {
   surfaceComputeLightingRayBatch,
   SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
   SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
-  surfaceComputePassDurationsMs,
   SURFACE_COMPUTE_TS_QUERY_CAPACITY,
   SurfaceComputeRenderer,
   surfaceComputeTargetMeshIds,
   surfaceComputeMaxDispatchRays,
-  surfaceComputeMaxFrameRays,
   surfaceComputeProgressDone,
-  surfaceComputeSeedDispatches,
-  surfaceComputeSessionPlan,
-  surfaceComputeTileRows,
   realLightPasses,
   subPixelSample,
 } from "./surface-compute";
@@ -435,47 +424,6 @@ describe("the two engines' 4D balloon height source (mirror pin)", () => {
   );
 });
 
-describe("surfaceComputeSeedDispatches", () => {
-  it("covers an ordinary raster with one dispatch of 16-pixel workgroups", () => {
-    expect(
-      surfaceComputeSeedDispatches(1280, 720, {
-        maxComputeWorkgroupsPerDimension: 65535,
-      }),
-    ).toEqual([{ originX: 0, originY: 0, groupsX: 80, groupsY: 45 }]);
-  });
-
-  it("rounds a partial workgroup up so the last row and column are seeded", () => {
-    // 17 pixels is one whole 16-pixel workgroup plus one pixel; the kernel's
-    // own bounds check discards the other fifteen invocations.
-    expect(
-      surfaceComputeSeedDispatches(17, 1, {
-        maxComputeWorkgroupsPerDimension: 65535,
-      }),
-    ).toEqual([{ originX: 0, originY: 0, groupsX: 2, groupsY: 1 }]);
-  });
-
-  it("tiles a side past the device's workgroup ceiling, each tile from its own origin", () => {
-    // Two workgroups a side is a 32-pixel tile, so a 40-pixel-wide raster
-    // needs a second tile starting at x = 32 with one workgroup.
-    expect(
-      surfaceComputeSeedDispatches(40, 20, {
-        maxComputeWorkgroupsPerDimension: 2,
-      }),
-    ).toEqual([
-      { originX: 0, originY: 0, groupsX: 2, groupsY: 2 },
-      { originX: 32, originY: 0, groupsX: 1, groupsY: 2 },
-    ]);
-  });
-
-  it("needs no dispatch for an empty raster", () => {
-    expect(
-      surfaceComputeSeedDispatches(0, 10, {
-        maxComputeWorkgroupsPerDimension: 65535,
-      }),
-    ).toEqual([]);
-  });
-});
-
 describe("surfaceComputeMaxDispatchRays", () => {
   it("buys 4,194,240 rays at WebGPU's spec-minimum workgroup ceiling", () => {
     // The device is requested without raising maxComputeWorkgroupsPerDimension
@@ -508,50 +456,6 @@ describe("surfaceComputeMaxDispatchRays", () => {
     expect(
       surfaceComputeMaxDispatchRays({ maxComputeWorkgroupsPerDimension: 0 }),
     ).toBe(SURFACE_COMPUTE_WORKGROUP_SIZE);
-  });
-});
-
-describe("surfaceComputeMaxFrameRays", () => {
-  it("sizes the frame by the ray-state buffer against the tighter ceiling", () => {
-    // A 128 MiB storage-binding ceiling under a 256 MiB buffer ceiling: the
-    // binding one governs, and it buys 128 MiB / 16 B = 8.4M rays — just
-    // over a 4K raster, and a quarter of what a 4x export of a 1920x1057
-    // pane would ask for (the device-ceiling report).
-    expect(
-      surfaceComputeMaxFrameRays({
-        maxBufferSize: 256 * 1024 * 1024,
-        maxStorageBufferBindingSize: 128 * 1024 * 1024,
-      }),
-    ).toBe((128 * 1024 * 1024) / SURFACE_COMPUTE_RAY_STATE_BYTES);
-  });
-
-  it("takes the buffer ceiling when it is the lower of the two", () => {
-    expect(
-      surfaceComputeMaxFrameRays({
-        maxBufferSize: 64 * 1024 * 1024,
-        maxStorageBufferBindingSize: 2 * 1024 * 1024 * 1024,
-      }),
-    ).toBe((64 * 1024 * 1024) / SURFACE_COMPUTE_RAY_STATE_BYTES);
-  });
-
-  it("does NOT clamp to the dispatch ceiling — a memory question, not a submission-shape one", () => {
-    // A 128 MiB storage binding still buys 8.4M rays here even though that
-    // is twice surfaceComputeMaxDispatchRays of a spec-minimum device: the
-    // two are deliberately not met against each other, since folding the
-    // smaller in would soften a 4K pane's raster for a submission-shape
-    // ceiling no single piece of work has to meet. Every dispatch this
-    // loop issues sizes and clamps at its own call site instead.
-    const frameRays = surfaceComputeMaxFrameRays({
-      maxBufferSize: 256 * 1024 * 1024,
-      maxStorageBufferBindingSize: 128 * 1024 * 1024,
-    });
-    const dispatchRays = surfaceComputeMaxDispatchRays({
-      maxComputeWorkgroupsPerDimension: 65535,
-    });
-    expect(frameRays).toBe(
-      (128 * 1024 * 1024) / SURFACE_COMPUTE_RAY_STATE_BYTES,
-    );
-    expect(frameRays).toBeGreaterThan(dispatchRays);
   });
 });
 
@@ -618,87 +522,6 @@ describe("surface compute composite layer storage", () => {
   });
 });
 
-describe("surfaceComputeTileRows", () => {
-  it("traces an ordinary export as one whole tile", () => {
-    // 1920x1057 at 1x is 2.0M rays — comfortably inside the cap, so the
-    // capture keeps its single-frame path.
-    expect(surfaceComputeTileRows(1920, 1057, Infinity)).toBe(1057);
-  });
-
-  it("bands a 4x export under the tile cap", () => {
-    // The device-ceiling report's raster: 7680x4228 = 32.5M rays, which
-    // asked for a 520 MB ray-state buffer as one frame.
-    const rows = surfaceComputeTileRows(7680, 4228, Infinity);
-    expect(rows * 7680).toBeLessThanOrEqual(SURFACE_COMPUTE_MAX_TILE_RAYS);
-    expect(Math.ceil(4228 / rows)).toBe(9);
-  });
-
-  it("balances the bands rather than leaving a one-row remainder", () => {
-    // 521 rows per tile would fit the cap, but 4228 = 8x521 + 60: the
-    // last band would be a 60-row sliver, and the export modal's
-    // per-tile progress would lurch through it.
-    const rows = surfaceComputeTileRows(7680, 4228, Infinity);
-    const count = Math.ceil(4228 / rows);
-    expect(4228 - (count - 1) * rows).toBeGreaterThan(rows / 2);
-  });
-
-  it("covers every row exactly once, none of them over the cap", () => {
-    for (const [w, h, cap] of [
-      [7680, 4228, Infinity],
-      [3840, 2160, 1_000_000],
-      [1000, 1000, 999_999],
-      [1920, 1057, 100_000],
-    ] as const) {
-      const rows = surfaceComputeTileRows(w, h, cap);
-      const count = Math.ceil(h / rows);
-      let covered = 0;
-      for (let i = 0; i < count; i++) {
-        const band = Math.min(rows, h - i * rows);
-        expect(band).toBeGreaterThan(0);
-        expect(band * w).toBeLessThanOrEqual(
-          Math.min(cap, SURFACE_COMPUTE_MAX_TILE_RAYS),
-        );
-        covered += band;
-      }
-      expect(covered).toBe(h);
-    }
-  });
-
-  it("honours a device ceiling below the tile cap", () => {
-    // A device that allocates 500k rays per frame gets 250-row bands
-    // (500k / 2000 px), not the 4M-ray constant's 2000-row whole image.
-    expect(surfaceComputeTileRows(2000, 2000, 500_000)).toBe(250);
-  });
-
-  it("leaves room for the rows that a band is traced with beyond its own", () => {
-    const [w, h] = [7680, 4228];
-    for (const beyond of [30, 90]) {
-      const rows = surfaceComputeTileRows(w, h, Infinity, 8, beyond);
-      expect((rows + 2 * beyond) * w).toBeLessThanOrEqual(
-        SURFACE_COMPUTE_MAX_TILE_RAYS,
-      );
-    }
-    // None are beyond the whole image.
-    expect(surfaceComputeTileRows(1920, 1057, Infinity, 8, 90)).toBe(1057);
-  });
-
-  it("gets on however far a band has to be traced beyond its own rows", () => {
-    // 520 rows fit. With 300 beyond on both sides that leaves none.
-    const rows = surfaceComputeTileRows(7680, 4228, Infinity, 8, 300);
-    expect(rows).toBeGreaterThan(250);
-    expect(rows).toBeLessThanOrEqual(300);
-  });
-
-  it("starts every band on the edge of a block of pixels when asked", () => {
-    expect(surfaceComputeTileRows(2000, 2000, 500_000, 8)).toBe(248);
-    // A little taller where the device allows it, so there are no more bands.
-    expect(surfaceComputeTileRows(7680, 4228, Infinity, 8)).toBe(472);
-    expect(surfaceComputeTileRows(7680, 4228, Infinity)).toBe(470);
-    // A device that has no room for a block still gets its rows.
-    expect(surfaceComputeTileRows(2000, 2000, 10_000, 8)).toBe(5);
-  });
-});
-
 describe("the light paths of a finished picture in real light", () => {
   const paths = (views: number, least: number, lens: boolean): number => {
     const { passesPerView, paths } = realLightPasses(views, least, lens);
@@ -712,30 +535,6 @@ describe("the light paths of a finished picture in real light", () => {
 
   it("are as many as ever where a lens takes more places than samples ask for", () => {
     expect(paths(8, 16, true)).toBeGreaterThanOrEqual(paths(1, 16, false));
-  });
-});
-
-describe("fitSurfaceComputeRaster", () => {
-  it("leaves a raster the device can allocate for alone", () => {
-    expect(fitSurfaceComputeRaster(1920, 1057, Infinity)).toEqual({
-      width: 1920,
-      height: 1057,
-    });
-  });
-
-  it("shrinks an oversized live raster keeping its aspect", () => {
-    // A hidpi 5K pane (14.7M rays) on a device that allocates 8.4M: the
-    // pane traces softer and blits up rather than failing to allocate.
-    const fit = fitSurfaceComputeRaster(5120, 2880, 8_388_608);
-    expect(fit.width * fit.height).toBeLessThanOrEqual(8_388_608);
-    expect(fit.width / fit.height).toBeCloseTo(5120 / 2880, 2);
-  });
-
-  it("fits even a ceiling below one row of the raster", () => {
-    const fit = fitSurfaceComputeRaster(1000, 1, 2);
-    expect(fit.width * fit.height).toBeLessThanOrEqual(2);
-    expect(fit.width).toBeGreaterThanOrEqual(1);
-    expect(fit.height).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -1100,60 +899,6 @@ describe("nextShadeBatchSize", () => {
   });
 });
 
-describe("surfaceComputeFenceRoundTripMs", () => {
-  it("takes the smallest COUNTED probe, so a cold outlier cannot set the constant", () => {
-    // A Firefox-class probe run whose first COUNTED fence landed on a
-    // cold compositor tick. The mean of the counted probes is 148.4ms —
-    // 48ms of a round-trip nothing after the warm-up ever pays again,
-    // which would be subtracted from every dispatch for the life of the
-    // session. The leading entry is the alignment fence and is never a
-    // candidate, however small it reads.
-    expect(surfaceComputeFenceRoundTripMs([1, 100, 101, 100, 340, 101])).toBe(
-      100,
-    );
-  });
-
-  it("reads no counted samples as 'not measured' — a zero subtraction", () => {
-    expect(surfaceComputeFenceRoundTripMs([])).toBe(0);
-  });
-
-  it("reads only-the-alignment-probe as 'not measured' too", () => {
-    // A frame cancelled mid-calibration, or a caller that only ever timed
-    // the discarded probe: nothing counted survives, so this is the same
-    // zero subtraction as an empty run, not a crash on `Math.min()`.
-    expect(surfaceComputeFenceRoundTripMs([16.42])).toBe(0);
-  });
-
-  it("never subtracts more than the cheapest COUNTED round-trip actually observed", () => {
-    // The over-subtracting direction is the unbounded one: a corrected
-    // reading floors at zero, and a calibrated cost model reads it
-    // directly with no ladder pacing it. The alignment probe here is the
-    // smallest number in the whole array and must still be excluded.
-    expect(surfaceComputeFenceRoundTripMs([1, 3, 5, 9, 11])).toBe(3);
-  });
-
-  it("never returns a negative round-trip", () => {
-    // A clock that went backwards must not turn the subtraction into an
-    // ADDITION on every later dispatch.
-    expect(surfaceComputeFenceRoundTripMs([-100, -5, -1, -3])).toBe(0);
-  });
-
-  it("reads the aligned minimum on the measured in-app regression draw", () => {
-    // The five probes a pre-fix Firefox session traced live, plus the
-    // sixth fence the calibration now issues: probe #1 at a random phase
-    // of the ~100 ms poll, every later one a whole tick. The old
-    // min-of-five read 16.42, which pinned the lit capacity ladder at the
-    // one-workgroup floor for a 121,519 ms settle
-    // (`scripts/surface-fence-cost.verify.mjs`, exit 3) where the same
-    // build's other lit runs settled in 4,534-5,150 ms.
-    expect(
-      surfaceComputeFenceRoundTripMs([
-        16.42, 100.56, 100.26, 100.12, 100.16, 100.3,
-      ]),
-    ).toBeCloseTo(100.12, 10);
-  });
-});
-
 describe("surfaceComputeDispatchWorkMs", () => {
   it("takes the session's fence round-trip out of the measured wall time", () => {
     expect(surfaceComputeDispatchWorkMs(106, 101)).toBeCloseTo(5, 10);
@@ -1170,25 +915,6 @@ describe("surfaceComputeDispatchWorkMs", () => {
     // fenceMs 0 is what an unmeasured session carries, and it must render
     // today's behaviour value for value.
     expect(surfaceComputeDispatchWorkMs(106, 0)).toBe(106);
-  });
-});
-
-describe("surfaceComputePassDurationsMs", () => {
-  it("converts nanosecond begin/end pairs to ms, in submission order", () => {
-    const raw = [1_000_000n, 41_000_000n, 41_000_000n, 41_050_000n];
-    expect(surfaceComputePassDurationsMs(raw, 2)).toEqual([40, 0.05]);
-  });
-
-  it("reads a zero difference as a legal zero-duration pass, not an error", () => {
-    // A trivial pass on a coarse-timer stack can report begin == end; the
-    // conversion is not where the broken-instrument verdict lives.
-    const raw = [5n, 5n, 5n, 5n];
-    expect(surfaceComputePassDurationsMs(raw, 2)).toEqual([0, 0]);
-  });
-
-  it("reads exactly `pairs` pairs out of a longer buffer", () => {
-    const raw = [0n, 1_000_000n, 0n, 2_000_000n, 9n, 9n];
-    expect(surfaceComputePassDurationsMs(raw, 2)).toEqual([1, 2]);
   });
 });
 
@@ -6268,89 +5994,5 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     } finally {
       h.renderer.destroy();
     }
-  });
-});
-
-describe("surfaceComputeJointArenaBytes (the glass joint pool's size rules)", () => {
-  const roomy = {
-    maxStorageBufferBindingSize: 2 ** 31,
-    maxBufferSize: 2 ** 31,
-  };
-
-  it("takes the envelope's 4-sample settle and the app's 8-sample settle at 512x288", () => {
-    expect(surfaceComputeJointArenaBytes(512 * 288, 4, roomy)).toBe(
-      4 * 512 * 288 * 56,
-    );
-    expect(surfaceComputeJointArenaBytes(512 * 288, 8, roomy)).toBe(
-      8 * 512 * 288 * 56,
-    );
-  });
-
-  it("keeps one pool per sample past the arena ceiling, at one sample, and under the pin", () => {
-    expect(surfaceComputeJointArenaBytes(1920 * 1080, 4, roomy)).toBe(0);
-    expect(4 * 1920 * 1080 * 56).toBeGreaterThan(
-      SURFACE_COMPUTE_JOINT_ARENA_BYTES,
-    );
-    expect(surfaceComputeJointArenaBytes(512 * 288, 1, roomy)).toBe(0);
-    setSurfaceComputeSchedulePins({ siJointOff: true });
-    try {
-      expect(surfaceComputeJointArenaBytes(512 * 288, 4, roomy)).toBe(0);
-    } finally {
-      setSurfaceComputeSchedulePins({});
-    }
-  });
-
-  it("refuses an arena whose transport records outgrow one storage binding", () => {
-    const small = {
-      maxStorageBufferBindingSize: 2 ** 24,
-      maxBufferSize: 2 ** 31,
-    };
-    expect(512 * 288 * 4 * 32).toBeGreaterThan(
-      small.maxStorageBufferBindingSize,
-    );
-    expect(surfaceComputeJointArenaBytes(512 * 288, 4, small)).toBe(0);
-  });
-});
-
-describe("the shading taps' width in a session's plan", () => {
-  const folds = (type: "spherefold" | "mandelbox", count: number) =>
-    buildSurfaceDE(
-      Array.from({ length: count }, (_, id) => ({
-        id,
-        position: [0.1 * id, 0, 0],
-        rotation: [0, 0, 0],
-        scale: [0.1, 0.1, 0.1],
-        variations: [{ type, weight: 1 }],
-      })),
-    );
-  const shadeSource = (
-    de: ReturnType<typeof buildSurfaceDE>,
-    shadeDeWidth?: number,
-  ): string =>
-    surfaceComputeSessionPlan(
-      {
-        target: { kind: "ifs", de },
-        colors: de.maps.map(() => [1, 1, 1]),
-        trapIndices: de.maps.map((_, i) => i),
-        materials: null,
-      },
-      {
-        shadeDeWidth,
-        lighting: false,
-        opticsBackend: undefined,
-        transportMaxPaths: undefined,
-        sphereInversionTransportChunkPaths: undefined,
-        sphereInversionExactNormal: false,
-        transportLogOff: false,
-      },
-      { maxComputeWorkgroupStorageSize: 16384 },
-    ).sources.shade;
-
-  it("is four on a sparse fold system and one on a dense one", () => {
-    const sparse = folds("spherefold", 2);
-    const dense = folds("mandelbox", 13);
-    expect(shadeSource(sparse)).toBe(shadeSource(sparse, 4));
-    expect(shadeSource(sparse)).not.toBe(shadeSource(sparse, 1));
-    expect(shadeSource(dense)).toBe(shadeSource(dense, 1));
   });
 });

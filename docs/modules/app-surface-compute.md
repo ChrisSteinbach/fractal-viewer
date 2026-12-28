@@ -59,6 +59,29 @@ they say more.
 - `surface-compute-transport.ts` plans fixed replay batches and the adaptive
   sphere pool. It consumes status words, keeps speculative passes isolated,
   and returns a prediction only after a successful or budget-cut pool run.
+- `surface-compute-target.ts` — what a session traces: the target union, the
+  questions about its kind (4D, forward orbit, descent, carve, sphere
+  inversion), the one packed sphere-inversion table per built construction,
+  the mesh assets a target reads, and the width of the shading taps.
+- `surface-compute-types.ts` — the frame spec, the render options, the
+  finished frame and the two records a supersampled job shares between its
+  samples. Types only.
+- `surface-compute-plan.ts` — the session plan, the shape a live session is
+  frozen to and the in-place swap's admission (`planSurfaceComputeSwap`).
+  Device-free: the renderer, the leg verdict worker and the morph-path sheet
+  ask the same questions.
+- `surface-compute-raster.ts` — memory arithmetic: what a ray costs, the
+  device's frame cap, raster fitting and tiling, the frame seed's dispatches,
+  the joint arena's size rules and `surfaceComputeFrameLayout`, the ONE list
+  of a frame's buffers. The per-ray totals and the allocation read one table,
+  so the cap and the buffers cannot disagree.
+- `surface-compute-layouts.ts` — the march, shade and seed bind group layouts
+  from the gates that decide their bindings. A binding exists here exactly
+  when the session's kernel text declares it.
+- `surface-compute-timing.ts` — the calibrated fence round trip and the
+  stamped pass durations.
+- `surface-compute-pins.ts` — the page-wide trace sink and `?surface...`
+  schedule pins. Each is read at the moment the renderer names, never cached.
 - `surface-compute.ts` — WebGPU compute renderer; the ROUTING is the part
   to get right. PREFERRED whenever an adapter exists: fold-shaped 3D
   sessions (`deHasFolds(de) || foldFinal`), escape-time sessions (the
@@ -172,7 +195,8 @@ they say more.
   and a frame past it THROWS `SurfaceComputeFrameSizeError` UP FRONT
   rather than reaching the kernels, because WEBGPU REFUSES SILENTLY
   HERE. The live pane FITS (`fitSurfaceComputeRaster`); a capture TILES
-  (`surfaceComputeTileRows`, capped at `SURFACE_COMPUTE_MAX_TILE_RAYS`).
+  (`surfaceComputeTileRows`, capped at `SURFACE_COMPUTE_MAX_TILE_RAYS`), both
+  in `surface-compute-raster.ts`.
   `?surfacemaxrays=N` pretends a device ceiling;
   `scripts/surface-export-tile.verify.mjs` is the gate.
   `destroy()` defers the real `device.destroy()` until every in-flight
@@ -187,7 +211,8 @@ they say more.
   between Surface and exact Glass showed nothing until the finished picture
   (RX 7900 XTX, December 25, 2026).
   THE SESSION IS ONE PLAN, AND THE ONE LIVE RETARGET STAYS INSIDE IT.
-  `surfaceComputeSessionPlan(system, settings, limits)` is the pure
+  `surfaceComputeSessionPlan(system, settings, limits)`
+  (`surface-compute-plan.ts`) is the pure
   derivation `create()` builds from: the generated WGSL of every entry
   (march, shade, an ifs4's slab-free twins), the uniform sizes, the
   maps/shadeMaps/opticsMaps contents. `setSystem` — a continuous-motion
