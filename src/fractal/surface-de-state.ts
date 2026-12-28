@@ -603,3 +603,15 @@ export interface SurfaceChaosDE {
   emitterStateIndices: Uint8Array;
   activeStateCount: number;
 }
+
+/** A primary march query separates hit acceptance from certified travel.
+ * `d` preserves the scalar estimator's hit predicate, including its
+ * global-G compensation and floors. On a miss (`d >= cutoff`), `stride`
+ * is a certified result (possibly damped near a Balloon hit); on an early
+ * accepted query it falls back to
+ * `d`, so any later rejecting clip floor dominates both components safely.
+ * Scalar value/probe callers retain their existing estimator unchanged. */
+export interface SurfaceDistanceSample {
+  d: number;
+  stride: number;
+}

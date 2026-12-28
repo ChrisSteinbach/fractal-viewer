@@ -6,8 +6,8 @@ import {
   transformHasEmitter,
 } from "./chaos-game";
 import type { CondensationDepthBand } from "./condensation-de";
-import { surfaceNativeCarriers4Raw } from "./surface-de-4d";
-import type { SurfaceNativeCarrierFrame4 } from "./surface-de-4d";
+import { surfaceNativeCarriers4Raw } from "./surface-de-carriers-4d";
+import type { SurfaceNativeCarrierFrame4 } from "./surface-de-carriers-4d";
 import { rootVisibleProbeIndices } from "./surface-de-bounds";
 import {
   boundSurfaceSystem4,
