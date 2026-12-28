@@ -105,7 +105,7 @@ render.
 
 - **Typed failure classes** (`FlameGpuSizeError`, `FlameGpuUnavailableError`)
   defined next to the backend seam in `flame-accum-backend.ts`.
-- **Error-scoped creation** (`flame-gpu-backend.ts`): all buffers, pipelines,
+- **Error-scoped creation** (`flame-gpu-resources.ts`): all buffers, pipelines,
   and the warmup dispatch run under `out-of-memory` + `validation` scopes; a
   scoped OOM throws `FlameGpuSizeError` at create time. Added the missing
   `maxBufferSize` guard (staging is not a binding), `device.destroy()` on

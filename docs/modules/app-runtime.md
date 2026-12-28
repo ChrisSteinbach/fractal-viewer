@@ -471,8 +471,9 @@ they say more.
   orbit/tumble meanwhile (not while recording). The timeline and motion clip
   exports run the same follower on their virtual clock. Gate: `scripts/flame-backdrop-view.verify.mjs`.
 - `flame-gpu-backend.ts` — drives flame WGSL kernels inside the flame worker
-  behind `FlameAccumBackend` seam. Error-scoped resource creation
-  (`FlameGpuSizeError`). `destroy()` defers the real `device.destroy()`
+  behind `FlameAccumBackend` seam. It owns the device, every live submission,
+  the operation count and the teardown; the other three build or run on what
+  it holds and destroy nothing. `destroy()` defers the real `device.destroy()`
   until every in-flight op unwinds (`surface-compute.ts`'s
   deferred-teardown idiom one module over, counting OPS rather than
   frames, with the same `destroyed` = teardown REQUESTED /
@@ -496,6 +497,17 @@ they say more.
   regardless. Lifecycle pinned by `flame-gpu-backend.test.ts` over a
   fake device (the class is exported for it); browser gate
   `scripts/flame-teardown.verify.mjs`.
+- `flame-gpu-program.ts` — what one accumulation is per dimension: kernel
+  text (point-tiled or not), packed buffers, chain count, readback
+  converters. The only one of the four that knows 3D from 4D.
+- `flame-gpu-resources.ts` — size refusals, then every buffer, bind group and
+  pipeline and the warmup dispatch under one `out-of-memory` + `validation`
+  scope pair: `createBuffer` never throws, so this is what turns a refused
+  allocation into a retryable `FlameGpuSizeError`. A failed build leaves its
+  cleanup to the backend's `device.destroy()`.
+- `flame-gpu-adaptive-pass.ts` — the finished frame's adaptive gather: its
+  lazily allocated buffers, measured row bands, abort check and readback. The
+  backend serializes passes and counts each.
 - `glass-device.ts` — one Glass session's device, its named buffers and
   textures and compiled pipelines. It runs one job at a time and defers
   `device.destroy()` until that job unwinds.

@@ -9,25 +9,17 @@
  * typed via the `webworker` lib in this project).
  *
  * Structurally this is the GPU flame-accumulation spike's driver
- * (`docs/flame-gpu-accumulation-spike.md`), restated against this module's
- * COMMITTED layout/API: 240 B slots (15 variation lanes, the Mandelbox fold
- * family bringing the original 12 to 15) and 8-word (emulated-u64)
- * histogram buckets instead of the spike's 144 B/4-lane/single-u32 shapes,
- * and `flame-gpu.ts`'s exported
- * `packGpuSystem`/`packGpuChains`/`packGpuParams`/`planGpuDispatches`/
- * `convertGpuHistogram` instead of the spike's local (unexported) packing
- * helpers. See that file's module doc for the byte-layout contract this
- * drives and the WGSL kernel itself.
+ * (`docs/flame-gpu-accumulation-spike.md`), on `flame-gpu.ts`'s committed
+ * layouts.
  *
- * The driver body — device acquisition, buffer/bind-group/pipeline
- * setup, the shared downsample pipeline, the warmup dispatch, and the
- * {@link GpuFlameBackend} class itself — is dimension-agnostic, so it is
- * factored into {@link createBackendForProgram}, parameterized by a
- * {@link GpuProgramSpec} (which kernel, which packed buffers, which
- * readback conversions). {@link createGpuFlameBackend} packs the 3D program
- * (`flame-gpu.ts`), {@link createGpuFlameBackend4} the 4D one
- * (`flame-gpu-4d.ts`, pinned against `accumulateFlame4`); both share every
- * line of driver code, so the two paths can never drift on the driving.
+ * This module owns the device and every live submission: acquisition, the
+ * {@link GpuFlameBackend} class, its operation count and its deferred
+ * teardown. What a program is per dimension is `flame-gpu-program.ts`
+ * ({@link createGpuFlameBackend} takes the 3D one, {@link
+ * createGpuFlameBackend4} the 4D one, pinned against `accumulateFlame4`);
+ * building its GPU objects is `flame-gpu-resources.ts`; the adaptive gather
+ * is `flame-gpu-adaptive-pass.ts`. All of those are dimension-agnostic apart
+ * from the program, so the two paths can never drift on the driving.
  *
  * This module never falls back to CPU itself — every failure mode here is a
  * thrown (`create`) or rejected (`accumulate`) error with a message naming
@@ -45,101 +37,39 @@
  * throws.
  */
 import {
-  ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,
-  ADAPTIVE_PARAMS_BYTES,
-  ADAPTIVE_SCAN_WORKGROUP_SIZE,
-  ADAPTIVE_WORKGROUP_SIZE,
   BYTES_PER_GPU_BUCKET,
-  DOWNSAMPLE_PARAMS_BYTES,
   DOWNSAMPLE_WORKGROUP_SIZE,
-  FLAME_GPU_ADAPTIVE_WGSL,
-  FLAME_GPU_DOWNSAMPLE_WGSL,
-  FLAME_GPU_KERNEL_WGSL,
-  PARAMS_ITERS_OFFSET_BYTES,
   WARMUP_ITERATIONS,
   WORKGROUP_SIZE,
-  buildFlameGpuPointTilingKernel,
-  convertGpuDisplayHistogram,
-  convertGpuHistogram,
-  packGpuAdaptive,
-  packGpuChains,
-  packGpuColorLUT,
-  packGpuDownsample,
-  packGpuParams,
-  packGpuSystem,
   planGpuDispatches,
 } from "../fractal/flame-gpu";
-import type { PackedGpuAdaptive } from "../fractal/flame-gpu";
-import {
-  assertGpuPointTilingCompatibility,
-  packGpuPointTiling,
-  pointTilingGpuWgsl,
-} from "../fractal/point-tiling-gpu";
-import {
-  FLAME_GPU_KERNEL_4D_WGSL,
-  PARAMS4_ITERS_OFFSET_BYTES,
-  buildFlameGpuPointTilingKernel4,
-  convertGpuDisplayHistogram4,
-  convertGpuHistogram4,
-  packGpuChains4,
-  packGpuParams4,
-  packGpuSystem4,
-} from "../fractal/flame-gpu-4d";
 import { createFlameHistogram } from "../fractal/flame";
 import type { DensityEstimatorParams, FlameHistogram } from "../fractal/flame";
-import {
-  FlameGpuAdaptiveAbortError,
-  FlameGpuSizeError,
-  FlameGpuUnavailableError,
-} from "./flame-worker-core";
+import { FlameGpuUnavailableError } from "./flame-worker-core";
 import { webgpuAdapterStatus } from "./render-backend";
+import { FlameGpuAdaptivePass } from "./flame-gpu-adaptive-pass";
+import {
+  NUM_CHAINS,
+  flameGpuProgram,
+  flameGpuProgram4,
+} from "./flame-gpu-program";
+import type {
+  DisplayConverter,
+  GpuProgramSpec,
+  SnapshotConverter,
+} from "./flame-gpu-program";
+import {
+  DISPLAY_BUCKET_BYTES,
+  buildFlameGpuResources,
+  ceilDiv,
+  histogramBytes,
+} from "./flame-gpu-resources";
+import type { FlameGpuResources } from "./flame-gpu-resources";
 import type {
   FlameAccumBackend,
   GpuBackendRequest,
   GpuBackendRequest4,
 } from "./flame-worker-core";
-
-/** Bytes per display-resolution downsample bucket: interleaved f32 [hits, r,
- * g, b] — see flame-gpu.ts's FLAME_GPU_DOWNSAMPLE_WGSL doc. */
-const DISPLAY_BUCKET_BYTES = 16;
-
-/** Target wall time per adaptive-gather band — the retargeting aim for the
- * band after the pilot, so progress reports and supersession checks (one GPU
- * fence + one callback per band) stay a small fraction of each band's work
- * without flooding the session's schedule. */
-const ADAPTIVE_BAND_TARGET_MS = 100;
-
-/** Rows in the FIRST gather band, before any measured band exists — the
- * strip planner's pilot: deliberately small, and retargeted from its own
- * measurement. */
-const ADAPTIVE_BAND_PILOT_ROWS = 16;
-
-/** Bounds on the retargeted band size: never so small that fence/callback
- * overhead dominates, never so large that a pass is slow to abort. */
-const ADAPTIVE_BAND_MIN_ROWS = 4;
-const ADAPTIVE_BAND_MAX_ROWS = 512;
-
-/** Smallest workgroup count covering `total` invocations at `size` per
- * workgroup — used to size both downsample passes' 2D dispatches. */
-function ceilDiv(total: number, size: number): number {
-  return Math.ceil(total / size);
-}
-
-/**
- * Independent chains iterated in parallel — must be a multiple of
- * {@link WORKGROUP_SIZE} (512 workgroups at 128). The spike measured this
- * as a good default across integrated and discrete GPUs; unlike the
- * spike, this isn't caller-configurable — one fixed value keeps the packed
- * chains buffer's size (and thus a big chunk of this backend's VRAM
- * footprint) predictable from the accumulation resolution alone.
- *
- * The phone validation kept this same value for mobile: an arm-valhall
- * phone passed the gpu-bench agreement checks and measured ~19-36x its CPU
- * worker at 65536 chains, so there is no adapter-conditional lower count —
- * the minimum dispatch quantum (one iteration per chain, ~1.2 ms at that
- * phone's ~55 M iters/s) stays far below the 24 ms GPU chunk budget.
- */
-const NUM_CHAINS = 65536;
 
 /**
  * Ceiling on iterations-per-chain a single dispatch runs (see
@@ -153,100 +83,16 @@ const NUM_CHAINS = 65536;
  */
 const MAX_ITERS_PER_INVOCATION = 512;
 
-/** Convert a `snapshot()` staging readback into a {@link FlameHistogram} —
- * dimension-named converters over the shared weighted bucket layout. */
-type SnapshotConverter = (
-  words: Uint32Array,
-  width: number,
-  height: number,
-  out: FlameHistogram,
-) => FlameHistogram;
-
-/** Convert a `snapshotDisplay()` staging readback — same 3D/4D split as
- * {@link SnapshotConverter} (see `convertGpuDisplayHistogram4`'s doc for why
- * the shared downsample kernel needs only a different readback scale). */
-type DisplayConverter = (
-  data: Float32Array,
-  width: number,
-  height: number,
-  out: FlameHistogram,
-) => FlameHistogram;
-
 /**
- * One accumulation program's worth of dimension-SPECIFIC state:
- * the WGSL kernel, its packed buffers, the one mid-session-rewritten uniform
- * field's offset, and the readback conversions — everything about a backend
- * that differs between the 3D and 4D kernels. The dimension-AGNOSTIC rest
- * (device, bind groups, pipelines, downsample, warmup, the backend class)
- * lives in {@link createBackendForProgram}, which this parameterizes.
+ * Everything {@link GpuFlameBackend}'s constructor needs: the built
+ * {@link FlameGpuResources} beside the facts of the program and adapter they
+ * were built for. Mirrors `flame-accum-backend.ts`'s `CpuFlameBackend`
+ * constructor-argument shape in spirit — a plain bag of "what this backend
+ * needs to do its job" — but as an object rather than positional arguments,
+ * since there are enough GPU resources here that position would be unreadable.
  */
-interface GpuProgramSpec {
-  /** Names the kernel in compile-error messages (e.g. "3D kernel"). */
-  label: string;
-  kernel: string;
-  /** Compile-time specialization for the bounded multipart-emitter overlap
-   * correction. Keeping it false for the overwhelmingly common zero/single
-   * part case lets software WebGPU eliminate the nested retry/SDF call graph
-   * before lowering the accumulation kernel. */
-  multiPartEmitters: boolean;
-  /** Packed uniform contents — `itersPerInvocation` must already be
-   * {@link WARMUP_ITERATIONS}, the value the warmup dispatch reads. */
-  params: ArrayBuffer;
-  /** Byte offset of the uniform's `itersPerInvocation` — the one field
-   * `accumulate()` rewrites mid-session. */
-  paramsItersOffsetBytes: number;
-  slots: ArrayBuffer;
-  colors: ArrayBuffer;
-  /** Independent balloon colors; absent aliases binding 5 to `colors`. */
-  echoColors?: ArrayBuffer;
-  /** Graph-directed selection rows (`packChaosRowsTable`'s layout); absent
-   * aliases binding 6 to `colors` — the echoColors idiom exactly: the
-   * kernel's `chaosEnabled` flag keeps the alias unread, avoiding a second
-   * allocation/upload for the chi-free common case. */
-  chaosRows?: ArrayBuffer;
-  /** Every triangulated shape-emitter part's CDF/vertex table (gear or
-   * catalog mesh; flame-gpu.ts's binding-7 `emitterTriangleTable`). The
-   * historical packer field remains `gearTable`; absent aliases binding 7
-   * to `colors`, and each slot's own flag/kind gates shader reads. */
-  gearTable?: ArrayBuffer;
-  /** Active point-image state at binding 8. Absent keeps the historical
-   * seven-storage-buffer layout and kernel literally unchanged. */
-  pointTilingStateBytes?: number;
-  chains: ArrayBuffer;
-  convertSnapshot: SnapshotConverter;
-  convertDisplay: DisplayConverter;
-  /** Accumulation resolution (display size x effective supersample). */
-  width: number;
-  height: number;
-  /** Display resolution + progressive filter radius — sizes the
-   * shared downsample pipeline (see `GpuBackendRequest`'s same fields). */
-  displayWidth: number;
-  displayHeight: number;
-  progressiveFilterRadius: number;
-}
-
-/**
- * Everything {@link GpuFlameBackend}'s constructor needs, built up by the
- * (long) {@link createBackendForProgram} driver. Mirrors
- * `flame-accum-backend.ts`'s `CpuFlameBackend` constructor-argument shape in
- * spirit — a plain bag of "what this backend needs to do its job" — but as
- * an object rather than positional arguments, since there are enough GPU
- * resources here that position would be unreadable.
- */
-export interface GpuFlameBackendInit {
+export interface GpuFlameBackendInit extends FlameGpuResources {
   device: GPUDevice;
-  accumulatePipeline: GPUComputePipeline;
-  bindGroup: GPUBindGroup;
-  /** Only the buffers the backend itself still TOUCHES are handed over:
-   * `params` for `accumulate`'s one mid-session rewrite, and the two
-   * copy/readback pairs. The rest of the packed set (slots, colors, chains,
-   * the downsample intermediate/weights/params) is reachable only through
-   * the bind groups above, which is all it ever needed to be — the backend
-   * held references purely so its `destroy()` could free them one by one,
-   * and `device.destroy()` does that. */
-  paramsBuffer: GPUBuffer;
-  histBuffer: GPUBuffer;
-  stagingBuffer: GPUBuffer;
   /** See {@link GpuProgramSpec} — the program's mid-session-rewritten
    * uniform offset and readback conversions, threaded through to the
    * backend's accumulate/snapshot/snapshotDisplay. */
@@ -261,59 +107,17 @@ export interface GpuFlameBackendInit {
   /** Whether the adapter is a software fallback — see
    * {@link FlameAccumBackend.software}. */
   software: boolean;
-  /** The progressive-display two-pass separable downsample's
-   * pipelines, buffers, and shared bind group — see `snapshotDisplay`'s doc. */
-  downsampleXPipeline: GPUComputePipeline;
-  downsampleYPipeline: GPUComputePipeline;
-  downsampleBindGroup: GPUBindGroup;
-  displayBuffer: GPUBuffer;
-  displayStagingBuffer: GPUBuffer;
   /** Display resolution — what `snapshotDisplay`'s `out` histogram must
    * already be sized to (baked in at backend-creation time). */
   displayWidth: number;
   displayHeight: number;
-  /** The adaptive density-estimate gather's pipelines and bind-group layout
-   * — see `GpuFlameBackend.adaptiveDisplay`'s doc. Its buffers are NOT
-   * created here: they are allocated lazily on the first pass (the
-   * outHistogram reasoning — a render that never reaches a finished frame
-   * should not pay for them), so the class owns their lifecycle. */
-  adaptiveMarkTilesPipeline: GPUComputePipeline;
-  adaptiveScanTilesXPipeline: GPUComputePipeline;
-  adaptiveScanTilesYPipeline: GPUComputePipeline;
-  adaptiveGatherPipeline: GPUComputePipeline;
-  adaptiveBindGroupLayout: GPUBindGroupLayout;
-}
-
-/** The lazily allocated adaptive-pass resources (see
- * {@link GpuFlameBackend.ensureAdaptiveResources}): the per-call upload
- * buffers, the occupancy tables, the phase-specific staging buffer, plus the
- * bind group that references them and the sizes needed to grow the two
- * class-dependent buffers in place. */
-interface AdaptiveResources {
-  params: GPUBuffer;
-  classOf: GPUBuffer;
-  classTable: GPUBuffer;
-  kernels: GPUBuffer;
-  occBits: GPUBuffer;
-  tileOcc: GPUBuffer;
-  /** Dedicated to this pass, NOT the progressive display's staging buffer:
-   * the two can legitimately overlap (an estimator pass still winding down
-   * when a budget raise resumes accumulation), and a second `mapAsync` on
-   * the same buffer rejects — which the session would read as a device
-   * failure. The WRITE target reuses `displayBuffer`, which is safe: no
-   * progressive tick can be submitted while an adaptive pass will still
-   * read back (see `runAdaptiveDisplay`'s doc). */
-  staging: GPUBuffer;
-  bindGroup: GPUBindGroup;
-  classTableBytes: number;
-  kernelsBytes: number;
 }
 
 /**
  * The GPU accumulation backend: drives a {@link GpuProgramSpec}'s kernel
  * (3D or 4D) over one packed system, behind the same
  * {@link FlameAccumBackend} seam `CpuFlameBackend` implements. Built and
- * warmed up entirely inside {@link createBackendForProgram} — by the time
+ * warmed up entirely by {@link buildFlameGpuResources} — by the time
  * this class exists, every chain has already run its `WARMUP_ITERATIONS`
  * steps unrecorded, so the very first `accumulate()` call starts already on
  * the attractor, exactly like the CPU accumulators' fresh-start.
@@ -366,17 +170,8 @@ export class GpuFlameBackend implements FlameAccumBackend {
   private readonly displayWidth: number;
   private readonly displayHeight: number;
   private readonly displayBytes: number;
-  /** The adaptive density-estimate gather's pipelines + bind-group layout —
-   * built eagerly by the factory (see {@link GpuFlameBackendInit}), with
-   * the buffers behind {@link adaptiveResources} allocated lazily. */
-  private readonly adaptiveMarkTilesPipeline: GPUComputePipeline;
-  private readonly adaptiveScanTilesXPipeline: GPUComputePipeline;
-  private readonly adaptiveScanTilesYPipeline: GPUComputePipeline;
-  private readonly adaptiveGatherPipeline: GPUComputePipeline;
-  private readonly adaptiveBindGroupLayout: GPUBindGroupLayout;
-  /** Lazily created adaptive buffers/bind group — see
-   * {@link ensureAdaptiveResources}. */
-  private adaptiveResources: AdaptiveResources | null = null;
+  /** The adaptive gather and its lazily allocated buffers. */
+  private readonly adaptivePass: FlameGpuAdaptivePass;
   /** Serializes adaptive passes: a live estimator edit can arrive while the
    * previous pass is still winding down (the worker's `estimatorRedisplay`
    * coalescing spans passes, not calls), and the two would then share the
@@ -393,7 +188,7 @@ export class GpuFlameBackend implements FlameAccumBackend {
   private readonly downsampleYWorkgroups: readonly [number, number];
   /** The Params buffer's CURRENT `itersPerInvocation` field — starts at
    * {@link WARMUP_ITERATIONS} because that is the value the warmup dispatch
-   * (run by `createBackendForProgram`, before this instance exists) actually
+   * (run by `buildFlameGpuResources`, before this instance exists) actually
    * wrote there. `accumulate()` only pays for a `writeBuffer` when a new
    * plan's value differs from this, per the program's
    * `paramsItersOffsetBytes` doc ("the one field the driver rewrites
@@ -452,11 +247,10 @@ export class GpuFlameBackend implements FlameAccumBackend {
     this.displayHeight = init.displayHeight;
     this.displayBytes =
       init.displayWidth * init.displayHeight * DISPLAY_BUCKET_BYTES;
-    this.adaptiveMarkTilesPipeline = init.adaptiveMarkTilesPipeline;
-    this.adaptiveScanTilesXPipeline = init.adaptiveScanTilesXPipeline;
-    this.adaptiveScanTilesYPipeline = init.adaptiveScanTilesYPipeline;
-    this.adaptiveGatherPipeline = init.adaptiveGatherPipeline;
-    this.adaptiveBindGroupLayout = init.adaptiveBindGroupLayout;
+    this.adaptivePass = new FlameGpuAdaptivePass({
+      ...init,
+      displayBytes: this.displayBytes,
+    });
     this.downsampleXWorkgroups = [
       ceilDiv(init.displayWidth, DOWNSAMPLE_WORKGROUP_SIZE),
       ceilDiv(init.height, DOWNSAMPLE_WORKGROUP_SIZE),
@@ -630,10 +424,10 @@ export class GpuFlameBackend implements FlameAccumBackend {
    * (see {@link FlameAccumBackend.adaptiveDisplay}): it reports cumulative
    * `adaptiveGatherWork` units over each band and answers `false` to abort,
    * which throws {@link FlameGpuAdaptiveAbortError} with `out` untouched.
-   * Band width starts at {@link ADAPTIVE_BAND_PILOT_ROWS} and is retargeted
-   * from each band's measured wall time toward
-   * {@link ADAPTIVE_BAND_TARGET_MS} — the strip planner's measured-cost
-   * discipline, and specifically NOT the CPU job's work-unit budget.
+   * Band width starts at a small pilot and is retargeted from each band's
+   * measured wall time (`flame-gpu-adaptive-pass.ts`) — the strip planner's
+   * measured-cost discipline, and specifically NOT the CPU job's work-unit
+   * budget.
    *
    * Passes are serialized on {@link adaptiveChain}; a queued pass still
    * builds its class map only when it reaches the front, so a superseded
@@ -663,232 +457,10 @@ export class GpuFlameBackend implements FlameAccumBackend {
   ): Promise<FlameHistogram> {
     this.beginOp("adaptive display");
     try {
-      const packed = packGpuAdaptive(
-        hist,
-        this.displayWidth,
-        this.displayHeight,
-        params,
-      );
-      const resources = this.ensureAdaptiveResources(packed);
-      const queue = this.device.queue;
-      queue.writeBuffer(resources.params, 0, packed.params);
-      queue.writeBuffer(resources.classOf, 0, packed.classOf);
-      queue.writeBuffer(resources.occBits, 0, packed.occBits);
-      queue.writeBuffer(resources.classTable, 0, packed.classTable);
-      queue.writeBuffer(resources.kernels, 0, packed.kernels);
-
-      // Occupancy prepass: mark tiles from the bitmap, then the two serial
-      // scans into the SAT — three dispatches in ONE pass, issued in order,
-      // so each sees the previous one's writes (the display downsample's
-      // X/Y pair relies on the same guarantee).
-      const occupancy = this.device.createCommandEncoder({
-        label: "flame-gpu adaptive occupancy",
-      });
-      const occupancyPass = occupancy.beginComputePass({
-        label: "flame-gpu adaptive occupancy pass",
-      });
-      occupancyPass.setBindGroup(0, resources.bindGroup);
-      occupancyPass.setPipeline(this.adaptiveMarkTilesPipeline);
-      occupancyPass.dispatchWorkgroups(
-        ceilDiv(packed.tilesX, ADAPTIVE_WORKGROUP_SIZE),
-        ceilDiv(packed.tilesY, ADAPTIVE_WORKGROUP_SIZE),
-      );
-      occupancyPass.setPipeline(this.adaptiveScanTilesXPipeline);
-      occupancyPass.dispatchWorkgroups(
-        ceilDiv(packed.tilesY, ADAPTIVE_SCAN_WORKGROUP_SIZE),
-      );
-      occupancyPass.setPipeline(this.adaptiveScanTilesYPipeline);
-      occupancyPass.dispatchWorkgroups(
-        ceilDiv(packed.tilesX, ADAPTIVE_SCAN_WORKGROUP_SIZE),
-      );
-      occupancyPass.end();
-      queue.submit([occupancy.finish()]);
-      await queue.onSubmittedWorkDone();
-
-      // The banded gather: one compute pass per band, with the band's row
-      // range rewritten into the params uniform and the work charged from
-      // the packer's per-cell units. A band ends with an
-      // `onSubmittedWorkDone` fence so `onBand` can run against completed
-      // work and a supersession can be caught before the next band is
-      // submitted.
-      const outWidth = this.displayWidth;
-      const outHeight = this.displayHeight;
-      const bandParams = new Uint32Array(2);
-      let rowStart = 0;
-      let bandRows = Math.min(outHeight, ADAPTIVE_BAND_PILOT_ROWS);
-      let done = 0;
-      while (rowStart < outHeight) {
-        const rows = Math.min(bandRows, outHeight - rowStart);
-        bandParams[0] = rowStart;
-        bandParams[1] = rows;
-        queue.writeBuffer(
-          resources.params,
-          ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,
-          bandParams,
-        );
-        const bandStart = performance.now();
-        const encoder = this.device.createCommandEncoder({
-          label: "flame-gpu adaptive gather",
-        });
-        const pass = encoder.beginComputePass({
-          label: "flame-gpu adaptive gather pass",
-        });
-        pass.setBindGroup(0, resources.bindGroup);
-        pass.setPipeline(this.adaptiveGatherPipeline);
-        pass.dispatchWorkgroups(
-          ceilDiv(outWidth, ADAPTIVE_WORKGROUP_SIZE),
-          ceilDiv(rows, ADAPTIVE_WORKGROUP_SIZE),
-        );
-        pass.end();
-        queue.submit([encoder.finish()]);
-        await queue.onSubmittedWorkDone();
-        const elapsed = performance.now() - bandStart;
-
-        let bandWork = 0;
-        const bandStartCell = rowStart * outWidth;
-        const bandEndCell = bandStartCell + rows * outWidth;
-        for (let i = bandStartCell; i < bandEndCell; i++) {
-          bandWork += packed.cellWork[i];
-        }
-        done += bandWork;
-        if (onBand !== undefined && !onBand(done, packed.totalWork)) {
-          throw new FlameGpuAdaptiveAbortError(
-            "Flame GPU: adaptive display superseded",
-          );
-        }
-        if (elapsed > 0) {
-          const scaled = Math.round((rows * ADAPTIVE_BAND_TARGET_MS) / elapsed);
-          bandRows = Math.max(
-            ADAPTIVE_BAND_MIN_ROWS,
-            Math.min(ADAPTIVE_BAND_MAX_ROWS, scaled),
-          );
-        }
-        rowStart += rows;
-      }
-
-      // Read back only the display-resolution histogram, through this
-      // pass's own staging buffer (see AdaptiveResources.staging).
-      const readback = this.device.createCommandEncoder({
-        label: "flame-gpu adaptive readback",
-      });
-      readback.copyBufferToBuffer(
-        this.displayBuffer,
-        0,
-        resources.staging,
-        0,
-        this.displayBytes,
-      );
-      queue.submit([readback.finish()]);
-      await resources.staging.mapAsync(GPUMapMode.READ);
-      // Convert BEFORE unmap() — same reason as snapshot()'s own readback.
-      try {
-        const data = new Float32Array(resources.staging.getMappedRange());
-        this.convertDisplay(data, this.displayWidth, this.displayHeight, out);
-      } finally {
-        resources.staging.unmap();
-      }
-      return out;
+      return await this.adaptivePass.run(hist, params, out, onBand);
     } finally {
       this.releaseOp();
     }
-  }
-
-  /**
-   * Allocate (once) or grow the adaptive pass's buffers. Dimensions are
-   * fixed for the backend's lifetime, so classOf/occBits/tileOcc/params are
-   * created once; only the class table and kernel table depend on the live
-   * estimator params and can grow when a later pass has more classes or
-   * wider kernels. Grown buffers are replaced, not explicitly destroyed —
-   * the device reclaims them at teardown, and passes are serialized on
-   * {@link adaptiveChain}, so no in-flight pass can still reference one.
-   */
-  private ensureAdaptiveResources(
-    packed: PackedGpuAdaptive,
-  ): AdaptiveResources {
-    const existing = this.adaptiveResources;
-    const params =
-      existing?.params ??
-      this.device.createBuffer({
-        label: "flame-gpu adaptive params",
-        size: ADAPTIVE_PARAMS_BYTES,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      });
-    const classOf =
-      existing?.classOf ??
-      this.device.createBuffer({
-        label: "flame-gpu adaptive class map",
-        size: packed.classOf.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-    const occBits =
-      existing?.occBits ??
-      this.device.createBuffer({
-        label: "flame-gpu adaptive occupancy bitmap",
-        size: packed.occBits.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-    const tileOcc =
-      existing?.tileOcc ??
-      this.device.createBuffer({
-        label: "flame-gpu adaptive tile SAT",
-        size: (packed.tilesX + 1) * (packed.tilesY + 1) * 4,
-        usage: GPUBufferUsage.STORAGE,
-      });
-    const staging =
-      existing?.staging ??
-      this.device.createBuffer({
-        label: "flame-gpu adaptive display staging",
-        size: this.displayBytes,
-        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-      });
-    let classTable = existing?.classTable;
-    let classTableBytes = existing?.classTableBytes ?? 0;
-    if (!classTable || classTableBytes < packed.classTable.byteLength) {
-      classTable = this.device.createBuffer({
-        label: "flame-gpu adaptive class table",
-        size: packed.classTable.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-      classTableBytes = packed.classTable.byteLength;
-    }
-    let kernels = existing?.kernels;
-    let kernelsBytes = existing?.kernelsBytes ?? 0;
-    if (!kernels || kernelsBytes < packed.kernels.byteLength) {
-      kernels = this.device.createBuffer({
-        label: "flame-gpu adaptive kernels",
-        size: packed.kernels.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-      kernelsBytes = packed.kernels.byteLength;
-    }
-    const bindGroup = this.device.createBindGroup({
-      label: "flame-gpu adaptive bind group",
-      layout: this.adaptiveBindGroupLayout,
-      entries: [
-        { binding: 0, resource: { buffer: params } },
-        { binding: 1, resource: { buffer: this.histBuffer } },
-        { binding: 2, resource: { buffer: classOf } },
-        { binding: 3, resource: { buffer: classTable } },
-        { binding: 4, resource: { buffer: kernels } },
-        { binding: 5, resource: { buffer: occBits } },
-        { binding: 6, resource: { buffer: tileOcc } },
-        { binding: 7, resource: { buffer: this.displayBuffer } },
-      ],
-    });
-    const resources: AdaptiveResources = {
-      params,
-      classOf,
-      classTable,
-      kernels,
-      occBits,
-      tileOcc,
-      staging,
-      bindGroup,
-      classTableBytes,
-      kernelsBytes,
-    };
-    this.adaptiveResources = resources;
-    return resources;
   }
 
   /**
@@ -977,9 +549,8 @@ export class GpuFlameBackend implements FlameAccumBackend {
 /**
  * Stand up one accumulation's worth of GPU state for a packed
  * {@link GpuProgramSpec} and return it behind the {@link FlameAccumBackend}
- * seam — the dimension-agnostic driver both factories share (this is the
- * whole body `createGpuFlameBackend` owned before the 4D kernel
- * existed, with the program-specific inputs parameterized out).
+ * seam — the dimension-agnostic driver both factories share: acquire the
+ * device here, build on it, and destroy it if the build fails.
  *
  * Every early-exit here is a thrown `Error` (which, inside this `async`
  * function, becomes a REJECTED promise) with a message naming what failed;
@@ -1034,544 +605,16 @@ async function createBackendForProgram(
 }
 
 /**
- * The resource-building body of {@link createBackendForProgram}, split out
- * so its caller can own exactly one `device.destroy()`-on-throw path. All
- * resource creation — buffers, pipelines, bind groups, AND the warmup
- * dispatch — runs inside a pair of error scopes, because WebGPU's
- * `createBuffer` NEVER throws on allocation failure: it returns an
- * invalid-but-real-looking buffer whose failure otherwise surfaces only
- * when something touches it mid-render, seconds later and with a message
- * naming the wrong thing ("invalid due to a previous error" at the first
- * snapshot readback — reproduced exactly this at 4K x supersample 3, and
- * a Firefox field report was the same mechanism). The scopes
- * convert that into a create-time, classified, retryable failure. Measured
- * on both Chrome and Firefox: allocation refusals DO report synchronously
- * through `pushErrorScope("out-of-memory")` here, at sizes far below the
- * limits the adapter reports (see `docs/flame-gpu-selection-investigation.md`
- * and scripts/gpu-probe.mjs).
+ * The build half of {@link createBackendForProgram}, split out so its caller
+ * can own exactly one `device.destroy()`-on-throw path.
  */
 async function buildBackendOnDevice(
   device: GPUDevice,
   adapter: GPUAdapter,
   program: GpuProgramSpec,
 ): Promise<FlameAccumBackend> {
-  const histBytes = program.width * program.height * BYTES_PER_GPU_BUCKET;
-  if (histBytes > device.limits.maxStorageBufferBindingSize) {
-    // The session's own RAM budget already sized the accumulation
-    // resolution for a CPU Float64 histogram; this device's storage-buffer
-    // ceiling is a SEPARATE, GPU-specific limit that can bind tighter — the
-    // session retries a smaller supersample (or runs on CPU) when this
-    // throws.
-    throw new FlameGpuSizeError(
-      `Flame GPU: histogram buffer for ${program.width}x${program.height} ` +
-        `needs ${histBytes} bytes, exceeding this device's ` +
-        `maxStorageBufferBindingSize (${device.limits.maxStorageBufferBindingSize} bytes)`,
-    );
-  }
-  if (histBytes > device.limits.maxBufferSize) {
-    // Same size, different limit: the MAP_READ staging twin is not a
-    // storage BINDING, so only maxBufferSize governs it (and buffer
-    // creation in general) — a device could pass the binding guard above
-    // yet be unable to create the staging buffer at all.
-    throw new FlameGpuSizeError(
-      `Flame GPU: histogram staging buffer needs ${histBytes} bytes, ` +
-        `exceeding this device's maxBufferSize (${device.limits.maxBufferSize} bytes)`,
-    );
-  }
-
-  // See this function's doc: everything from here to the matching pops runs
-  // under an out-of-memory + validation scope pair, so an allocation the
-  // reported limits permit but the allocator refuses fails HERE, classified,
-  // not seconds later at the first readback.
-  device.pushErrorScope("out-of-memory");
-  device.pushErrorScope("validation");
-
-  const paramsBuffer = device.createBuffer({
-    label: "flame-gpu params",
-    size: program.params.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(paramsBuffer, 0, program.params);
-
-  const slotsBuffer = device.createBuffer({
-    label: "flame-gpu slots",
-    size: program.slots.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(slotsBuffer, 0, program.slots);
-
-  const colorsBuffer = device.createBuffer({
-    label: "flame-gpu colors",
-    size: program.colors.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(colorsBuffer, 0, program.colors);
-
-  // In inherit/off mode binding 5 aliases the primary table and the kernel's
-  // flag keeps it unread, avoiding a second allocation/upload. A selected
-  // balloon palette gets its own immutable 4 KiB table.
-  let echoColorsBuffer = colorsBuffer;
-  if (program.echoColors) {
-    echoColorsBuffer = device.createBuffer({
-      label: "flame-gpu echo colors",
-      size: program.echoColors.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(echoColorsBuffer, 0, program.echoColors);
-  }
-
-  // Chi-free mode binding 6 aliases the primary table the same way (two
-  // read-only bindings of one buffer are legal), and the kernel's
-  // chaosEnabled flag keeps the alias unread. A chi document gets its own
-  // immutable row table.
-  let chaosRowsBuffer = colorsBuffer;
-  if (program.chaosRows) {
-    chaosRowsBuffer = device.createBuffer({
-      label: "flame-gpu chaos rows",
-      size: program.chaosRows.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(chaosRowsBuffer, 0, program.chaosRows);
-  }
-
-  // No-triangulated-emitter mode binding 7 aliases the primary table, the
-  // same idiom again — every slot's own emitterFlag/part kind gates whether
-  // the kernel reads it. A gear- or mesh-emitter document gets its own CDF
-  // and vertex table. The request field keeps its historical API name.
-  let triangleTableBuffer = colorsBuffer;
-  if (program.gearTable) {
-    triangleTableBuffer = device.createBuffer({
-      label: "flame-gpu emitter triangle table",
-      size: program.gearTable.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(triangleTableBuffer, 0, program.gearTable);
-  }
-
-  const chainsBuffer = device.createBuffer({
-    label: "flame-gpu chains",
-    size: program.chains.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(chainsBuffer, 0, program.chains);
-
-  // Tiling state is accumulator state, deliberately separate from the
-  // dimension-specific orbit chains. WebGPU zero-initializes a fresh buffer;
-  // no upload can accidentally seed credit/cursor from stale host memory.
-  const pointTilingStatesBuffer = program.pointTilingStateBytes
-    ? device.createBuffer({
-        label: "flame-gpu point tiling states",
-        size: program.pointTilingStateBytes,
-        usage: GPUBufferUsage.STORAGE,
-      })
-    : undefined;
-
-  // Zero-initialized by WebGPU (createBuffer with no mappedAtCreation) —
-  // exactly the fresh histogram createFlameHistogram would hand back.
-  const histBuffer = device.createBuffer({
-    label: "flame-gpu hist",
-    size: histBytes,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  });
-  // ONE reusable staging buffer for every snapshot() readback over this
-  // backend's whole lifetime — a fresh mappable buffer per call (as the
-  // spike did, readHistogram() being called once at the very end there)
-  // would be needless per-redisplay churn here, where runChunk calls
-  // snapshot() repeatedly over a render's whole progressive lifetime.
-  const stagingBuffer = device.createBuffer({
-    label: "flame-gpu hist staging",
-    size: histBytes,
-    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-  });
-
-  const bindGroupLayout = device.createBindGroupLayout({
-    label: "flame-gpu bind group layout",
-    entries: [
-      {
-        binding: 0,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "uniform" },
-      },
-      {
-        binding: 1,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      {
-        binding: 2,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      {
-        binding: 3,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "storage" },
-      },
-      {
-        binding: 4,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "storage" },
-      },
-      {
-        binding: 5,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      {
-        binding: 6,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      {
-        binding: 7,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      ...(pointTilingStatesBuffer
-        ? [
-            {
-              binding: 8,
-              visibility: GPUShaderStage.COMPUTE,
-              buffer: { type: "storage" as const },
-            },
-          ]
-        : []),
-    ],
-  });
-  // An explicit (not "auto") pipeline layout, shared by both pipelines
-  // below, so ONE bind group works for both — "auto" layouts can't share a
-  // bind group across pipelines, and warmup/accumulate must read/write the
-  // exact same buffers (a spike lesson).
-  const pipelineLayout = device.createPipelineLayout({
-    label: "flame-gpu pipeline layout",
-    bindGroupLayouts: [bindGroupLayout],
-  });
-
-  const shaderModule = device.createShaderModule({
-    label: "flame-gpu kernel",
-    code: program.kernel,
-  });
-  const compilationInfo = await shaderModule.getCompilationInfo();
-  const errors = compilationInfo.messages.filter((m) => m.type === "error");
-  if (errors.length > 0) {
-    throw new Error(
-      `Flame GPU: ${program.label} WGSL compilation failed:\n${errors
-        .map((m) => `  ${m.lineNum}:${m.linePos}: ${m.message}`)
-        .join("\n")}`,
-    );
-  }
-
-  // Two specializations of the same entry point via the PLOT override
-  // constant (see the kernels' shared doc) — warmup iterates every chain
-  // without recording into hist. MULTI_PART_EMITTERS is identical in both:
-  // it is a whole-program property whose false specialization removes the
-  // bounded overlap sampler's large retry/containment call graph.
-  const pipelineConstants = {
-    MULTI_PART_EMITTERS: program.multiPartEmitters ? 1 : 0,
-  };
-  const warmupPipeline = device.createComputePipeline({
-    label: "flame-gpu warmup pipeline",
-    layout: pipelineLayout,
-    compute: {
-      module: shaderModule,
-      entryPoint: "accumulate",
-      constants: { PLOT: 0, ...pipelineConstants },
-    },
-  });
-  const accumulatePipeline = device.createComputePipeline({
-    label: "flame-gpu accumulate pipeline",
-    layout: pipelineLayout,
-    compute: {
-      module: shaderModule,
-      entryPoint: "accumulate",
-      constants: { PLOT: 1, ...pipelineConstants },
-    },
-  });
-
-  const bindGroup = device.createBindGroup({
-    label: "flame-gpu bind group",
-    layout: bindGroupLayout,
-    entries: [
-      { binding: 0, resource: { buffer: paramsBuffer } },
-      { binding: 1, resource: { buffer: slotsBuffer } },
-      { binding: 2, resource: { buffer: colorsBuffer } },
-      { binding: 3, resource: { buffer: chainsBuffer } },
-      { binding: 4, resource: { buffer: histBuffer } },
-      { binding: 5, resource: { buffer: echoColorsBuffer } },
-      { binding: 6, resource: { buffer: chaosRowsBuffer } },
-      { binding: 7, resource: { buffer: triangleTableBuffer } },
-      ...(pointTilingStatesBuffer
-        ? [
-            {
-              binding: 8,
-              resource: { buffer: pointTilingStatesBuffer },
-            },
-          ]
-        : []),
-    ],
-  });
-
-  // The progressive-display two-pass separable downsample — built
-  // once per backend (display dims + filter radius are fixed for the whole
-  // accumulation), driven by GpuFlameBackend.snapshotDisplay() on every
-  // progressive redisplay tick instead of a full histogram readback + CPU
-  // downsampleFlame. Shared verbatim by the 3D and 4D programs (the filter
-  // is linear, so the 4D buckets' extra fixed-point weight factor divides
-  // out in the program's convertDisplay instead — see
-  // flame-gpu-4d.ts's convertGpuDisplayHistogram4).
-  const packedDownsample = packGpuDownsample(
-    program.width,
-    program.height,
-    program.displayWidth,
-    program.displayHeight,
-    program.progressiveFilterRadius,
-  );
-
-  const downsampleParamsBuffer = device.createBuffer({
-    label: "flame-gpu downsample params",
-    size: DOWNSAMPLE_PARAMS_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(downsampleParamsBuffer, 0, packedDownsample.params);
-
-  const downsampleWeightsBuffer = device.createBuffer({
-    label: "flame-gpu downsample weights",
-    size: packedDownsample.weights.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(
-    downsampleWeightsBuffer,
-    0,
-    packedDownsample.weights,
-  );
-
-  // intermediate: one row per SOURCE row, one column per OUTPUT column (see
-  // downsampleX's doc) — outW * srcH * 16 B, always <= the already-limit-
-  // checked hist buffer's 32 B * srcW * srcH (since srcW >= outW), so no new
-  // device-limit guard is needed here.
-  const intermediateBuffer = device.createBuffer({
-    label: "flame-gpu downsample intermediate",
-    size: program.displayWidth * program.height * DISPLAY_BUCKET_BYTES,
-    usage: GPUBufferUsage.STORAGE,
-  });
-  const displayBytes =
-    program.displayWidth * program.displayHeight * DISPLAY_BUCKET_BYTES;
-  const displayBuffer = device.createBuffer({
-    label: "flame-gpu downsample display",
-    size: displayBytes,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  });
-  // ONE reusable staging buffer for every snapshotDisplay() readback over
-  // this backend's whole lifetime — same rationale as the accumulate
-  // histogram's own `stagingBuffer` above.
-  const displayStagingBuffer = device.createBuffer({
-    label: "flame-gpu downsample display staging",
-    size: displayBytes,
-    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-  });
-
-  const downsampleBindGroupLayout = device.createBindGroupLayout({
-    label: "flame-gpu downsample bind group layout",
-    entries: [
-      {
-        binding: 0,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "uniform" },
-      },
-      {
-        binding: 1,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      {
-        binding: 2,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" },
-      },
-      {
-        binding: 3,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "storage" },
-      },
-      {
-        binding: 4,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "storage" },
-      },
-    ],
-  });
-  // ONE explicit layout shared by both downsample pipelines, same
-  // "auto layouts can't share a bind group across pipelines" reasoning as
-  // the accumulate/warmup pipeline pair above — downsampleY must read the
-  // exact `intermediate` buffer downsampleX just wrote.
-  const downsamplePipelineLayout = device.createPipelineLayout({
-    label: "flame-gpu downsample pipeline layout",
-    bindGroupLayouts: [downsampleBindGroupLayout],
-  });
-
-  const downsampleShaderModule = device.createShaderModule({
-    label: "flame-gpu downsample kernel",
-    code: FLAME_GPU_DOWNSAMPLE_WGSL,
-  });
-  const downsampleCompilationInfo =
-    await downsampleShaderModule.getCompilationInfo();
-  const downsampleErrors = downsampleCompilationInfo.messages.filter(
-    (m) => m.type === "error",
-  );
-  if (downsampleErrors.length > 0) {
-    throw new Error(
-      `Flame GPU: downsample WGSL compilation failed:\n${downsampleErrors
-        .map((m) => `  ${m.lineNum}:${m.linePos}: ${m.message}`)
-        .join("\n")}`,
-    );
-  }
-
-  const downsampleXPipeline = device.createComputePipeline({
-    label: "flame-gpu downsampleX pipeline",
-    layout: downsamplePipelineLayout,
-    compute: { module: downsampleShaderModule, entryPoint: "downsampleX" },
-  });
-  const downsampleYPipeline = device.createComputePipeline({
-    label: "flame-gpu downsampleY pipeline",
-    layout: downsamplePipelineLayout,
-    compute: { module: downsampleShaderModule, entryPoint: "downsampleY" },
-  });
-
-  // binding 1 reuses the accumulate pipeline's own `histBuffer` (created
-  // above) as a read-only resource — the whole point of the GPU downsample
-  // is running it over that RESIDENT buffer, never reading it back in full.
-  const downsampleBindGroup = device.createBindGroup({
-    label: "flame-gpu downsample bind group",
-    layout: downsampleBindGroupLayout,
-    entries: [
-      { binding: 0, resource: { buffer: downsampleParamsBuffer } },
-      { binding: 1, resource: { buffer: histBuffer } },
-      { binding: 2, resource: { buffer: downsampleWeightsBuffer } },
-      { binding: 3, resource: { buffer: intermediateBuffer } },
-      { binding: 4, resource: { buffer: displayBuffer } },
-    ],
-  });
-
-  // The adaptive density-estimate gather — one WGSL module, four pipelines
-  // (mark, two serial SAT scans, band gather) over one explicit layout, all
-  // created here so a compile error fails compile-time-classified inside the
-  // error scopes rather than mid-render. Dimension-agnostic: both kernel
-  // programs share this code (the histogram is 2D and the readback
-  // converters already split per dimension). No buffers are bound here — the
-  // backend allocates those lazily on its first pass (see
-  // GpuFlameBackendInit's doc), so the layout alone is handed over.
-  const adaptiveBindGroupLayout = device.createBindGroupLayout({
-    label: "flame-gpu adaptive bind group layout",
-    entries: [
-      {
-        binding: 0,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "uniform" },
-      },
-      ...[1, 2, 3, 4, 5].map((binding) => ({
-        binding,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "read-only-storage" as const },
-      })),
-      {
-        binding: 6,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "storage" },
-      },
-      {
-        binding: 7,
-        visibility: GPUShaderStage.COMPUTE,
-        buffer: { type: "storage" },
-      },
-    ],
-  });
-  const adaptivePipelineLayout = device.createPipelineLayout({
-    label: "flame-gpu adaptive pipeline layout",
-    bindGroupLayouts: [adaptiveBindGroupLayout],
-  });
-  const adaptiveShaderModule = device.createShaderModule({
-    label: "flame-gpu adaptive kernel",
-    code: FLAME_GPU_ADAPTIVE_WGSL,
-  });
-  const adaptiveCompilationInfo =
-    await adaptiveShaderModule.getCompilationInfo();
-  const adaptiveErrors = adaptiveCompilationInfo.messages.filter(
-    (m) => m.type === "error",
-  );
-  if (adaptiveErrors.length > 0) {
-    throw new Error(
-      `Flame GPU: adaptive WGSL compilation failed:\n${adaptiveErrors
-        .map((m) => `  ${m.lineNum}:${m.linePos}: ${m.message}`)
-        .join("\n")}`,
-    );
-  }
-  const adaptiveMarkTilesPipeline = device.createComputePipeline({
-    label: "flame-gpu adaptive mark tiles pipeline",
-    layout: adaptivePipelineLayout,
-    compute: { module: adaptiveShaderModule, entryPoint: "adaptiveMarkTiles" },
-  });
-  const adaptiveScanTilesXPipeline = device.createComputePipeline({
-    label: "flame-gpu adaptive scan tiles X pipeline",
-    layout: adaptivePipelineLayout,
-    compute: {
-      module: adaptiveShaderModule,
-      entryPoint: "adaptiveScanTilesX",
-    },
-  });
-  const adaptiveScanTilesYPipeline = device.createComputePipeline({
-    label: "flame-gpu adaptive scan tiles Y pipeline",
-    layout: adaptivePipelineLayout,
-    compute: {
-      module: adaptiveShaderModule,
-      entryPoint: "adaptiveScanTilesY",
-    },
-  });
-  const adaptiveGatherPipeline = device.createComputePipeline({
-    label: "flame-gpu adaptive gather pipeline",
-    layout: adaptivePipelineLayout,
-    compute: { module: adaptiveShaderModule, entryPoint: "adaptiveGather" },
-  });
-
-  // Run every chain forward WARMUP_ITERATIONS steps without recording (the
-  // PLOT=0 pipeline), BEFORE this factory resolves — the GPU counterpart of
-  // the CPU accumulators' fresh-start warmup loop, so the session's very
-  // first real accumulate() call starts already on the attractor. Runs
-  // inside the error scopes too: a validation error here means the whole
-  // setup is broken and every later dispatch would silently no-op.
-  const workgroupCount = NUM_CHAINS / WORKGROUP_SIZE;
-  {
-    const encoder = device.createCommandEncoder({
-      label: "flame-gpu warmup",
-    });
-    const pass = encoder.beginComputePass({ label: "flame-gpu warmup pass" });
-    pass.setPipeline(warmupPipeline);
-    pass.setBindGroup(0, bindGroup);
-    pass.dispatchWorkgroups(workgroupCount);
-    pass.end();
-    device.queue.submit([encoder.finish()]);
-    await device.queue.onSubmittedWorkDone();
-  }
-
-  // Close the scope pair opened before the first createBuffer (pop order is
-  // the reverse of push). An OOM here is the "reported limits lie" case this
-  // module's doc describes — classified FlameGpuSizeError so the session's
-  // supersample ladder retries smaller ON this GPU instead of writing the
-  // GPU off for the session.
-  const validationError = await device.popErrorScope();
-  const oomError = await device.popErrorScope();
-  if (oomError) {
-    throw new FlameGpuSizeError(
-      `Flame GPU: out of memory creating resources for a ` +
-        `${program.width}x${program.height} accumulation (~${Math.round(
-          (histBytes * 2) / (1024 * 1024),
-        )} MiB histogram + staging): ${oomError.message}`,
-    );
-  }
-  if (validationError) {
-    throw new Error(
-      `Flame GPU: validation error during setup: ${validationError.message}`,
-    );
-  }
+  const resources = await buildFlameGpuResources(device, program);
+  const histBytes = histogramBytes(program);
 
   // A fallback adapter is SOFTWARE WebGPU (SwiftShader-class) — flagged on
   // the backend for the session's device-loss-retry policy, and labeled so
@@ -1604,30 +647,16 @@ async function buildBackendOnDevice(
 
   return new GpuFlameBackend({
     software,
+    ...resources,
     device,
-    accumulatePipeline,
-    bindGroup,
-    paramsBuffer,
-    histBuffer,
-    stagingBuffer,
     paramsItersOffsetBytes: program.paramsItersOffsetBytes,
     convertSnapshot: program.convertSnapshot,
     convertDisplay: program.convertDisplay,
     width: program.width,
     height: program.height,
     adapterLabel,
-    downsampleXPipeline,
-    downsampleYPipeline,
-    downsampleBindGroup,
-    displayBuffer,
-    displayStagingBuffer,
     displayWidth: program.displayWidth,
     displayHeight: program.displayHeight,
-    adaptiveMarkTilesPipeline,
-    adaptiveScanTilesXPipeline,
-    adaptiveScanTilesYPipeline,
-    adaptiveGatherPipeline,
-    adaptiveBindGroupLayout,
   });
 }
 
@@ -1636,171 +665,20 @@ async function buildBackendOnDevice(
  * it behind the {@link FlameAccumBackend} seam — the `createGpuBackend`
  * factory `flame-worker.ts` wires into `FlameWorkerSession`. Matches
  * `FlameWorkerDeps.createGpuBackend`'s signature exactly, so it plugs in
- * with no adapter shim. Packs `flame-gpu.ts`'s program, then hands off to
- * the shared {@link createBackendForProgram} driver.
+ * with no adapter shim.
  */
 export async function createGpuFlameBackend(
   request: GpuBackendRequest,
 ): Promise<FlameAccumBackend> {
-  if (request.pointTilingPlan) {
-    assertGpuPointTilingCompatibility(
-      request.pointTilingPlan,
-      3,
-      request.order,
-      request.echo !== undefined,
-    );
-  }
-  const packed = packGpuSystem({
-    transforms: request.transforms,
-    finalTransform: request.finalTransform,
-    symmetry: {
-      order: request.order,
-      plane: request.plane,
-      ...(request.blend !== undefined ? { blend: request.blend } : {}),
-    },
-    palette: request.palette,
-    schedule: request.schedule ?? null,
-    depthLift: request.depthLift ?? null,
-  });
-  const pointTiling = request.pointTilingPlan
-    ? packGpuPointTiling(request.pointTilingPlan, packed.gearTable, NUM_CHAINS)
-    : null;
-  // itersPerInvocation starts at WARMUP_ITERATIONS: the FIRST dispatch this
-  // backend ever runs is the warmup one (see createBackendForProgram), which
-  // reads this very same Params field (warmup and accumulate are two
-  // specializations of the same WGSL entry point). GpuFlameBackend.
-  // accumulate() takes over rewriting it, once construction hands back a
-  // backend whose `currentItersPerInvocation` already agrees with this value.
-  return createBackendForProgram({
-    label: "3D kernel",
-    kernel: pointTiling
-      ? buildFlameGpuPointTilingKernel(pointTilingGpuWgsl(pointTiling))
-      : FLAME_GPU_KERNEL_WGSL,
-    multiPartEmitters: packed.multiPartEmitters,
-    params: packGpuParams({
-      projection: request.projection,
-      width: request.width,
-      height: request.height,
-      transformCount: packed.transformCount,
-      baseTransformCount: packed.baseTransformCount,
-      itersPerInvocation: WARMUP_ITERATIONS,
-      colorMode: packed.colorMode,
-      weighted: packed.weighted,
-      hasFinal: packed.hasFinal,
-      totalWeight: packed.totalWeight,
-      numChains: NUM_CHAINS,
-      echo: request.echo,
-      echoPalette: request.echoColorLUT !== undefined,
-      scheduleCount: packed.scheduleCount,
-      scheduleDepth: packed.scheduleDepth,
-      scheduleWeighted: packed.scheduleWeighted,
-      scheduleTotalWeight: packed.scheduleTotalWeight,
-      depthZ: packed.depthZ,
-      chaosEnabled: packed.chaosRows !== null,
-    }),
-    paramsItersOffsetBytes: PARAMS_ITERS_OFFSET_BYTES,
-    slots: packed.slots,
-    colors: packed.colors,
-    echoColors: request.echoColorLUT
-      ? packGpuColorLUT(request.echoColorLUT)
-      : undefined,
-    chaosRows: packed.chaosRows ?? undefined,
-    gearTable: pointTiling?.auxTable ?? packed.gearTable ?? undefined,
-    pointTilingStateBytes: pointTiling?.stateBytes,
-    chains: packGpuChains(NUM_CHAINS, request.seed),
-    convertSnapshot: convertGpuHistogram,
-    convertDisplay: convertGpuDisplayHistogram,
-    width: request.width,
-    height: request.height,
-    displayWidth: request.displayWidth,
-    displayHeight: request.displayHeight,
-    progressiveFilterRadius: request.progressiveFilterRadius,
-  });
+  return createBackendForProgram(flameGpuProgram(request));
 }
 
 /**
- * The 4D twin of {@link createGpuFlameBackend}: packs
- * `flame-gpu-4d.ts`'s program — the 4D kernel pinned against
- * `accumulateFlame4` — and hands off to the same shared driver. Matches
- * `FlameWorkerDeps.createGpuBackend4`'s signature exactly. Note the 4D
- * dimension-named readback converters over the shared x256 weighted layout.
+ * The 4D twin of {@link createGpuFlameBackend}, over the same shared driver.
+ * Matches `FlameWorkerDeps.createGpuBackend4`'s signature exactly.
  */
 export async function createGpuFlameBackend4(
   request: GpuBackendRequest4,
 ): Promise<FlameAccumBackend> {
-  if (request.pointTilingPlan) {
-    assertGpuPointTilingCompatibility(
-      request.pointTilingPlan,
-      4,
-      request.order,
-      request.echo !== undefined,
-    );
-  }
-  const packed = packGpuSystem4({
-    transforms4: request.transforms4,
-    finalTransform4: request.finalTransform4,
-    symmetry: {
-      order: request.order,
-      plane: request.plane,
-      twist: request.twist,
-      ...(request.blend !== undefined ? { blend: request.blend } : {}),
-    },
-    color: request.color,
-    schedule: request.schedule ?? null,
-    depthLift: request.depthLift ?? null,
-  });
-  const pointTiling = request.pointTilingPlan
-    ? packGpuPointTiling(request.pointTilingPlan, packed.gearTable, NUM_CHAINS)
-    : null;
-  // itersPerInvocation starts at WARMUP_ITERATIONS — same warmup contract as
-  // the 3D factory above.
-  return createBackendForProgram({
-    label: "4D kernel",
-    kernel: pointTiling
-      ? buildFlameGpuPointTilingKernel4(pointTiling)
-      : FLAME_GPU_KERNEL_4D_WGSL,
-    multiPartEmitters: packed.multiPartEmitters,
-    params: packGpuParams4({
-      projection: request.projection,
-      width: request.width,
-      height: request.height,
-      transformCount: packed.transformCount,
-      baseTransformCount: packed.baseTransformCount,
-      itersPerInvocation: WARMUP_ITERATIONS,
-      weighted: packed.weighted,
-      hasFinal: packed.hasFinal,
-      totalWeight: packed.totalWeight,
-      numChains: NUM_CHAINS,
-      view: request.view,
-      color: request.color,
-      echo: request.echo,
-      echoPalette: request.echoColorLUT !== undefined,
-      rotorProjection: request.rotorProjection,
-      cameraProjection: request.cameraProjection,
-      scheduleCount: packed.scheduleCount,
-      scheduleDepth: packed.scheduleDepth,
-      scheduleWeighted: packed.scheduleWeighted,
-      scheduleTotalWeight: packed.scheduleTotalWeight,
-      depthZ: packed.depthZ,
-      depthW: packed.depthW,
-      chaosEnabled: packed.chaosRows !== null,
-    }),
-    paramsItersOffsetBytes: PARAMS4_ITERS_OFFSET_BYTES,
-    slots: packed.slots,
-    colors: packed.colors,
-    echoColors: request.echoColorLUT
-      ? packGpuColorLUT(request.echoColorLUT)
-      : undefined,
-    chaosRows: packed.chaosRows ?? undefined,
-    gearTable: pointTiling?.auxTable ?? packed.gearTable ?? undefined,
-    pointTilingStateBytes: pointTiling?.stateBytes,
-    chains: packGpuChains4(NUM_CHAINS, request.seed),
-    convertSnapshot: convertGpuHistogram4,
-    convertDisplay: convertGpuDisplayHistogram4,
-    width: request.width,
-    height: request.height,
-    displayWidth: request.displayWidth,
-    displayHeight: request.displayHeight,
-    progressiveFilterRadius: request.progressiveFilterRadius,
-  });
+  return createBackendForProgram(flameGpuProgram4(request));
 }

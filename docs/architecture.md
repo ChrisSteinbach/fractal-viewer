@@ -1859,8 +1859,8 @@ the `variations4` registry, the 20-coefficient rotor+camera projection, the
 four `FourDRenderColor` modes, and the soft w-slice's fractional weights
 carried through the integer histogram as a x256 fixed-point factor —
 mirroring `accumulateFlame4` the way the 3D kernel mirrors `accumulateFlame`.
-Both kernels share one driver (`flame-gpu-backend.ts`'s program-parameterized
-setup), one worker loop (`runChunk` drives 3D and 4D sessions alike through
+Both kernels share one driver (`flame-gpu-backend.ts` over
+`flame-gpu-resources.ts`'s program-parameterized setup), one worker loop (`runChunk` drives 3D and 4D sessions alike through
 the same `FlameAccumBackend` seam and GPU-failure ratchet), and one resident
 display-downsample pipeline (the filter is linear, so the 4D buckets' extra
 fixed-point factor just divides out on readback). The gpu-bench page's 4D
