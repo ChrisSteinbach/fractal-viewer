@@ -178,6 +178,11 @@ const SURFACE_DE_4D = [
   "src/fractal/surface-de-transforms-4d.ts",
 ];
 
+/** The WebGL Surface tracers, 3D and 4D: the two import paths and the
+ * surface-material-*.ts modules they re-export (GLSL, variant assembly,
+ * materials and installs). */
+const SURFACE_GL = ["src/app/surface-material*"] as const;
+
 const TRANSFORM_EDITOR = [
   "src/app/transform-editor.ts",
   "src/app/shape-composer-panel.ts",
@@ -377,7 +382,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/scene.ts",
       "src/app/voxel-material.ts",
       "src/app/voxel-shader*",
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
       "src/fractal/glass-optics.ts",
       "src/fractal/glass-gpu.ts",
       "src/fractal/pentagrid-floor.ts",
@@ -533,6 +538,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       ...SURFACE_DE_4D,
       "src/fractal/surface-material-4d.ts",
+      ...SURFACE_GL,
       ...COMPUTE_RENDERER,
       "src/app/four-d-view.ts",
     ],
@@ -696,7 +702,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/progress-view.ts",
       "src/app/surface-scene*",
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
       ...COMPUTE_RENDERER,
       "src/app/scene-rows.ts",
       ...PANEL_VIEWS,
@@ -709,7 +715,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/surface-scene*",
       ...SURFACE_DE,
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
       "src/fractal/surface-de-gpu*",
     ],
   },
@@ -786,7 +792,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/surface-lighting.ts",
       ...COMPUTE_RENDERER,
       "src/app/surface-lighting-controls.ts",
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -970,7 +976,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       ...SURFACE_DE,
       "src/fractal/swirl-lens.ts",
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -981,7 +987,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/fractal/surface-de-gpu*",
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
       ...COMPUTE_RENDERER,
       "src/app/scene-rows.ts",
       ...PANEL_VIEWS,
@@ -1258,7 +1264,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/balloon-de.ts",
       ...COMPUTE_RENDERER,
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
     ],
   },
   {
@@ -1361,7 +1367,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
-      "src/app/surface-material.ts",
+      ...SURFACE_GL,
       "src/app/surface-slots.ts",
     ],
   },

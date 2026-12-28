@@ -125,9 +125,9 @@ import { countingDEFine } from "./harness-profiles";
 // construction this CPU harness has no reason to load.
 // ---------------------------------------------------------------------
 
-/** `SURFACE_FULL_MARCH_STEPS`, `src/app/surface-material.ts`. */
+/** `SURFACE_FULL_MARCH_STEPS`, `src/app/surface-material-limits.ts`. */
 const SURFACE_FULL_MARCH_STEPS = 160;
-/** `SURFACE_FULL_HIT_FLOOR`, `src/app/surface-material.ts`. */
+/** `SURFACE_FULL_HIT_FLOOR`, `src/app/surface-material-limits.ts`. */
 const SURFACE_FULL_HIT_FLOOR = 1.0e-5;
 /** Full-resolution frame height the app derives `uAcceptPixelEps` from at
  * the settle frame — `fold-phantom.harness.ts`'s `ACCEPT_NATIVE_H`. */

@@ -1429,7 +1429,8 @@ into one round of root descents through the untouched cores
 each exactly one fold entry — is the pure-fold showcase, and its preset
 loads straight into Surface mode.
 
-`src/app/surface-material.ts` is the GLSL sphere-tracer, and it mirrors
+`src/app/surface-material.ts` and the modules behind it are the GLSL
+sphere-tracer, and it mirrors
 `surface-de.ts`'s `estimateDistanceRefined` line for line — the same
 symmetry-expanded inverse maps, sigma_min values, and bounding radii packed
 into fixed-size uniform arrays (capped at 24 slots) instead of JS objects,

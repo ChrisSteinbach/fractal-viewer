@@ -6,7 +6,7 @@
  * pre-change full-width descent, on the REAL Mesa/Iris driver.
  *
  * The A/B knob is the `?surfshadewidth=N` runtime query flag, not a source
- * edit: `pinnedShadeDeWidth` (surface-material.ts) reads it once at module
+ * edit: `pinnedShadeDeWidth` (surface-material-fragment.ts) reads it once at module
  * load, and N equal to `SURFACE_FOLD_BEAM_WIDTH` (currently 12) short-circuits
  * `foldProbeGlsl`/`foldValueFormGlsl` to skip emitting the probe variant
  * entirely, reproducing the pre-change fragment source byte for byte. That

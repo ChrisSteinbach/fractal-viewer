@@ -56,7 +56,7 @@ export class SurfaceComputeSampleStore {
  * renderer traces that frame itself, call for call.)
  *
  * AVERAGING IS LINEAR, NOT sRGB. Both tracers finish with the
- * `pow(lit, 1/2.2)` encode (surface-material.ts's shade path, mirrored
+ * `pow(lit, 1/2.2)` encode (surface-material-glsl-shading.ts, mirrored
  * in the WGSL), so the bytes coming back are gamma-encoded; averaging
  * them directly is the classic edge-darkening antialiasing bug. Decode
  * through a 256-entry table (exact, free), accumulate, re-encode once

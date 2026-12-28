@@ -406,10 +406,10 @@ const ACCEPT_NATIVE_H = 800;
 /** pixelEps of an 800px-tall full-resolution frame — what `uAcceptPixelEps`
  * now carries into every tier. */
 const ACCEPT_FULL_EPS = (2 * Math.tan(ACCEPT_FOV / 2)) / ACCEPT_NATIVE_H;
-/** SURFACE_PREVIEW_HIT_FLOOR (surface-material.ts) — untouched by the fix:
+/** SURFACE_PREVIEW_HIT_FLOOR (surface-material-limits.ts) — untouched by the fix:
  * only the pixelEps term unified across tiers, not the hit floor. */
 const ACCEPT_PREVIEW_HIT_FLOOR = 2e-4;
-/** SURFACE_FULL_HIT_FLOOR (surface-material.ts) — the settle reference's
+/** SURFACE_FULL_HIT_FLOOR (surface-material-limits.ts) — the settle reference's
  * own floor. */
 const ACCEPT_FULL_HIT_FLOOR = 1e-5;
 

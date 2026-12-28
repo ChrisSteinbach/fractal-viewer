@@ -494,7 +494,7 @@
  */
 import { SURFACE_LIGHTING_LANE_COUNT } from "./surface-lighting";
 
-/** Mirror of `surface-material.ts`'s `SURFACE_FULL_HIT_FLOOR` (1e-5) —
+/** Mirror of `surface-material-limits.ts`'s `SURFACE_FULL_HIT_FLOOR` (1e-5) —
  * duplicated like the harness emulators do, because `src/fractal/` must
  * stay free of `src/app/` imports. */
 export const SURFACE_GPU_HIT_FLOOR = 1.0e-5;

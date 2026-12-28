@@ -4,7 +4,7 @@
  * CPU oracles (`escape-de.ts`, `escape-de-4d.ts`, `bulb-de.ts` — the bulb
  * module could not import this from `escape-de.ts`, which imports
  * `bulb-de.ts` itself), the WGSL codegen (`surface-de-gpu.ts`), the GLSL
- * resolver (`surface-material.ts`) and the app's wire/UI seams.
+ * resolver (`surface-material-shape-install.ts`) and the app's wire/UI seams.
  *
  * THE DOCUMENT TYPE IS NOT HERE. `types.ts` owns {@link ShapeTrap} /
  * `SHAPE_TRAP_MODES` with the rest of the document vocabulary
