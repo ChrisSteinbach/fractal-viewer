@@ -3,15 +3,10 @@ import { createLiveCamera } from "./live-camera";
 import { createPointsGeneration, rollSeed } from "./points-generation";
 import { createPointsCloud } from "./points-cloud";
 import { createColorEditor } from "./color-editor";
-import { createTransformEdits } from "./transform-edits";
-import { createMapEditor } from "./map-editor";
 import { createSceneBackdrop } from "./scene-backdrop";
 import { createWorkerHost } from "./worker-host";
 import { createSceneAssets } from "./scene-assets";
-import { createSceneLibrary } from "./scene-library";
-import { createSceneRestore } from "./scene-restore";
 import { createXaosEditor } from "./xaos-editor";
-import { createSceneNavigation } from "./scene-navigation";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AppClock } from "./app-clock";
@@ -53,16 +48,12 @@ import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
 import { EvolutionLab } from "./evolution-lab";
-import { randomSystem } from "../fractal/random-system";
 import { BOOT_CAMERA_POSITION, OrbitCamera } from "./orbit";
 import { pointsPicture } from "./points-picture";
 import { FractalScene } from "./scene";
 import { attachInteractions } from "./interactions";
 import { registerServiceWorker } from "./register-sw";
-import {
-  consumeIsolationHandoff,
-  saveIsolationHandoff,
-} from "./isolation-handoff";
+import { consumeIsolationHandoff } from "./isolation-handoff";
 import { Ui } from "./ui";
 import {
   effectiveSurfaceSamples,
@@ -79,7 +70,6 @@ import {
   hydrateSceneCustomMeshes,
 } from "./custom-mesh-hydrator";
 import { createExportProgress } from "./export-progress";
-import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import { OpenedLink } from "./opened-link";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
 
@@ -90,13 +80,7 @@ import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
 import { initialState, setPanelOpen } from "./state";
 import type { AppState } from "./state";
-import {
-  encodeScene,
-  fromSnapshot,
-  loadScene,
-  saveScene,
-  toSnapshot,
-} from "./persist";
+import { fromSnapshot, loadScene, toSnapshot } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection } from "./collection";
 import { MOBILE_BREAKPOINT } from "./constants";
@@ -105,12 +89,10 @@ import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe } from "./timeline";
 import { createCanvasGestures } from "./canvas-gestures";
 import { composeRenderers } from "./compose-renderers";
+import { composeEditing } from "./compose-editing";
 import {
-  acceptDroppedFiles,
   bindUndoKeys,
   cancelOnCanvasInput,
-  flushOnPageHide,
-  followAddressChanges,
   followReducedMotion,
   followWindowResize,
 } from "./page-events";
@@ -226,11 +208,7 @@ async function main(): Promise<void> {
     restartSurface: () => controlEffects.restartSurfaceRender(),
     roundedGlassActive: () => roundedGlassActive(),
   });
-  const {
-    refreshSurface: refreshSurfaceEligibility,
-    current: currentSurfaceEligibility,
-    surfaceWith: surfaceEligibilityWith,
-  } = eligibility;
+  const { refreshSurface: refreshSurfaceEligibility } = eligibility;
 
   function roundedGlassActive(): boolean {
     return state.renderMode === "glass" && !rendererModes.surface.active;
@@ -268,12 +246,7 @@ async function main(): Promise<void> {
       reconcileEvolution: () => evolutionLab.reconcile(),
     },
   );
-  const {
-    applyEdit,
-    pushDocumentLook,
-    dropStaleSelection,
-    pinCurrentCustomMeshes,
-  } = createDocumentEdits({
+  const documentEdits = createDocumentEdits({
     state: () => state,
     replace: (next) => {
       state = next;
@@ -291,13 +264,20 @@ async function main(): Promise<void> {
     refreshGuides: () => guides.refresh(),
     refreshUi,
   });
-  const { viewPose, currentDocument } = createLiveDocument({
+  const {
+    applyEdit,
+    pushDocumentLook,
+    dropStaleSelection,
+    pinCurrentCustomMeshes,
+  } = documentEdits;
+  const liveDocument = createLiveDocument({
     state: () => state,
     cameraPose: () => cameraPose(),
     cloudIs4D: () => points.fourD,
     fourDPose: () => fourDPoseForDocument(),
     poseForDocument: (pose) => loadHints.poseForDocument(pose),
   });
+  const { currentDocument } = liveDocument;
   const surfaceSamplesOverride = parseSurfaceSamplesOverride(
     window.location.search,
   );
@@ -800,13 +780,7 @@ async function main(): Promise<void> {
     },
     computeSync: generateCloud,
   });
-  const {
-    snapMorph,
-    morphTween,
-    regenerate,
-    regenerateReplaced,
-    currentMorphSystem,
-  } = generation;
+  const { snapMorph, morphTween, regenerate } = generation;
   const showcase = createBuildShowcase({
     now: () => performance.now(),
     state: () => state,
@@ -863,23 +837,7 @@ async function main(): Promise<void> {
     settleFlameBackdropView,
   } = backdrop;
   // The shows that go on by themselves: Drift, and the collection's.
-  const {
-    drift,
-    timeline,
-    blockViews,
-    flameMotion,
-    surfaceMotion,
-    timelinePlayback,
-    timelineClip,
-    motionClip,
-    clipNotes,
-    legForecasts,
-    thumbnails,
-    timelineEditor,
-    noteRenderProgress,
-    goOnWithoutPicture,
-    stopShows,
-  } = composeShows({
+  const shows = composeShows({
     state: () => state,
     replace: (next) => {
       state = next;
@@ -936,6 +894,23 @@ async function main(): Promise<void> {
     gestureActive: () => gestures.gestureActive(),
     frames: () => frames,
   });
+  const {
+    drift,
+    timeline,
+    blockViews,
+    flameMotion,
+    surfaceMotion,
+    timelinePlayback,
+    timelineClip,
+    motionClip,
+    clipNotes,
+    legForecasts,
+    thumbnails,
+    timelineEditor,
+    noteRenderProgress,
+    goOnWithoutPicture,
+    stopShows,
+  } = shows;
 
   // Grabbing the camera mid-glide should feel like a normal orbit, not a fight
   // with the animation. (The auto-orbit needs no listener of its own here: it
@@ -946,26 +921,7 @@ async function main(): Promise<void> {
   // to.
   cancelOnCanvasInput(scene.canvas, cancelTween);
 
-  const {
-    flame,
-    flameSession,
-    solid,
-    solidSession,
-    syncSolidTiling,
-    bootProbe,
-    still,
-    viewWaits,
-    rendererShown,
-    glass,
-    glassSession,
-    refreshGlassEligibility,
-    glassIsNonFlat,
-    tickGlass,
-    settleGlass,
-    refuseRenderer,
-    switchRenderMode,
-    surfaceFocus,
-  } = composeRenderers({
+  const renderers = composeRenderers({
     state: () => state,
     replace: (next) => {
       state = next;
@@ -1015,189 +971,79 @@ async function main(): Promise<void> {
     clearPendingTransformEdits: () => clearPendingTransformEdits(),
     editSession: () => editSession,
   });
-
-  const edits = createTransformEdits({
-    state: () => state,
-    landed: () => points.support,
-    viewIs4D: () => points.fourD,
+  const {
     flame,
+    flameSession,
     solid,
-    surfaceActive,
-    reenterSurface: (keepCamera) => surfaceSession.enter({ keepCamera }),
-    currentSurfaceEligibility,
-    refreshSurfaceEligibility,
-    regenerate() {
-      markLandedPointCloudStale();
-      generation.schedule();
-    },
-    recolor,
-    applyFourDColor,
-    stopShows: () => stopShows({ notify: true }),
-    beginEdit: (kind) => editSession.beginEdit(kind),
-    finishReplacement() {
-      loadHints.clearAll();
-      snapMorph();
-    },
-    pinCurrentCustomMeshes,
-    refreshGuides: () => guides.refresh(),
-    refreshUi,
-    ui,
-  });
-  const { clearPendingTransformEdits, commitTransformEdit } = edits;
-  const documentEditor = {
+    solidSession,
+    syncSolidTiling,
+    bootProbe,
+    still,
+    viewWaits,
+    rendererShown,
+    glass,
+    glassSession,
+    refreshGlassEligibility,
+    glassIsNonFlat,
+    tickGlass,
+    settleGlass,
+    refuseRenderer,
+    switchRenderMode,
+    surfaceFocus,
+  } = renderers;
+
+  const editing = composeEditing({
     state: () => state,
-    replace: (next: AppState) => {
+    replace: (next) => {
       state = next;
     },
     ui,
-    ...edits,
-  };
-  const maps = createMapEditor({
-    ...documentEditor,
-    surfaceEligibilityWith,
-    refreshGuides: () => guides.refresh(),
+    scene,
+    orbit,
+    points,
+    generation,
+    renderers,
+    shows,
+    documentEdits,
+    liveDocument,
+    camera,
+    backdrop,
+    liveView,
+    eligibility,
+    surfaceSession,
+    surfaceActive,
+    guides,
+    loadHints,
+    openedLink,
+    evolutionLab,
+    collection,
+    viewerPrefs,
+    assetStore,
+    fourDTween,
+    cameraTween,
+    balloonInflate,
     refreshUi,
-    setGuideGeometry: (index, geometry) =>
-      scene.setGuideGeometry(index, geometry),
+    controlEffects: () => controlEffects,
   });
-
   const {
+    clearPendingTransformEdits,
+    commitTransformEdit,
+    documentEditor,
+    maps,
     cancelSceneLoad,
     applyDecodedSnapshot,
-    prepareHistoryRestore,
-    restoreSnapshot,
     loadSceneSnapshot,
     loadEncodedScene,
-  } = createSceneRestore({
-    state: () => state,
-    replace: (next) => {
-      state = next;
-    },
-    ui,
-    evolutionLab,
-    loadHints,
-    openedLink,
-    clearPendingTransformEdits,
-    stopShows,
-    switchRenderMode,
-    currentMorphSystem,
-    dropStaleSelection,
-    regenerateReplaced,
-    startBackgroundMorph,
-    regenerate: generation.restore,
-    applyBackgroundNow,
-    pushDocumentLook,
-    surfaceActive,
-    refreshUi,
-    applyCameraPose,
-    cancelGlide: () => fourDTween.cancel(),
-    stopBalloon: () => balloonInflate.cancel(),
-    finishMorph: () => morphTween.finish(),
-    restartSurface: () => controlEffects.restartSurfaceRender(),
-    refreshGuides: () => guides.refresh(),
-    flameSeed: () => flame.seed,
-    solidSeed: () => solid.seed,
-    pin: pinCustomMeshAssets,
-    hydrate: (snap) => hydrateSceneCustomMeshes(snap, assetStore()),
-    checkpoint: () => editSession.beginEdit("replace"),
-  });
-  // Session-only undo/redo plus the edit-burst / debounced-save policy layered
-  // over it (see edit-session.ts). The injected deps are the app's real
-  // capabilities: encode and persist the live scene document, apply a restored
-  // snapshot (restoreSnapshot above — which must not checkpoint), read the live
-  // view pose (captured out of band per history entry), reflect
-  // undo/redo availability in the UI, and the debounced save-timer itself. Edit
-  // handlers call editSession.beginEdit() BEFORE mutating the document; Ctrl+Z/
-  // Ctrl+Shift+Z call undo()/redo(); the page-hide handlers below call flush().
-  const editSession = new EditSession({
-    snapshot: () => encodeScene(toSnapshot(state)),
-    authority: () => evolutionLab.historyAuthority(),
-    persist: () => {
-      saveScene({ scene: currentDocument(), renderMode: openedLink.asksFor });
-      legForecasts.sceneSettled();
-    },
-    prepareRestore: prepareHistoryRestore,
-    restore: restoreSnapshot,
-    // The live view pose — orbit camera plus the 4D rotor/slice while
-    // non-flat — captured out of band onto each history entry so undo/redo
-    // across a replace restores the exact framing — never into the snapshot
-    // string, which stays camera-less for the dedup.
-    pose: viewPose,
-    syncUi: (canUndo, canRedo) => ui.setUndoRedo(canUndo, canRedo),
-    schedule: (fn) => {
-      const id = setTimeout(fn, SAVE_DEBOUNCE_MS);
-      return () => clearTimeout(id);
-    },
-  });
-
-  // saveScene (via editSession.persist) already handles SecurityError
-  // (sandboxed iframes) and private-mode localStorage failures without
-  // throwing.
-  flushOnPageHide(() => editSession.flush());
-
-  const navigation = createSceneNavigation({
-    random: () => randomSystem(Math.random),
-    state: () => state,
-    replace: (next) => {
-      state = next;
-    },
-    ui,
-    loadHints,
-    openedLink,
-    surfaceSession,
-    currentDocument,
-    rendererShown,
-    cameraPose,
-    applyCameraPose,
-    applyFourDPose,
-    switchRenderMode,
-    goOnWithoutPicture,
-    stopShows,
     editSession,
-    applyEdit,
-    loadSceneSnapshot,
-    copyToClipboard,
-    bounds4: () =>
-      points.fourD && points.projected ? points.projected.bounds : null,
-    middle: () => scene.fourDSliceMiddle(),
-    finishCamera: () => cameraTween.finish(),
-    pushCamera: () => scene.applyCamera(orbit),
-    baseUrl: () => location.origin + location.pathname,
-    addressKey: () => window.navigation?.currentEntry?.key,
-    linkRenderer: viewerPrefs.linkRenderer === true,
-    savePreference: (linkRenderer) => updateViewerPrefs({ linkRenderer }),
-    wait: () => new Promise((resolve) => setTimeout(resolve, 50)),
-    saveHandoff: saveIsolationHandoff,
-  });
-  const { applyPresetView, enterLoadedRenderMode, linkToScreen } = navigation;
-  followAddressChanges((hash) => navigation.follow(hash));
-  const {
-    handlers: libraryHandlers,
+    navigation,
+    applyPresetView,
+    enterLoadedRenderMode,
+    linkToScreen,
+    libraryHandlers,
     saveDocumentToCollection,
     refreshScheduleSavedScenes,
-    importSceneFile,
     preflightEncodedScenes,
-  } = createSceneLibrary({
-    state: () => state,
-    ui,
-    assetStore,
-    editSession,
-    timeline,
-    timelinePlayback,
-    timelineEditor,
-
-    loadEncodedScene,
-    drift,
-    collection,
-    currentDocument,
-    thumbnails,
-    loadHints,
-    downloadBlob,
-    solidStatus: () => solid.status,
-    applyEmitter: maps.applyEmitter,
-  });
-
-  acceptDroppedFiles(importSceneFile);
+  } = editing;
 
   // What the panel's simple controls do to whatever is drawing.
   const controlEffects = createControlEffects({
