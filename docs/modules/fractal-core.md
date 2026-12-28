@@ -226,7 +226,26 @@ they say more.
   zero-default map is constant, but an authored PDJ still mutates.
   Quality-gated by `scoreSystem`. Drift and breeding never call it. Of a scene
   that is a Menger carve or a sphairahedron it varies the block, not the maps
-  behind it (`subject-variation.ts`).
+  behind it (`subject-variation.ts`). The file is the seeded child (version,
+  lockable domains, attempt gate) and re-exports `mutateSystem` and
+  `mutateSphereInversionBlock`. The modules below hold the rules; a change to
+  any of them is a jitter-rule change.
+- `mutate-ranges.ts` — the jitter ranges and clamps that more than one rule
+  reads, `clampFromSource` and `jitterWithinSpan`.
+- `mutate-variations.ts` / `mutate-variation-params.ts` — one variation entry:
+  which types jitter authored parameters, the fold lengths, and each family's
+  arm. The order of the arms is the order of the draws. A new parametric
+  variation gets its arm here.
+- `mutate-fields.ts` / `mutate-domains.ts` — the per-field rules (scale axes,
+  w block, finish, pattern), and what each lockable domain changes on a map.
+- `mutate-structure.ts` — the wildcard kick: its swap pool, the turn for a
+  shape formula, and the domain that owns it.
+- `mutate-streams.ts` — the derived seed hash and stream names. 3D and 4D maps
+  share one draw sequence; the w block only adds `fourDExtension`'s stream.
+- `mutate-subject.ts` — the carve and sphairahedron child, and the unseeded
+  sphere-inversion block.
+- `mutate-legacy.ts` — the injected-`Rng` `mutateSystem`, one stream drawn map
+  by map. It claims no algorithm version.
 - `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
   its parent's kind of shape: strength 1 for a lone Mandelbulb, even scales
   where a shape trap has geometry, and maps that shrink space go on shrinking it
