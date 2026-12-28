@@ -68,6 +68,9 @@ const COMPUTE_RENDERER = [
 ];
 
 const TRANSFORM_EDITOR = [
+  "src/app/transform-editor.ts",
+  "src/app/shape-composer-panel.ts",
+  "src/app/surface-slots.ts",
   "src/app/editor-*",
   "src/app/map-editor.ts",
   "src/app/transform-edits.ts",
@@ -592,6 +595,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      ...TRANSFORM_EDITOR,
       "src/app/surface-scene*",
       "src/fractal/surface-lighting.ts",
       "src/app/ui.ts",
@@ -1118,7 +1122,6 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/schedule-panel.ts",
       "src/app/color-editor.ts",
       "src/app/color-panel.ts",
-      "src/app/shape-composer-panel.ts",
       "src/app/xaos-editor.ts",
       "src/app/xaos-panel.ts",
       ...VARIATION_EDITOR,
@@ -1169,7 +1172,6 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       "src/app/ui.ts",
-      "src/app/surface-slots.ts",
     ],
   },
   {
@@ -1177,6 +1179,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      ...TRANSFORM_EDITOR,
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       ...COMPUTE_RENDERER,

@@ -461,6 +461,19 @@ they say more.
   exactly, and shows the hint the select is described by.
   `presetSectionOpen` and `presetMenuValues` are what is asked first:
   marks are judged only while Systems is open.
+- `transform-editor.ts` composes one map or final lens form. It remembers
+  the open group across selections and owns the trailing change or arrow
+  key commit. A discrete edit commits the target that published it, even
+  when a synchronous refresh changes selection.
+- `editor-appearance.ts` uses the shared shape composer for emitters and
+  resolves the display color on every refresh. A derived palette slot
+  moves with map count without writing the document. The final lens has
+  color controls and omits the emitter and map opacity.
+- `editor-material-values.ts` owns the finish bundles shared with the
+  sphairahedron face editor, material presets, pattern scale mapping and
+  transform list descriptions. `editor-material.ts` edits Finish and
+  Pattern together. Eligibility follows the document route, including
+  `surfaceForwardSlot` for routes that read only the first active map.
   A transform's FINISH group carries the same two rules one level up
   (to within half a slider step — a value round-trips through the
   slider's string and persist's rounding), plus a bundle select that is
