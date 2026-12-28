@@ -346,12 +346,12 @@ Each is stated in full, with its evidence, in the module entry named.
 - `docs/modules/app-document-ui.md` — `background`, `state*`,
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
-  `ramp-editor`, `output-panel`, `progress-view`, `*-section*`, `variation-*`, `editor-*`, `transform-editor`,
-  `scene-file`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui`, `control-spec*`,
+  `ramp-editor`, `toast`, `legend-view`, `output-panel`, `progress-view`, `*-section*`, `variation-*`, `editor-*`, `transform-*`,
+  `scene-file`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui*`, `control-spec*`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,
   `focus-picker`, `canvas-pick`, `color-picker`, `color-picker-anchor`,
-  `surface-lighting-starters`, `glass-panel`, `formula-panel`, `color-editor`, `color-panel`, `transform-edits`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-editor`, `schedule-panel`, `xaos-editor`, `xaos-panel`, `edit-hints`, `panel-applicability`.
+  `surface-lighting-starters`, `glass-panel`, `formula-panel`, `color-editor`, `color-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-editor`, `schedule-panel`, `xaos-editor`, `xaos-panel`, `edit-hints`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `app-clock`, `render-progress`, `scene`, `solid-scene`, `picture-scene`, `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `morph-tween`, `morph-budget`, `live-camera`, `live-view`, `points-generation`, `points-cloud`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-request`,
