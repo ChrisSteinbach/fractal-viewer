@@ -297,7 +297,7 @@ interface GenomeFilter {
 const IMPLEMENTED_VARIATIONS = new Set<string>(VARIATION_TYPES);
 
 /**
- * flame-file.ts's KNOWN_XFORM_ATTRS, IMPORTED for the frequency scan. It was
+ * flame-file-vocabulary.ts's KNOWN_XFORM_ATTRS, IMPORTED for the frequency scan. It was
  * once a restated copy, and the copy went stale the moment a batch added
  * parameter attributes (`rectangles_x`/`rectangles_y` scanned as
  * "unimplemented" while the importer read them) — the cross-check below
@@ -413,7 +413,7 @@ function rewriteGenome(
  * a uniform pixels-per-unit to NDC, per-axis NDC scales because the canvas
  * is 16:9 while flam3's scale is uniform px/unit on BOTH axes. Framing is
  * re-fit per genome to ~FRAME_FILL of the short side off a trimmed chaos
- * probe (flame-file.ts's probeFraming recipe: 4096 points, 2% trim) — see
+ * probe (flame-file-framing.ts's probeFraming recipe: 4096 points, 2% trim) — see
  * the header's disclosed-residual note for why that is production-faithful
  * and still a residual.
  */
@@ -460,7 +460,7 @@ function probePlanarProjection(
     Number.isFinite(spanY) &&
     spanY > 1e-9
       ? FRAME_FILL * Math.min(width / spanX, height / spanY)
-      : 240; // flam3's classic fallback scale, as flame-file.ts's probe does
+      : 240; // flam3's classic fallback scale, as flame-file-framing.ts's probe does
   const sx = (2 * pixelsPerUnit) / width;
   const sy = (2 * pixelsPerUnit) / height;
   return {

@@ -163,7 +163,7 @@ function plain(v: number): number {
  * off-diagonal over the diagonal (`[xy, xz, yz]`, {@link shearMatrix}'s
  * layout). The rotation is kept proper: a reflection rides the sign of
  * `scale[1]` (the Mirror Y toggle), never `scale[2]`, so the 3D lift of a
- * flam3 2D post decomposes exactly as `flame-file.ts`'s `decomposeCoefs`
+ * flam3 2D post decomposes exactly as `flame-file-coefs.ts`'s `decomposeCoefs`
  * does its pre-affine — rotation about Z only, `scale[0] = |col0|`,
  * `scale[1] = det/|col0|`, `shear = [k, 0, 0]`, `scale[2] = 1`. Euler
  * angles are recovered in `rotationMatrixXYZ`'s XYZ order (Three.js's

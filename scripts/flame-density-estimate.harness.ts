@@ -212,7 +212,7 @@ const DEFAULT_PARAMS: DensityEstimatorParams = {
   estimatorCurve: 0.4,
 };
 
-/** flame-differential.harness.ts's copy of flame-file.ts's probeFraming
+/** flame-differential.harness.ts's copy of flame-file-framing.ts's probeFraming
  * recipe (4096 points, 2% trim, ~80% fill), so this sheet frames a genome
  * exactly as the app's auto-fit does. */
 function probePlanarProjection(
