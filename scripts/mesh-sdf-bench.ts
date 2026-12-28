@@ -5,8 +5,23 @@
  * complete conservative 64^3 bake of the production catalog trefoil,
  * against the measured sub-2-second cold-bake budget.
  */
+import { registerHooks } from "node:module";
 import { performance } from "node:perf_hooks";
-import {
+import { mulberry32 } from "../src/fractal/rng.ts";
+import type { Vec3 } from "../src/fractal/types.ts";
+
+// The app's modules import each other without extensions, as its bundler
+// resolves them. Plain Node needs telling, before the mesh modules load.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const sibling =
+      specifier.startsWith("./") &&
+      !specifier.endsWith(".ts") &&
+      context.parentURL?.includes("/src/fractal/");
+    return nextResolve(sibling ? `${specifier}.ts` : specifier, context);
+  },
+});
+const {
   MESH_SDF_BAKE_VERSION,
   bakeMeshSdf,
   meshAsset,
@@ -15,9 +30,7 @@ import {
   meshUnsignedDistance,
   meshUnsignedDistanceExact,
   sampleMeshSdf,
-} from "../src/fractal/mesh-shapes.ts";
-import { mulberry32 } from "../src/fractal/rng.ts";
-import type { Vec3 } from "../src/fractal/types.ts";
+} = await import("../src/fractal/mesh-shapes.ts");
 
 const COLD_BAKE_BUDGET_MS = 2_000;
 const RESOLUTION = 64;

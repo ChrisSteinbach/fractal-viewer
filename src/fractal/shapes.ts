@@ -26,7 +26,7 @@
  * distance in its own frame (sphere, box, torus, capsule are the standard
  * exact forms; the gear is exact by the sector-fold argument below). A mesh
  * is the conservative manual-trilinear lower field proved in
- * `mesh-shapes.ts`. The pose is a
+ * `mesh-bake.ts`. The pose is a
  * similarity, under which the exact conjugation
  * `d(p) = scale * sd(Rᵀ(p - offset) / scale)` stays exact. The boolean fold
  * is the standard conservative one: `min` is exact in the EXTERIOR of a
@@ -198,7 +198,7 @@ export type ShapePrimitive =
   | { kind: "capsule"; a: Vec3; b: Vec3; radius: number }
   /** A stable built-in triangle mesh id. The document carries this id only;
    * geometry, sampler CDF and conservative SDF bake share the catalog entry
-   * in `mesh-shapes.ts`. */
+   * in `mesh-registry.ts`. */
   | { kind: "mesh"; meshId: MeshAssetId }
   /** The brief's parametric gear: `teeth` boxes of half-size
    * `tooth = [halfRadial, halfTangential]` centered at distance `radius`
@@ -1336,7 +1336,7 @@ export const GEAR_SHAPE: ShapeSpec = {
 
 /** The built-in five-point star prism mesh. The document carries only this
  * stable catalog id; triangle data and the conservative SDF bake remain in
- * `mesh-shapes.ts`. Kept beside {@link GEAR_SHAPE} so presets and authoring
+ * `mesh-catalog.ts` and `mesh-bake.ts`. Kept beside {@link GEAR_SHAPE} so presets and authoring
  * controls share one canonical ShapeSpec instead of recreating it. */
 export const STAR_PRISM_SHAPE: ShapeSpec = {
   parts: [

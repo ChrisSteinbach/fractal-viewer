@@ -288,6 +288,20 @@ they say more.
   whose absence stays identity. PDJ is excluded from type rolls: this
   generator authors no parameters, and PDJ's zero defaults are constant.
 - `rng.ts` — seedable mulberry32 PRNG, and `uniform`.
+- `mesh-*` — the indexed meshes behind `ShapeSpec`'s mesh kind. Consumers
+  import `mesh-shapes.ts`, which only names the public surface. `mesh-asset`
+  (ids, input budgets, the prepared type), `mesh-catalog` (bundled geometry),
+  `mesh-prepare` (ingestion and area CDF), `mesh-topology` and
+  `mesh-intersections` (manifold, orientation and bounded self-intersection
+  refusals), `mesh-bvh` (identity-cached triangles and tree), `mesh-query`
+  (surface sampling, distance and sign beside their linear oracles),
+  `mesh-registry` (catalog and local LRU, pins, source wire), `mesh-bake`
+  (the conservative lattice, its wire, CPU sampler and atlas; the lower-bound
+  proof is its header). One `PreparedMeshAsset` object is both the sampler's
+  and the bake's source, and the BVH and bake caches key on that object.
+  Bundled geometry skips the self-intersection proof. Object space is 3D, so
+  there is no 4D twin here: each consumer embeds the shape.
+  `mesh-sdf-atlas-cache` selects a scene's atlas. `npm run bench:mesh-sdf`.
 - `shapes.ts` — the multi-system epic's shape library: ONE document-facing
   `ShapeSpec` vocabulary (flat posed-part list, max 8 parts — no
   recursion, GPU packers need fixed blocks; Tier-1 primitives + the

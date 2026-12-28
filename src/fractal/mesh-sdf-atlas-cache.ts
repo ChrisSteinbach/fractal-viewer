@@ -1,7 +1,7 @@
 /**
  * Active-scene selection and caching for the built-in mesh SDF atlas.
  *
- * `mesh-shapes.ts` owns the bake and atlas layout. Renderers own WHICH
+ * `mesh-bake.ts` owns the bake and atlas layout. Renderers own WHICH
  * assets a frozen scene needs: passing the whole compile-time catalog there
  * makes an unrelated catalog addition tax every mesh-bearing scene. This
  * seam canonicalizes an active id SET in stable catalog order and caches the
