@@ -117,8 +117,11 @@ const SURFACE_DE = [
   "src/fractal/surface-de.ts",
   "src/fractal/surface-de-bounds.ts",
   "src/fractal/surface-de-build.ts",
+  "src/fractal/surface-de-carriers.ts",
   "src/fractal/surface-de-inverses.ts",
+  "src/fractal/surface-de-lens.ts",
   "src/fractal/surface-de-query.ts",
+  "src/fractal/surface-de-stamps.ts",
   "src/fractal/surface-de-state.ts",
   "src/fractal/surface-de-transforms.ts",
 ];
@@ -128,7 +131,11 @@ const SURFACE_DE_4D = [
   "src/fractal/surface-de-4d.ts",
   "src/fractal/surface-de-bounds-4d.ts",
   "src/fractal/surface-de-build-4d.ts",
+  "src/fractal/surface-de-carriers-4d.ts",
   "src/fractal/surface-de-inverses-4d.ts",
+  "src/fractal/surface-de-lens-4d.ts",
+  "src/fractal/surface-de-query-4d.ts",
+  "src/fractal/surface-de-stamps-4d.ts",
   "src/fractal/surface-de-state-4d.ts",
   "src/fractal/surface-de-transforms-4d.ts",
 ];

@@ -279,6 +279,16 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   descriptor. Query: the rules every descent asks. The 4D twins carry the
   same names with `-4d`, import what has one definition in both dimensions,
   and keep the 4D arithmetic and its reduction order.
+- `surface-de-carriers.ts`, `surface-de-stamps.ts`, `surface-de-lens.ts` and
+  their `-4d` twins — more of the estimators: the native-trap carriers the
+  builder calibrates patterns with; condensation's pre-band stamp expansion,
+  called by the descents with their own frontier; and the fold or swirl final
+  lens, which seeds root descents through the untouched cores. In 4D the
+  per-query rules and point arithmetic (the post inverse with its slab
+  half-extent, the segment radius) are `surface-de-query-4d.ts`. Scratch
+  stays with the one query that owns it. The order post, sector, schedule,
+  fold branch, inverse map and slice extent is the descent's, not a module's
+  to reorder.
 - `surface-opacity.ts` — what `Transform.opacity` means to the renderers
   that descend the maps, 3D and 4D alike: the share of what lies behind
   that the map's top-level piece covers, the RAW value
