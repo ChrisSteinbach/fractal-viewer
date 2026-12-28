@@ -140,6 +140,8 @@ export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/compose-shows.ts",
   "src/app/describe-session.ts",
   "src/app/export-handlers.ts",
+  "src/app/flame-balloon-snapshot.ts",
+  "src/app/surface-diagnostics.ts",
   "src/app/subject-edits.ts",
   "src/app/view-handlers.ts",
   "src/app/frame-loop.ts",

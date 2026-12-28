@@ -350,6 +350,11 @@ they say more.
   a function, so nothing is read before it exists.
 - `export-handlers.ts`, `view-handlers.ts`, `subject-edits.ts` — the panel's
   output, view and subject-block buttons, apart from main.ts (tested).
+- `flame-balloon-snapshot.ts` — the one balloon as each renderer is told of
+  it (tested): the Flame splat and gradient, and the gradient pushed to the
+  others.
+- `surface-diagnostics.ts` — `?surfacetrace` and the compute frame loop's
+  sizing pins.
 - `state-probes.ts` — the diagnostics a verification script reads
   (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the
