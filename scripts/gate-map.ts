@@ -1059,6 +1059,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/flame-look-morph.ts",
       "src/fractal/menger-twist.ts",
       "src/fractal/morph.ts",
+      "src/fractal/morph-*",
       "src/app/surface-block-frame.ts",
       "src/app/surface-block-leg.ts",
       "src/app/surface-leg-verdict.ts",

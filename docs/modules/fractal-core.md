@@ -201,6 +201,18 @@ they say more.
   It refuses (null) on graph-directed rows or condensation emitters, where
   a duplicate is not nothing. Mirror flips and every other warp stay
   classic. Tests: `morph-set-path.test.ts`.
+- `morph-variations.ts` / `morph-variation-params.ts` — the rules above are
+  the whole morph's; `morph.ts` keeps the symmetry crossfade and re-exports.
+  These two decide which entries of two lists correspond (pooled by type,
+  the implicit linear of a one-sided list) and lerp every parameter through
+  its classic value. A new variation parameter is added to both.
+- `morph-maps.ts` / `morph-fields.ts` — a paired map field by field, the
+  phantom padding and the final lens; xaos rows, emitter, w block, finish,
+  pattern and post. 3D and 4D maps share them.
+- `morph-blocks.ts` — the scene's subject and look blocks, and
+  `canonicalJson`.
+- `morph-set-path.ts` — `setAdmissibleEnds`, the set path above.
+- `morph-lerp.ts` — the scalar, vector and nearest-turn primitives.
 - `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
   nudge of every field, optional keys preserved; `wildcard` adds a structural
   kick: another warp in place of one, but a TURN of a map whose formula is the
