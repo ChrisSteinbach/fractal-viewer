@@ -1,3 +1,14 @@
+import {
+  transformDraft,
+  publishTransform,
+  type Geometry,
+  type FinalGeometry,
+  type TransformDraft,
+} from "./editor-draft";
+import { AxisRows } from "./editor-axis";
+import { AffineEditor, PostEditor } from "./editor-affine";
+import { WEditor } from "./editor-w";
+
 import { ColorPanel } from "./color-panel";
 import type { ColorHandlers } from "./color-editor";
 import {
@@ -7,13 +18,6 @@ import {
 import { editHints, type EditHintId } from "./edit-hints";
 import { FormulaPanel } from "./formula-panel";
 import { glassContext, GlassPanel } from "./glass-panel";
-import {
-  composeAffine,
-  decomposeAffine,
-  isIdentityAffine,
-} from "../fractal/affine";
-import type { AffineParts } from "../fractal/affine";
-import { meanContraction } from "../fractal/affine4";
 import { SchedulePanel } from "./schedule-panel";
 import type { ScheduleHandlers } from "./schedule-editor";
 import { twistWIsNonTrivial } from "../fractal/twist";
@@ -34,11 +38,7 @@ import {
   transformColors,
 } from "../fractal/color";
 import type { PaletteSelection } from "../fractal/palette";
-import {
-  type AxisControl,
-  type EditorRangeOptions,
-  syncLinearEditorValue,
-} from "./editor-range";
+import { type AxisControl, type EditorRangeOptions } from "./editor-range";
 import { variationSummary } from "./variation-fields";
 import { VariationRows } from "./variation-rows";
 import type { VariationSurfaceOutlook } from "./variation-surface-probe";
@@ -71,11 +71,8 @@ import type {
   Transform,
   VariationType,
   Vec3,
-  WExtension,
-  WPostExtension,
-  Affine,
 } from "../fractal/types";
-import { clone3, to255 } from "../fractal/vec";
+import { to255 } from "../fractal/vec";
 import type { Preset } from "../fractal/presets";
 import {
   isLatticeTilingSpec,
@@ -134,14 +131,6 @@ import type {
 import {
   RENDER_MODES,
   RENDERER_NAMES,
-  MAX_W_ANGLE,
-  MAX_W_POSITION,
-  MAX_W_SCALE,
-  MAX_W_SHEAR,
-  MIN_W_ANGLE,
-  MIN_W_POSITION,
-  MIN_W_SCALE,
-  MIN_W_SHEAR,
   displayedIsNonFlat,
   sceneFloorsDiffer,
 } from "./state";
@@ -191,11 +180,7 @@ import {
 } from "./panel-applicability";
 import { deriveLegend } from "./legend-spec";
 import type { LegendPaletteControl, LegendSpec } from "./legend-spec";
-import {
-  MOBILE_BREAKPOINT,
-  MIN_GUIDE_SCALE,
-  MAX_GUIDE_SCALE,
-} from "./constants";
+import { MOBILE_BREAKPOINT } from "./constants";
 import { aboutTime, type ExportProgressInit } from "./export-progress";
 import {
   pointCountLabel,
@@ -287,42 +272,10 @@ const MENGER_TWIST_CONTROL_IDS: readonly string[] = [
 export type { Preset };
 export type { SurfaceSessionKind } from "./panel-applicability";
 
-/** The geometry (and weight/variations) a transform editor edits. `w` is the
- * optional 4D extension (see `types.ts`'s `WExtension`) — included here so
- * the single editor can be the one UI that creates/edits it, but see
- * {@link Ui.emitGeometry} for why it's only ever present on the emitted
- * object when the working copy actually has one. */
-type Geometry = Pick<
-  Transform,
-  | "position"
-  | "rotation"
-  | "scale"
-  | "weight"
-  | "shear"
-  | "variations"
-  | "w"
-  | "colorIndex"
-  | "colorSpeed"
-  | "opacity"
-  | "finish"
-  | "surfacePattern"
-  | "post"
->;
-
-/** The final transform's geometry — the same, minus the fields that only mean
- * something for a map the chaos game PICKS: the selection weight. A lens
- * applied to every plotted point has none — nor a surface finish: the
- * tracers shade a hit by the SLOT that produced it, and a lens is not a slot
- * (it is applied over every slot's output), so nothing would ever read one
- * authored there. The color pair DOES belong here: it recolors the plotted
- * point (flam3's `<finalxform>` `color`/`color_speed`, `chaos-game.ts`'s
- * `resolveFinalColor`), sparse — present only once authored. */
-type FinalGeometry = Omit<Geometry, "weight" | "finish" | "surfacePattern">;
-
 /** The current edit target: a transform index, the final transform, or none. */
 type EditTarget = number | "final" | null;
 
-/** What the clip-export status card shows ({@link Ui.setClipExportStatus}). */
+/** What the clip-export status card shows (`setClipExportStatus`). */
 /** One leg verdict line in the Timeline section: what a continuous-motion
  * Surface leg does when it plays, in `surface-leg-verdict.ts`'s words.
  * `warn` when the leg leaves Surface. */
@@ -395,15 +348,15 @@ export interface UiHandlers
   /** Opening/closing the authored editor changes Points placement aids only. */
   onSurfaceLightingGuides?: () => void;
   /** The Systems section opened or closed: its preset morph marks are
-   * judged only while it is open ({@link Ui.setPresetMorphMarks}). */
+   * judged only while it is open (`setPresetMorphMarks`). */
   onPresetSectionToggle?: () => void;
   /** Replace with a complete saved camera/look composition and enter Surface. */
   onSurfaceLightingStarter?: (id: SurfaceLightingStarterId) => void;
   /** "Surprise Me" was clicked: roll a fresh random IFS and load it like a preset. */
   onSurprise: () => void;
   /** "🧬 Mutate" was clicked: open the mutation-grid modal. The app builds
-   * the candidates and fills the cells via {@link Ui.openMutations} /
-   * {@link Ui.setMutationCell}. */
+   * the candidates and fills the cells via `openMutations` /
+   * `setMutationCell`. */
   onOpenMutations: () => void;
   /** A mutation cell was clicked: load candidate `index` (0..7) — a normal
    * undoable replace-load, morphing in like Surprise Me — after which the
@@ -504,7 +457,7 @@ export interface UiHandlers
    * saved-scene collection. */
   onSaveToCollection: () => void;
   /** "▦ Gallery" was clicked: open the saved-scene gallery modal. The app
-   * hands the current collection back via {@link Ui.openGallery}. */
+   * hands the current collection back via `openGallery`. */
   onOpenGallery: () => void;
   /** The gallery modal's "▶ Drift collection" was clicked: start the drift
    * show over the saved collection instead of random rolls — main.ts owns
@@ -537,7 +490,7 @@ export interface UiHandlers
   onClipExportStop: () => void;
   /** The export progress modal's second action was clicked: stop waiting for
    * the render to finish and save the picture as it stands. Shown only for a
-   * run that offered it — see {@link Ui.showExportProgress}'s `deliverEarly`
+   * run that offered it — see `showExportProgress`'s `deliverEarly`
    * — and deliberately NOT on the Escape route, which stays cancel-only. */
   onExportDeliverEarly: () => void;
   /** "⬇ Back up timeline" was clicked: download the authored timeline —
@@ -546,7 +499,7 @@ export interface UiHandlers
   onExportTimeline: () => void;
   /** A timeline row's thumbnail was clicked: load that keyframe into the
    * editor by its id — a whole-system replacement, like a gallery load —
-   * and mark its row ({@link Ui.setTimelineLoaded}). */
+   * and mark its row (`setTimelineLoaded`). */
   onTimelineLoadStep: (id: string) => void;
   /** The loaded timeline row's Replace was clicked: write the current scene
    * into that keyframe, keeping its id, place, timings and motion flag. */
@@ -676,7 +629,7 @@ export interface UiHandlers
    * HALF-thickness in the same normalized rotated-w units as
    * {@link onFourDSliceInput}'s center, [0, 0.5]. Surface-only — the row
    * is shown exactly in a live 4D surface session (see
-   * {@link Ui.syncViewRows}), whose tracer renders everything within
+   * `syncViewRows`), whose tracer renders everything within
    * that much of the slice plane instead of the plane alone. */
   onFourDSliceThicknessInput: (value: number) => void;
   /** The slice-relative color option was toggled — recenter the w-ramp
@@ -715,9 +668,6 @@ interface TransformButtonOptions {
   onClick: () => void;
 }
 
-/** Axis labels for the three rows in every editor group. */
-const AXES = ["X", "Y", "Z"] as const;
-
 const SURFACE_FLOOR_BALLOON_REASON =
   "Floor unavailable while Balloon encloses this Surface. Its saved setting is preserved; turn Balloon off to edit or show it.";
 /** The Floor section's per-view timing line (docs/panel-ia.md, Floor). */
@@ -751,158 +701,6 @@ function foglessPointsStyleName(state: AppState): string {
   }
 }
 
-/** Which geometry channel a group of editor sliders edits. */
-type Channel = "position" | "rotation" | "scale" | "shear";
-
-/**
- * Per-channel slider config. The model is stored in {@link Transform} units
- * (radians for rotation), but the sliders and readouts work in friendlier
- * display units (degrees) — `toSlider`/`fromSlider` convert between them and
- * `format` renders the readout.
- */
-interface ChannelSpec {
-  title: string;
-  min: number;
-  max: number;
-  step: number;
-  /** The exact-value box's fractional digits — the domain, not the step. */
-  precision: number;
-  toSlider: (model: number) => number;
-  /**
-   * Convert a slider reading back to a model value. `current` is the axis's
-   * model value before this drag: the scale channel needs it to re-apply the
-   * model's existing sign to the slider's magnitude-only reading (see the
-   * Scale entry in {@link CHANNELS}), since otherwise every drag would
-   * silently clear a mirror. Every other channel's slider already carries
-   * the signed (or angular) model value directly, so their `fromSlider`
-   * ignores the second parameter — fewer parameters than the type declares
-   * is valid TypeScript.
-   */
-  fromSlider: (slider: number, current: number) => number;
-  format: (model: number) => string;
-  /** Row labels; defaults to the X/Y/Z axes when omitted (shear uses XY/XZ/YZ). */
-  axisLabels?: readonly [string, string, string];
-  /** Set where `min`..`max` is only the slider's convenience span. */
-  widen?: Widen;
-}
-
-/** A row whose exact box may take values past its slider span, stretching
- * it (`range-number-control.ts`'s `widenToDraft`), no further than `limit`. */
-interface Widen {
-  limit?: { min: number; max: number };
-}
-
-function radToDeg(rad: number): number {
-  return (rad * 180) / Math.PI;
-}
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-/** Fold an angle into (−180°, 180°] so drag-accumulated values still read sanely. */
-function wrapDegrees(deg: number): number {
-  return ((((deg + 180) % 360) + 360) % 360) - 180;
-}
-
-function displayDegrees(rad: number): number {
-  return Math.round(wrapDegrees(radToDeg(rad)));
-}
-
-/**
- * Fractional digits the transform editor's exact-value boxes accept. Linear
- * channels and weight match `persist.ts`'s `round4`, so a typed value
- * survives a link exactly. Degrees keep 2, which is COARSER than the
- * document's 4-decimal radians (0.01° against 0.0057°): some stored angles
- * have no typed equivalent, off by at most 0.005°: an accepted limit. flam3
- * coefficients carry about six significant digits, so an imported genome
- * lands on these grids with no visible drift (electricsheep.247.26977:
- * rotation 79.01°, scale 0.3705).
- */
-const EXACT_LINEAR_PRECISION = 4;
-const EXACT_DEGREE_PRECISION = 2;
-
-/** The exact-value box's angle: {@link displayDegrees} at
- * {@link EXACT_DEGREE_PRECISION} instead of whole degrees. */
-function exactDegrees(rad: number): number {
-  const degrees = Number(
-    wrapDegrees(radToDeg(rad)).toFixed(EXACT_DEGREE_PRECISION),
-  );
-  return degrees === 0 ? 0 : degrees;
-}
-
-/** Show an exact value at its precision without padding: trailing zeros go,
- * down to `minDecimals` (2 for linear rows, so 0.5 still reads "0.50"). */
-function exactFormatter(
-  precision: number,
-  minDecimals: number,
-): (value: number) => string {
-  return (value) => {
-    const text = value.toFixed(precision);
-    if (!text.includes(".")) return text;
-    const [whole, fraction] = text.split(".");
-    let kept = fraction;
-    while (kept.length > minDecimals && kept.endsWith("0")) {
-      kept = kept.slice(0, -1);
-    }
-    return kept.length > 0 ? `${whole}.${kept}` : whole;
-  };
-}
-
-// Scale bounds share the guide-box clamp (MIN/MAX_GUIDE_SCALE) used in
-// interactions.ts. The scale sliders are magnitude-only; the sign lives on the
-// Mirror toggles. A channel's span is a convenience where `widen` is set: the
-// exact box accepts values past it and stretches the slider.
-const CHANNELS: Record<Channel, ChannelSpec> = {
-  position: {
-    title: "Position",
-    min: -3,
-    max: 3,
-    step: 0.01,
-    precision: EXACT_LINEAR_PRECISION,
-    toSlider: (v) => v,
-    fromSlider: (v) => v,
-    format: (v) => v.toFixed(2),
-    widen: {},
-  },
-  rotation: {
-    title: "Rotation",
-    min: -180,
-    max: 180,
-    step: 1,
-    precision: EXACT_DEGREE_PRECISION,
-    toSlider: exactDegrees,
-    fromSlider: degToRad,
-    format: (v) => `${displayDegrees(v)}°`,
-  },
-  scale: {
-    title: "Scale",
-    min: MIN_GUIDE_SCALE,
-    max: MAX_GUIDE_SCALE,
-    step: 0.01,
-    precision: EXACT_LINEAR_PRECISION,
-    toSlider: (v) => Math.abs(v),
-    fromSlider: (v, current) => (current < 0 ? -v : v),
-    format: (v) => v.toFixed(2),
-    // Down to 0, a flat axis (Julia sheets, fern stems). Not up: the sign
-    // lives on Mirror, and the preset sizes sit inside the span.
-    widen: { limit: { min: 0, max: MAX_GUIDE_SCALE } },
-  },
-  shear: {
-    title: "Shear",
-    min: -2,
-    max: 2,
-    step: 0.01,
-    precision: EXACT_LINEAR_PRECISION,
-    toSlider: (v) => v,
-    fromSlider: (v) => v,
-    format: (v) => v.toFixed(2),
-    axisLabels: ["XY", "XZ", "YZ"],
-  },
-};
-
-const CHANNEL_ORDER: Channel[] = ["position", "rotation", "scale", "shear"];
-
 /** Shared `<details name>` for the transform editor's groups, so opening one
  * closes the rest — the same exclusive-accordion idiom the panel's outer
  * sections use, one level in. */
@@ -911,102 +709,6 @@ const EDITOR_GROUP_NAME = "transform-editor-group";
 /** The group a fresh selection opens when the user has expressed no
  * preference and the transform is flat. */
 const DEFAULT_EDITOR_GROUP = "Position";
-
-/**
- * Deep-copy a transform's optional `w` extension (see `types.ts`'s
- * `WExtension`) so the editor's mutable working copy and the transform's own
- * stored one never alias — the `w`-shaped counterpart to `clone3` for the
- * plain Vec3 channels (position/rotation/scale/shear). `undefined` in,
- * `undefined` out; only fields actually present are copied, so a sparse block
- * stays exactly as sparse in the copy.
- */
-function cloneW(w: WExtension | undefined): WExtension | undefined {
-  if (!w) return undefined;
-  const clone: WExtension = {};
-  if (w.position !== undefined) clone.position = w.position;
-  if (w.scale !== undefined) clone.scale = w.scale;
-  if (w.rotation) clone.rotation = { ...w.rotation };
-  if (w.shear) clone.shear = { ...w.shear };
-  if (w.post) {
-    const post: WPostExtension = { ...w.post };
-    if (w.post.rotation) post.rotation = { ...w.post.rotation };
-    if (w.post.shear) post.shear = { ...w.post.shear };
-    clone.post = post;
-  }
-  return clone;
-}
-
-/** The Post rows' channels for a post (identity channels when absent):
- * `affine.ts`'s {@link decomposeAffine}, the exact inverse of the
- * `composeAffine` the rows recompose through. */
-function postPartsOf(post: Affine | undefined): AffineParts {
-  return post
-    ? decomposeAffine(post)
-    : {
-        position: [0, 0, 0],
-        rotation: [0, 0, 0],
-        scale: [1, 1, 1],
-        shear: [0, 0, 0],
-      };
-}
-
-/** Whether two posts (absent = identity) are the same map, exactly. */
-function samePost(a: Affine | undefined, b: Affine | undefined): boolean {
-  const x = a && !isIdentityAffine(a) ? a : undefined;
-  const y = b && !isIdentityAffine(b) ? b : undefined;
-  if (!x || !y) return x === y;
-  return x.m.every((v, i) => v === y.m[i]) && x.t.every((v, i) => v === y.t[i]);
-}
-
-/** Sparse clone of a transform's optional finish — {@link cloneW}'s
- * shape: `undefined` stays `undefined`, and only the fields actually
- * present are copied (the object is flat, so a spread is exact). */
-function cloneFinish(
-  finish: SurfaceFinish | undefined,
-): SurfaceFinish | undefined {
-  return finish === undefined ? undefined : { ...finish };
-}
-
-/** Sparse clone of a transform's optional surface pattern —
- * {@link cloneFinish}'s twin (the object is flat, so a spread is exact). */
-function cloneSurfacePattern(
-  pattern: SurfacePattern | undefined,
-): SurfacePattern | undefined {
-  return pattern === undefined ? undefined : { ...pattern };
-}
-
-/** The three w-mixing planes shared by `WExtension.rotation`/`.shear` (see
- * `types.ts`'s `Rotation4`/`Shear4`), in the 4D group's row order. One array
- * drives both the Rotation W and Shear W row-builders below since the two
- * genuinely share the same three plane keys. */
-const W_PLANES = ["xw", "yw", "zw"] as const;
-const W_PLANE_LABELS = ["XW", "YW", "ZW"];
-
-/**
- * The weight editor is log-scaled, so the slider sits at centre for the default
- * weight of 1 and reaches both rare (~0.05) and dominant (~20) maps without
- * crowding the low end. Stored as a plain multiplier on {@link Transform}.
- */
-const WEIGHT_MIN = 0.05;
-const WEIGHT_MAX = 20;
-/** Only the floor clamps: weight 0 is a real inactive map the log scale
- * cannot place. Above {@link WEIGHT_MAX} the span WIDENS to the value (an
- * imported or typed flam3 weight of 25), the variation rows' rule. */
-function weightToSlider(weight: number): number {
-  return Math.log10(Math.max(WEIGHT_MIN, weight));
-}
-/** The weight row's semantic span: the convenience span widened to `weight`. */
-function weightSpan(weight: number): { min: number; max: number } {
-  return { min: 0, max: Math.max(WEIGHT_MAX, weight) };
-}
-function sliderToWeight(slider: number): number {
-  return 10 ** slider;
-}
-
-/** Position W and Post Position W, like the 3D position: any finite value. */
-const W_POSITION_WIDEN: Widen = {};
-/** Scale W down to a flat 0, up to what a saved file keeps. */
-const W_SCALE_WIDEN: Widen = { limit: { min: 0, max: MAX_W_SCALE } };
 
 /** The surface finish's six authored fields, in row order. */
 type FinishKey = keyof ResolvedSurfaceFinish;
@@ -1053,7 +755,7 @@ const FINISH_TITLES: Record<FinishKey, string> = {
  * lobe at one end and a pinpoint at the other. STEPS MATTER HERE: every
  * classic value and every bundle value below is exactly representable on
  * its slider's step, which is what lets a drag back to classic REMOVE the
- * field (see {@link Ui.writeFinishField}) rather than leave it authored
+ * field (see `writeFinishField`) rather than leave it authored
  * one quantum off.
  */
 const FINISH_RANGES: Record<
@@ -1624,59 +1326,6 @@ function paletteDisplayName(
 }
 
 /**
- * Live handles into the collapsed "4D" group's eight rows — one per
- * {@link WExtension} field, since unlike the plain Vec3 channels each
- * binds to an independently-optional field rather than a shared indexed
- * array. Rotation/Shear W hold their XW/YW/ZW rows in that order.
- */
-interface FourDControls {
-  positionW: AxisControl;
-  scaleW: AxisControl;
-  /** Explain why an automatic value cannot be authored explicitly. */
-  scaleWNote: HTMLElement;
-  /** The Scale W group's mirror toggle: pressed ⇔ the explicit `w.scale`
-   * is negative. Never pressed while auto — the derived mean is always
-   * positive. */
-  mirrorW: HTMLButtonElement;
-  rotationW: AxisControl[];
-  shearW: AxisControl[];
-  /** The post's w-plane rows (`WExtension.post`), the same four channels
-   * one stage later: Position W, Scale W (+ its mirror), Rotation and
-   * Shear XW/YW/ZW. Scale W reads 1 while absent, the post's identity. */
-  post: {
-    positionW: AxisControl;
-    scaleW: AxisControl;
-    mirrorW: HTMLButtonElement;
-    rotationW: AxisControl[];
-    shearW: AxisControl[];
-  };
-}
-
-/**
- * Live handles into the "Post" group: the post-affine's
- * Position/Rotation/Scale/Shear rows (the pre-affine's channels, decomposed
- * by `affine.ts`'s `decomposeAffine`), its Scale mirror toggles, the
- * identity reset and the applicability note.
- *
- * Panel IA record (docs/panel-ia.md): Scene / Look. Consumers: every
- * renderer (Points, Flame, Solid, Surface IFS/escape) in 3D and on every 4D
- * route through the w-identity lift; shape-emitter steps skip it.
- * Lifetime: document (`Transform.post`). Edit behavior: live, exactly as
- * the pre-affine rows beside it.
- */
-interface PostControls {
-  channels: Record<Channel, AxisControl[]>;
-  mirror: HTMLButtonElement[];
-  reset: HTMLButtonElement;
-  note: HTMLElement;
-}
-
-/** The automatic scale may follow XYZ above the explicit W wire domain. */
-function canAuthorScaleW(value: number): boolean {
-  return Math.abs(value) <= MAX_W_SCALE;
-}
-
-/**
  * Live handles into the "Color" group's two rows, plus the fallback
  * the Index row displays while the transform authors none.
  */
@@ -1742,120 +1391,13 @@ interface PatternControls {
   note: HTMLElement;
 }
 
-/** One toggle in a {@link Ui.buildMirrorRow} "Mirror" row. */
-interface MirrorToggleSpec {
-  /** Button text, e.g. "X" or "W". */
-  label: string;
-  /** Accessible name, e.g. "Mirror Scale X" / "Mirror Scale W". */
-  ariaLabel: string;
-  /** Initial pressed state: whether the component is currently negative. */
-  pressed: boolean;
-  onToggle: () => void;
-}
-
 /** Live handles into a built editor so external edits can re-sync the sliders. */
 interface EditorState {
   /** What the editor edits: a transform index or the final transform. */
   target: number | "final";
-  geometry: {
-    position: Vec3;
-    rotation: Vec3;
-    scale: Vec3;
-    shear: Vec3;
-    weight: number;
-    /** Working copy of the transform's optional 4D extension; `undefined`
-     * exactly when the transform has none AND the user hasn't touched the 4D
-     * group yet — see {@link Ui.mutateW}/{@link Ui.emitGeometry}. */
-    w: WExtension | undefined;
-    /** Working copy of the transform's optional palette slot; `undefined`
-     * exactly when the transform authors none AND the user hasn't moved the
-     * Index slider yet — the same sparse discipline as `w` above, and for the
-     * same reason (see {@link Ui.emitGeometry}). The rows still DISPLAY the
-     * derived fallback meanwhile; only this working copy is empty. */
-    colorIndex: number | undefined;
-    /** Working copy of the transform's optional color speed —
-     * {@link colorIndex}'s twin in every respect. */
-    colorSpeed: number | undefined;
-    /** Working copy of the transform's optional plot opacity — the same
-     * sparse discipline; `undefined` also once the row returns to 1. */
-    opacity: number | undefined;
-    /** Working copy of the transform's optional surface finish — a CLONE
-     * of the document's object (the finish rows mutate it in place, and
-     * the document's transform must never be), `undefined` exactly when
-     * the transform authors no field. The same sparse discipline as
-     * `colorIndex`, applied per FIELD: a field exists here only once its
-     * own slider moved off classic, and leaves again when it returns
-     * there (see {@link Ui.writeFinishField}). */
-    finish: SurfaceFinish | undefined;
-    /** Working copy of the transform's optional surface pattern — a CLONE
-     * of the document's object, `undefined` exactly when the transform
-     * authors none AND the user hasn't picked a family yet. The sparse
-     * discipline as `finish`, applied at the object level: the object
-     * materializes when a family is picked (its `kind` and `axis` leaves
-     * are required by the document model) and vanishes again when the
-     * family returns to none, while `scale`/`strength` ride the finish
-     * fields' per-field rule (see {@link Ui.writePatternFamily}). */
-    surfacePattern: SurfacePattern | undefined;
-    /** Working copy of the transform's optional POST-AFFINE (flam3's
-     * `post=`) — a CLONE of the document's object, `undefined` exactly
-     * when the map authors none (or the Post rows have returned it to the
-     * identity). An untouched post rides every emitted edit verbatim; the
-     * Post rows recompose it from {@link EditorState.postParts}. */
-    post: Affine | undefined;
-  };
-  /**
-   * The Post rows' channel values. Decomposed from the document's post
-   * only when that post changes from outside (selection, undo, import);
-   * across the editor's own edits they are kept, so a drag past 90° or a
-   * Mirror X toggle is not re-expressed as an equivalent Euler branch or a
-   * Y mirror mid-gesture (see {@link Ui.syncPostParts}).
-   */
-  postParts: AffineParts;
-  /**
-   * The post counterpart of {@link finishTouched}: once a Post row moves,
-   * an identity post is emitted as an explicit `post: undefined`, the only
-   * way `state.ts`'s merging `updateTransform` can REMOVE the document's
-   * key. Reset on sync.
-   */
-  postTouched: boolean;
-  /** Whether the edited map is a shape emitter, which skips the post. */
-  postEmitter: boolean;
-  postControls: PostControls;
-  /**
-   * Has the user moved a finish slider or picked a bundle since this
-   * editor was built or last synced? Until then the emitted geometry
-   * carries NO `finish` key at all, so `state.ts`'s merging
-   * `updateTransform` leaves the document's own finish alone through any
-   * other edit. Once touched, the working copy is emitted even when EMPTY
-   * — as an explicit `finish: undefined`, the `setFinalTransform` clearing
-   * idiom — because that merge is the only route by which dragging the last
-   * field back to classic can REMOVE the document's key. Reset on sync:
-   * after one, the working copy IS the document again.
-   */
-  finishTouched: boolean;
-  /**
-   * The pattern counterpart of {@link finishTouched}: until the user picks
-   * a family (or a material starting point), the emitted geometry carries
-   * NO `surfacePattern` key at all, and once touched the working copy is
-   * emitted even when EMPTY — as an explicit `surfacePattern: undefined`
-   * — because returning the family to none has to REMOVE the document's
-   * own key through the same merge. Reset on sync, exactly like
-   * `finishTouched`.
-   */
-  patternTouched: boolean;
-  /**
-   * The opacity counterpart of {@link finishTouched}: once the Opacity row
-   * moves, a return to 1 (fully visible, the classic) is emitted as an
-   * explicit `opacity: undefined`, the only way the merging
-   * `updateTransform` can REMOVE the document's key. Reset on sync.
-   */
-  opacityTouched: boolean;
-  controls: Record<Channel, AxisControl[]>;
-  /** The Scale group's per-axis mirror toggles: pressed ⇔ that axis's
-   * scale is negative (a reflection). */
-  mirror: HTMLButtonElement[];
-  /** The selection-weight control, or `null` for the final transform (no weight). */
-  weightControl: AxisControl | null;
+  draft: TransformDraft;
+  affine: AffineEditor;
+  post: PostEditor;
   /** The condensation-shape picker, or `null` for the final transform. */
   emitterSelect: HTMLSelectElement | null;
   /** Host for the selected emitter's flat custom-shape composer. */
@@ -1870,26 +1412,24 @@ interface EditorState {
    * not a shading slot, so no tracer reads a pattern authored on it. */
   patternControls: PatternControls | null;
   variations: VariationRows;
-  /** The collapsed "4D" group's row controls — always built, whether
-   * or not this transform currently carries a `w` block. */
-  fourD: FourDControls;
+  fourD: WEditor;
 }
 
 /** The final lens's derived bound and its losslessly shareable edit domain. */
 export type FinalSwirlRadiusState = FinalSwirlRadiusControlAnalysis;
 
-/** How long a plain {@link Ui.flashToast} confirmation stays on screen. */
+/** How long a plain `flashToast` confirmation stays on screen. */
 const TOAST_DURATION_MS = 1800;
 
-/** The auto-hide countdown for a {@link Ui.flashToast} carrying an
+/** The auto-hide countdown for a `flashToast` carrying an
  * {@link ToastAction} — paused while hovered or focused, restarted in
  * full on leave — longer than a plain confirmation's
  * {@link TOAST_DURATION_MS} so there's time to notice the action and
- * react, not just read the message. Also {@link Ui.flashReason}'s: a reason
+ * react, not just read the message. Also `flashReason`'s: a reason
  * takes that long to read. */
 const TOAST_LONG_DURATION_MS = 6000;
 
-/** An optional call-to-action rendered inside a {@link Ui.flashToast} — e.g.
+/** An optional call-to-action rendered inside a `flashToast` — e.g.
  * "Undo" after a destructive delete. Clicking it runs `onAction` and hides the
  * toast immediately, without waiting for the auto-hide timer. */
 interface ToastAction {
@@ -1979,8 +1519,8 @@ interface ModalStackEntry {
 }
 
 /**
- * The four coarse boundaries {@link Ui.setFlameProgress}/
- * {@link Ui.setSolidProgress}/{@link Ui.setSurfaceProgress} announce through
+ * The four coarse boundaries `setFlameProgress`/
+ * `setSolidProgress`/`setSurfaceProgress` announce through
  * the hidden `renderProgressAnnouncer` live region — four utterances per
  * render, not the hundreds a live region wired straight to the visible
  * per-repaint readout would produce.
@@ -2000,9 +1540,9 @@ function highestProgressQuartile(pct: number): number {
 }
 
 /**
- * Shared quartile-announce decision for {@link Ui.setFlameProgress}/
- * {@link Ui.setSolidProgress}/{@link Ui.setSurfaceProgress}/
- * {@link Ui.setFlameEstimateProgress}: `armed` is the highest quartile
+ * Shared quartile-announce decision for `setFlameProgress`/
+ * `setSolidProgress`/`setSurfaceProgress`/
+ * `setFlameEstimateProgress`: `armed` is the highest quartile
  * already announced this phase (0 = none), kept on the caller's own field.
  * Returns `armed` unchanged and a null `text` for the common case — a
  * repaint that hasn't crossed a new boundary — or the boundary just crossed
@@ -2025,7 +1565,7 @@ function crossedProgressQuartile(
 
 /**
  * Pulls the engine token ("WebGPU", "WebGPU (software)", "WebGL") out of a
- * surface progress label for {@link Ui.setSurfaceProgress}'s one-shot
+ * surface progress label for `setSurfaceProgress`'s one-shot
  * live-region announcement. surface-progress.ts always writes
  * "<Preview|Full detail> · <engine>" — the part after the separator is the engine. Returns null for a
  * label with no " · " (defensive; every real caller includes one).
@@ -8673,118 +8213,24 @@ export class Ui {
       target === "final" ? "Final Transform" : `Edit Transform ${target + 1}`;
     this.transformEditor.appendChild(heading);
 
-    const geometry = {
-      position: clone3(transform.position),
-      rotation: clone3(transform.rotation),
-      scale: clone3(transform.scale),
-      shear: clone3(transform.shear ?? [0, 0, 0]),
-      weight: transform.weight ?? 1,
-      w: cloneW(transform.w),
-      // Copied RAW, unresolved: `undefined` here is the transform's real
-      // state — "authors none, so the renderers derive it" — and keeping it
-      // that way is what lets an unrelated edit round-trip a map without
-      // materializing either key. The rows resolve for DISPLAY only; see
-      // buildColorControls.
-      colorIndex: transform.colorIndex,
-      colorSpeed: transform.colorSpeed,
-      opacity: transform.opacity,
-      // Raw presence like the color pair, but CLONED: the finish rows edit
-      // this object in place, and the document's own must stay untouched
-      // until the edit is emitted through the handler.
-      finish: cloneFinish(transform.finish),
-      // The pattern's own clone — see {@link cloneSurfacePattern}.
-      surfacePattern: cloneSurfacePattern(transform.surfacePattern),
-      // The per-transform POST-AFFINE (flam3's post=): cloned deep and
-      // RAW-presence like the color pair, so an imported post SURVIVES an
-      // editing session — every emitted edit carries it back — while a map
-      // that authors none emits geometry with no `post` key at all until a
-      // Post row moves.
-      post: transform.post
-        ? { m: [...transform.post.m], t: clone3(transform.post.t) }
-        : undefined,
+    const draft = transformDraft(transform);
+    const { geometry } = draft;
+    // A queued event from a detached row must never publish the new selection.
+    const active = () => this.editor?.draft === draft;
+    const input = (): void => {
+      if (active()) this.emitGeometry();
     };
-    const controls: Record<Channel, AxisControl[]> = {
-      position: [],
-      rotation: [],
-      scale: [],
-      shear: [],
-    };
-    let mirror: HTMLButtonElement[] = [];
-
-    for (const channel of CHANNEL_ORDER) {
-      const spec = CHANNELS[channel];
-      const group = this.createEditorGroup(spec.title, openGroup);
-
-      const axisLabels = spec.axisLabels ?? AXES;
-      axisLabels.forEach((axisLabel, axis) => {
-        const model = geometry[channel][axis];
-
-        const row = this.doc.createElement("div");
-        row.className = "editor-row";
-
-        const name = this.doc.createElement("span");
-        name.className = "axis";
-        name.textContent = axisLabel;
-
-        const slider = this.doc.createElement("input");
-        slider.type = "range";
-        slider.min = String(Math.min(spec.min, spec.toSlider(model)));
-        slider.max = String(Math.max(spec.max, spec.toSlider(model)));
-        slider.step = String(spec.step);
-        slider.value = String(spec.toSlider(model));
-        slider.setAttribute("aria-label", `${spec.title} ${axisLabel}`);
-
-        const readout = this.doc.createElement("span");
-        readout.className = "value";
-        readout.textContent = spec.format(model);
-
-        slider.addEventListener("input", () =>
-          this.onAxisInput(channel, axis, Number(slider.value)),
-        );
-
-        row.append(name, slider, readout);
-        const numeric = this.pairDynamicRange({
-          slider,
-          readout,
-          min: Number(slider.min),
-          max: Number(slider.max),
-          step: spec.step,
-          precision: spec.precision,
-          formatValue: exactFormatter(
-            spec.precision,
-            spec.precision === EXACT_DEGREE_PRECISION ? 0 : 2,
-          ),
-          value: spec.toSlider(model),
-          ariaLabel: `${spec.title} ${axisLabel}`,
-          widenToDraft: spec.widen !== undefined,
-          widenLimit: spec.widen?.limit,
-          onNumberInput: (value) => this.onAxisInput(channel, axis, value),
-        });
-        group.appendChild(row);
-        controls[channel].push({ slider, readout, numeric });
-      });
-
-      if (channel === "scale") {
-        mirror = this.buildMirrorRow(
-          group,
-          AXES.map((axisLabel, axis) => ({
-            label: axisLabel,
-            ariaLabel: `Mirror Scale ${axisLabel}`,
-            pressed: geometry.scale[axis] < 0,
-            onToggle: () => this.onMirrorToggle(axis),
-          })),
-        );
-      }
-
-      this.transformEditor.appendChild(group);
-    }
-
-    // The selection weight is meaningless for a lens applied to every point, so
-    // the final transform's editor omits it.
-    const weightControl =
-      target === "final"
-        ? null
-        : this.buildWeightControl(geometry.weight, openGroup);
+    const rows = new AxisRows(this.transformEditor, {
+      group: (title) => this.createEditorGroup(title, openGroup),
+      pair: (options) => this.pairDynamicRange(options),
+      input,
+      publishAndCommit: () => {
+        if (active()) this.emitGeometryAndCommit();
+      },
+    });
+    const affine = new AffineEditor(rows, draft, target === "final", () => {
+      if (active()) this.editor?.fourD.refreshScaleWIfAuto();
+    });
     // A condensation shape belongs to the picked map, never the final lens.
     // Keep it beside Weight: Weight controls how often this map emits the
     // selected shape, while the ordinary TRS groups above pose it.
@@ -8840,43 +8286,37 @@ export class Ui {
           this.appendPanelExplainer(host, summary, body),
         probe: (types, weight) =>
           this.handlers?.onProbeVariationSurface(target, types, weight) ?? null,
-        input: () => this.emitGeometry(),
+        input,
         changeList: () => {
-          this.updatePostNote();
+          if (!active()) return;
+          this.editor?.post.updateNote(variations.length);
           this.emitGeometryAndCommit();
         },
         radius: () => this.finalSwirlRadiusState,
-        setRadius: (value) => this.handlers?.onFinalSwirlRadius(value),
-        commitRadius: () => this.handlers?.onTransformCommit("final"),
+        setRadius: (value) => {
+          if (active()) this.handlers?.onFinalSwirlRadius(value);
+        },
+        commitRadius: () => {
+          if (active()) this.handlers?.onTransformCommit("final");
+        },
       },
     );
     // Post sits directly below Variations: the pipeline order a step runs
     // (affine -> variations -> POST), and the group whose note depends on
     // whether the Variations above are empty.
-    const postParts = postPartsOf(geometry.post);
-    const postControls = this.buildPostGroup(postParts, openGroup);
-    // Nothing to reset on a map that authors no post.
-    postControls.reset.disabled = geometry.post === undefined;
+    const post = new PostEditor(rows, draft);
     // Placed last (after Variations): a deliberate choice to leave the
     // existing layout for every ordinary (flat) transform undisturbed — this
     // is purely an opt-in extension appended at the end, always built (never
     // conditionally omitted) so add/remove/selection keep working uniformly
     // whether or not this transform (or system) is currently non-flat.
-    const fourD = this.buildFourDGroup(transform, openGroup);
+    const fourD = new WEditor(rows, draft);
 
     this.editor = {
       target,
-      geometry,
-      finishTouched: false,
-      patternTouched: false,
-      opacityTouched: false,
-      postParts,
-      postTouched: false,
-      postEmitter: transform.emitter !== undefined,
-      postControls,
-      controls,
-      mirror,
-      weightControl,
+      draft,
+      affine,
+      post,
       emitterSelect,
       emitterShapeEditor: emitterGroup?.editor ?? null,
       colorControls,
@@ -8885,100 +8325,12 @@ export class Ui {
       variations,
       fourD,
     };
-    this.updatePostNote();
+    post.updateNote(variations.length);
     variations.refreshPicker();
     // The rows were built from the working copy already; this applies the
     // head-only disclosure and the family-none enablement, which need
     // `this.editor` to exist.
     this.applyMaterialDisclosure();
-  }
-
-  /** Build a Scale group's "Mirror" row of aria-pressed toggle buttons —
-   * pressed means the corresponding scale component is negative (a
-   * reflection). Shared by the 3D Scale group's X/Y/Z toggles and the 4D
-   * group's single Scale W toggle. The scale sliders carry pure magnitude,
-   * so these toggles are the editor's only way to create or clear a
-   * mirror. */
-  private buildMirrorRow(
-    group: HTMLElement,
-    toggles: MirrorToggleSpec[],
-  ): HTMLButtonElement[] {
-    const row = this.doc.createElement("div");
-    row.className = "editor-row mirror-row";
-
-    const name = this.doc.createElement("span");
-    name.className = "axis";
-    name.textContent = "Mirror";
-
-    const buttons = toggles.map((spec) => {
-      const button = this.doc.createElement("button");
-      button.type = "button";
-      button.className = "mirror-btn";
-      button.textContent = spec.label;
-      button.setAttribute("aria-label", spec.ariaLabel);
-      button.title = "Reflect this axis (negative scale)";
-      button.setAttribute("aria-pressed", String(spec.pressed));
-      button.addEventListener("click", spec.onToggle);
-      return button;
-    });
-
-    row.append(name, ...buttons);
-    group.appendChild(row);
-    return buttons;
-  }
-
-  /** Build the single-value weight control in its own group below the axes. */
-  private buildWeightControl(weight: number, openGroup: string): AxisControl {
-    const group = this.createEditorGroup("Weight", openGroup);
-
-    const row = this.doc.createElement("div");
-    row.className = "editor-row";
-
-    const name = this.doc.createElement("span");
-    name.className = "axis";
-    name.textContent = "×";
-
-    const slider = this.doc.createElement("input");
-    slider.type = "range";
-    slider.min = String(weightToSlider(WEIGHT_MIN));
-    slider.max = String(weightToSlider(weightSpan(weight).max));
-    slider.step = "0.01";
-    slider.value = String(weightToSlider(weight));
-    slider.setAttribute("aria-label", "Weight");
-
-    const readout = this.doc.createElement("span");
-    readout.className = "value";
-    readout.textContent = weight.toFixed(2);
-
-    slider.addEventListener("input", () =>
-      this.onWeightInput(Number(slider.value)),
-    );
-
-    row.append(name, slider, readout);
-    const numeric = this.pairDynamicRange({
-      slider,
-      readout,
-      // Weight 0 is a meaningful imported/authored inactive transform even
-      // though the logarithmic range itself bottoms out at WEIGHT_MIN.
-      ...weightSpan(weight),
-      step: 0.01,
-      precision: EXACT_LINEAR_PRECISION,
-      formatValue: exactFormatter(EXACT_LINEAR_PRECISION, 2),
-      // WEIGHT_MAX is a convenience span, not the domain: persist.ts
-      // accepts up to 10000, and flam3 genomes author weights above 20.
-      widenToDraft: true,
-      value: weight,
-      ariaLabel: "Weight",
-      adapter: {
-        rangeToNumber: sliderToWeight,
-        numberToRange: weightToSlider,
-      },
-      onNumberInput: (value) => this.onWeightValueInput(value),
-    });
-    group.appendChild(row);
-    this.transformEditor.appendChild(group);
-
-    return { slider, readout, numeric };
   }
 
   /** Build the selected map's condensation-shape picker. Choosing a shape
@@ -9425,8 +8777,10 @@ export class Ui {
     const editor = this.editor;
     if (!editor || !editor.finishControls) return;
     editor.finishControls.material.value =
-      materialPresetOf(editor.geometry.finish, editor.geometry.surfacePattern)
-        ?.id ?? MATERIAL_CUSTOM_ID;
+      materialPresetOf(
+        editor.draft.geometry.finish,
+        editor.draft.geometry.surfacePattern,
+      )?.id ?? MATERIAL_CUSTOM_ID;
   }
 
   /** Re-sync the Finish group's rows and selects to the working copy — the
@@ -9435,12 +8789,12 @@ export class Ui {
     const editor = this.editor;
     if (!editor || !editor.finishControls) return;
     const { rows, bundle } = editor.finishControls;
-    const resolved = resolveSurfaceFinish(editor.geometry.finish);
+    const resolved = resolveSurfaceFinish(editor.draft.geometry.finish);
     for (const key of FINISH_FIELDS) {
       rows[key].numeric.setValue(resolved[key]);
       rows[key].readout.textContent = formatFinishValue(key, resolved[key]);
     }
-    this.syncFinishBundleSelect(bundle, editor.geometry.finish);
+    this.syncFinishBundleSelect(bundle, editor.draft.geometry.finish);
     this.syncMaterialSelect();
     this.applyMaterialDisclosure();
   }
@@ -9465,7 +8819,7 @@ export class Ui {
       editor.target !== this.forwardHead;
     const inactiveIfs =
       (eligibility.kind === "ifs" || eligibility.kind === "ifs4") &&
-      editor.geometry.weight <= 0;
+      editor.draft.geometry.weight <= 0;
     // A sphere-inversion block replaces the transform system as the
     // subject: every transform's material is kept but not read (the
     // ownership split, surface-eligibility.ts). The sphairahedron block is
@@ -9509,7 +8863,7 @@ export class Ui {
       bundle.disabled = refused;
       for (const key of FINISH_FIELDS) rows[key].numeric.setDisabled(refused);
       const { shininess, metalness } = resolveSurfaceFinish(
-        editor.geometry.finish,
+        editor.draft.geometry.finish,
       );
       const dulled =
         !refused &&
@@ -9543,20 +8897,21 @@ export class Ui {
    * deleting the last field drops the whole object, so a finish explored and
    * returned from leaves the transform exactly as it found it. Any other
    * value materializes the field (and the object, if this is its first).
-   * Marks the group touched either way — see EditorState.finishTouched for
+   * Marks the group touched either way — see TransformDraft.finishTouched for
    * why a removal has to be emitted rather than merely omitted.
    */
   private writeFinishField(key: FinishKey, value: number): void {
     const editor = this.editor;
     if (!editor) return;
-    editor.finishTouched = true;
+    editor.draft.finishTouched = true;
     if (finishFieldIsClassic(key, value)) {
-      const finish = editor.geometry.finish;
+      const finish = editor.draft.geometry.finish;
       if (!finish) return;
       delete finish[key];
-      if (Object.keys(finish).length === 0) editor.geometry.finish = undefined;
+      if (Object.keys(finish).length === 0)
+        editor.draft.geometry.finish = undefined;
     } else {
-      (editor.geometry.finish ??= {})[key] = value;
+      (editor.draft.geometry.finish ??= {})[key] = value;
     }
   }
 
@@ -9574,7 +8929,7 @@ export class Ui {
     );
     this.syncFinishBundleSelect(
       editor.finishControls.bundle,
-      editor.geometry.finish,
+      editor.draft.geometry.finish,
     );
     this.syncMaterialSelect();
     this.applyMaterialDisclosure();
@@ -9639,7 +8994,7 @@ export class Ui {
    * defaults resolve). Returning the family to NONE deletes the whole
    * object, so a pattern explored and returned from leaves the transform
    * exactly as it found it. Marks the group touched either way — see
-   * EditorState.patternTouched for why a removal has to be emitted rather
+   * TransformDraft.patternTouched for why a removal has to be emitted rather
    * than merely omitted.
    */
   private writePatternFamily(
@@ -9647,14 +9002,14 @@ export class Ui {
   ): void {
     const editor = this.editor;
     if (!editor) return;
-    editor.patternTouched = true;
+    editor.draft.patternTouched = true;
     if (kind === PATTERN_FAMILY_NONE) {
-      editor.geometry.surfacePattern = undefined;
+      editor.draft.geometry.surfacePattern = undefined;
       return;
     }
     const pattern =
-      editor.geometry.surfacePattern ??
-      (editor.geometry.surfacePattern = {
+      editor.draft.geometry.surfacePattern ??
+      (editor.draft.geometry.surfacePattern = {
         kind,
         axis: SURFACE_PATTERN_DEFAULT_AXIS,
       });
@@ -9667,9 +9022,9 @@ export class Ui {
    * pattern). Only reachable while a family is active. */
   private writePatternAxis(axis: SurfacePatternAxis): void {
     const editor = this.editor;
-    const pattern = editor?.geometry.surfacePattern;
+    const pattern = editor?.draft.geometry.surfacePattern;
     if (!pattern) return;
-    editor.patternTouched = true;
+    editor.draft.patternTouched = true;
     pattern.axis = axis;
   }
 
@@ -9679,9 +9034,9 @@ export class Ui {
    * defaults exactly. Only reachable while a family is active. */
   private writePatternScale(scale: number): void {
     const editor = this.editor;
-    const pattern = editor?.geometry.surfacePattern;
+    const pattern = editor?.draft.geometry.surfacePattern;
     if (!pattern) return;
-    editor.patternTouched = true;
+    editor.draft.patternTouched = true;
     if (patternScaleIsDefault(scale, pattern.kind)) {
       delete pattern.scale;
     } else {
@@ -9694,9 +9049,9 @@ export class Ui {
    * the field. Only reachable while a family is active. */
   private writePatternStrength(strength: number): void {
     const editor = this.editor;
-    const pattern = editor?.geometry.surfacePattern;
+    const pattern = editor?.draft.geometry.surfacePattern;
     if (!pattern) return;
-    editor.patternTouched = true;
+    editor.draft.patternTouched = true;
     if (
       Math.abs(strength - SURFACE_PATTERN_DEFAULT_STRENGTH) <=
       PATTERN_STRENGTH_TOLERANCE
@@ -9957,7 +9312,9 @@ export class Ui {
     const editor = this.editor;
     if (!editor || !editor.patternControls) return;
     const { family, axis, scale, strength } = editor.patternControls;
-    const resolved = resolveSurfacePattern(editor.geometry.surfacePattern);
+    const resolved = resolveSurfacePattern(
+      editor.draft.geometry.surfacePattern,
+    );
     family.value = resolved.kind;
     axis.value = resolved.axis;
     scale.numeric.setValue(resolved.scale);
@@ -9967,803 +9324,12 @@ export class Ui {
     this.applyMaterialDisclosure();
   }
 
-  /**
-   * Build the "Post" group: the post-affine (`Transform.post`, flam3's
-   * `post=`) through the pre-affine's own Position/Rotation/Scale/Shear
-   * channels and ranges, plus a reset to the identity. The rows edit
-   * {@link EditorState.postParts}; every move recomposes the matrix, and an
-   * identity result removes the key (absent means classic). Record:
-   * {@link PostControls}.
-   */
-  private buildPostGroup(parts: AffineParts, openGroup: string): PostControls {
-    const group = this.createEditorGroup("Post", openGroup);
-    const note = this.doc.createElement("p");
-    note.id = "transformPostNote";
-    note.className = "flame-hint";
-    note.setAttribute("aria-live", "polite");
-    group.appendChild(note);
-
-    const channels: Record<Channel, AxisControl[]> = {
-      position: [],
-      rotation: [],
-      scale: [],
-      shear: [],
-    };
-    let mirror: HTMLButtonElement[] = [];
-    for (const channel of CHANNEL_ORDER) {
-      const spec = CHANNELS[channel];
-      const sub = this.appendFourDSubGroup(group, spec.title);
-      (spec.axisLabels ?? AXES).forEach((axisLabel, axis) => {
-        const control = this.buildFourDRow(
-          sub,
-          axisLabel,
-          `Post ${spec.title} ${axisLabel}`,
-          spec.min,
-          spec.max,
-          spec.step,
-          parts[channel][axis],
-          spec.toSlider,
-          // Read the CURRENT model at input time: the Scale channel's
-          // magnitude-only slider re-applies its sign (CHANNELS.scale).
-          (slider) =>
-            spec.fromSlider(slider, this.editor?.postParts[channel][axis] ?? 1),
-          spec.format,
-          (model) => this.onPostInput(channel, axis, model),
-          spec.precision,
-          channel === "position" ? spec.widen : undefined,
-        );
-        for (const input of [control.slider, control.numeric.numberInput]) {
-          input.setAttribute(
-            "aria-describedby",
-            [input.getAttribute("aria-describedby"), note.id]
-              .filter(Boolean)
-              .join(" "),
-          );
-        }
-        channels[channel].push(control);
-      });
-      if (channel === "scale") {
-        mirror = this.buildMirrorRow(
-          sub,
-          AXES.map((axisLabel, axis) => ({
-            label: axisLabel,
-            ariaLabel: `Mirror Post Scale ${axisLabel}`,
-            pressed: parts.scale[axis] < 0,
-            onToggle: () => this.onPostMirrorToggle(axis),
-          })),
-        );
-      }
-    }
-
-    const reset = this.doc.createElement("button");
-    reset.type = "button";
-    reset.className = "btn btn-ghost post-reset";
-    reset.textContent = "Reset post";
-    reset.setAttribute("aria-label", "Reset post to identity");
-    reset.addEventListener("click", () => this.onPostReset());
-    group.appendChild(reset);
-
-    this.transformEditor.appendChild(group);
-    return { channels, mirror, reset, note };
-  }
-
-  /** Recompose the working post from {@link EditorState.postParts}; an
-   * exact identity becomes absence. */
-  private recomposePost(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    // `+ 0` folds the -0 a zero angle leaves in rotationMatrixXYZ.
-    const composed = composeAffine(editor.postParts);
-    const post: Affine = {
-      m: composed.m.map((v) => v + 0),
-      t: [composed.t[0] + 0, composed.t[1] + 0, composed.t[2] + 0],
-    };
-    editor.geometry.post = isIdentityAffine(post) ? undefined : post;
-    editor.postTouched = true;
-    editor.postControls.reset.disabled = editor.geometry.post === undefined;
-  }
-
-  private onPostInput(channel: Channel, axis: number, model: number): void {
-    const editor = this.editor;
-    if (!editor) return;
-    editor.postParts[channel][axis] = model;
-    this.recomposePost();
-    this.emitGeometry();
-  }
-
-  /** Flip one post scale axis's sign — {@link onMirrorToggle}'s twin. */
-  private onPostMirrorToggle(axis: number): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const model = -editor.postParts.scale[axis];
-    editor.postParts.scale[axis] = model;
-    editor.postControls.channels.scale[axis].readout.textContent =
-      CHANNELS.scale.format(model);
-    editor.postControls.mirror[axis].setAttribute(
-      "aria-pressed",
-      String(model < 0),
-    );
-    this.recomposePost();
-    this.emitGeometryAndCommit();
-  }
-
-  /** Return the post to the identity: the key leaves the document. */
-  private onPostReset(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    editor.postParts = postPartsOf(undefined);
-    this.recomposePost();
-    this.syncPostControls();
-    this.emitGeometryAndCommit();
-  }
-
-  /**
-   * Re-derive the Post rows after a sync — but only when the document's
-   * post is no longer what the rows compose to. The editor's own edits
-   * come back through here as the very matrix the rows composed, and
-   * re-decomposing that would re-express a 100° rotation as its 80° Euler
-   * twin or move a Mirror X onto Y while the user is mid-drag.
-   */
-  private syncPostParts(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    if (!samePost(composeAffine(editor.postParts), editor.geometry.post)) {
-      editor.postParts = postPartsOf(editor.geometry.post);
-    }
-    this.syncPostControls();
-    this.updatePostNote();
-  }
-
-  private syncPostControls(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const { postParts, postControls } = editor;
-    for (const channel of CHANNEL_ORDER) {
-      const spec = CHANNELS[channel];
-      postControls.channels[channel].forEach((control, axis) => {
-        const model = postParts[channel][axis];
-        syncLinearEditorValue(control, spec.toSlider(model), spec);
-        control.readout.textContent = spec.format(model);
-      });
-    }
-    postControls.mirror.forEach((button, axis) => {
-      button.setAttribute("aria-pressed", String(postParts.scale[axis] < 0));
-    });
-    postControls.reset.disabled = editor.geometry.post === undefined;
-  }
-
-  /** The Post group's applicability note: a shape emitter skips the post,
-   * and with no variations the post only composes into the affine. */
-  private updatePostNote(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    editor.postControls.note.textContent = editor.postEmitter
-      ? "Shape emitters skip the post. Set Shape to None to use it."
-      : editor.variations.length === 0
-        ? "Without variations, the post just composes into the affine above."
-        : "Applied after the variations.";
-  }
-
-  /**
-   * Build one row of the 4D group: the same shape as the per-axis rows the
-   * Position/Rotation/Scale/Shear loop and {@link buildWeightControl} build
-   * (axis label, slider, live readout) — factored out here because each of
-   * the eight 4D rows binds to a different, independently-optional field of
-   * a transform's `w` block (see `WExtension`) rather than a shared indexed
-   * array, so the generic per-channel loop above doesn't fit them directly.
-   */
-  private buildFourDRow(
-    container: HTMLElement,
-    axisLabel: string,
-    ariaLabel: string,
-    min: number,
-    max: number,
-    step: number,
-    initialModel: number,
-    toSlider: (model: number) => number,
-    fromSlider: (slider: number) => number,
-    format: (model: number) => string,
-    onModelChange: (model: number) => void,
-    precision: number = EXACT_LINEAR_PRECISION,
-    widen?: Widen,
-  ): AxisControl {
-    const row = this.doc.createElement("div");
-    row.className = "editor-row";
-
-    const name = this.doc.createElement("span");
-    name.className = "axis";
-    name.textContent = axisLabel;
-
-    const slider = this.doc.createElement("input");
-    slider.type = "range";
-    slider.min = String(Math.min(min, toSlider(initialModel)));
-    slider.max = String(Math.max(max, toSlider(initialModel)));
-    slider.step = String(step);
-    slider.value = String(toSlider(initialModel));
-    slider.setAttribute("aria-label", ariaLabel);
-
-    const readout = this.doc.createElement("span");
-    readout.className = "value";
-    readout.textContent = format(initialModel);
-
-    slider.addEventListener("input", () => {
-      const model = fromSlider(Number(slider.value));
-      readout.textContent = format(model);
-      onModelChange(model);
-    });
-
-    row.append(name, slider, readout);
-    const numeric = this.pairDynamicRange({
-      slider,
-      readout,
-      min: Number(slider.min),
-      max: Number(slider.max),
-      step,
-      precision,
-      formatValue: exactFormatter(
-        precision,
-        precision === EXACT_DEGREE_PRECISION ? 0 : 2,
-      ),
-      value: toSlider(initialModel),
-      ariaLabel,
-      widenToDraft: widen !== undefined,
-      widenLimit: widen?.limit,
-      onNumberInput: (value) => {
-        const model = fromSlider(value);
-        readout.textContent = format(model);
-        onModelChange(model);
-      },
-    });
-    container.appendChild(row);
-    return { slider, readout, numeric };
-  }
-
-  /** Append a titled sub-group (a plain div, NOT collapsible on its own) to
-   * `details` — the 4D group's internal structure mirrors the outer editor's
-   * own group-title-then-rows pattern, just nested one level inside the
-   * `<details>` so Position W/Scale W/Rotation W/Shear W stay visually
-   * distinct from one another. */
-  private appendFourDSubGroup(
-    details: HTMLElement,
-    title: string,
-  ): HTMLElement {
-    const group = this.doc.createElement("div");
-    group.className = "editor-group";
-    const heading = this.doc.createElement("div");
-    heading.className = "editor-group-title";
-    heading.textContent = title;
-    group.appendChild(heading);
-    details.appendChild(group);
-    return group;
-  }
-
-  /**
-   * Build the collapsed "4D" group: the only UI that can create or
-   * edit a transform's optional `w` extension (see `types.ts`'s
-   * `WExtension`). Always built — never conditionally omitted — so every
-   * other editor interaction keeps working uniformly whether or not this
-   * particular transform is currently non-flat.
-   *
-   * This was the editor's only collapsible group until all eight became
-   * collapsible and exclusive, so the open/closed decision moved out to
-   * {@link buildEditor} — under one shared `name` only one group can win, and
-   * that has to be decided in one place. The rule this group contributed
-   * survives there: `transform.w` already present (flat/trivial or not) opens
-   * 4D, so a system authored via preset or URL hash shows its 4D values
-   * instead of hiding them a click away. Only a fresh selection decides —
-   * {@link syncFourDControls} never touches `.open`, so a user's manual
-   * toggle is never fought mid-session.
-   */
-  private buildFourDGroup(
-    transform: Transform,
-    openGroup: string,
-  ): FourDControls {
-    const details = this.createEditorGroup("4D", openGroup);
-
-    const w = transform.w;
-
-    const positionGroup = this.appendFourDSubGroup(details, "Position W");
-    const positionW = this.buildFourDRow(
-      positionGroup,
-      "W",
-      "Position W",
-      MIN_W_POSITION,
-      MAX_W_POSITION,
-      0.01,
-      w?.position ?? 0,
-      (v) => v,
-      (v) => v,
-      (v) => v.toFixed(2),
-      (model) => {
-        this.mutateW((block) => {
-          block.position = model;
-        });
-        this.emitGeometry();
-      },
-      EXACT_LINEAR_PRECISION,
-      W_POSITION_WIDEN,
-    );
-
-    const scaleGroup = this.appendFourDSubGroup(details, "Scale W");
-    const scaleWAuto = w?.scale === undefined;
-    const scaleWInitial = w?.scale ?? meanContraction(transform.scale);
-    const scaleW = this.buildFourDRow(
-      scaleGroup,
-      "W",
-      "Scale W",
-      MIN_W_SCALE,
-      MAX_W_SCALE,
-      0.01,
-      scaleWInitial,
-      (v) => Math.abs(v),
-      // Magnitude-only slider (the Scale group's own channel treatment one
-      // dimension up): re-apply the sign of the CURRENT model value, read at
-      // input time. buildFourDRow's input listener calls fromSlider BEFORE
-      // onModelChange writes the new value, so this sees the pre-drag sign;
-      // unset (auto) means the derived mean, which is always positive.
-      (v) => ((this.editor?.geometry.w?.scale ?? 1) < 0 ? -v : v),
-      (v) => v.toFixed(2),
-      (model) => {
-        // Number-key Arrow steps also pass here. The display may include a
-        // smaller automatic value, but an explicit W must survive reload.
-        if (!canAuthorScaleW(model)) {
-          this.refuseScaleWEdit();
-          return;
-        }
-        this.mutateW((block) => {
-          block.scale = model;
-        });
-        if (this.editor) {
-          this.syncScaleWControl(this.editor.fourD, model, false);
-        }
-        this.emitGeometry();
-      },
-      EXACT_LINEAR_PRECISION,
-      W_SCALE_WIDEN,
-    );
-
-    // The Scale W slider above is magnitude-only, so this single toggle is
-    // the editor's only way to create or clear a 4D reflection — the exact
-    // counterpart of the 3D Scale group's Mirror row.
-    const [mirrorW] = this.buildMirrorRow(scaleGroup, [
-      {
-        label: "W",
-        ariaLabel: "Mirror Scale W",
-        pressed: scaleWInitial < 0,
-        onToggle: () => this.onMirrorWToggle(),
-      },
-    ]);
-    const scaleWNote = this.doc.createElement("p");
-    scaleWNote.id = "transformScaleWNote";
-    scaleWNote.className = "flame-hint";
-    scaleWNote.setAttribute("aria-live", "polite");
-    scaleGroup.appendChild(scaleWNote);
-    for (const input of [scaleW.slider, scaleW.numeric.numberInput, mirrorW]) {
-      input.setAttribute(
-        "aria-describedby",
-        [input.getAttribute("aria-describedby"), scaleWNote.id]
-          .filter(Boolean)
-          .join(" "),
-      );
-    }
-    this.syncScaleWControl(
-      { scaleW, scaleWNote, mirrorW },
-      scaleWInitial,
-      scaleWAuto,
-    );
-    // Stop refused drafts before the shared numeric primitive accepts them
-    // or the editor's delegated change/keyup listener settles them. Capturing
-    // range input also prevents its numeric listener from re-accepting a
-    // browser-rounded copy of the restored automatic value.
-    const guardExplicitScaleW = (event: Event): void => {
-      const input = event.currentTarget as HTMLInputElement;
-      const value = Number(input.value);
-      if (
-        input.value.trim() === "" ||
-        !Number.isFinite(value) ||
-        (value >= 0 && value <= MAX_W_SCALE)
-      ) {
-        return;
-      }
-      this.refuseScaleWEdit();
-      event.stopImmediatePropagation();
-    };
-    scaleW.slider.addEventListener("input", guardExplicitScaleW, true);
-    scaleW.slider.addEventListener("change", guardExplicitScaleW, true);
-    scaleW.numeric.numberInput.addEventListener(
-      "change",
-      guardExplicitScaleW,
-      true,
-    );
-    scaleW.numeric.numberInput.addEventListener(
-      "keyup",
-      (event) => {
-        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-          guardExplicitScaleW(event);
-        }
-      },
-      true,
-    );
-
-    // Rotation/Shear W share the same three plane keys (see W_PLANES) and the
-    // same MIN_W_ANGLE/MAX_W_ANGLE range persist.ts clamps against on decode
-    // (state.ts's doc) — deriving the slider's degree bounds from those
-    // radian constants, rather than repeating -180/180 as a bare literal,
-    // keeps the wire format and this widget sharing one source.
-    const rotationGroup = this.appendFourDSubGroup(details, "Rotation W");
-    const minAngleDeg = radToDeg(MIN_W_ANGLE);
-    const maxAngleDeg = radToDeg(MAX_W_ANGLE);
-    const rotationW = W_PLANES.map((plane, i) =>
-      this.buildFourDRow(
-        rotationGroup,
-        W_PLANE_LABELS[i],
-        `Rotation ${W_PLANE_LABELS[i]}`,
-        minAngleDeg,
-        maxAngleDeg,
-        1,
-        w?.rotation?.[plane] ?? 0,
-        exactDegrees,
-        degToRad,
-        (v) => `${displayDegrees(v)}°`,
-        (model) => {
-          this.mutateW((block) => {
-            const rotation: NonNullable<WExtension["rotation"]> =
-              block.rotation ?? {};
-            rotation[plane] = model;
-            block.rotation = rotation;
-          });
-          this.emitGeometry();
-        },
-        EXACT_DEGREE_PRECISION,
-      ),
-    );
-
-    const shearGroup = this.appendFourDSubGroup(details, "Shear W");
-    const shearW = W_PLANES.map((plane, i) =>
-      this.buildFourDRow(
-        shearGroup,
-        W_PLANE_LABELS[i],
-        `Shear ${W_PLANE_LABELS[i]}`,
-        MIN_W_SHEAR,
-        MAX_W_SHEAR,
-        0.01,
-        w?.shear?.[plane] ?? 0,
-        (v) => v,
-        (v) => v,
-        (v) => v.toFixed(2),
-        (model) => {
-          this.mutateW((block) => {
-            const shear: NonNullable<WExtension["shear"]> = block.shear ?? {};
-            shear[plane] = model;
-            block.shear = shear;
-          });
-          this.emitGeometry();
-        },
-      ),
-    );
-
-    const post = this.buildPostWRows(details, w?.post);
-
-    this.transformEditor.appendChild(details);
-    return { positionW, scaleW, scaleWNote, mirrorW, rotationW, shearW, post };
-  }
-
-  /**
-   * The 4D group's "Post W" rows: the post-affine's own w-plane terms
-   * (`WExtension.post`, see `types.ts`'s `WPostExtension`). They live in
-   * the 4D group, the editor's one home for `w` fields, rather than in
-   * Post, whose rows are the 3D matrix. Writes are sparse through
-   * {@link mutateWPost}; returning a row to its identity leaves an
-   * identity entry that persist and the flatness rule both read as absent.
-   */
-  private buildPostWRows(
-    details: HTMLElement,
-    wPost: WPostExtension | undefined,
-  ): FourDControls["post"] {
-    const positionGroup = this.appendFourDSubGroup(details, "Post Position W");
-    const positionW = this.buildFourDRow(
-      positionGroup,
-      "W",
-      "Post Position W",
-      MIN_W_POSITION,
-      MAX_W_POSITION,
-      0.01,
-      wPost?.position ?? 0,
-      (v) => v,
-      (v) => v,
-      (v) => v.toFixed(2),
-      (model) => {
-        this.mutateWPost((p) => {
-          p.position = model;
-        });
-        this.emitGeometry();
-      },
-      EXACT_LINEAR_PRECISION,
-      W_POSITION_WIDEN,
-    );
-
-    const scaleGroup = this.appendFourDSubGroup(details, "Post Scale W");
-    const scaleInitial = wPost?.scale ?? 1;
-    const scaleW = this.buildFourDRow(
-      scaleGroup,
-      "W",
-      "Post Scale W",
-      MIN_W_SCALE,
-      MAX_W_SCALE,
-      0.01,
-      scaleInitial,
-      (v) => Math.abs(v),
-      // Magnitude-only, like Scale W: keep the current sign.
-      (v) => ((this.editor?.geometry.w?.post?.scale ?? 1) < 0 ? -v : v),
-      (v) => v.toFixed(2),
-      (model) => {
-        this.mutateWPost((p) => {
-          p.scale = model;
-        });
-        this.emitGeometry();
-      },
-    );
-    const [mirrorW] = this.buildMirrorRow(scaleGroup, [
-      {
-        label: "W",
-        ariaLabel: "Mirror Post Scale W",
-        pressed: scaleInitial < 0,
-        onToggle: () => {
-          const model = -(this.editor?.geometry.w?.post?.scale ?? 1);
-          this.mutateWPost((p) => {
-            p.scale = model;
-          });
-          this.syncFourDControls();
-          this.emitGeometryAndCommit();
-        },
-      },
-    ]);
-
-    const rotationGroup = this.appendFourDSubGroup(details, "Post Rotation W");
-    const rotationW = W_PLANES.map((plane, i) =>
-      this.buildFourDRow(
-        rotationGroup,
-        W_PLANE_LABELS[i],
-        `Post Rotation ${W_PLANE_LABELS[i]}`,
-        radToDeg(MIN_W_ANGLE),
-        radToDeg(MAX_W_ANGLE),
-        1,
-        wPost?.rotation?.[plane] ?? 0,
-        exactDegrees,
-        degToRad,
-        (v) => `${displayDegrees(v)}°`,
-        (model) => {
-          this.mutateWPost((p) => {
-            p.rotation = { ...p.rotation, [plane]: model };
-          });
-          this.emitGeometry();
-        },
-        EXACT_DEGREE_PRECISION,
-      ),
-    );
-
-    const shearGroup = this.appendFourDSubGroup(details, "Post Shear W");
-    const shearW = W_PLANES.map((plane, i) =>
-      this.buildFourDRow(
-        shearGroup,
-        W_PLANE_LABELS[i],
-        `Post Shear ${W_PLANE_LABELS[i]}`,
-        MIN_W_SHEAR,
-        MAX_W_SHEAR,
-        0.01,
-        wPost?.shear?.[plane] ?? 0,
-        (v) => v,
-        (v) => v,
-        (v) => v.toFixed(2),
-        (model) => {
-          this.mutateWPost((p) => {
-            p.shear = { ...p.shear, [plane]: model };
-          });
-          this.emitGeometry();
-        },
-      ),
-    );
-    return { positionW, scaleW, mirrorW, rotationW, shearW };
-  }
-
-  /** {@link mutateW} for the post's w-plane block: materializes `w` and
-   * `w.post` only as the fired row needs them. */
-  private mutateWPost(mutate: (p: WPostExtension) => void): void {
-    this.mutateW((block) => {
-      const post: WPostExtension = block.post ?? {};
-      mutate(post);
-      block.post = post;
-    });
-  }
-
-  /**
-   * Ensure the working `w` block exists, then run `mutate` to set exactly the
-   * one field the fired slider owns — the sparse-write contract: untouched
-   * fields must never be materialized, since their absence is what keeps an
-   * unrelated edit from dragging a flat transform's `w` into existence, and
-   * what lets `w.scale` keep meaning "derived" until the user actually sets
-   * it (see `WExtension.scale`'s doc).
-   */
-  private mutateW(mutate: (w: WExtension) => void): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const w: WExtension = editor.geometry.w ?? {};
-    mutate(w);
-    editor.geometry.w = w;
-  }
-
-  /**
-   * Keep the Scale W row tracking the live mean 3D contraction while
-   * `w.scale` is UNSET (see `WExtension.scale`'s doc) — called after every 3D
-   * scale slider edit; a no-op once the user has set an explicit Scale W,
-   * since then it no longer derives from the 3D scale at all.
-   */
-  private refreshScaleWIfAuto(): void {
-    const editor = this.editor;
-    if (!editor || editor.geometry.w?.scale !== undefined) return;
-    const derived = meanContraction(editor.geometry.scale);
-    this.syncScaleWControl(editor.fourD, derived, true);
-  }
-
-  /** Keep the auto readout editable while guarding explicit W materialization. */
-  private syncScaleWControl(
-    controls: Pick<FourDControls, "scaleW" | "scaleWNote" | "mirrorW">,
-    value: number,
-    auto: boolean,
-    refused = false,
-  ): void {
-    const { scaleW, scaleWNote, mirrorW } = controls;
-    syncLinearEditorValue(scaleW, Math.abs(value), {
-      min: MIN_W_SCALE,
-      max: MAX_W_SCALE,
-      step: 0.01,
-    });
-    if (refused) scaleW.numeric.setValue(Math.abs(value), { force: true });
-    scaleW.readout.textContent = auto
-      ? `${value.toFixed(2)} (auto)`
-      : value.toFixed(2);
-    const flat = value === 0;
-    const canMirror = !flat && canAuthorScaleW(value);
-    mirrorW.disabled = !canMirror;
-    mirrorW.setAttribute("aria-pressed", String(value < 0));
-    const domain = `0 to ${MAX_W_SCALE.toFixed(2)}`;
-    scaleWNote.textContent =
-      (refused
-        ? `Scale W was not changed. Enter a magnitude from ${domain}. `
-        : "") +
-      (flat
-        ? "A flat W axis has nothing to mirror."
-        : !canMirror
-          ? `To mirror W, first enter a Scale W magnitude from ${domain}. The ${auto ? "automatic" : "current"} value is unchanged.`
-          : "");
-  }
-
-  private refuseScaleWEdit(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    this.syncScaleWControl(
-      editor.fourD,
-      editor.geometry.w?.scale ?? meanContraction(editor.geometry.scale),
-      editor.geometry.w?.scale === undefined,
-      true,
-    );
-  }
-
-  /** Re-sync the 4D group's sliders/readouts to the current working geometry
-   * — the 4D counterpart to the Position/Rotation/Scale/Shear loop and the
-   * weight control's own re-sync in {@link syncEditor}. Never touches the
-   * `<details>` open/closed state — see {@link buildFourDGroup}'s doc. */
-  private syncFourDControls(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const { w } = editor.geometry;
-    const { fourD } = editor;
-
-    const posV = w?.position ?? 0;
-    syncLinearEditorValue(fourD.positionW, posV, {
-      min: MIN_W_POSITION,
-      max: MAX_W_POSITION,
-      step: 0.01,
-    });
-    fourD.positionW.readout.textContent = posV.toFixed(2);
-
-    const scaleAuto = w?.scale === undefined;
-    const scaleV = w?.scale ?? meanContraction(editor.geometry.scale);
-    this.syncScaleWControl(fourD, scaleV, scaleAuto);
-
-    W_PLANES.forEach((plane, i) => {
-      const rad = w?.rotation?.[plane] ?? 0;
-      fourD.rotationW[i].numeric.setValue(exactDegrees(rad));
-      fourD.rotationW[i].readout.textContent = `${displayDegrees(rad)}°`;
-    });
-    W_PLANES.forEach((plane, i) => {
-      const val = w?.shear?.[plane] ?? 0;
-      fourD.shearW[i].numeric.setValue(val);
-      fourD.shearW[i].readout.textContent = val.toFixed(2);
-    });
-
-    const post = w?.post;
-    const postPos = post?.position ?? 0;
-    syncLinearEditorValue(fourD.post.positionW, postPos, {
-      min: MIN_W_POSITION,
-      max: MAX_W_POSITION,
-      step: 0.01,
-    });
-    fourD.post.positionW.readout.textContent = postPos.toFixed(2);
-    const postScale = post?.scale ?? 1;
-    syncLinearEditorValue(fourD.post.scaleW, Math.abs(postScale), {
-      min: MIN_W_SCALE,
-      max: MAX_W_SCALE,
-      step: 0.01,
-    });
-    fourD.post.scaleW.readout.textContent = postScale.toFixed(2);
-    fourD.post.mirrorW.setAttribute("aria-pressed", String(postScale < 0));
-    W_PLANES.forEach((plane, i) => {
-      const rad = post?.rotation?.[plane] ?? 0;
-      fourD.post.rotationW[i].numeric.setValue(exactDegrees(rad));
-      fourD.post.rotationW[i].readout.textContent = `${displayDegrees(rad)}°`;
-      const val = post?.shear?.[plane] ?? 0;
-      fourD.post.shearW[i].numeric.setValue(val);
-      fourD.post.shearW[i].readout.textContent = val.toFixed(2);
-    });
-  }
-
   private syncEditor(transform: Transform, transformCount: number): void {
     const editor = this.editor;
     if (!editor) return;
-    editor.geometry = {
-      position: clone3(transform.position),
-      rotation: clone3(transform.rotation),
-      scale: clone3(transform.scale),
-      shear: clone3(transform.shear ?? [0, 0, 0]),
-      weight: transform.weight ?? 1,
-      w: cloneW(transform.w),
-      // The post rides the sync too (raw presence, cloned deep) — an
-      // undo/preset landing under a stable selection still carries it; its
-      // rows follow in syncPostParts below.
-      post: transform.post
-        ? { m: [...transform.post.m], t: clone3(transform.post.t) }
-        : undefined,
-      // Raw again (see buildEditor): an undo back past the first Color edit
-      // returns a transform with the keys gone, and the working copy has to
-      // forget them too or the next unrelated edit would write them back.
-      colorIndex: transform.colorIndex,
-      colorSpeed: transform.colorSpeed,
-      opacity: transform.opacity,
-      finish: cloneFinish(transform.finish),
-      surfacePattern: cloneSurfacePattern(transform.surfacePattern),
-    };
-    // The working copy IS the document again, so the finish and pattern
-    // keys go back to riding only on presence (see EditorState.finishTouched
-    // / patternTouched).
-    editor.finishTouched = false;
-    editor.patternTouched = false;
-    editor.opacityTouched = false;
-    editor.postTouched = false;
-    editor.postEmitter = transform.emitter !== undefined;
-    this.syncPostParts();
-    for (const channel of CHANNEL_ORDER) {
-      const spec = CHANNELS[channel];
-      editor.controls[channel].forEach((control, axis) => {
-        const model = editor.geometry[channel][axis];
-        syncLinearEditorValue(control, spec.toSlider(model), spec);
-        control.readout.textContent = spec.format(model);
-      });
-    }
-    editor.mirror.forEach((button, axis) => {
-      button.setAttribute(
-        "aria-pressed",
-        String(editor.geometry.scale[axis] < 0),
-      );
-    });
-    if (editor.weightControl) {
-      const { weight } = editor.geometry;
-      const span = weightSpan(weight);
-      editor.weightControl.slider.max = String(weightToSlider(span.max));
-      editor.weightControl.numeric.setBounds({ ...span, step: 0.01 });
-      editor.weightControl.numeric.setValue(weight);
-      editor.weightControl.readout.textContent = weight.toFixed(2);
-    }
+    Object.assign(editor.draft, transformDraft(transform));
+    editor.post.sync();
+    editor.affine.sync();
     if (editor.emitterSelect) {
       const choice = emitterSelectValue(transform.emitter);
       editor.emitterSelect.value = choice;
@@ -10789,95 +9355,26 @@ export class Ui {
       color.derivedIndex = isFinal
         ? absentFinal.index
         : derivedColorIndex(editor.target as number, transformCount);
-      const index = editor.geometry.colorIndex ?? color.derivedIndex;
+      const index = editor.draft.geometry.colorIndex ?? color.derivedIndex;
       color.index.numeric.setValue(index);
       color.index.readout.textContent = index.toFixed(2);
       const speed =
-        editor.geometry.colorSpeed ??
+        editor.draft.geometry.colorSpeed ??
         (isFinal ? absentFinal.speed : DEFAULT_COLOR_SPEED);
       color.speed.numeric.setValue(speed);
       color.speed.readout.textContent = speed.toFixed(2);
       if (color.opacity !== null) {
-        const opacity = editor.geometry.opacity ?? 1;
+        const opacity = editor.draft.geometry.opacity ?? 1;
         color.opacity.numeric.setValue(opacity);
         color.opacity.readout.textContent = opacity.toFixed(2);
       }
     }
     this.syncFinishControls();
     this.syncPatternControls();
-    this.syncFourDControls();
+    editor.fourD.sync();
 
     editor.variations.sync(transform.variations ?? []);
-    this.updatePostNote();
-  }
-
-  private onAxisInput(
-    channel: Channel,
-    axis: number,
-    sliderValue: number,
-  ): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const spec = CHANNELS[channel];
-    const model = spec.fromSlider(sliderValue, editor.geometry[channel][axis]);
-    editor.geometry[channel][axis] = model;
-    editor.controls[channel][axis].readout.textContent = spec.format(model);
-    // Scale W tracks the live mean 3D contraction while unset (see
-    // WExtension.scale's doc) — keep it in sync with every 3D scale edit.
-    if (channel === "scale") this.refreshScaleWIfAuto();
-    this.emitGeometry();
-  }
-
-  /** Flip one axis's scale sign. No refreshScaleWIfAuto here: the
-   * derived Scale W is the MEAN of the |components|, unchanged by a sign
-   * flip. */
-  private onMirrorToggle(axis: number): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const model = -editor.geometry.scale[axis];
-    editor.geometry.scale[axis] = model;
-    editor.controls.scale[axis].readout.textContent =
-      CHANNELS.scale.format(model);
-    editor.mirror[axis].setAttribute("aria-pressed", String(model < 0));
-    this.emitGeometryAndCommit();
-  }
-
-  /** Flip Scale W's sign — the 4D group's counterpart to
-   * {@link onMirrorToggle}. While `w.scale` is unset (auto), this negates
-   * the DERIVED mean and materializes it as the explicit value, exactly
-   * like a slider nudge would: "derived but mirrored" isn't representable
-   * in the sparse model, whose absent-scale state always means the
-   * positive mean (see `WExtension.scale`). */
-  private onMirrorWToggle(): void {
-    const editor = this.editor;
-    if (!editor) return;
-    const current =
-      editor.geometry.w?.scale ?? meanContraction(editor.geometry.scale);
-    if (!canAuthorScaleW(current)) {
-      this.refuseScaleWEdit();
-      return;
-    }
-    const model = -current;
-    this.mutateW((block) => {
-      block.scale = model;
-    });
-    this.syncScaleWControl(editor.fourD, model, false);
-    this.emitGeometryAndCommit();
-  }
-
-  private onWeightInput(sliderValue: number): void {
-    this.onWeightValueInput(sliderToWeight(sliderValue));
-  }
-
-  /** Exact-value counterpart to the logarithmic range's position adapter. */
-  private onWeightValueInput(weight: number): void {
-    const editor = this.editor;
-    // The weight slider only exists for a numbered transform, so its control is
-    // always present when this fires; the guard just satisfies the nullable type.
-    if (!editor || !editor.weightControl) return;
-    editor.geometry.weight = weight;
-    editor.weightControl.readout.textContent = weight.toFixed(2);
-    this.emitGeometry();
+    editor.post.updateNote(editor.variations.length);
   }
 
   /**
@@ -10892,7 +9389,7 @@ export class Ui {
     // The Color rows only exist for a numbered transform, so their controls
     // are always present when this fires; the guard satisfies the nullable type.
     if (!editor || !editor.colorControls) return;
-    editor.geometry.colorIndex = value;
+    editor.draft.geometry.colorIndex = value;
     editor.colorControls.index.readout.textContent = value.toFixed(2);
     this.emitGeometry();
   }
@@ -10902,7 +9399,7 @@ export class Ui {
   private onColorSpeedInput(value: number): void {
     const editor = this.editor;
     if (!editor || !editor.colorControls) return;
-    editor.geometry.colorSpeed = value;
+    editor.draft.geometry.colorSpeed = value;
     editor.colorControls.speed.readout.textContent = value.toFixed(2);
     this.emitGeometry();
   }
@@ -10910,12 +9407,12 @@ export class Ui {
   /** Author this map's plot opacity. Like the pair above, moving the row is
    * what materializes the key; returning it to 1 (fully visible) clears the
    * working copy, and {@link emitGeometry} then REMOVES the document's key
-   * (see EditorState.opacityTouched). */
+   * (see TransformDraft.opacityTouched). */
   private onOpacityInput(value: number): void {
     const editor = this.editor;
     if (!editor || !editor.colorControls?.opacity) return;
-    editor.geometry.opacity = value < 1 ? value : undefined;
-    editor.opacityTouched = true;
+    editor.draft.geometry.opacity = value < 1 ? value : undefined;
+    editor.draft.opacityTouched = true;
     editor.colorControls.opacity.readout.textContent = value.toFixed(2);
     this.emitGeometry();
   }
@@ -10946,110 +9443,14 @@ export class Ui {
   private emitGeometry(): void {
     const editor = this.editor;
     if (!editor) return;
-    const base = {
-      position: clone3(editor.geometry.position),
-      rotation: clone3(editor.geometry.rotation),
-      scale: clone3(editor.geometry.scale),
-      shear: clone3(editor.geometry.shear),
-      variations: editor.variations.snapshot(),
-      // Sparse by construction: only include `w` when the working copy
-      // actually has one, so a transform the user never touched the 4D group
-      // on emits geometry with NO `w` key at all — not `undefined`, not `{}`
-      // — keeping it byte-identical through an unrelated edit (see
-      // WExtension's docs: absence is the flat/identity state). Cloned again
-      // here (like the plain Vec3 channels above) so the emitted object never
-      // aliases the editor's own live-mutated working copy.
-      ...(editor.geometry.w !== undefined
-        ? { w: cloneW(editor.geometry.w) }
-        : {}),
-      // The post, sparse exactly like `w`: present-only, cloned, so an
-      // imported post rides every edit and an unauthored one emits no key
-      // (state.ts's updateTransform merges — absence preserves absence).
-      // Once a Post row has moved, an identity post is emitted as an
-      // explicit `post: undefined` — the finish idiom: omission would
-      // leave the document's old post in place under the merge.
-      ...(editor.geometry.post !== undefined
-        ? {
-            post: {
-              m: [...editor.geometry.post.m],
-              t: clone3(editor.geometry.post.t),
-            },
-          }
-        : editor.postTouched
-          ? { post: undefined }
-          : {}),
-    };
-    if (editor.target === "final") {
-      // The lens's color pair, sparse like the base map's below: absent until
-      // a Color slider moves. Speed returning to 0 — the lens's classic, no
-      // recolor (`resolveFinalColor`) — REMOVES the key, since
-      // setFinalTransform replaces the lens and omission is removal there.
-      const finalSpeed = editor.geometry.colorSpeed;
-      this.handlers?.onFinalTransformGeometry({
-        ...base,
-        ...(editor.geometry.colorIndex !== undefined
-          ? { colorIndex: editor.geometry.colorIndex }
-          : {}),
-        ...(finalSpeed !== undefined && finalSpeed !== 0
-          ? { colorSpeed: finalSpeed }
-          : {}),
-      });
-    } else {
-      this.handlers?.onTransformGeometry(editor.target, {
-        ...base,
-        weight: editor.geometry.weight,
-        // Sparse exactly like `w` above, and load-bearing for the same
-        // reason: these keys are emitted ONLY once the user has moved their
-        // slider. Selecting a map, dragging its guide box, or editing any
-        // other row leaves an unauthored map with NO colorIndex / colorSpeed
-        // key — `state.ts`'s updateTransform merges, so an absent key
-        // preserves absence, and absence is what keeps the derived slot (and
-        // every scene saved before this field existed) byte-identical
-        // through the round trip. See `types.ts`'s field docs.
-        ...(editor.geometry.colorIndex !== undefined
-          ? { colorIndex: editor.geometry.colorIndex }
-          : {}),
-        ...(editor.geometry.colorSpeed !== undefined
-          ? { colorSpeed: editor.geometry.colorSpeed }
-          : {}),
-        // Opacity, sparse like the pair, plus the finish idiom's explicit
-        // removal once touched: the row back at 1 must DELETE the key.
-        ...(editor.geometry.opacity !== undefined
-          ? { opacity: editor.geometry.opacity }
-          : editor.opacityTouched
-            ? { opacity: undefined }
-            : {}),
-        // Sparse like the pair above while the group is untouched. Once a
-        // finish slider or the bundle select has fired, the working copy is
-        // the truth — and an EMPTY one is emitted as an explicit
-        // `finish: undefined` rather than omitted, because omission would
-        // leave the document's old finish in place under updateTransform's
-        // merge, and dragging the last field back to classic has to REMOVE
-        // the key (persist writes nothing for an undefined finish, so the
-        // saved scene is byte-identical to one that never authored it).
-        // See EditorState.finishTouched.
-        ...(editor.geometry.finish !== undefined
-          ? { finish: cloneFinish(editor.geometry.finish) }
-          : editor.finishTouched
-            ? { finish: undefined }
-            : {}),
-        // The pattern's twin: the object materializes only once a family
-        // (or a material starting point) is picked, and once touched an
-        // EMPTY working copy is emitted as an explicit
-        // `surfacePattern: undefined` so returning the family to none
-        // REMOVES the document's own key through the same merge. See
-        // EditorState.patternTouched.
-        ...(editor.geometry.surfacePattern !== undefined
-          ? {
-              surfacePattern: cloneSurfacePattern(
-                editor.geometry.surfacePattern,
-              ),
-            }
-          : editor.patternTouched
-            ? { surfacePattern: undefined }
-            : {}),
-      });
-    }
+    const patch = publishTransform(
+      editor.draft,
+      editor.target,
+      editor.variations.values,
+    );
+    if (patch.target === "final")
+      this.handlers?.onFinalTransformGeometry(patch.geometry);
+    else this.handlers?.onTransformGeometry(patch.target, patch.geometry);
   }
 
   private setHelpLines(lines: string[]): void {

@@ -95,8 +95,8 @@ export class VariationRows {
   get length(): number {
     return this.draft.length;
   }
-  snapshot(): Variation[] {
-    return this.draft.map((v) => ({ ...v }));
+  get values(): readonly Readonly<Variation>[] {
+    return this.draft;
   }
 
   /** The probe reads the published scene. Refresh only after publication. */

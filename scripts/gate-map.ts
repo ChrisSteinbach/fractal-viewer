@@ -67,8 +67,14 @@ const COMPUTE_RENDERER = [
   "src/app/surface-compute-transport.ts",
 ];
 
+const TRANSFORM_EDITOR = [
+  "src/app/editor-*",
+  "src/app/map-editor.ts",
+  "src/app/transform-edits.ts",
+] as const;
+
 const VARIATION_EDITOR = [
-  "src/app/editor-range.ts",
+  ...TRANSFORM_EDITOR,
   "src/app/variation-fields.ts",
   "src/app/variation-rows.ts",
   "src/app/variation-picker.ts",
@@ -705,6 +711,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      ...TRANSFORM_EDITOR,
       "src/app/points-scene*",
       "src/app/guide-scene.ts",
       "src/app/four-d-view.ts",
@@ -725,6 +732,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      ...TRANSFORM_EDITOR,
       "src/app/flame-session.ts",
       "src/app/scene-library.ts",
       "src/app/surface-scene*",
@@ -1110,9 +1118,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/schedule-panel.ts",
       "src/app/color-editor.ts",
       "src/app/color-panel.ts",
-      "src/app/map-editor.ts",
       "src/app/shape-composer-panel.ts",
-      "src/app/transform-edits.ts",
       "src/app/xaos-editor.ts",
       "src/app/xaos-panel.ts",
       ...VARIATION_EDITOR,
@@ -1159,6 +1165,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      ...TRANSFORM_EDITOR,
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
       "src/app/ui.ts",
