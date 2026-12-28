@@ -38,7 +38,7 @@
  *
  * Both engines take the shading normal from a four-tap tetrahedron at
  * `max(pixelEps·t, R·2e-4)` — the pixel's own world size
- * (`surface-material.ts`'s `h`, `surface-de-gpu.ts`'s shade entry). Widen
+ * (`surface-material-glsl-shading.ts`'s `h`, `surface-de-gpu.ts`'s shade entry). Widen
  * that tap FOR THE REFLECTION DIRECTION ONLY and the mirror comes back: it
  * is geometric mip-mapping, reflecting off the shape at a scale the frame
  * can resolve while the march, the silhouette and the holes stay at full

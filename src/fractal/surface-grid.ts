@@ -76,8 +76,8 @@ import type { Vec3 } from "./types";
  * discard also lets the estimator exit early on exactly those near-surface
  * cells, which is where an uncapped descent would otherwise run deepest.
  *
- * SPHERE COVERAGE. The GLSL tracer (`src/app/surface-material.ts` ~line
- * 932) only ever marches inside the origin-centered sphere `radius =
+ * SPHERE COVERAGE. The GLSL tracer (`src/app/surface-material-glsl-march.ts`)
+ * only ever marches inside the origin-centered sphere `radius =
  * uVisibleRadius * 1.02`, plus a sub-pixel-epsilon dither on the ray's start
  * distance — negligible against cell size at any shipped resolution. A cell
  * that cannot hold any point of that padded sphere can never receive a
@@ -252,7 +252,7 @@ export interface SurfaceGrid extends SurfaceGridSpec {
 /**
  * Size the grid cube for `de`: `halfExtent = de.visibleBoundingRadius *
  * 1.03`. The GLSL tracer clamps every marched point to the sphere
- * `uVisibleRadius * 1.02` (`src/app/surface-material.ts` ~line 932) plus a
+ * `uVisibleRadius * 1.02` (`src/app/surface-material-glsl-march.ts`) plus a
  * sub-epsilon dither on the ray's entry point, so `1.03` covers everything
  * the marcher can ever sample with slack left over — the pairing the module
  * doc calls out, kept as one multiplier here instead of re-derived at every

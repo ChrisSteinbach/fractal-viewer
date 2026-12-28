@@ -2063,7 +2063,9 @@ The same 34 files still exceed 1,000 code lines. They lost 6,122 lines
 between them while production code grew by 2,054 lines overall. The five
 files below have tighter limits. The largest remaining file is the 3D GLSL
 tracer generator, `surface-material.ts`, at 9,739 code lines. Its emitted
-shader length has a separate [link limit](surface-glsl-tracers.md).
+shader length has a separate [link limit](surface-glsl-tracers.md). Both
+tracers have since been split into the `surface-material*.ts` modules, each
+below 1,000 code lines.
 
 | File                 | Code lines before | Code lines after | New limit |
 | -------------------- | ----------------: | ---------------: | --------: |

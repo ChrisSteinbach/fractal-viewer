@@ -70,7 +70,7 @@
  * same reason as the 3D shader: the DE needs dynamic loop bounds and
  * non-constant uniform-array indexing.
  *
- * TWO ORTHOGONAL SCENE ARMS ride this source, the 4D halves of
+ * TWO ORTHOGONAL SCENE ARMS ride the tracer's source, the 4D halves of
  * capabilities that had shipped 3D-only: the BALLOON inverted union and
  * the GROUND PLANE floor, each lifting its 3D arm. Both are `#if` arms
  * resolved JS-side by {@link surface4FragmentFor}, so a session that wants

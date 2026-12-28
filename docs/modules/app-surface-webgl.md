@@ -434,15 +434,17 @@ its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`.
 
 - `surface-material-limits.ts` — the fixed capacities the GLSL bakes and the
   per-tier march, shadow, occlusion and hit-floor budgets both dimensions
-  seed.
+  seed, with the 4D schedule cap.
 - `surface-material-preprocess.ts` — resolves the variant arms' `#if` lines
   JS-side and strips a resolved source past `SURFACE_GLSL_STRIP_BYTES`.
 - `surface-material-assembler.ts` — the 3D variant assembler: the legal arm
   combinations and their refusals, the tiling, lighting and baked-shape
   splices, then the size rule. The 4D assembler runs its source through it.
 - `surface-material-fragment.ts` — the 3D fragment source every variant is
-  resolved from: the conditional chain that chooses which of the GLSL modules
-  below a variant keeps.
+  resolved from: the order of the GLSL modules below and the conditional
+  chain that chooses which of them a variant keeps. A chunk module's text
+  is one template that opens with a line continuation, so the composed
+  source is byte for byte what one template held.
 - `surface-material-glsl-condensation.ts`, `-glsl-query.ts`,
   `-glsl-certificate.ts` — what the 3D descent bodies share: the C0 records
   and their helpers, the sector step and fold radii, and the certificates a
@@ -457,6 +459,17 @@ its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`.
 - `surface-material-glsl-escape.ts`, `-glsl-bulb.ts`, `-glsl-menger.ts`,
   `-glsl-sphaira.ts`, `-glsl-sphere-inversion.ts` — one subject arm each,
   replacing the descent bodies wholesale.
+- `surface-material-glsl-uniforms.ts` — the declarations every variant
+  starts with: march budgets, per-map tables, scene uniforms and the
+  per-frame sampling inputs.
+- `surface-material-glsl-outputs.ts` — the outputs, the trace layer and the
+  march-start dither. Identical in both dimensions, so the 4D source splices
+  it too.
+- `surface-material-glsl-balloon.ts`, `-glsl-ground.ts` — the balloon union
+  (whose inversion the 4D arm shares) and the ground plane.
+- `surface-material-glsl-march.ts`, `-glsl-shading.ts` — `main()` in two
+  halves: camera, bounding gate, sphere trace and misses; then the hit's
+  attribution, lighting, fog and output composition.
 - `surface-material-shape-source.ts` — the GLSL emitted for authored shapes:
   condensation distance dispatch and the baked mesh-atlas sampler.
 - `surface-material-tiling-glsl.ts` — the finite and lattice tiling wrappers
@@ -497,6 +510,9 @@ The 4D tracer's modules:
   value body (slab query included) and its hit-shading overload.
 - `surface-material-4d-glsl-lens.ts` — the swirl lens text transform over the
   composed 4D source.
+- `surface-material-4d-glsl-uniforms.ts`, `-4d-glsl-balloon.ts`,
+  `-4d-glsl-ground.ts`, `-4d-glsl-march.ts`, `-4d-glsl-shading.ts` — the 4D
+  twins of the 3D modules of the same names.
 - `surface-material-4d-assembler.ts` — the 4D assembly through the 3D
   assembler.
 - `surface-material-4d-create.ts` — the 4D material: placeholder uniforms and

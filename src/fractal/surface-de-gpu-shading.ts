@@ -40,7 +40,7 @@ export function buildShading({
   // for the 4D cores that slot carries the slice-adjusted march gate,
   // which is what the sphere gate/shadow clamp/fog want but would make
   // these two colorings SWIM as w0 slides — so the 4D arm mirrors
-  // surface-material-4d.ts instead: HEIGHT normalizes by the FULL 4D
+  // surface-material-4d-glsl-shading.ts instead: HEIGHT normalizes by the FULL 4D
   // visible radius (params.visRadius4), and RADIUS lifts the hit
   // through the rotor for the TRUE 4D radius, then normalizes its
   // center-relative distance over the visible set's own [minD, maxD]

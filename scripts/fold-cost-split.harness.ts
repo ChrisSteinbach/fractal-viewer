@@ -29,7 +29,7 @@
  *    `describe`/`it` blocks, so importing one from another would pull its
  *    suite into this run too (exactly why `harness-profiles.ts` exists as a
  *    deliberately unsuffixed shared module — see its own module doc).
- *  - March every ray with a CPU emulator of `surface-material.ts`'s main()
+ *  - March every ray with a CPU emulator of `surface-material-glsl-march.ts`'s
  *    loop (sphere gate, cone-eps hit test, step budget, `t += d *
  *    stepScale`) at the shipped FULL tier's budget (`SURFACE_FULL_MARCH_STEPS
  *    = 160`, in `src/app/surface-material-limits.ts`) and hit floor
@@ -39,7 +39,7 @@
  *    some march steps and muddy exactly the split under measurement. This
  *    is a superset of what `erosion-repro.harness.ts`'s `march()` does
  *    structurally (same sphere gate / cone eps / budget shape — confirmed
- *    against `surface-material.ts`'s main() line for line above), so no new
+ *    against `surface-material-glsl-march.ts` line for line above), so no new
  *    march discipline is invented here, only reused.
  *  - Count inverse-map APPLICATIONS the same way `surface-beam.harness.ts`
  *    and `surface-grid-cost.harness.ts` do: import `countingDE` from
@@ -89,7 +89,7 @@
  * marches this body's refine=FALSE path" — refine=false is the fold
  * production estimator everywhere (the GLSL variant, the WGSL fold core,
  * the grid); refined-on-folds is harness/test-only and carries the
- * disclosed width-bound tail; (2) `surface-material.ts`'s own
+ * disclosed width-bound tail; (2) `surface-material-glsl-march.ts`'s own
  * march-loop comment above the `SURFACE_FOLDS` main() body, "The march runs
  * the plain DE overload". `fold-phantom.harness.ts`'s `acceptMarch` (the
  * existing fold-specific march emulator) independently confirms this by
@@ -352,7 +352,7 @@ interface RayMarchStats {
   fineCallApps: number[];
 }
 
-/** CPU emulator of `surface-material.ts`'s main() march loop (confirmed
+/** CPU emulator of `surface-material-glsl-march.ts`'s march loop (confirmed
  * line for line against the shipped GLSL: ray-sphere entry against
  * `uVisibleRadius * 1.02`, `eps = max(uAcceptPixelEps * t, uBoundingRadius *
  * uHitFloor)`, `d = surfaceDE(p, eps)`, `t += d * uStepScale`), GRIDLESS

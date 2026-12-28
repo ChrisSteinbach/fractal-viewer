@@ -5,6 +5,13 @@ CLAUDE.md's `surface-material.ts` and `surface-material-4d.ts` bullets are
 condensed pointers into this document — read here for the byte figures, the
 measurements and the verdicts.
 
+The two file names are the tracers' import paths. The text they emit lives in
+the `surface-material-*.ts` and `surface-material-4d-*.ts` modules listed in
+[`modules/app-surface-webgl.md`](modules/app-surface-webgl.md): one fragment
+source per dimension that composes GLSL chunk modules, one variant assembler
+per dimension, and the material modules. Records below that name a tracer file
+measured the same emitted text.
+
 The tracers' separately retained background sidecar, its exact boundary, and
 the decision not to split out retained re-shading state are recorded in
 [`surface-background-layer.md`](surface-background-layer.md).
@@ -400,10 +407,9 @@ blend never risks a NaN contaminating the result), so `envTint` reduces to
 environment light — the product of a scalar and `vec3(1.0)` is that scalar
 per component, same operand order.
 
-The `envTint` helper is declared once per file (GLSL needs declaration
-before use, and each file's `main()` is a single template, so it cannot be
-shared across `surface-material.ts` and `surface-material-4d.ts` as one
-function) — a pinned test in `surface-material-4d.test.ts` asserts the two
+The `envTint` helper is declared once per dimension (GLSL needs declaration
+before use, and it sits inside each dimension's own scene uniforms, so it is
+not shared between the two tracers as one chunk) — a pinned test in `surface-material-4d.test.ts` asserts the two
 bodies agree character for character (whitespace normalized, since the 3D
 "off" variant strips while the 4D "off" variant does not) so the mirror
 cannot drift.
@@ -504,8 +510,8 @@ single shared `packSurfaceBalloonTint`, declared in this file and called by
 `scene.ts` on BOTH `surfaceMaterial` and `surfaceMaterial4`, since the two
 materials declare the identical uniform names. That is the established
 direction of reuse this file already carries the other way —
-`surface-material-4d.ts` imports `surfaceFragmentFor` and
-`SurfaceBalloonSpec` from here — so one pack helper living here too is the
+the 4D tracer's modules import `surfaceFragmentFor` and
+`SurfaceBalloonSpec` from the 3D ones — so one pack helper living here too is the
 same rule, not a new one.
 
 `surfaceDEBalloonHitInfo` gained an `out float shell` right after

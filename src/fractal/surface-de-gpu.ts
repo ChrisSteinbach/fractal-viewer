@@ -453,7 +453,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  * MISS / EXHAUSTED; `itemCount` is the BATCH length, not the frame's ray
  * count). Misses and exhausted rays write the background gradient; hits
  * recompute the unproject + sphere gate for the fog origin and run the
- * full `surface-material.ts` `main()` shade — greedy width-1 hit-info
+ * full `surface-material-glsl-shading.ts` shade — greedy width-1 hit-info
  * descent (the fold shading overload's colors), tetrahedron normal,
  * soft shadow, AO, linear-space lighting, depth fog — term for term.
  * Shading is the EXPENSIVE half (hit-info descent + 4 normal + up-to-32

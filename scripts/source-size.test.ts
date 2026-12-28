@@ -19,10 +19,7 @@ import ts from "typescript";
  * Only lines that hold code count, so nobody has to delete a comment to fit.
  */
 const ORDINARY = 1_000;
-const LIMITS: Record<string, number> = {
-  "src/app/surface-material-4d-fragment.ts": 1_200,
-  "src/app/surface-material-fragment.ts": 1_450,
-};
+const LIMITS: Record<string, number> = {};
 /** How far a file may fall below its limit before the limit has to follow. */
 const ROOM = 300;
 /** The variables that all of `main()` can reassign: what makes a part of it

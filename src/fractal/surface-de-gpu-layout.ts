@@ -169,7 +169,7 @@
  *              456 f32 pad4a          460 f32 pad4b   (packed zero)
  *              In this core the frozen block's `visibleRadius` carries
  *              the SLICE-ADJUSTED sliceVisR (the slab's widest 3D
- *              shadow, surface-material-4d.ts's march gate — what the
+ *              shadow, surface-material-4d-glsl-march.ts's march gate — what the
  *              sphere gate, shadow clamp and fog want), `visRadius4`
  *              keeps the FULL 4D visible radius (the HEIGHT color
  *              source's slice-INVARIANT normalizer, and
