@@ -6,16 +6,12 @@ import { createColorEditor } from "./color-editor";
 import { createTransformEdits } from "./transform-edits";
 import { createMapEditor } from "./map-editor";
 import { createSceneBackdrop } from "./scene-backdrop";
-import { createFlameSession } from "./flame-session";
-import { createSolidSession } from "./solid-session";
-import { createGlassSession } from "./glass-session";
 import { createWorkerHost } from "./worker-host";
 import { createSceneAssets } from "./scene-assets";
 import { createSceneLibrary } from "./scene-library";
 import { createSceneRestore } from "./scene-restore";
 import { createXaosEditor } from "./xaos-editor";
 import { createSceneNavigation } from "./scene-navigation";
-import { GlassCompute } from "./glass-compute";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AppClock } from "./app-clock";
@@ -31,12 +27,7 @@ import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
 import { SurfaceSession } from "./surface-session";
-import {
-  createRendererModes,
-  createRendererSwitch,
-  RendererLayout,
-} from "./renderer-switch";
-import type { Opener } from "./surface-door";
+import { createRendererModes, RendererLayout } from "./renderer-switch";
 import { WebgpuAccess } from "./webgpu-access";
 import type {
   SurfaceGridRequest,
@@ -56,7 +47,6 @@ import { createSubjectEdits } from "./subject-edits";
 import { createViewHandlers } from "./view-handlers";
 import { createScalarEdit } from "./scalar-edit";
 import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
-import { createSurfaceFocusControl } from "./surface-focus-control";
 import { installStateProbes } from "./state-probes";
 import { installSurfaceDiagnostics } from "./surface-diagnostics";
 import { shortenUrl } from "./shorten-url";
@@ -89,8 +79,6 @@ import {
   hydrateSceneCustomMeshes,
 } from "./custom-mesh-hydrator";
 import { createExportProgress } from "./export-progress";
-import { createStillExport, nextPaint } from "./still-export";
-import { createExportWait } from "./export-wait";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import { OpenedLink } from "./opened-link";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
@@ -100,8 +88,8 @@ import { ClipMaker } from "./offline-export";
 import { PanelInset } from "./panel-inset";
 import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
-import { initialState, setPanelOpen, RENDERER_NAMES } from "./state";
-import type { AppState, RenderMode } from "./state";
+import { initialState, setPanelOpen } from "./state";
+import type { AppState } from "./state";
 import {
   encodeScene,
   fromSnapshot,
@@ -116,6 +104,7 @@ import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe } from "./timeline";
 import { createCanvasGestures } from "./canvas-gestures";
+import { composeRenderers } from "./compose-renderers";
 import {
   acceptDroppedFiles,
   bindUndoKeys,
@@ -139,7 +128,6 @@ import {
 } from "./page-notices";
 import {
   copyToClipboard,
-  flamePerfEnabled,
   prefersReducedMotion,
   webglAvailable,
 } from "./browser-queries";
@@ -455,7 +443,7 @@ async function main(): Promise<void> {
     sliceIsThick: () => fourDView.sliceThickness > 0,
     refreshLightGuides: () => lightGuides.refresh(),
     refreshBalloonPalette: () => balloonSnapshots.syncPalette(),
-    refuse: refuseRenderer,
+    refuse: (reason, opener) => refuseRenderer(reason, opener),
     showError: showRenderError,
     refreshUi,
     onEntered: (mode) => {
@@ -958,118 +946,57 @@ async function main(): Promise<void> {
   // to.
   cancelOnCanvasInput(scene.canvas, cancelTween);
 
-  const sessionHost = {
+  const {
+    flame,
+    flameSession,
+    solid,
+    solidSession,
+    syncSolidTiling,
+    bootProbe,
+    still,
+    viewWaits,
+    rendererShown,
+    glass,
+    glassSession,
+    refreshGlassEligibility,
+    glassIsNonFlat,
+    tickGlass,
+    settleGlass,
+    refuseRenderer,
+    switchRenderMode,
+    surfaceFocus,
+  } = composeRenderers({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
     refreshUi,
     guides,
     thumbnails,
     renderProgress,
     noteRenderProgress,
-  };
-  const sampledHost = {
-    ...sessionHost,
-    ...workerSnapshot,
+    workerSnapshot,
     nextRenderSeed,
-    showRenderError,
-    coarsePointer: () => window.matchMedia("(pointer: coarse)").matches,
-    deviceMemory: () =>
-      (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
-  };
-
-  const flame = createFlameSession({
     ui,
     scene,
     flameMotion,
-    flameBalloonEchoSnapshot: balloonSnapshots.echo,
-    flameBalloonPaletteSnapshot: balloonSnapshots.palette,
-    flamePerfEnabled,
-    ...sampledHost,
-    get state() {
-      return state;
-    },
-    mode: rendererModes.flame,
-    isolated: () => window.crossOriginIsolated,
-    createWorker: () =>
-      new Worker(new URL("./flame-worker.ts", import.meta.url), {
-        type: "module",
-      }),
-  });
-  const { flameSession } = flame;
-
-  const solid = createSolidSession({
-    ui,
-    scene,
+    balloonSnapshots,
+    rendererModes,
     fourDWorkerView,
     timelineClip,
-    ...sampledHost,
-    get state() {
-      return state;
-    },
-    mode: rendererModes.solid,
-    createWorker: () =>
-      new Worker(new URL("./voxel-worker.ts", import.meta.url), {
-        type: "module",
-      }),
-  });
-  const { solidSession, syncSolidTiling } = solid;
-  /** Settled once a graphics card has answered, or has not. */
-  const bootProbe = webgpu.askAtStart();
-
-  const exportWait = createExportWait({
-    flameComplete: () => renderProgress.finished("flame"),
-    flameCoverage: () => renderProgress.share("flame"),
-    hasFirstFrame: (mode) =>
-      mode === "flame"
-        ? flameSession.hasFirstFrame
-        : mode === "solid"
-          ? solidSession.hasFirstFrame
-          : surfaceSession.canDraw,
-    renderMode: () => state.renderMode,
-    nextRenderSignal: () => renderProgress.next(),
-    notifyRenderSignal: () => renderProgress.changed(),
-  });
-
-  const still = createStillExport({
-    state: () => state,
-    scene,
-    ui,
+    webgpu,
     surfaceSession,
     surfaceFrames,
-    renderProgress,
     exportProgress,
-    exportWait,
-    solidStatus: () => solid.status,
-    recording: () => recorder.recording,
-    giveWay: () => motionClip.giveWay(),
+    recorder,
+    motionClip,
     roundedGlassActive,
-    glassPngPlan: (scale) => glass.glassPngPlan(scale),
     surfaceActive,
-    flameRenderDims: () => flame.dimensions,
     settleFlameBackdropView,
-    downloadBlob,
-    nextPaint,
-  });
-  /** Whether automatic motion leaves the view on screen alone: a renderer is
-   * about to open with it, or a link brought it and nobody has moved it. */
-  function viewWaits(): boolean {
-    return (
-      openedLink.holdsView || loadHints.viewWaits || surfaceSession.opening
-    );
-  }
-
-  /** The renderer on screen, or the one on its way there. */
-  function rendererShown(): RenderMode {
-    return loadHints.mode ?? surfaceSession.pendingMode ?? state.renderMode;
-  }
-
-  const glass = createGlassSession({
-    ui,
-    scene,
-    webgpu,
+    openedLink,
+    loadHints,
     fourDView,
     orbit,
-    recorder,
-    surfaceFrames,
-    surfaceSession,
     blockViews,
     cameraTween,
     adaptiveResolution,
@@ -1077,77 +1004,16 @@ async function main(): Promise<void> {
     panelInset,
     advanceFourDPose,
     goOnWithoutPicture,
-    ...sessionHost,
-    get state() {
-      return state;
-    },
-    mode: rendererModes.glass,
     trackAutoBackground,
-    get liveBackgroundSource() {
-      return backdrop.source;
-    },
-    createDevice: () => GlassCompute.create(),
-    innerWidth: () => window.innerWidth,
-  });
-  const {
-    glassSession,
-    refreshGlassEligibility,
-    glassIsNonFlat,
-    glassPlaceAt,
-    tickGlass,
-    settleGlass,
-  } = glass;
-
-  /** Say why a renderer does not open. Whoever opened a link pressed nothing,
-   * so they are also told what asked. */
-  function refuseRenderer(reason: string, opener: Opener | null = null): void {
-    ui.flashReason(
-      opener?.by === "link"
-        ? `This link asks for ${RENDERER_NAMES[openedLink.asksFor]}. ${reason}`
-        : reason,
-    );
-  }
-
-  const switchRenderMode = createRendererSwitch({
-    state: () => state,
-    glassRefusal: refreshGlassEligibility,
-    retryGlass: () => {
-      if (webgpu.supported && !webgpu.card) void webgpu.askForGlass();
-    },
-    refuse: refuseRenderer,
-    stopClip: () => motionClip.stop(),
-    clearEdits: () => clearPendingTransformEdits(),
-    finishView: () => {
-      showcase.cancel();
-      drift.rendererOpens();
-      timelinePlayback.rendererOpens();
-      snapMorph();
-      fourDTween.finish();
-    },
+    backdrop,
+    showcase,
+    drift,
+    timelinePlayback,
+    snapMorph,
     layout,
-    flame: { restart: flame.restart, exit: () => flameSession.exit() },
-    solid: solidSession,
-    glass: glassSession,
-    surface: surfaceSession,
-  });
-
-  const surfaceFocus = createSurfaceFocusControl({
-    state: () => state,
-    replace: (next) => {
-      state = next;
-    },
-    scene,
-    ui,
-    surfaceFrames,
-    surfaceActive,
-    roundedGlassActive,
-    glassFrame: () => glass.flight?.input?.picture.frame,
-    glassPlaceAt: (across, up) => glassPlaceAt(across, up),
-    viewportWidth: () => window.innerWidth,
-    stopShows: () => stopShows({ notify: true }),
-    beginEdit: () => editSession.beginEdit("tweak"),
-    flush: () => editSession.flush(),
-    refreshUi: () => refreshUi(),
+    stopShows,
+    clearPendingTransformEdits: () => clearPendingTransformEdits(),
+    editSession: () => editSession,
   });
 
   const edits = createTransformEdits({
