@@ -42,8 +42,6 @@ const LIMITS: Record<string, number> = {
   "src/fractal/real-light-gpu.ts": 1_700,
   "src/fractal/surface-de-4d.ts": 5_800,
   "src/fractal/surface-de.ts": 4_650,
-  "src/fractal/variations.ts": 2_250,
-  "src/fractal/variations4.ts": 1_500,
 };
 /** How far a file may fall below its limit before the limit has to follow. */
 const ROOM = 300;

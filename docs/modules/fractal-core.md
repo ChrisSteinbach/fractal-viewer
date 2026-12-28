@@ -385,7 +385,12 @@ they say more.
   coefficients and every batch-2 parameter default to 0, rectangles' cell
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
-- `variations.ts` — 104 append-only types: 99 flam3 names (all of flam3
+- `variations.ts` — the `VARIATIONS` catalog (a total record, one warp per
+  type, in catalog order) and `composeVariations`; re-exports
+  `variation-params`, `variation-families`, `variation-folds` and
+  `flam3-variations`, so consumers keep one import. The vocabulary it
+  composes, wherever each piece lives:
+  104 append-only types: 99 flam3 names (all of flam3
   3.1.1's) with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.
   The measured five are frozen as follows (`r=hypot(x,y)`): bipolar is
@@ -570,7 +575,23 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   because the folds are the identity inside the unit cube. The tile is a
   planar slice for both dimensions (`variations4.ts` agrees at `z = w = 0`);
   the triplex power's xy slice is honestly empty, so the catalog asks xz.
-- `variations4.ts` — same 104 types, bit-exact at `w=0`; every exact-flam3
-  batch applies the identical xy form and carries z/w. Fold arithmetic is twinned but
-  its resolvers are imported so authored/default meaning cannot diverge.
+- `variations4.ts` — the `VARIATIONS4` catalog and `composeVariations4`:
+  same 104 types, bit-exact at `w=0`; every exact-flam3 batch applies the
+  identical xy form and carries z/w. Only arithmetic is twinned (in
+  `variation-folds4` and `flam3-variations4`); resolvers, families and
+  constants are imported so authored/default meaning cannot diverge.
+- `variation-params.ts` — what an absent or out-of-domain parameter means:
+  one resolver and classic value per parametric flam3 warp, the pre-affine
+  coupling and the `pre_blur` weight. Read by both dimensions, the GPU
+  packers, the editor and `.flame` I/O.
+- `variation-families.ts` — the type guards and active-entry lists the
+  composers and the analyzers' named refusals share; `isActiveVariation`.
+- `variation-constants.ts` — `EPS`, `FLAM3_EPS`, `TWO_PI` for both
+  dimensions.
+- `variation-folds.ts` / `variation-folds4.ts` — the three project folds:
+  lengths and `resolveFoldRadii` (3D file only), classic maps, builder.
+- `flam3-variations.ts` / `flam3-variations4.ts` — flam3's parameterized,
+  coupled and weight-bound closures. A classic instance lives beside its
+  builder and the catalog lists that same object, so classic parameters run
+  the catalog's own function.
 - `vec.ts` — `clamp`, `wrapAngle`, `clone3`, `to255` helpers.
