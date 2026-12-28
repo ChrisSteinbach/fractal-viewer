@@ -746,7 +746,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/points-look.ts",
       "src/app/points-picture.ts",
       "src/app/surface-picture*",
-      "src/fractal/mutate-system.ts",
+      "src/fractal/mutate-*",
     ],
   },
   {
