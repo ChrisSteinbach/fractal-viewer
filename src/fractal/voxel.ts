@@ -4,7 +4,7 @@
  * for a GPU raymarcher. No Three.js, no DOM — the app layer uploads the
  * packed bytes as a `Data3DTexture` and marches an isosurface through it
  * (gradient normals, shadow ray, ambient occlusion — see
- * `src/app/voxel-material.ts`).
+ * `src/app/voxel-shader-base.ts`).
  *
  * This exists because the affine IFS has no analytic distance estimator to
  * raymarch (the reason a distance-estimator renderer was rejected here):

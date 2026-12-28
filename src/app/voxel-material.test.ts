@@ -15,11 +15,11 @@ import {
   sampleVoxelAlpha,
   setVoxelBalloon,
   solidBalloonCenterIsEmpty,
-  SOLID_BALLOON_ECHO_WEIGHT,
   updateVoxelMaxHierarchyTexture,
   voxelMaxHierarchyLevelTexture,
-  voxelFragmentFor,
 } from "./voxel-material";
+import { SOLID_BALLOON_ECHO_WEIGHT } from "./voxel-shader-balloon";
+import { voxelFragmentFor } from "./voxel-shader";
 import { presentationFloorSpec } from "../fractal/presentation-floor";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import { resolveTiling } from "../fractal/tiling";

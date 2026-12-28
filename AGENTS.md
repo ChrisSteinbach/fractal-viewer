@@ -357,7 +357,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
   `flame-*`, `glass-*`,
-  `voxel-material`, `render-session`, `renderer-*`, `scalar-edit`, `thumbnail-patch`, `four-d-view`,
+  `voxel-*`, `render-session`, `renderer-*`, `scalar-edit`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-notes`,
   `isolation-handoff`, `register-sw`, `sw/sw`.
 

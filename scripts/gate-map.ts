@@ -353,6 +353,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/glass-view.ts",
       "src/app/scene.ts",
       "src/app/voxel-material.ts",
+      "src/app/voxel-shader*",
       "src/app/surface-material.ts",
       "src/fractal/glass-optics.ts",
       "src/fractal/glass-gpu.ts",
@@ -1227,6 +1228,8 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/worker-host.ts",
       "src/fractal/voxel.ts",
       "src/app/voxel-worker-core.ts",
+      "src/app/voxel-material.ts",
+      "src/app/voxel-shader*",
     ],
   },
   // ---- Balloon explorer family -------------------------------------------------

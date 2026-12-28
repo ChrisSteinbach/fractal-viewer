@@ -1357,7 +1357,7 @@ emitter prefix with the appended plan.
 
 Solid's density volume is camera-independent and the tiling is pure
 query-space material state, so the lift shipped with NO new voxel memory and
-NO worker restart: `voxel-material.ts`'s compile-gated tiling arms fold every
+NO worker restart: `voxel-shader-tiling.ts`'s compile-gated arms fold every
 density/color query — primary, refine, gradient, shadow, AO, floor shadow and
 floor AO — through one shared wrapper, so no path can draw a different object.
 The canonical density texture, the worker, and every untiled program stay

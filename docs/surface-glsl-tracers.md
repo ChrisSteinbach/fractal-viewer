@@ -414,9 +414,9 @@ A panel **Environment** slider (`surfaceEnvLightSlider`, `state.ts`'s
 environment tint now. It is a different knob from the fog's **Tint** (which
 retargets the depth _fog_ by distance, not the light by normal); the two
 compose additively and are worth checking by eye at both extremes together
-before calling a look finished. `voxel-material.ts` (the ◆ Solid raymarcher)
-is deliberately NOT environment-lit — see that module's own doc comment for
-the reason.
+before calling a look finished. The ◆ Solid raymarcher tints its
+ambient by the environment only in its environment program
+(`voxel-shader-floor.ts`).
 
 Re-measured resolved 3D variant sizes after the whole-lit-term change (raw
 resolved / what the driver actually gets, all under the 64KB

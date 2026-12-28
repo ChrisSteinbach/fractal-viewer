@@ -13,11 +13,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolveTiling, type ResolvedTiling } from "../fractal/tiling";
-import {
-  createVoxelMaterial,
-  emptyVoxelTexture,
-  voxelFragmentFor,
-} from "./voxel-material";
+import { createVoxelMaterial, emptyVoxelTexture } from "./voxel-material";
+import { voxelFragmentFor } from "./voxel-shader";
 
 const FIXTURE = fileURLToPath(
   new URL("./voxel-shader-digest.json", import.meta.url),
