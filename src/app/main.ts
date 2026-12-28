@@ -115,6 +115,17 @@ import { MOBILE_BREAKPOINT } from "./constants";
 import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe } from "./timeline";
+import { createCanvasGestures } from "./canvas-gestures";
+import {
+  acceptDroppedFiles,
+  bindUndoKeys,
+  cancelOnCanvasInput,
+  flushOnPageHide,
+  followAddressChanges,
+  followReducedMotion,
+  followWindowResize,
+} from "./page-events";
+import { runStartup } from "./startup";
 import { createControlEffects } from "./control-effects";
 import { createDocumentEdits } from "./document-edits";
 import { createLiveDocument } from "./live-document";
@@ -139,35 +150,6 @@ declare global {
     navigation?: { currentEntry: NavigationHistoryEntry | null };
   }
 }
-
-/**
- * Ceiling for the SYNCHRONOUS boot generation. Boot generates inline so the
- * first paint includes the cloud — but a persisted or shared scene can
- * carry up to MAX_NUM_POINTS (5M), which would block first paint for
- * seconds on weak hardware. Boot therefore runs at most this many points
- * synchronously and immediately requests the full count through the worker;
- * with the SAME seed, the chaos game makes the boot cloud a bit-exact
- * prefix of the upgrade, so the extra points pour in without a reshuffle.
- * 30K is plenty for the boot camera fit: the trimmed-quantile frameBounds
- * (framing-bounds.ts) are statistically stable well below that.
- */
-const BOOT_SYNC_MAX_POINTS = 30_000;
-
-/**
- * Seed for the BOOT generation. Every later request rolls a fresh random
- * seed (rollSeed) — sampling variety where the user is editing — but the
- * boot generation is what a pose-less document auto-frames FROM
- * (fitCameraToAttractor over the boot cloud's frameBounds), and a random
- * boot seed made that framing drift ~0.3% per load: the same shared link
- * opened twice showed measurably different cameras, and run-to-run visual
- * diffs of pose-less scenes carried no signal (the settle-latch harness
- * measured 1-9% of pixels lighting up on identical documents). One pinned
- * seed makes boot a pure function of the document — same link, same cloud,
- * same framing — at no cost anywhere else: a seed only picks WHICH points
- * sample the attractor, and every edit/preset/surprise-me still rolls
- * fresh.
- */
-const BOOT_SEED = 0x5eedb007;
 
 async function main(): Promise<void> {
   // Field-diagnosability breadcrumb: the ONE line that says which build this
@@ -967,23 +949,14 @@ async function main(): Promise<void> {
     frames: () => frames,
   });
 
-  // Grabbing the camera mid-glide should feel like a normal orbit, not a
-  // fight with the animation — cancel outright on the next user gesture.
-  // Capture phase so this runs before interactions.ts's own (bubble-phase)
-  // listeners on the same canvas. (The auto-orbit needs no listener of its
-  // own here: it polls interactions' gestureActive() each frame instead, and
-  // composes with the tween anyway — theta vs. radius/target, disjoint
-  // fields.)
-  // A continuous-motion Surface leg's glide gives way the same way; a Flame
+  // Grabbing the camera mid-glide should feel like a normal orbit, not a fight
+  // with the animation. (The auto-orbit needs no listener of its own here: it
+  // polls interactions' gestureActive() each frame instead, and composes with
+  // the tween anyway — theta vs. radius/target, disjoint fields.) A
+  // continuous-motion Surface leg's glide gives way the same way; a Flame
   // block's does not, since Flame's canvas takes no camera input to give way
   // to.
-  const cancelTweenOptions: AddEventListenerOptions = {
-    capture: true,
-    passive: true,
-  };
-  scene.canvas.addEventListener("pointerdown", cancelTween, cancelTweenOptions);
-  scene.canvas.addEventListener("wheel", cancelTween, cancelTweenOptions);
-  scene.canvas.addEventListener("touchstart", cancelTween, cancelTweenOptions);
+  cancelOnCanvasInput(scene.canvas, cancelTween);
 
   const sessionHost = {
     refreshUi,
@@ -1291,14 +1264,10 @@ async function main(): Promise<void> {
     },
   });
 
-  // Flush any pending debounced save on page hide so an edit made less than
-  // SAVE_DEBOUNCE_MS before the tab is closed or backgrounded is not lost.
   // saveScene (via editSession.persist) already handles SecurityError
-  // (sandboxed iframes) and private-mode localStorage failures without throwing.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") editSession.flush();
-  });
-  window.addEventListener("pagehide", () => editSession.flush());
+  // (sandboxed iframes) and private-mode localStorage failures without
+  // throwing.
+  flushOnPageHide(() => editSession.flush());
 
   const navigation = createSceneNavigation({
     random: () => randomSystem(Math.random),
@@ -1335,9 +1304,7 @@ async function main(): Promise<void> {
     saveHandoff: saveIsolationHandoff,
   });
   const { applyPresetView, enterLoadedRenderMode, linkToScreen } = navigation;
-  window.addEventListener("popstate", () =>
-    navigation.follow(window.location.hash),
-  );
+  followAddressChanges((hash) => navigation.follow(hash));
   const {
     handlers: libraryHandlers,
     saveDocumentToCollection,
@@ -1364,21 +1331,7 @@ async function main(): Promise<void> {
     applyEmitter: maps.applyEmitter,
   });
 
-  // Drag-and-drop import: dropping an exported .json anywhere on the page
-  // feeds the same sink as "⬆ Import file". preventDefault runs for EVERY
-  // file drag, not just ones that turn out to be scene files — the browser's
-  // default drop action is navigating to the file, which would discard the
-  // whole session over a stray drop. Non-file drags (text selections onto
-  // inputs) are left alone.
-  window.addEventListener("dragover", (e) => {
-    if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
-  });
-  window.addEventListener("drop", (e) => {
-    if (!e.dataTransfer?.types.includes("Files")) return;
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (file) void importSceneFile(file);
-  });
+  acceptDroppedFiles(importSceneFile);
 
   // What the panel's simple controls do to whatever is drawing.
   const controlEffects = createControlEffects({
@@ -1555,79 +1508,33 @@ async function main(): Promise<void> {
     ...surfaceFocus.handlers,
   });
 
-  const gestures = attachInteractions(scene, orbit, {
-    selectedTransform: () => guides.selectedBox(),
-    frozen: () => state.renderMode === "flame",
-    onTransformChange: maps.onTransformChange,
-    onTransformCommit: commitTransformEdit,
-    fourDView: () =>
-      points.fourD ||
-      flame.nonFlat ||
-      solid.nonFlat ||
-      surfaceSession.facts.is4D ||
-      (roundedGlassActive() && glassIsNonFlat()),
-    touchTurnsFourD: () =>
-      state.renderMode === "glass" && ui.glass.touchTurnsFourD(),
-    onFourDRotate: ({ xw, yw, zw }) => {
-      const acceptsRotor =
-        state.renderMode === "points" ||
-        (state.renderMode === "flame" && flame.nonFlat) ||
-        (state.renderMode === "solid" && solid.nonFlat) ||
-        (surfaceActive() && surfaceSession.facts.is4D) ||
-        (roundedGlassActive() && glassIsNonFlat());
-      if (!acceptsRotor) return;
-      // Grabbing the rotor cancels a pose glide / pending pose — the user's
-      // hand wins, same as a camera grab cancelling cameraTween.
-      releaseFourDPoseControl();
-      fourDView.rotate(xw, yw, zw);
-      // Points/Surface push next frame; Flame/Solid commit once on settle.
-    },
-    onFourDViewCommit: commitFourDWorkerView,
-    // The [ / ] keys' gate: the points-mode cross-section checkbox OR a
-    // live 4D surface session, where the slice is intrinsic — the tracer
-    // renders the w = w0 slice/slab regardless of the checkbox, the panel
-    // shows the slider unconditionally there, and gating on the checkbox
-    // alone left the keys dead in the one mode where the slice always
-    // means something (wave-5 review finding).
-    fourDSliceOn: () =>
-      fourDView.sliceOn ||
-      flame.nonFlat ||
-      solid.nonFlat ||
-      surfaceSession.facts.is4D ||
-      (roundedGlassActive() && glassIsNonFlat()),
-    // The [ / ] keys: the slice slider's own handler logic —
-    // pose-control release, center write, push — plus the panel sync the
-    // slider never needs (it IS the panel; a key nudge must reflect back
-    // into it or the slider goes stale until the next reopen).
-    onFourDSliceNudge: liveView.nudge,
-    // Space: the same toggle logic as the panel checkbox — never a bare
-    // flag flip — with ui.setAutoMotionToggle standing in for the DOM-side
-    // recording the checkbox change listener does before its handler fires
-    // (checkbox, row visibility, help-box flag; deliberately NOT the
-    // fresh-visit reset methods, which would stomp a chosen speed).
-    onToggleAutoMotion: () => {
-      // Parked renderers keep the visible browser preference editable even
-      // though continuous motion cannot run during their accumulation.
-      if (
-        state.renderMode !== "points" &&
-        !surfaceActive() &&
-        state.renderMode !== "glass" &&
-        !(state.renderMode === "solid" && !points.fourD) &&
-        !flame.nonFlat &&
-        !solid.nonFlat
-      )
-        return;
-      if (openedLink.holdsView && autoMotionEnabled()) {
-        // Motion is on and only waits: this starts it, the choice stands.
-        openedLink.letGo();
-        return;
-      }
-      const on = !autoMotionEnabled();
-      ui.setAutoMotionToggle(on);
-      applyAutoMotionToggle(on);
-    },
-    onCameraZoom: () => syncContinuousZoomUi(true),
-  });
+  const gestures = attachInteractions(
+    scene,
+    orbit,
+    createCanvasGestures({
+      state: () => state,
+      cloudIs4D: () => points.fourD,
+      selectedTransform: () => guides.selectedBox(),
+      onTransformChange: maps.onTransformChange,
+      onTransformCommit: commitTransformEdit,
+      onFourDViewCommit: commitFourDWorkerView,
+      onFourDSliceNudge: liveView.nudge,
+      onCameraZoom: () => syncContinuousZoomUi(true),
+      flame,
+      solid,
+      surfaceSession,
+      surfaceActive,
+      roundedGlassActive,
+      glassIsNonFlat,
+      touchTurnsFourD: () => ui.glass.touchTurnsFourD(),
+      releaseFourDPoseControl,
+      fourDView,
+      openedLink,
+      autoMotionEnabled,
+      setAutoMotionToggle: (on) => ui.setAutoMotionToggle(on),
+      applyAutoMotionToggle,
+    }),
+  );
 
   const applyCloudResult = createCloudArrival({
     state: () => state,
@@ -1660,166 +1567,83 @@ async function main(): Promise<void> {
     requestFlameBackdrop,
   });
 
-  window.addEventListener("resize", () => {
-    scene.resize(window.innerWidth, window.innerHeight);
+  followWindowResize((width, height) => {
+    scene.resize(width, height);
     trackAutoBackground();
     // Backdrop visibility depends on the viewport width (mobile scrim), so
     // crossing MOBILE_BREAKPOINT — e.g. rotating a phone to landscape with
     // the panel open — must re-sync it or the scrim sticks around.
     ui.updateLabels(state);
   });
+  bindUndoKeys(editSession);
 
-  // Undo/redo keyboard shortcuts. Guarded so a text-editing target keeps its
-  // native undo. The app's number inputs — the panel sliders' numeric
-  // companions (range-number-control.ts) — rely on that fall-through: a
-  // "number" input is not one of the excluded types below, so a focused
-  // companion keeps the browser's native undo/redo for its edits. Sliders/
-  // selects/checkboxes have no native undo, so a focused slider still lets
-  // Ctrl+Z time-travel the scene. Cmd+Y is deliberately NOT bound: it is the
-  // browser's history shortcut on macOS.
-  window.addEventListener("keydown", (e) => {
-    const t = e.target;
-    if (t instanceof HTMLElement) {
-      if (t.isContentEditable || t instanceof HTMLTextAreaElement) return;
-      if (
-        t instanceof HTMLInputElement &&
-        !["range", "checkbox", "radio", "button"].includes(t.type)
-      )
-        return;
-    }
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const key = e.key.toLowerCase();
-    if (key === "z") {
-      e.preventDefault();
-      if (e.shiftKey) editSession.redo();
-      else editSession.undo();
-    } else if (key === "y" && e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      e.preventDefault();
-      editSession.redo();
-    }
+  runStartup({
+    saved,
+    generation: () => generation,
+    cloudIs4D: () => points.fourD,
+    backdropIsFlame: () => state.background.mode === "flame",
+    hideLoading: () => {
+      const loading = document.getElementById("loading");
+      if (loading) loading.style.display = "none";
+    },
+    pushDocumentLook,
+    applyBackgroundNow,
+    applyCameraPose,
+    fitCameraNow: () => {
+      fitCameraToAttractor();
+      cameraTween.finish();
+    },
+    applyFourDPose,
+    requestFlameBackdrop,
+    resetAutoOrbitView,
+    showDocument: () => {
+      guides.refresh();
+      refreshUi();
+      editSession.syncUi();
+    },
+    // The motion-clip readouts from the (constant) session defaults and the
+    // button's idle title, and what the stores loaded.
+    showSessionDefaults: () => {
+      ui.setMotionClipDuration(motionClip.seconds);
+      ui.setMotionClipFps(motionClip.rate);
+      ui.setRecordMotionState(null);
+      ui.setCollectionCount(collection.size);
+      refreshScheduleSavedScenes();
+    },
+    // The cross-origin-isolation reload's handoff. On GitHub Pages a first-ever
+    // visit necessarily loads non-isolated, and register-sw.ts reloads it once
+    // as soon as the service worker takes control. Whatever the user authored
+    // inside that window comes back through the document — but `renderMode` is
+    // session-only (state.ts) and would not, so a preset's render-mode hint or
+    // a manual mode switch chosen in there used to vanish with nothing to
+    // blame: the restore is a plain scene load, so the hint never re-fires. The
+    // page wrote its mode out on the way into the reload, whether its camera
+    // still has to be fitted to the Surface object and whether its view was
+    // still the opened one (see onBeforeIsolationReload below), and this reads
+    // it back, exactly once — a consume CLEARS, so no later load can re-arm it
+    // and no ordinary boot is affected.
+    //
+    // Without a handoff, or with one that says Points, the address decides: it
+    // asks for a renderer while a link's is still the one to open in. That
+    // entry waits for the boot probe. Chrome's graphics process is often not up
+    // yet on a fresh page, and an entry that does not know opens Surface on the
+    // slower engine and refuses Glass.
+    bootRenderer: () =>
+      navigation.boot(opened, consumeIsolationHandoff(), bootProbe),
+    followMotionPreference: () =>
+      followReducedMotion({
+        reduced: prefersReducedMotion,
+        setAvailable: (available) => {
+          ui.setDriftAvailable(available);
+          ui.setTimelineAvailable(available);
+        },
+        stop: () => stopShows(),
+        query: window.matchMedia?.("(prefers-reduced-motion: reduce)"),
+      }),
+    // The store loaded whatever the last session authored; every later edit
+    // re-renders through the same helper.
+    refreshTimeline: () => timelineEditor.refresh(),
   });
-
-  const loading = document.getElementById("loading");
-  if (loading) loading.style.display = "none";
-  // The scene constructs on its own defaults, so whatever the restored
-  // document says otherwise has to be handed over before the first paint.
-  pushDocumentLook();
-  applyBackgroundNow();
-  // Boot generation runs SYNCHRONOUSLY (generateSync) even though every later
-  // regeneration goes through the worker: the first paint should
-  // include the cloud, not an empty backdrop for a worker round-trip — and
-  // the inline delivery sets `points.fourD` for a possibly-restored non-flat
-  // scene before the guides.refresh()/resetAutoOrbitView() reads just below,
-  // which need it current, not defaulted to `false`.
-  // Capped: the sync path exists for first paint, not for the full
-  // density — see BOOT_SYNC_MAX_POINTS. bootParams is built ONCE so the
-  // async upgrade below reuses the same seed — the PINNED boot seed, so a
-  // pose-less document's auto-frame lands on the same camera every load.
-  const bootParams = generation.bootParams(BOOT_SEED);
-  const bootCount = Math.min(bootParams.numPoints, BOOT_SYNC_MAX_POINTS);
-  generation.generateSync({ ...bootParams, numPoints: bootCount });
-  // Restore the framing the restored scene was last seen with: a
-  // reopened PWA / reloaded tab with a saved camera pose reapplies it
-  // instead, so the cloud stays centred and the orbit pivots around it. Any
-  // pose-less boot — an older save with no stored pose, or a genuinely fresh
-  // visit — auto-frames the attractor instead, instantly, not the
-  // preset-load glide: a boot is a cut, not a transition. The fit keeps the
-  // default boot camera's viewing ANGLE (theta/phi) and only dollies in to
-  // frame.
-  if (saved?.camera) {
-    applyCameraPose(saved.camera);
-  } else {
-    fitCameraToAttractor();
-    cameraTween.finish();
-  }
-  // The 4D sibling: a restored non-flat scene reapplies the tumble
-  // orientation + w-slice it was saved with. AFTER the synchronous boot
-  // generation above — its inline arrival runs the fresh-visit reset this
-  // apply must land on top of, not under. Applied directly rather than via
-  // the pose hint: the async density upgrade below is replaced:false, so
-  // arming the pending pose here would leave it dangling for whatever
-  // UNRELATED replaced request comes first (a preset click minutes later).
-  // A pose paired with a flat scene (hand-crafted document) is ignored,
-  // matching currentDocument never writing one for a flat system.
-  if (saved?.fourD && points.fourD) {
-    applyFourDPose(saved.fourD);
-  }
-  // The capped boot cloud landed before the restored/auto-fit camera pose was
-  // applied above. Replace its parked backdrop request with one from the
-  // actual first-frame projection.
-  if (state.background.mode === "flame") requestFlameBackdrop();
-  // A flat boot never routes through regenerate()'s flip/replacement branches,
-  // so seed the auto-orbit baseline (incl. the reduced-motion pause and the
-  // checkbox sync) explicitly. A non-flat boot leaves it to the first
-  // non-flat→flat transition, exactly like the tumble in the other direction.
-  if (!points.fourD) resetAutoOrbitView();
-  guides.refresh();
-  refreshUi();
-  editSession.syncUi();
-  // The motion-clip controls' boot state: the length and rate readouts from
-  // the (constant) session defaults, and the button's idle title.
-  ui.setMotionClipDuration(motionClip.seconds);
-  ui.setMotionClipFps(motionClip.rate);
-  ui.setRecordMotionState(null);
-  ui.setCollectionCount(collection.size);
-  refreshScheduleSavedScenes();
-  // The async upgrade to the document's real density: same request
-  // (same seed) at the full count, through the worker, now that the capped
-  // boot cloud has painted and the camera is framed. The boot cloud is this
-  // request's exact prefix, so the arrival only adds points; fit stays
-  // false — the framing above already stands. Superseded harmlessly by any
-  // immediate user edit (latest-wins), whose own request carries the full
-  // count anyway.
-  if (bootCount < bootParams.numPoints) {
-    generation.request(bootParams);
-  }
-  // The cross-origin-isolation reload's handoff. On GitHub Pages a
-  // first-ever visit necessarily loads non-isolated, and register-sw.ts
-  // reloads it once as soon as the service worker takes control. Whatever the
-  // user authored inside that window comes back through the document above —
-  // but `renderMode` is session-only (state.ts) and would not, so a preset's
-  // render-mode hint or a manual mode switch chosen in there used to vanish
-  // with nothing to blame: the restore is a plain scene load, so the hint
-  // never re-fires. The page wrote its mode out on the way into the reload,
-  // whether its camera still has to be fitted to the Surface object and
-  // whether its view was still the opened one (see onBeforeIsolationReload at
-  // the end of main), and this reads it back, exactly once — a consume CLEARS,
-  // so no later load can re-arm it and no ordinary boot is affected. Applied
-  // HERE, after the boot cloud and the camera framing above, for the same
-  // reason the preset hint waits for its cloud: flame freezes the camera into
-  // its projection at enter and needs the framing settled first.
-  //
-  // Without a handoff, or with one that says Points, the address decides: it
-  // asks for a renderer while a link's is still the one to open in. That entry
-  // waits for the boot probe. Chrome's graphics process is often not up yet on
-  // a fresh page, and an entry that does not know opens Surface on the slower
-  // engine and refuses Glass.
-  navigation.boot(opened, consumeIsolationHandoff(), bootProbe);
-
-  // Drift and timeline playback are unavailable under reduced motion — no
-  // motion means no show: both toggles disable themselves with an explanation
-  // rather than silently doing nothing (timeline AUTHORING stays available —
-  // adding keyframes isn't motion). Tracked live, so flipping the OS
-  // preference mid-session both disables the toggles and ends a running show
-  // immediately (DriftPolicy.advance's leg-boundary check is the
-  // belt-and-braces for engines that never fire the change event).
-  const reducedMotionQuery = window.matchMedia?.(
-    "(prefers-reduced-motion: reduce)",
-  );
-  function syncMotionAvailability(): void {
-    const available = !prefersReducedMotion();
-    ui.setDriftAvailable(available);
-    ui.setTimelineAvailable(available);
-    // Silent: the reduced-motion availability sync itself.
-    if (!available) stopShows();
-  }
-  syncMotionAvailability();
-  reducedMotionQuery?.addEventListener("change", syncMotionAvailability);
-
-  // Boot-time render of the timeline section: the store loaded whatever the
-  // last session authored; every later edit re-renders through the same
-  // helper.
-  timelineEditor.refresh();
 
   // Service-worker registration closes the boot, inside main rather than
   // at module scope: the isolation reload discards this page, so it is handed a
