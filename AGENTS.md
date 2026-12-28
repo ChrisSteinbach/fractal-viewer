@@ -355,7 +355,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-camera`, `live-view`, `points-generation`, `points-cloud`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-*`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
-  `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `main`,
+  `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `main`, `state-probes`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
   `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,

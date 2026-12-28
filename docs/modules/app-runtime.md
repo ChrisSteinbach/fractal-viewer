@@ -338,6 +338,8 @@ they say more.
   keep. Cancellation is a REQUEST, never an instant stop. `aboutTime` words
   a guess at how long something takes. Pure, tested.
 - `main.ts` — entry point; wires state <-> scene <-> ui <-> interactions.
+- `state-probes.ts` — the diagnostics a verification script reads
+  (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the
   read-only settle latch `scripts/surface-repro.verify.mjs` — and any
   future visual-regression script — waits on: the surface renderer is
