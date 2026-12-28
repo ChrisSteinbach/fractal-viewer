@@ -15,7 +15,7 @@ import type {
 
 /**
  * The renderer family the document routes to if Surface is entered — the
- * vocabulary `surface-compute.ts`'s `SurfaceComputeTarget` uses, minus the
+ * vocabulary `surface-compute-target.ts`'s `SurfaceComputeTarget` uses, minus the
  * engine split (compute vs fragment is a machine question, not a document
  * one). `null` exactly when the status is `"ineligible"`: a refused document
  * routes nowhere.

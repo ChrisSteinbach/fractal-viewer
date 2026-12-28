@@ -86,16 +86,24 @@ const PANEL_VIEWS = [
 const COMPUTE_RENDERER = [
   "src/app/surface-compute.ts",
   "src/app/surface-compute-batches.ts",
+  "src/app/surface-compute-bindings.ts",
+  "src/app/surface-compute-frame-buffers.ts",
   "src/app/surface-compute-layouts.ts",
   "src/app/surface-compute-pins.ts",
   "src/app/surface-compute-plan.ts",
   "src/app/surface-compute-raster.ts",
+  "src/app/surface-compute-real-light.ts",
+  "src/app/surface-compute-samples.ts",
+  "src/app/surface-compute-setup.ts",
+  "src/app/surface-compute-system.ts",
+  "src/app/surface-compute-tables.ts",
   "src/app/surface-compute-target.ts",
   "src/app/surface-compute-timing.ts",
   "src/app/surface-compute-types.ts",
   "src/app/surface-compute-schedule.ts",
   "src/app/surface-compute-sweep.ts",
   "src/app/surface-compute-transport.ts",
+  "src/app/surface-compute-uniforms.ts",
 ];
 
 /** The Flame render worker's session and its parts. */
