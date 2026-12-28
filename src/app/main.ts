@@ -16,28 +16,18 @@ import { createSceneRestore } from "./scene-restore";
 import { createXaosEditor } from "./xaos-editor";
 import { createSceneNavigation } from "./scene-navigation";
 import { GlassCompute } from "./glass-compute";
-import { symmetryIsNonFlat } from "../fractal/affine4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AppClock } from "./app-clock";
 import { RenderProgress } from "./render-progress";
 import { FourDTween, FourDView } from "./four-d-view";
-import { buildBalloonFromBall } from "../fractal/balloon-de";
-import { resolvePointTilingSession } from "../fractal/point-tiling-session";
-import { isLatticeTilingSpec } from "../fractal/tiling";
-import {
-  setSurfaceComputeSchedulePins,
-  setSurfaceComputeTrace,
-  SurfaceComputeRenderer,
-} from "./surface-compute";
+import { SurfaceComputeRenderer } from "./surface-compute";
 import { SurfaceFrames } from "./surface-frames";
 import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
 import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
-import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
-import type { FlameBalloonEcho } from "../fractal/flame";
 import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
@@ -60,6 +50,7 @@ import { createDescribeSession } from "./describe-session";
 import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
+import { createBalloonSnapshots } from "./flame-balloon-snapshot";
 import { createFrameLoop } from "./frame-loop";
 import { composeShows } from "./compose-shows";
 import { createExportHandlers } from "./export-handlers";
@@ -69,10 +60,10 @@ import { createScalarEdit } from "./scalar-edit";
 import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
 import { createSurfaceFocusControl } from "./surface-focus-control";
 import { installStateProbes } from "./state-probes";
+import { installSurfaceDiagnostics } from "./surface-diagnostics";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
-import { buildPaletteLUT } from "../fractal/palette";
 import { EvolutionLab } from "./evolution-lab";
 import { randomSystem } from "../fractal/random-system";
 import { BOOT_CAMERA_POSITION, OrbitCamera } from "./orbit";
@@ -116,7 +107,6 @@ import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
 import {
   initialState,
-  resolveBalloonPalette,
   selectTransform,
   setPanelOpen,
   systemIsNonFlat,
@@ -256,10 +246,6 @@ declare global {
   interface Window {
     /** The Navigation API, where the browser has it. lib.dom does not yet. */
     navigation?: { currentEntry: NavigationHistoryEntry | null };
-    /** `?surfacetrace`'s ring buffer of frame-loop trace lines —
-     * see setSurfaceComputeTrace. Diagnostics only, absent unless the URL
-     * asks. */
-    __surfaceTraceLog?: string[];
   }
 }
 
@@ -342,6 +328,11 @@ async function main(): Promise<void> {
   setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
   const orbit = new OrbitCamera(BOOT_CAMERA_POSITION);
   const ui = new Ui(document);
+  const balloonSnapshots = createBalloonSnapshots({
+    state: () => state,
+    scene,
+    cloudIs4D: () => points.fourD,
+  });
   const surfaceQuery = parseSurfaceQuery(window.location.search);
   const webgpu = new WebgpuAccess(
     {
@@ -548,7 +539,7 @@ async function main(): Promise<void> {
     placeSlice: () => placeSurfaceSlice(),
     sliceIsThick: () => fourDView.sliceThickness > 0,
     refreshLightGuides: () => lightGuides.refresh(),
-    refreshBalloonPalette: syncBalloonPaletteToScene,
+    refreshBalloonPalette: () => balloonSnapshots.syncPalette(),
     refuse: refuseRenderer,
     showError: showRenderError,
     refreshUi,
@@ -761,7 +752,7 @@ async function main(): Promise<void> {
     reducedMotion: () => prefersReducedMotion(),
     scene,
     updateLabels: (next) => ui.updateLabels(next),
-    syncPalette: () => syncBalloonPaletteToScene(),
+    syncPalette: () => balloonSnapshots.syncPalette(),
     surfaceActive: () => surfaceActive(),
     restartSurface: () => controlEffects.restartSurfaceRender(),
     restartFlame: () => controlEffects.restartFlameRender(),
@@ -1061,63 +1052,6 @@ async function main(): Promise<void> {
   scene.canvas.addEventListener("wheel", cancelTween, cancelTweenOptions);
   scene.canvas.addEventListener("touchstart", cancelTween, cancelTweenOptions);
 
-  /**
-   * Snapshot the one shared balloon's Flame payload. The sphere is the one
-   * the Points echo inverts through, while the shared document supplies
-   * radius and tint. Returning `undefined` for off/missing geometry preserves the
-   * accumulator's original one-splat path.
-   */
-  function flameBalloonEchoSnapshot(): FlameBalloonEcho | undefined {
-    if (!state.balloonEcho) return undefined;
-    let balloon = scene.flameBalloon(state.balloonRadius);
-    if (!balloon && state.tiling && !isLatticeTilingSpec(state.tiling)) {
-      // A held empty Points result has no sampled ball, but a current finite
-      // Flame source can still be nonempty. Resolve its certified ball using
-      // the same retained entry dimension/symmetry as the worker, so the echo
-      // payload keeps the authored radius/tint across that empty-cloud gap.
-      const symmetry =
-        !points.fourD && symmetryIsNonFlat(state.symmetry)
-          ? { order: 1, plane: state.symmetry.plane }
-          : state.symmetry;
-      const resolution = resolvePointTilingSession(
-        state.transforms,
-        state.finalTransform ?? null,
-        symmetry,
-        state.schedule ?? null,
-        state.tiling,
-        true,
-        points.fourD,
-      );
-      if (resolution.status === "active") {
-        balloon = buildBalloonFromBall(
-          { center: [0, 0, 0], radius: resolution.originVisibleRadius },
-          state.balloonRadius,
-        );
-      }
-    }
-    if (!balloon) return undefined;
-    return {
-      balloon,
-      tint: hexToRgb01(state.balloonTint),
-      tintStrength: state.balloonTintStrength,
-      weight: DEFAULT_FLAME_BALLOON_ECHO_WEIGHT,
-    };
-  }
-
-  function flameBalloonPaletteSnapshot() {
-    return state.balloonEcho
-      ? (resolveBalloonPalette(state) ?? undefined)
-      : undefined;
-  }
-
-  /** Resolve and push Balloon's independent gradient to the Points, Solid,
-   * and Surface scene renderers. Null is explicit inherit. Kept beside the
-   * Flame snapshot because all four render arms read one state decision. */
-  function syncBalloonPaletteToScene(): void {
-    const palette = resolveBalloonPalette(state);
-    scene.setBalloonPalette(palette ? buildPaletteLUT(palette) : null);
-  }
-
   const sessionHost = {
     refreshUi,
     guides,
@@ -1139,8 +1073,8 @@ async function main(): Promise<void> {
     ui,
     scene,
     flameMotion,
-    flameBalloonEchoSnapshot,
-    flameBalloonPaletteSnapshot,
+    flameBalloonEchoSnapshot: balloonSnapshots.echo,
+    flameBalloonPaletteSnapshot: balloonSnapshots.palette,
     flamePerfEnabled,
     ...sampledHost,
     get state() {
@@ -1469,7 +1403,7 @@ async function main(): Promise<void> {
     scene.setBalloonEchoEnabled(state.balloonEcho);
     scene.setBalloonEchoRadius(state.balloonRadius);
     scene.setSurfaceBalloonRadius(state.balloonRadius);
-    if (state.balloonEcho) syncBalloonPaletteToScene();
+    if (state.balloonEcho) balloonSnapshots.syncPalette();
     scene.setBalloonTint(
       hexToRgb01(state.balloonTint),
       state.balloonTintStrength,
@@ -2270,19 +2204,6 @@ async function main(): Promise<void> {
     onBeforeIsolationReload: navigation.beforeReload,
   });
 
-  if (new URLSearchParams(window.location.search).has("backdropstate")) {
-    Object.assign(window, {
-      __backdropState: () => ({
-        busy: backdrop.busy,
-        shown: backdrop.source === "flame",
-        fourD: points.fourD,
-        view: backdrop.flameBackdropView(),
-        delivered: backdrop.delivered,
-        ...scene.flameBackdropPlacement(),
-      }),
-    });
-  }
-
   // Read-only disclosures for the verification scripts, installed last so
   // every piece of state they close over exists.
   installStateProbes(window.location.search, {
@@ -2298,61 +2219,11 @@ async function main(): Promise<void> {
     fourDView,
     timelineClip,
     webgl: { label: webglRendererLabel, software: webglSoftware },
+    backdrop,
+    points,
   });
 
-  // `?surfacetrace` opts the compute renderer's frame loop into
-  // per-frame tracing (setSurfaceComputeTrace) — a capped ring buffer plus
-  // a live console.debug feed, so a wedged frame's stuck await shows up
-  // without shipping the instrumentation to every render. Diagnostics
-  // only, off unless the URL asks, same convention as ?surfacestate above.
-  if (new URLSearchParams(window.location.search).has("surfacetrace")) {
-    const traceLog: string[] = [];
-    setSurfaceComputeTrace((line) => {
-      traceLog.push(line);
-      if (traceLog.length > 6000) traceLog.splice(0, traceLog.length - 6000);
-      console.debug(`[surfacetrace] ${line}`);
-    });
-    window.__surfaceTraceLog = traceLog;
-  }
-
-  // `?surfacemarchchunk=N` / `?surfacemarchsteps=S` / `?surfaceshadehits=H`
-  // pin the compute frame loop's three sizing dials so each one's cost can be
-  // priced against the width it runs at, independently of the estimate that
-  // normally picks that width — the discriminating experiment the two-term
-  // shade cost model's own record demands of any per-unit cost claim.
-  // `?surfacefencegroup=N` pins the fourth dial, how many dispatches one
-  // fence stands behind, where N=1 is the pre-grouping loop exactly.
-  // `?surfacesichunk=N` pins a FIXED sphere-inversion glass continuation
-  // quantum at session create, switching the per-submission ladder off.
-  // `?surfacets=0` pins the measurement currency itself to the
-  // fence-subtracted wall share, which is the GPU-side timestamp
-  // instrument's A/B arm on a device that carries it. Diagnostics only,
-  // same URL convention as ?surfacetrace above; see
-  // setSurfaceComputeSchedulePins.
-  {
-    const params = new URLSearchParams(window.location.search);
-    const pin = (name: string): number | null => {
-      const raw = params.get(name);
-      const n = raw === null ? NaN : Number.parseInt(raw, 10);
-      return Number.isFinite(n) && n >= 1 ? n : null;
-    };
-    setSurfaceComputeSchedulePins({
-      marchChunk: pin("surfacemarchchunk"),
-      marchSteps: pin("surfacemarchsteps"),
-      shadeHits: pin("surfaceshadehits"),
-      fenceGroup: pin("surfacefencegroup"),
-      siTransportChunk: pin("surfacesichunk"),
-      siExactNormal: params.get("surfacesinormal") === "exact",
-      siJointOff: params.get("surfacesijoint") === "0",
-      siShapeOff: params.get("surfacesishape") === "0",
-      siSpecOff: params.get("surfacesispec") === "0",
-      siTransportLogOff: params.get("surfacesilog") === "0",
-      timestamps:
-        params.get("surfacets") === null
-          ? null
-          : params.get("surfacets") !== "0",
-    });
-  }
+  installSurfaceDiagnostics(window.location.search);
 
   const frames = createFrameLoop({
     requestFrame: (frame) => requestAnimationFrame(frame),

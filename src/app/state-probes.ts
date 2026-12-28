@@ -1,7 +1,7 @@
 /**
  * The read-only disclosures a verification script can ask the app for:
- * `?surfacestate` publishes `window.__surfaceState()` and `?glassstate`
- * publishes `window.__glassState()`. The query survives the isolation reload
+ * `?surfacestate` publishes `window.__surfaceState()`, `?glassstate`
+ * `window.__glassState()` and `?backdropstate` `window.__backdropState()`. The query survives the isolation reload
  * with the rest of the URL, so a script that asked for one keeps it.
  */
 
@@ -10,6 +10,7 @@ import type { ResolvedLatticePresentation } from "../fractal/lattice-march";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
 import type { FourDView } from "./four-d-view";
 import type { createGlassSession } from "./glass-session";
+import type { createSceneBackdrop } from "./scene-backdrop";
 import type { OrbitCamera } from "./orbit";
 import type { FractalScene } from "./scene";
 import type { AppState, RenderMode } from "./state";
@@ -164,6 +165,7 @@ declare global {
 }
 
 type GlassSession = ReturnType<typeof createGlassSession>;
+type SceneBackdrop = ReturnType<typeof createSceneBackdrop>;
 
 export interface StateProbeDeps {
   state: () => AppState;
@@ -181,11 +183,28 @@ export interface StateProbeDeps {
   fourDView: Pick<FourDView, "pose">;
   timelineClip: { drives: boolean };
   webgl: { label: string | null; software: boolean };
+  backdrop: Pick<
+    SceneBackdrop,
+    "busy" | "source" | "flameBackdropView" | "delivered"
+  >;
+  points: { fourD: boolean };
 }
 
 /** Install whichever disclosures the query string asks for. */
 export function installStateProbes(search: string, deps: StateProbeDeps): void {
   const query = new URLSearchParams(search);
+  if (query.has("backdropstate")) {
+    Object.assign(window, {
+      __backdropState: () => ({
+        busy: deps.backdrop.busy,
+        shown: deps.backdrop.source === "flame",
+        fourD: deps.points.fourD,
+        view: deps.backdrop.flameBackdropView(),
+        delivered: deps.backdrop.delivered,
+        ...deps.scene.flameBackdropPlacement(),
+      }),
+    });
+  }
   if (query.has("glassstate")) {
     Object.assign(window, {
       __glassState: () => glassState(deps),

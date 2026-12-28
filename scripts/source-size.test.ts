@@ -23,7 +23,7 @@ const LIMITS: Record<string, number> = {
   "src/app/evolution-lab.ts": 1_150,
   "src/app/flame-gpu-backend.ts": 1_300,
   "src/app/glass-compute.ts": 1_100,
-  "src/app/main.ts": 1_850,
+  "src/app/main.ts": 1_800,
   "src/app/real-light-copy.ts": 1_300,
   "src/app/scene.ts": 1_350,
   "src/app/surface-compute.ts": 4_750,
