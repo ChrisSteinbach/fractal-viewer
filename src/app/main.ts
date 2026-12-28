@@ -37,11 +37,6 @@ import {
   SurfaceComputeRenderer,
 } from "./surface-compute";
 import { SurfaceFrames } from "./surface-frames";
-import {
-  createSurfaceLightingStarter,
-  surfaceLightingStarterTip,
-} from "./surface-lighting-starters";
-import { setSurfaceLighting, setSurfaceRealLight } from "./state";
 import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
 import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
@@ -53,14 +48,8 @@ import {
   type SurfaceLegVerdictResult,
 } from "./surface-leg-verdict-worker-core";
 import { LegForecasts } from "./leg-forecasts";
-import { FocusPicker, type FocusView } from "./focus-picker";
-import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
-import { FOCUS_HINTS } from "./surface-focus-controls";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
-import { resolveSurfaceExposure } from "../fractal/surface-exposure";
-import { surfaceExposureStops } from "../fractal/real-light";
-import { surfaceLightingEqual } from "../fractal/surface-lighting";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
 import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
@@ -89,6 +78,8 @@ import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
 import { createFrameLoop } from "./frame-loop";
+import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
+import { createSurfaceFocusControl } from "./surface-focus-control";
 import { installStateProbes } from "./state-probes";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
@@ -144,7 +135,6 @@ import {
   resolveBalloonPalette,
   selectTransform,
   setPanelOpen,
-  setSurfaceFocus,
   setShapeTrap,
   setSphairahedron,
   systemIsNonFlat,
@@ -166,7 +156,6 @@ import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection, type SavedSceneMode } from "./collection";
 import { encodeFlameFile } from "./flame-file";
 import { hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
-import type { Vec3 } from "../fractal/types";
 import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
@@ -1647,59 +1636,24 @@ async function main(): Promise<void> {
     surface: surfaceSession,
   });
 
-  /** Make this place sharp, or the centre of the shape. */
-  function editSurfaceFocus(focus: Vec3 | undefined): void {
-    stopShows({ notify: true });
-    editSession.beginEdit("tweak");
-    state = setSurfaceFocus(state, focus);
-    // Like the sun's sliders: quick pictures first.
-    if (surfaceActive()) scene.setSurfaceParams(state.surface);
-    ui.updateLabels(state);
-  }
-
-  /** The picture that Depth of Field blurs now, if any. */
-  function focusView(): FocusView | null {
-    if (!state.surface.depthOfField) return null;
-    if (surfaceActive())
-      return {
-        seen: scene.surfaceFocusInView,
-        movedTo: (distance) => scene.surfaceFocusMovedTo(distance),
-        placeAt: (across, up) => surfaceFrames.placeAt(across, up),
-      };
-    const frame = roundedGlassActive()
-      ? glass.flight?.input?.picture.frame
-      : undefined;
-    if (!frame) return null;
-    return {
-      seen: glassFocusInView(state, frame),
-      movedTo: (distance) => glassFocusMovedTo(state, frame, distance),
-      placeAt: glassPlaceAt,
-    };
-  }
-
-  const focusPicker = new FocusPicker({
-    canvas: scene.canvas,
-    view: focusView,
-    tell: (picking) => {
-      ui.setSurfaceFocusPicking(picking);
-      if (picking === "missed" && !state.panelOpen)
-        ui.flashToast(FOCUS_HINTS.missed);
+  const surfaceFocus = createSurfaceFocusControl({
+    state: () => state,
+    replace: (next) => {
+      state = next;
     },
-    onPicked: (place) => {
-      editSurfaceFocus(place);
-      editSession.flush();
-    },
+    scene,
+    ui,
+    surfaceFrames,
+    surfaceActive,
+    roundedGlassActive,
+    glassFrame: () => glass.flight?.input?.picture.frame,
+    glassPlaceAt: (across, up) => glassPlaceAt(across, up),
+    viewportWidth: () => window.innerWidth,
+    stopShows: () => stopShows({ notify: true }),
+    beginEdit: () => editSession.beginEdit("tweak"),
+    flush: () => editSession.flush(),
+    refreshUi: () => refreshUi(),
   });
-
-  function startFocusPick(): void {
-    focusPicker.start();
-    // On a phone the panel lies over the picture.
-    if (state.panelOpen && window.innerWidth <= MOBILE_BREAKPOINT) {
-      state = setPanelOpen(state, false);
-      refreshUi();
-      ui.flashToast(FOCUS_HINTS.waiting);
-    }
-  }
 
   function refreshUi(): void {
     legForecasts.followRenderer();
@@ -2233,6 +2187,25 @@ async function main(): Promise<void> {
     ui,
   });
 
+  const lightingHandlers = createSurfaceLightingHandlers({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    scene,
+    ui,
+    surfaceActive,
+    surfaceSession,
+    surfaceFrames,
+    webgpuAvailable: () => webgpu.available,
+    lightGuides,
+    loadHints,
+    loadSceneSnapshot,
+    updateViewerPrefs,
+    stopShows: () => stopShows({ notify: true }),
+    beginEdit: () => editSession.beginEdit("tweak"),
+    flush: () => editSession.flush(),
+  });
   ui.bind({
     ...maps.handlers,
     ...navigation.handlers,
@@ -2450,104 +2423,9 @@ async function main(): Promise<void> {
     },
     ...liveView.handlers,
     ...camera.handlers,
-    onSurfaceLightingGuides: () => lightGuides.refresh(),
     onPresetSectionToggle: () => legForecasts.menuToggled(),
-    // Points authors the next Surface entry and updates its placement guides.
-    // An active Surface rig edit owns a fresh convergence; presence also
-    // changes the compiled program and its HDR output resources.
-    onSurfaceLighting: (lighting, phase) => {
-      stopShows({ notify: true });
-      editSession.beginEdit("tweak");
-      const before = state.surface.lighting;
-      const changedVariant =
-        (before !== undefined) !== (lighting !== undefined);
-      state = setSurfaceLighting(state, lighting);
-      if (surfaceActive()) {
-        if (changedVariant) surfaceSession.enter();
-        else if (before && lighting && surfaceLightingEqual(before, lighting)) {
-          // The exposure alone: the picture on screen is developed again.
-          scene.setSurfaceExposure(
-            resolveSurfaceExposure(
-              surfaceExposureStops(state.surface, scene.surfaceRealLight),
-            ),
-          );
-        } else surfaceFrames.relight(state.surface);
-      }
-      if (phase === "commit") editSession.flush();
-      ui.updateLabels(state);
-      lightGuides.refresh();
-    },
-    // Real light is what the finished picture is drawn with; the previews and
-    // everything compiled for them stay. A session it moves to the other
-    // engine starts over there.
-    onSurfaceRealLight: (realLight, phase) => {
-      stopShows({ notify: true });
-      editSession.beginEdit("tweak");
-      const before = state.surface.realLight;
-      state = setSurfaceRealLight(state, realLight);
-      if (surfaceActive()) {
-        const engineMoves = realLight
-          ? surfaceFrames.compute.renderer === null && webgpu.available
-          : surfaceSession.facts.computeForRealLight;
-        if (before && realLight && before.mist !== realLight.mist) {
-          // Like the sun's sliders: quick pictures first.
-          scene.setSurfaceParams(state.surface);
-        } else if (before && realLight) {
-          scene.setSurfaceExposure(
-            resolveSurfaceExposure(
-              surfaceExposureStops(state.surface, scene.surfaceRealLight),
-            ),
-          );
-        } else if (engineMoves) surfaceSession.enter();
-        else surfaceFrames.relight(state.surface);
-      }
-      if (phase === "commit") editSession.flush();
-      ui.updateLabels(state);
-    },
-    onSurfaceFocusDistance: (distance) => {
-      const view = focusView();
-      if (view) editSurfaceFocus(view.movedTo(distance));
-    },
-    onSurfaceFocusSettled: () => {
-      editSession.flush();
-    },
-    onSurfaceFocusCentre: () => {
-      editSurfaceFocus(undefined);
-      editSession.flush();
-    },
-    onSurfaceFocusPick: (on) => {
-      if (on) startFocusPick();
-      else focusPicker.stop();
-    },
-    onSurfaceLightingStarter: (id) => {
-      // The aspect of the part of the canvas the panel leaves free.
-      const portrait = scene.camera.aspect < 1;
-      void loadSceneSnapshot(
-        createSurfaceLightingStarter(id, portrait),
-        true,
-        "snap",
-      ).then((loaded) => {
-        if (!loaded) return;
-        loadHints.armMode("surface");
-        loadHints.armReadyMade(surfaceLightingStarterTip(id));
-      });
-    },
-    // The surface preview tier under user control. Off abandons an active
-    // preview and starts the full render; On invalidates the parked view.
-    onLightMarkersToggle: (checked) => {
-      updateViewerPrefs({ lightMarkers: checked });
-      lightGuides.setOverRenders(checked);
-    },
-
-    onSurfacePreviewToggle: (checked) => {
-      surfaceFrames.previews = checked;
-      updateViewerPrefs({ surfacePreview: checked });
-      if (!checked) surfaceFrames.skipPreview();
-      else scene.invalidate();
-    },
-    onSurfaceSkipPreview: () => {
-      surfaceFrames.skipPreview();
-    },
+    ...lightingHandlers,
+    ...surfaceFocus.handlers,
   });
 
   const gestures = attachInteractions(scene, orbit, {
@@ -2937,8 +2815,8 @@ async function main(): Promise<void> {
     timelinePlayback,
     balloonInflate,
     timelineClip,
-    focusPicker,
-    focusView,
+    focusPicker: surfaceFocus.picker,
+    focusView: surfaceFocus.view,
     clips,
     surfaceFrames,
     lightGuides,

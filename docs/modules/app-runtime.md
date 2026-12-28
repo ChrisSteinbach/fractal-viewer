@@ -338,6 +338,10 @@ they say more.
   keep. Cancellation is a REQUEST, never an instant stop. `aboutTime` words
   a guess at how long something takes. Pure, tested.
 - `main.ts` — entry point; wires state <-> scene <-> ui <-> interactions.
+- `surface-lighting-handlers.ts` — the panel's Surface lighting edits (tested):
+  which edit develops, relights or starts a session over.
+- `surface-focus-control.ts` — Depth of Field's sharp plane as the app moves
+  it (tested): which picture has one, the undoable edit, picking a place.
 - `state-probes.ts` — the diagnostics a verification script reads
   (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the
