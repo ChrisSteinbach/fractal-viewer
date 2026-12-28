@@ -1010,7 +1010,7 @@ function linkVariation(t: Transform): Variation | null {
 
 /** The named clause appended beside the generic "not a pure fold or power
  * map" refusal when the map carries an exact flam3 warp —
- * `surface-eligibility.ts`'s qsquare-hint precedent. `null` when nothing
+ * `surface-eligibility-forward.ts`'s qsquare-hint precedent. `null` when nothing
  * no such warp is active. */
 function exactFlam3LinkRefusal(label: string, t: Transform): string | null {
   const types = activeExactFlam3VariationTypes(t.variations);

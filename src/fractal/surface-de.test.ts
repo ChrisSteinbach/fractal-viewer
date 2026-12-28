@@ -422,7 +422,7 @@ describe("analyzeSurfaceSystem eligibility", () => {
   });
 
   it("names every exact-flam3 warp the descent cannot estimate", () => {
-    // The named-refusal rule (surface-eligibility.ts's qsquare-hint
+    // The named-refusal rule (surface-eligibility-forward.ts's qsquare-hint
     // precedent): the ordinary "uses variations" refusal stays, and a
     // SECOND clause says WHICH warp — exact flam3 warps are refused
     // by default (the gate's whitelist), but a refusal that doesn't name

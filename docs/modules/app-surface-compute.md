@@ -300,7 +300,14 @@ they say more.
   makes the next picture a first one again.
 - `surface-progress.ts` — the text of the progress row, for WebGPU, Glass and
   WebGL. Pure.
-- `surface-eligibility.ts` — the Surface gate as a pure derivation:
+- `surface-eligibility.ts` — the Surface gate as a pure derivation, and the
+  ONE DOOR to it: this file holds the order the gates win in and re-exports
+  what callers ask of its parts. `surface-eligibility-subjects.ts` is the three
+  blocks that replace the transforms (their wordings, session and render-mode
+  refusals), `-forward.ts` the escape-time and Mandelbulb routes tried when the
+  attractor tracer refuses, `-capacity.ts` the authored source budget and the
+  record and chain-link ceilings, `-engine.ts` the compute-or-WebGL choice,
+  `-twist.ts` the chain twist's gate, `-types.ts` the vocabulary. The gate is
   document in, `{status, note, kind}` out — the routing across
   the five analyzers TESTABLE instead of an untestable closure inside
   `main()`; `refreshSurfaceEligibility` is one call into this plus the ui
