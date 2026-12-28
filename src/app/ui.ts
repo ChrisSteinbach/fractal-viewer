@@ -709,6 +709,8 @@ export class Ui {
     this.panelTitle.textContent = nonFlat ? "4D IFS Fractal" : "3D IFS Fractal";
     this.sections.sync(state, panelContext);
     this.sceneRows.syncFog(state, panelContext);
+    // Glass decides after these: it hides rows the color source would show.
+    this.colorRows.sync(state, nonFlat);
     this.glass.sync(state, panelContext);
     // One shared Balloon presentation stays in place across renderer and
     // dimension changes. Surface route and Solid centre refusals disable that
@@ -738,7 +740,6 @@ export class Ui {
     );
     this.output.setMotionRecordingRefused(state.renderMode === "glass");
     this.viewRows.sync(state, nonFlat, panelContext.glass);
-    this.colorRows.sync(state, nonFlat);
     this.sections.settle(state.renderMode);
     this.legend.update(state, nonFlat, (control, id) =>
       this.paletteNameFor(control, id),
