@@ -2072,6 +2072,9 @@ shader length has a separate [link limit](surface-glsl-tracers.md).
 | `surface-compute.ts` |             5,804 |            4,654 |     4,750 |
 | `persist.ts`         |             3,330 |            3,201 |     3,250 |
 
+`surface-compute.ts` has since been separated further and is held to the
+ordinary 1,000-line limit; [its record](surface-compute-renderer.md) says how.
+
 **Renderer decisions.** `renderer-switch.ts` owns the requested mode, who can
 leave it, and layout handoff. Each controller still knows when its own
 worker, adapter or tracer response has expired. `RenderSession` owns the

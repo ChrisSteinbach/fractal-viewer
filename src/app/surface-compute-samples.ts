@@ -4,11 +4,13 @@
  */
 
 import {
+  SURFACE_BYTE_TO_LIGHT,
   SURFACE_OUTPUT_GAMMA,
   type SurfaceLight,
   surfaceLightFloats,
 } from "../fractal/surface-exposure";
 import { clamp } from "../fractal/vec";
+import type { SurfaceComputeFrame } from "./surface-compute-types";
 
 /**
  * Where inside its pixel sample `s` aims.
@@ -177,4 +179,38 @@ export function resampleSurfacePixels(
     }
   }
   return out;
+}
+
+/** A picture on the way between the ordinary light and real light: `share` of
+ * the real one, mixed as light. */
+export function mixSurfaceComputeLights(
+  plain: SurfaceComputeFrame,
+  real: SurfaceComputeFrame & { light: SurfaceLight },
+  share: number,
+  lightOnly: boolean | undefined,
+): SurfaceComputeFrame {
+  const rays = plain.width * plain.height;
+  const light = new Float32Array(rays * 4);
+  const lit = surfaceLightFloats(real.light);
+  const classic = plain.light ? surfaceLightFloats(plain.light) : null;
+  for (let i = 0; i < light.length; i++) {
+    const own = classic?.[i] ?? SURFACE_BYTE_TO_LIGHT[plain.pixels[i]];
+    light[i] = own + (lit[i] - own) * share;
+  }
+  const layers = new Float32Array(rays * 3);
+  const nearest = new Uint8Array(rays).fill(255);
+  foldSurfaceComputeLayerSample(layers, nearest, plain.layers, 1 - share);
+  foldSurfaceComputeLayerSample(layers, nearest, real.layers, share);
+  return {
+    ...real,
+    pixels: lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
+    light,
+    layers: encodeSurfaceComputeLayerMean(layers, 1, nearest),
+    wallMs: plain.wallMs + real.wallMs,
+    gpuMs: plain.gpuMs + real.gpuMs,
+    marchMs: plain.marchMs + real.marchMs,
+    shadeMs: plain.shadeMs + real.shadeMs,
+    passes: plain.passes + real.passes,
+    truncated: plain.truncated,
+  };
 }

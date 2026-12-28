@@ -1,7 +1,7 @@
 /**
  * WHY FIREFOX'S CALIBRATED FENCE ROUND-TRIP IS SOMETIMES A LOW OUTLIER —
  * the app-free reproduction of the polling-tick-phase hypothesis behind
- * `surface-compute.ts`'s `ensureFenceCalibrated`.
+ * `SurfaceComputeClock.calibrate` (`surface-compute-clock.ts`).
  *
  * BACKGROUND. `surfaceComputeFenceRoundTripMs` (surface-compute.ts) takes
  * the MINIMUM of five back-to-back fenced null dispatches on a session's
@@ -118,7 +118,7 @@
  * none of this: flat ~0.1-3.4ms fence cost regardless of alignment,
  * because there is no polling tick to dodge.
  *
- * WHAT THIS CHANGED: `surface-compute.ts`'s `ensureFenceCalibrated` now
+ * WHAT THIS CHANGED: the renderer's calibration (`surface-compute-clock.ts`) now
  * times one leading, UNMEASURED alignment fence
  * (`SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES`) before its counted probes,
  * and `surfaceComputeFenceRoundTripMs` discards that leading sample before

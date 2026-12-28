@@ -31,7 +31,7 @@
  * once, at its first real dispatch (one leading alignment null dispatch,
  * then the minimum of five COUNTED ones — see `surface-compute.ts`'s
  * `SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES` for why the alignment probe
- * exists), and subtracting it in `flushGroup` before `nextShadeHitCost`,
+ * exists), and subtracting it at a group's flush before `nextShadeHitCost`,
  * `nextShadeBatchSize`, `nextLightingRayCap` and the march's per-ray-step
  * EMA read the value. The GPU currency needs no subtraction — there is no
  * fence inside a pass's own duration — but the calibration still runs in
@@ -315,7 +315,7 @@ async function launch() {
 }
 
 /** Everything the trace log says about this session's sizing. The trace is
- * the instrument because the caps live inside `runFrame`'s closure: nothing
+ * the instrument because the caps live inside one frame's schedule: nothing
  * on the probe surface reports a batch width. */
 function readTrace(lines) {
   const fence = /fence calibrated ms=([\d.]+).*clock=(gpu|wall)/.exec(

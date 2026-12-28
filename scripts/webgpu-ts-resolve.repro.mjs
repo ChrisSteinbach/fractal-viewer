@@ -10,7 +10,7 @@
  * submission, no extra fence — and the app's very first instrumented group
  * read ZERO on this stack while later groups looked plausible, which no
  * per-group currency rule can survive. This probe isolates the mechanism
- * away from the app and pins the shape `flushGroup` must use.
+ * away from the app and pins the shape a group's flush must use.
  *
  * MEASURED 12 September 2026, this machine's AMD RX 7900 XTX (RDNA 3,
  * kernel 7.0.0-29), Chrome on `DISPLAY=:0` behind
@@ -31,7 +31,7 @@
  * because it cannot be detected from the reading alone. One resolve after
  * the fence is exact. So the
  * renderer resolves each fence group's pairs in its own submission in
- * `flushGroup`, after `onSubmittedWorkDone`, and never inside a dispatch's
+ * `SurfaceComputeSubmissions.flush`, after `onSubmittedWorkDone`, and never inside a dispatch's
  * encoder. The cost of that shape is measured in the same session's
  * records (fence 2.5 ms + resolve 0.1 ms + map 2.6 ms per group on
  * Chrome; fence 100 ms + map 101 ms on Firefox — see
@@ -42,7 +42,7 @@
  * the verdict reproduced (per-pass resolve reads zeros past the first
  * submission; the after-fence resolve reads every pair). Exit 3 = the
  * matrix flipped (same-submission resolve now works, or the end-resolve
- * broke) — the mechanism moved and `flushGroup`'s shape is due a
+ * broke) — the mechanism moved and the flush's shape is due a
  * re-read. Exit 2 = INCONCLUSIVE (no adapter, a software one, or the
  * feature absent). Exit 1 = harness failure.
  */
@@ -116,7 +116,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let cursor = 0;
 
   /** One encoder, one pass with a timestamp pair, optional per-pass
-   * resolve+copy riding the same submission (the shape `flushGroup` must
+   * resolve+copy riding the same submission (the shape the flush must
    * not use). */
   const encode = (workgroups, slot, withResolve) => {
     const enc = device.createCommandEncoder();
@@ -155,7 +155,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   const results = {};
 
   // ARM A — six 0-workgroup probes, each fenced apart, each resolving its
-  // own pair (the calibration flow `ensureFenceCalibrated` runs), then one
+  // own pair (the calibration flow the renderer's clock runs), then one
   // real pass resolving its own. The app's original shape.
   {
     let slot = 0;
@@ -173,7 +173,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ARM C — no per-pass resolve at all: the same six 0-workgroup probes
   // and the spin pass, ONE resolve of every slot after the final fence
-  // (the shape `flushGroup` must use).
+  // (the shape the flush must use).
   {
     let slot = cursor;
     for (let i = 0; i < 6; i++) {
@@ -282,7 +282,7 @@ async function main() {
   }
   if (endResolveWorks) {
     log(
-      "CHANGED: the end-resolve shape still works but the per-pass shape no longer reads zeros — flushGroup's resolve shape is due a re-measurement",
+      "CHANGED: the end-resolve shape still works but the per-pass shape no longer reads zeros — the flush's resolve shape is due a re-measurement",
     );
     return 3;
   }

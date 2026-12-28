@@ -82,11 +82,12 @@ they say more.
   stamped pass durations.
 - `surface-compute-pins.ts` — the page-wide trace sink and `?surface...`
   schedule pins. Each is read at the moment the renderer names, never cached.
-- `surface-compute-setup.ts` — a session's setup on an acquired device: the
-  plan, the pipelines and every session resource inside one pair of error
-  scopes, returned as the renderer's init object. Everything it makes belongs
-  to the device until it returns; on a throw `create()` destroys the device,
-  once. It submits nothing.
+- `surface-compute-setup.ts` — a session's device and its setup: whether
+  WebGPU is there at all, the limits and features a session asks its adapter
+  for, then the plan, the pipelines and every session resource inside one pair
+  of error scopes, returned as the renderer's init object. Everything it makes
+  belongs to the device until it returns; on a throw `create()` destroys the
+  device, once. It submits nothing.
 - `surface-compute-system.ts` — the live system: the target, its per-map
   storage buffers, what follows the target (opacity states, real light's
   source, the revision) and the one in-place replacement, which rebinds before
@@ -105,12 +106,41 @@ they say more.
   blocks from a frame spec and the session's gates; the wire packers stay in
   `src/fractal/`.
 - `surface-compute-samples.ts` — from samples to a picture: the sub-pixel
-  sequence, the linear and layer means, HDR encoding and the resample that
-  seeds a new raster. Pure.
+  sequence, the linear and layer means, the mix of ordinary and real light,
+  HDR encoding and the resample that seeds a new raster. Pure.
 - `surface-compute-real-light.ts` — real light over a session: the lens and
   view arithmetic, what of the session an engine picture is made from, the
   engine's one instance and the pictures it draws. The caller's `alive` is the
   cancellation boundary.
+- `surface-compute-frame-choices.ts` — what a frame settles before it submits
+  anything: its resolved lighting and that sample's runtime, whether it takes
+  the thick slab kernels, what one hit batch may cost and the prior its first
+  march slice is sized from. Pure.
+- `surface-compute-commands.ts` — what each submission records: the seed, a
+  dispatch with its timestamp pair and the copies behind it, the timestamp
+  resolve and plain copies. It submits nothing.
+- `surface-compute-clock.ts` — the session's measurement currency: the fence
+  round trip calibrated once, whether the GPU's pass clock is read, and the
+  latch a failed readback of it sets.
+- `surface-compute-submissions.ts` — a frame's way to the queue: the bytes
+  staged since the last fence, one submission per dispatch, and the fence
+  group whose one measurement goes to the schedule. It asks whether the frame
+  is cancelled after each wait and does not decide it.
+- `surface-compute-readback.ts` — bytes back from the device: the aligned
+  color and layer pair, staged statuses, pass durations, and a one-off read
+  that destroys its staging however it ends. The caller checks cancellation
+  after every read.
+- `surface-compute-frame-transport.ts` — a session's transport gates, what
+  its transport carries between frames (the continuation generation and the
+  replay prediction) and the replay lane's GPU side. A lane that returns null
+  was cancelled. The scheduling is `surface-compute-transport.ts`'s.
+- `surface-compute-results.ts` — publication: a readback decoded, the
+  progressive presenter, and the finished, deferred and joint samples. No
+  command encoding.
+- `surface-compute-sample-job.ts` — one supersampled job: each pass's options,
+  the linear-light mean, rounds of faded maps, what a truncated pass ends, and
+  when the samples share one joint transport pool. No GPU; the renderer traces
+  the passes.
 - `surface-compute.ts` — WebGPU compute renderer; the ROUTING is the part
   to get right. PREFERRED whenever an adapter exists: fold-shaped 3D
   sessions (`deHasFolds(de) || foldFinal`), escape-time sessions (the
@@ -138,7 +168,10 @@ they say more.
   (`spec.view4`, re-read per spec assembly and repacked per pass; a
   missing view4 THROWS), and
   `surfaceComputeForceFrameKey` includes the pose.
-  Owns the device and frame loop. Shade batches are sized in HIT units,
+  Owns the device, the frame loop and the ONE cancellation boundary (the
+  frame token, the loss latch and teardown): every module it hands a part of
+  a frame to asks it and decides nothing, and it checks again after each of
+  their waits. Shade batches are sized in HIT units,
   never ray units — misses drain the FREE queue WHOLE per sweep, and hits (plus
   ground-plane PLANE terminals) are FLOORED AT ONE WORKGROUP, NEVER ONE
   HIT. The sizer carries a two-term model,

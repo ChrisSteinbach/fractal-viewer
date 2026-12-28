@@ -13,6 +13,7 @@ import {
 } from "../fractal/surface-de-gpu";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { Vec3 } from "../fractal/types";
+import { webgpuAdapterStatus } from "./render-backend";
 import {
   type SurfaceComputeLayoutGates,
   surfaceComputeMarchLayoutEntries,
@@ -34,6 +35,84 @@ import {
   SURFACE_COMPUTE_TS_QUERY_CAPACITY,
   type SurfaceComputeTimestampInstrument,
 } from "./surface-compute-timing";
+
+/** A context with no usable WebGPU: the session routes to the WebGL tracer. */
+export class SurfaceComputeUnavailableError extends Error {}
+
+/** A context without `navigator.gpu` never gets as far as an adapter. */
+export function surfaceComputeSupported(): boolean {
+  return typeof navigator !== "undefined" && !!navigator.gpu;
+}
+
+/** A session's device, with the limits and features it asks for, and what the
+ * adapter says of itself. */
+export async function acquireSurfaceComputeDevice(
+  /** The session compiles the optical transport. */
+  optics: boolean,
+): Promise<{
+  device: GPUDevice;
+  adapterStatus: { label: string | undefined; software: boolean };
+}> {
+  if (!surfaceComputeSupported()) {
+    throw new SurfaceComputeUnavailableError(
+      "Surface compute: WebGPU is not available (navigator.gpu is undefined)",
+    );
+  }
+  const adapter = await navigator.gpu.requestAdapter({
+    powerPreference: "high-performance",
+  });
+  if (!adapter) {
+    throw new SurfaceComputeUnavailableError(
+      "Surface compute: requestAdapter() returned null — no compatible GPU adapter",
+    );
+  }
+  // Without requiredLimits the device silently defaults to WebGPU's
+  // conservative spec minimums — the flame accumulation spike's lesson.
+  // A full-resolution settle's state buffer (16 bytes/ray) fits the
+  // 128MiB default comfortably, but pass the adapter's real ceiling
+  // anyway so a hi-res export never trips a limit the hardware doesn't
+  // have. The pass-duration instrument rides along when the adapter
+  // exposes it ({@link SurfaceComputeTimestampInstrument}): its GPU-side
+  // currency is the one the driver's deadline is denominated in, and it
+  // is opt-in per browser flag (Chrome gates the feature behind
+  // `--enable-dawn-features=allow_unsafe_apis`), so absence is the
+  // normal path and the wall currency stays exactly as shipped.
+  //
+  // The OPTICS sessions need one more ceiling: the transport lane's
+  // three buffers (13/14/15) take the shade stage's storage-buffer count
+  // to 9, past the spec-default per-stage limit of 8 — a default device
+  // fails the shade bind group layout's validation and poisons every
+  // layout and pipeline derived from it ("[Invalid PipelineLayout] is
+  // invalid due to a previous error"; the renderer-envelope leg's
+  // finding, which is what made the merged transport reachable). The
+  // adapter's real ceiling rides the same way the buffer-size ceilings
+  // do; an adapter that cannot grant it fails create into the classic
+  // fallback, disclosed.
+  const device = await adapter.requestDevice({
+    requiredLimits: {
+      maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
+      maxBufferSize: adapter.limits.maxBufferSize,
+      ...(optics
+        ? {
+            maxStorageBuffersPerShaderStage:
+              adapter.limits.maxStorageBuffersPerShaderStage,
+          }
+        : {}),
+    },
+    ...(adapter.features.has("timestamp-query")
+      ? { requiredFeatures: ["timestamp-query"] as GPUFeatureName[] }
+      : {}),
+  });
+  // Capture the adapter's identity before the reference is dropped —
+  // the renderer discloses label + software verdict to the UI (the
+  // shared render-backend derivation, same as the flame worker's; the
+  // older spec kept `isFallbackAdapter` on the adapter itself).
+  const adapterStatus = webgpuAdapterStatus(
+    adapter.info,
+    (adapter as { isFallbackAdapter?: boolean }).isFallbackAdapter,
+  );
+  return { device, adapterStatus };
+}
 
 /**
  * Everything {@link SurfaceComputeRenderer}'s constructor needs, built up

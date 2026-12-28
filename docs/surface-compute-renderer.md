@@ -210,14 +210,16 @@ serving a stale frame.
 
 ## Frame decisions and device ownership
 
-`SurfaceComputeRenderer.runFrame` still binds one sample's buffers, uploads
-the seed, submits each dispatch separately, waits for the group's fence,
-resolves timestamps, maps the results and hands the picture to the caller.
-It owns the cancellation check against the session's current token, loss
-latch and teardown request. A progress sink can cancel its own frame.
+`SurfaceComputeRenderer.runFrame` binds one sample's buffers, uploads and
+seeds, then drives the sweep, the transport lane and publication in that
+order. It owns the cancellation check against the session's current token,
+loss latch and teardown request. A progress sink can cancel its own frame.
 Returning from it, or from a timestamp map, must check again before any
 more work can be staged. The frame stays counted during all of these
 waits, including calibration. Only the renderer can destroy the device.
+
+What a frame hands on is handed on with that boundary as a question
+(`cancelled`), never as a copy of the state behind it.
 
 The same scheduling code serves 3D and 4D.
 
@@ -238,12 +240,24 @@ The same scheduling code serves 3D and 4D.
   accepts it only while the same frame owns the session. A running chunk
   keeps its list, pass and slots. Only a pending ray advances its replay
   pass. A speculative result waits for its predecessor.
+- `SurfaceComputeSubmissions` submits each dispatch on its own, keeps the
+  staged-byte count and closes fence groups. `SurfaceComputeClock` holds the
+  session's fence calibration and the pass clock's verdict.
+  `SurfaceComputeReadback` maps results back.
+- `surface-compute-frame-transport.ts` gives the transport lane its buffers,
+  submissions and readbacks.
+- `surface-compute-results.ts` presents partial pictures and assembles the
+  finished ones. `SurfaceComputeSampleJob` folds a supersampled job's passes.
 
-The separation reduced `runFrame` from 2,515 to 1,127 physical lines.
-The renderer file went from 5,804 to 4,654 code lines by the source-size
-test. The sweep tests feed a deterministic clock and status words. The
-renderer tests also cancel from the first presentation and deliver device
-loss followed by teardown with allocation still outstanding.
+Separating the scheduling reduced `runFrame` from 2,515 to 1,127 physical
+lines and the renderer file from 5,804 to 4,654 code lines by the source-size
+test. Separating planning, resources, submission, readback, transport and
+publication then brought `runFrame` to 382 physical lines and the file to
+935 code lines, under the ordinary limit.
+
+The sweep tests feed a deterministic clock and status words. The renderer
+tests also cancel from the first presentation and deliver device loss
+followed by teardown with allocation still outstanding.
 
 ### Frame comparison on the RX 7900 XTX
 
@@ -1142,7 +1156,7 @@ of the 501 s medium settle came from (687 presents × ~220 ms = 151 s of a
 a ~21 ms present never breaks 500 ms and must not move the cadence.
 
 THE FIX PRICES PRESENTS THE WAY THE LOOP ALREADY PRICES DISPATCHES:
-`maybePresent` measures its own whole span (readback through the sink —
+`maybePresent` (`surfaceComputePresenter`) measures its own whole span (readback through the sink —
 `lastProgress` moves after the sink, so the upload is inside the measured
 cost), folds it into a 0.5-EMA whose first reading ADOPTS fully, and
 stretches the live interval to `cost·(1−share)/share` with
@@ -1400,7 +1414,8 @@ fenced dispatches cost 1.69 s in Chrome — 6.5% of the frame, real but not
 the story — and 52 s in Firefox.
 
 THE AMPLIFIER WAS THIS FILE'S OWN ADAPTIVE SIZING. The loop's dispatch
-timing (then `dispatchTimed`, now `flushGroup`) returns
+timing (then `dispatchTimed`, now
+`SurfaceComputeSubmissions.flush`) returns
 `performance.now() - t0` measured ACROSS its own
 `await device.queue.onSubmittedWorkDone()`, so fence latency was inside the
 number `nextShadeHitCost`, `nextShadeBatchSize`, `nextLightingRayCap` and
@@ -1542,7 +1557,7 @@ fraction of a millisecond of 100 ms.
 
 THE MECHANISM: Firefox resolves `onSubmittedWorkDone` only on a ~100 ms
 polling tick (`WebGPUParent`'s `MaintainDevices` timer, Mozilla bug
-1870699), not at submit time. `ensureFenceCalibrated` had no fence to
+1870699), not at submit time. `SurfaceComputeClock.calibrate` had no fence to
 follow before its first probe — it hangs off the session's first real
 dispatch, so probe #1 is submitted at whatever phase of that tick the app
 happened to reach it — while every later back-to-back probe is submitted
@@ -1552,7 +1567,7 @@ tick. Probe #1 draws from a roughly uniform (0, 100] population; probes
 mixed sample is therefore overwhelmingly probe #1's draw, not a stable
 platform constant — the calibration was sampling a DIFFERENT population
 from the one it gets subtracted from, since every real frame-loop
-dispatch (`flushGroup`, `drainStaging`'s `mapAsync`) is, like probes 2-5,
+dispatch (the group's flush, a staging read's `mapAsync`) is, like probes 2-5,
 submitted shortly after an awaited fence.
 
 `scripts/webgpu-fence-phase.repro.mjs` confirmed this away from the app
@@ -1567,7 +1582,7 @@ entirely (fresh page per rep, one launched browser, same discipline as
 | D — real GPU work, aligned (δ≈0)                                         | ~5ms work read min=99 med=100 max=104 ms of wall; ~150ms work read min=200 med=200 max=206 ms — one and two ticks exactly, confirming `wall = ceil((δ+W)/T)·T − δ` at δ≈0                      |
 
 THE FIX: one unmeasured **alignment** fence before the counted probes
-(`SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES = 1`), so `ensureFenceCalibrated`
+(`SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES = 1`), so the calibration
 now times `1 + SURFACE_COMPUTE_FENCE_PROBES` dispatches and
 `surfaceComputeFenceRoundTripMs` unconditionally discards the leading one
 before taking the minimum of the rest — every counted probe now lands at
@@ -2298,7 +2313,7 @@ right instrument: a pass's own begin-to-end ON THE DEVICE, in the currency the
 deadline is denominated in, with nothing split or subtracted. THE RENDERER NOW
 CARRIES IT: `SurfaceComputeRenderer.create()` requests the feature where the
 adapter exposes it, every compute pass writes a `timestampWrites` begin/end
-pair, and the group's pairs are resolved and read back in `flushGroup` to feed
+pair, and the group's pairs are resolved and read back at its flush to feed
 `nextShadeHitCost`, the two capacity ladders, the march per-ray·step EMA and
 the group-size peaks IN PLACE OF the fence-subtracted wall share. The wall
 tally stays the wall tally (`gpuMs`/`marchMs`/`shadeMs` keep summing what the

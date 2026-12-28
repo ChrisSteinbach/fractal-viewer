@@ -1,6 +1,10 @@
 import { defaultTransforms } from "../fractal/presets";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import { SurfaceComputeRenderer } from "./surface-compute";
+import {
+  acquireSurfaceComputeDevice,
+  SurfaceComputeUnavailableError,
+} from "./surface-compute-setup";
 
 globalThis.GPUBufferUsage = {
   MAP_READ: 0x0001,
@@ -103,4 +107,71 @@ describe("a compute session's setup", () => {
       expect(submit).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("acquireSurfaceComputeDevice", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function adapter(features: string[] = []) {
+    const requestDevice = vi.fn(async () => ({}) as GPUDevice);
+    vi.stubGlobal("navigator", {
+      gpu: {
+        requestAdapter: async () => ({
+          limits: {
+            maxStorageBufferBindingSize: 1000,
+            maxBufferSize: 2000,
+            maxStorageBuffersPerShaderStage: 10,
+          },
+          features: new Set(features),
+          info: {},
+          requestDevice,
+        }),
+      },
+    });
+    return requestDevice;
+  }
+
+  it("is unavailable without navigator.gpu", async () => {
+    vi.stubGlobal("navigator", {});
+    await expect(acquireSurfaceComputeDevice(false)).rejects.toBeInstanceOf(
+      SurfaceComputeUnavailableError,
+    );
+  });
+
+  it("is unavailable where no adapter answers", async () => {
+    vi.stubGlobal("navigator", { gpu: { requestAdapter: async () => null } });
+    await expect(acquireSurfaceComputeDevice(false)).rejects.toThrow(
+      "requestAdapter() returned null",
+    );
+  });
+
+  it("asks for the adapter's buffer ceilings and nothing more", async () => {
+    const requestDevice = adapter();
+    await acquireSurfaceComputeDevice(false);
+    expect(requestDevice.mock.calls[0]).toEqual([
+      {
+        requiredLimits: {
+          maxStorageBufferBindingSize: 1000,
+          maxBufferSize: 2000,
+        },
+      },
+    ]);
+  });
+
+  it("asks for more storage buffers for optics, and the pass clock where there is one", async () => {
+    const requestDevice = adapter(["timestamp-query"]);
+    await acquireSurfaceComputeDevice(true);
+    expect(requestDevice.mock.calls[0]).toEqual([
+      {
+        requiredLimits: {
+          maxStorageBufferBindingSize: 1000,
+          maxBufferSize: 2000,
+          maxStorageBuffersPerShaderStage: 10,
+        },
+        requiredFeatures: ["timestamp-query"],
+      },
+    ]);
+  });
 });
