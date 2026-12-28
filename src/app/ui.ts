@@ -6,6 +6,15 @@ import { TimelineView, type TimelineLegVerdict } from "./timeline-view";
 import { LegendView } from "./legend-view";
 import { Toast, type ToastAction } from "./toast";
 import { TransformList, type EditTarget } from "./transform-list";
+import { HelpBox } from "./help-box";
+import { ViewRows } from "./view-rows";
+import { appendBundledShapeOptions, ScalarControls } from "./scalar-controls";
+import { ColorRows } from "./color-rows";
+import { PanelDialogs } from "./panel-dialogs";
+import { ModeSwitch } from "./mode-switch";
+import { RendererSections } from "./renderer-sections";
+import { PresetMenu } from "./preset-menu";
+import { SceneFileActions } from "./scene-file-actions";
 import { SceneRows } from "./scene-rows";
 import { TilingSection } from "./tiling-section";
 import { SubjectSections } from "./subject-sections";
@@ -33,13 +42,6 @@ import { glassContext, GlassPanel } from "./glass-panel";
 import { SchedulePanel } from "./schedule-panel";
 
 import { MAX_TRANSFORMS } from "../fractal/chaos-game";
-import {
-  colorModeUsesGamma,
-  colorModeUsesRampPalette,
-  fourDColorModeUsesGamma,
-  fourDColorModeUsesRampPalette,
-  fourDColorNeedsAttribute,
-} from "../fractal/color";
 import type { PaletteSelection } from "../fractal/palette";
 import { type EditorRangeOptions } from "./editor-range";
 
@@ -49,7 +51,7 @@ import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import type { TimelineStep } from "./timeline";
 import { type SampledSolidStatus } from "./solid-render-status";
-import type { AppState, RenderMode } from "./state";
+import type { AppState } from "./state";
 import type { FocusInView } from "./surface-focus";
 import {
   SurfaceFocusControls,
@@ -60,33 +62,20 @@ import {
   SurfaceLightingControls,
   type RealLightRefusal,
 } from "./surface-lighting-controls";
-import {
-  SURFACE_LIGHTING_STARTER_PREFIX,
-  SURFACE_LIGHTING_STARTERS,
-  surfaceLightingStarterFromValue,
-  surfaceLightingStarterValue,
-} from "./surface-lighting-starters";
-import { presetMorphMarkLabel } from "./preset-morph-marks";
 import type {
   PointsAxisProjection,
   PointsViewLayout,
 } from "./points-view-layout";
-import { RENDER_MODES, RENDERER_NAMES, displayedIsNonFlat } from "./state";
+import { displayedIsNonFlat } from "./state";
 import { XaosPanel } from "./xaos-panel";
 
-import { SCALAR_CONTROLS, shapeTrapSelectValue } from "./control-spec";
-import type { ScalarControlSpec } from "./control-spec";
+import { shapeTrapSelectValue } from "./control-spec";
 import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
 import {
-  MENGER_SLAB_REFUSAL,
-  SPHERE_INVERSION_SLAB_REFUSAL,
-  SPHAIRAHEDRON_SLAB_REFUSAL,
   type SurfaceEligibilityRecovery,
-  type SurfaceEligibilityResult,
   type SurfaceRouteKind,
 } from "./surface-eligibility";
 import {
-  resolvePanelApplicability,
   type PanelContext,
   type SurfaceSessionKind,
 } from "./panel-applicability";
@@ -109,8 +98,6 @@ import {
   BUNDLED_TILING_CLIP_SHAPES,
   BUNDLED_TRAP_SHAPES,
   bundledShapeEntry,
-  bundledShapeOptionLabel,
-  type BundledShapeDefinition,
 } from "./bundled-shapes";
 
 export type { Preset };
@@ -163,13 +150,11 @@ export class Ui {
   private readonly mouse = usesMouse();
   private handlers: UiHandlers | null = null;
 
-  private readonly helpTitle: HTMLElement;
   /** The panel's own heading. The system's dimensionality is a live
    * property, so the title tells the truth per generation — "3D IFS
    * Fractal" for a flat system, "4D IFS Fractal" once any map's `w`
    * extension is in play. */
   private readonly panelTitle: HTMLElement;
-  private readonly helpText: HTMLElement;
   private readonly menuToggle: HTMLElement;
   private readonly backdrop: HTMLElement;
   private readonly panel: HTMLElement;
@@ -179,13 +164,6 @@ export class Ui {
   private readonly removeBtn: HTMLButtonElement;
   private readonly undoBtn: HTMLButtonElement;
   private readonly redoBtn: HTMLButtonElement;
-  private readonly presetSelect: HTMLSelectElement;
-  /** The preset menu's entries and their names, for the morph marks
-   * ({@link setPresetMorphMarks}). */
-  private readonly presetEntries: { option: HTMLOptionElement; name: string }[];
-  private readonly presetSection: HTMLDetailsElement;
-  private readonly presetMorphHint: HTMLElement;
-  private readonly surfaceLightingStarterGroup: HTMLOptGroupElement;
   private readonly surfaceLightingControls: SurfaceLightingControls;
   private readonly surfaceFocusControls: SurfaceFocusControls;
   private readonly surfaceLightingDisclosure: HTMLElement;
@@ -194,51 +172,7 @@ export class Ui {
   private readonly driftBtn: HTMLButtonElement;
   private readonly driftTitle: string;
   private readonly regenerateBtn: HTMLButtonElement;
-  private readonly saveSceneFileBtn: HTMLButtonElement;
-  private readonly saveSceneFileTitle: string;
-  private readonly saveFlameFileBtn: HTMLButtonElement;
 
-  // Saved-scene collection: the panel's Save/Gallery/Copy-link buttons, the
-  // gallery-count readout, and the gallery modal + its parts — plus the
-  // file backup/restore trio (export, import, and the hidden file input the
-  // import button opens).
-  private readonly saveCollectionBtn: HTMLButtonElement;
-
-  private readonly copyLinkBtn: HTMLButtonElement;
-  private readonly copyLinkTitle: string;
-  private readonly linkRendererRow: HTMLElement;
-  private readonly linkRendererToggle: HTMLInputElement;
-  private readonly linkRendererLabel: HTMLElement;
-  private readonly describeSceneBtn: HTMLButtonElement;
-  private readonly describeModal: HTMLElement;
-  private readonly describeBackdrop: HTMLElement;
-  private readonly describeCloseBtn: HTMLButtonElement;
-  private readonly describeText: HTMLTextAreaElement;
-  private readonly describeChars: HTMLElement;
-  private readonly describeRerollBtn: HTMLButtonElement;
-  private readonly describeCopyBtn: HTMLButtonElement;
-  private readonly describeIncludeLink: HTMLInputElement;
-  private readonly describeLinkOption: HTMLLabelElement;
-  private readonly localAssetShareNote: HTMLElement;
-  private readonly exportCollectionBtn: HTMLButtonElement;
-  /** "⬇ Back up collection"'s authored title, restored whenever the button
-   * re-enables — the disabled state swaps in a why-explaining one, the same
-   * self-explaining pattern as {@link syncGalleryDriftBtn}. */
-  private readonly exportCollectionTitle: string;
-  /** The reason-in-prose sibling of {@link exportCollectionTitle}'s
-   * disabled swap — see {@link setCollectionCount}. */
-  private readonly exportCollectionNote: HTMLElement;
-  private readonly importFileBtn: HTMLButtonElement;
-  private readonly importFileInput: HTMLInputElement;
-  private readonly collectionCount: HTMLElement;
-
-  // replayCaption is the narration pill build-showcase.ts drives during the replay
-  // via setReplayCaption.
-  private readonly aboutBtn: HTMLButtonElement;
-  private readonly aboutModal: HTMLElement;
-  private readonly aboutBackdrop: HTMLElement;
-  private readonly aboutCloseBtn: HTMLButtonElement;
-  private readonly aboutWatchBtn: HTMLButtonElement;
   private readonly watchBuildBtn: HTMLButtonElement;
   private readonly replayCaption: HTMLElement;
 
@@ -247,6 +181,15 @@ export class Ui {
   private readonly timeline: TimelineView;
   private readonly progress: ProgressView;
   private readonly sceneRows: SceneRows;
+  private readonly presets: PresetMenu;
+  private readonly files: SceneFileActions;
+  private readonly modeSwitch: ModeSwitch;
+  private readonly sections: RendererSections;
+  private readonly dialogs: PanelDialogs;
+  private readonly colorRows: ColorRows;
+  private readonly scalars: ScalarControls;
+  private readonly viewRows: ViewRows;
+  private readonly helpBox: HelpBox;
   private readonly transforms: TransformList;
   private readonly legend: LegendView;
   private readonly toasts: Toast;
@@ -256,191 +199,28 @@ export class Ui {
   private readonly evolution: EvolutionPanel;
   private dynamicRangeSequence = 0;
 
-  private readonly glowBrightnessRow: HTMLElement;
-  private readonly colorGammaRow: HTMLElement;
-  private readonly rampPaletteRow: HTMLElement;
-  private readonly colorDimensionalRefusal: HTMLElement;
-  /** Solid-local presentation of the authored color definition. The
-   * dimensional selector always leads its renderer-owned Scene color section;
-   * these references gate the dependent orbit/ramp/position branches. */
-  private readonly solidColorModeRow: HTMLElement;
-  private readonly solidFourDColorRow: HTMLElement;
-  private readonly solidOrbitPaletteRow: HTMLElement;
-  private readonly solidRampPaletteRow: HTMLElement;
-  private readonly solidColorGammaRow: HTMLElement;
-  /** The gradient-shape row is inert for the per-pixel flame backdrop and
-   * hides while that image source is selected. Its authored state remains in
-   * AppState and returns when a gradient mode is selected again. */
-  private readonly backgroundShapeRow: HTMLElement;
-  /** The generated Flame backdrop's own palette row. Unlike the gradient
-   * shape, it shows only while the image-backed mode is selected. */
-  private readonly backgroundFlamePaletteRow: HTMLElement;
   private readonly shapeComposer: ShapeComposerPanel;
   private readonly schedule: SchedulePanel;
   private readonly xaos: XaosPanel;
   private readonly finalTransformToggle: HTMLInputElement;
   private readonly transformEditor: TransformEditor;
 
-  /** Renderer-contextual top-level sections whose current behavior is
-   * mode-specific. Shared authoring sections such as Transforms and Symmetry
-   * deliberately stay out of these lists so their open editor survives
-   * renderer changes.
-   * All are direct siblings in index.html's one #panelSections strip: each
-   * section, rather than a layout wrapper, owns its visibility. This preserves
-   * the pre-migration control placement while the panel-ia work rehomes
-   * features by conceptual family. */
-  private readonly pointsSections: readonly HTMLDetailsElement[];
-  private readonly flameSections: readonly HTMLDetailsElement[];
-  private readonly solidSections: readonly HTMLDetailsElement[];
-  /** Shape copies need an emitter on an IFS route. */
-  private readonly surfaceCondensationSection: HTMLDetailsElement;
-  /** The render-mode segmented control's three buttons, keyed by the mode
-   * each one switches to — the single entry/exit surface that replaced the
-   * flame/solid modal islands' four separate buttons. */
-  private readonly modeButtons: Record<RenderMode, HTMLButtonElement>;
-  /** Device-level software-rasterizer warning (see
-   * {@link setSoftwareRendererNote}) — sits OUTSIDE every mode-scoped block
-   * below, so it stays visible across a render-mode switch instead of
-   * disappearing with whichever status section owned it. */
-  private readonly softwareRendererNote: HTMLElement;
-  // The render-mode blocks that are NOT part of any accordion section. They
-  // sit above ALL the sections in index.html: floating content wedged between
-  // two collapsed headers reads as the open content of the header above it.
-  // Undo/Redo is also in that fixed strip, but needs no reference here because
-  // it remains available in every mode, matching the always-live shortcuts.
-  private readonly flameStatus: HTMLElement;
-  private readonly solidStatus: HTMLElement;
-  private readonly flameSupersampleNote: HTMLElement;
-  private readonly flameBackendNote: HTMLElement;
   private readonly finalLensNote: HTMLElement;
 
   /** Glass's own section and colors, its mode button and its status line. */
   readonly glass: GlassPanel;
   private readonly formula: FormulaPanel;
 
-  // The surface render's mode-gated status block contains its trace progress
-  // (see setSurfaceProgress). The document-derived eligibility verdict rides
-  // the mode button's own title tooltip: the strip between the mode switch
-  // and Undo/Redo carries no prose (the owner's red line).
-  private readonly surfaceStatus: HTMLElement;
-  /** Gate-level escape hatch shown only when the analyzer says disabling the
-   * authored trap geometry resolves the refusal. Never part of the contextual
-   * Surface inspector sections. */
-  private readonly surfaceEligibilityRecoveryBtn: HTMLButtonElement;
   // The preview tier under user control: the quick-previews checkbox is a
   // per-BROWSER viewer pref main.ts seeds at boot
   // (setSurfacePreviewToggle), and the skip button is the one-shot escape
   // from a grinding preview — shown exactly while setSurfaceProgress
   // reports a skippable phase, hidden with the row.
   private readonly surfacePreviewToggle: HTMLInputElement;
-  private readonly lightMarkersRow: HTMLElement;
   private readonly lightMarkersToggle: HTMLInputElement;
-  /** One stable Quality accordion with one contextual control group per
-   * renderer. The section itself never moves or closes on a mode switch. */
-  private readonly rendererQualityControls: Record<
-    Exclude<RenderMode, "glass">,
-    HTMLElement
-  >;
-  /** Adaptive resolution currently has implementations in Points and Solid. */
-  private readonly adaptiveResolutionRow: HTMLElement;
   private readonly surfaceAntialiasNote: HTMLElement;
-  // The surface render's own settings block: lighting sliders plus the
-  // base-color source/palette selects, the same mode-section pattern one
-  // render mode over. surfacePaletteRow additionally gates on colorSource
-  // being "palette", "rings", "sheets", or "shapeTrap" (all four sample the
-  // user-selected palette) — like glowBrightnessRow's renderStyle gate.
-  // surfaceColorSpeedRow gates more narrowly, on exactly "palette": color
-  // speed shapes only that source's orbit-trap blend.
-  private readonly surfacePaletteRow: HTMLElement;
-  private readonly surfaceColorSpeedRow: HTMLElement;
-  /** Condensation level-band detail, visible only for an emitter-backed IFS
-   * Surface session whose Shape copies section is applicable. */
-  private readonly surfaceCondensationCustom: HTMLElement;
   private readonly surfaceTrapPrimitiveEditor: HTMLElement;
 
-  // One stable VIEW section owns the browser's single automatic-motion
-  // choice. Its contextual rows explain what that choice drives here: the
-  // flat camera turntable or the non-flat rotor tumble. Their speeds remain
-  // separate This-session mechanisms; Saved-view camera/rotor framing shares
-  // the same home without becoming part of the preference.
-  private readonly viewControls: HTMLElement;
-  private readonly pointsLayoutRow: HTMLElement;
-  private readonly pointsParallelViewsControls: HTMLElement;
-  private readonly pointsParallelViewsToggle: HTMLInputElement;
-  private readonly pointsParallelViewsNote: HTMLElement;
-  private readonly pointsViewGrid: HTMLElement;
-  private readonly pointsLayoutButtons: Record<
-    PointsViewLayout,
-    HTMLButtonElement
-  >;
-  private pointsViewLayout: PointsViewLayout = "single";
-  private pointsAxisProjection: PointsAxisProjection = "perspective";
-  private readonly threeDSavedViewScope: HTMLElement;
-  private readonly fourDSavedViewScope: HTMLElement;
-  private readonly autoMotionToggle: HTMLInputElement;
-  private readonly continuousZoomRow: HTMLElement;
-  private readonly continuousZoomToggle: HTMLInputElement;
-  private readonly continuousZoomUnavailableNote: HTMLElement;
-  private readonly continuousZoomControls: HTMLElement;
-  private readonly continuousZoomStatus: HTMLOutputElement;
-  private readonly continuousZoomResetBtn: HTMLButtonElement;
-  private readonly autoOrbitRow: HTMLElement;
-  private readonly autoOrbitSpeedSlider: HTMLInputElement;
-  private readonly autoOrbitSpeedNumeric: RangeNumberControl;
-  private readonly autoOrbitSpeedLabel: HTMLElement;
-
-  // 4D VIEW controls. "4D" is a DERIVED property of the system now (see
-  // affine4.ts's systemIsFlat/state.ts's systemIsNonFlat) rather than a mode
-  // with its own entry/exit button, so only the tumble/slice block remains
-  // here; its visibility (and the sub-blocks that hide alongside it — see
-  // updateLabels) is a VIEW gate keyed on that same non-flatness, not a
-  // separate on/off the user toggles.
-  private readonly fourDSliceToggle: HTMLInputElement;
-  private readonly fourDSliceToggleRow: HTMLElement;
-  private readonly fourDSliceRow: HTMLElement;
-  private readonly fourDSliceSlider: HTMLInputElement;
-  private readonly fourDSliceNumeric: RangeNumberControl;
-  private readonly fourDSliceLabel: HTMLElement;
-  // Slice thickness: lives inside fourDSliceRow like the rel-color row
-  // below, but with the OPPOSITE surface gate — a slab only means something
-  // to the tracer that marches one, so its row shows exactly in a live 4D
-  // surface session (see syncViewRows).
-  private readonly fourDSliceThicknessRow: HTMLElement;
-  private readonly fourDSliceThicknessUnavailableNote: HTMLElement;
-  private readonly fourDSliceThicknessSlider: HTMLInputElement;
-  private readonly fourDSliceThicknessNumeric: RangeNumberControl;
-  private readonly fourDSliceThicknessLabel: HTMLElement;
-  // Slice-relative color: lives inside fourDSliceRow (so it hides with the
-  // slice), with its own row element hidden for the baked 4D color modes — the
-  // remap only touches the w-ramp palettes (see updateLabels).
-  private readonly fourDSliceRelColorToggle: HTMLInputElement;
-  private readonly fourDSliceRelColorRow: HTMLElement;
-  /** True while the panel is showing a LIVE 4D surface session: a non-flat
-   * system in Surface mode, where the tracer re-poses the rotor and
-   * re-marches the w slice every frame. It changes what the slice block
-   * means, so {@link syncViewRows} keys on it — see updateLabels. */
-  private fourDSurfaceLive = false;
-  /** False while the live 4D surface session cannot take a slab at all,
-   * for either of two reasons the row's own tooltip distinguishes: its
-   * core has no slab certificate at all (a swirl final lens or a
-   * condensation shape — a nonlinear fold set takes the bounded midpoint
-   * cover, tiled or not), or it is an ESCAPE-TIME session, whose
-   * forward orbit has no branch enumeration to thread a segment through
-   * at any fold family. The LATTICE tiling arm refuses the same way (its
-   * walls need their own crossing enumeration). Either way the session
-   * clamps the slab to 0. The thickness row stays VISIBLE and DISABLES
-   * with the reason — a silently vanishing control reads as "impossible,
-   * no idea why". Session-scoped, set by the session's plan; true outside
-   * such sessions. */
-  private fourDSlabAvailable = true;
-  private fourDSlabRefusal:
-    | "swirl"
-    | "tiling"
-    | "condensation"
-    | "sphereInversion"
-    | "menger"
-    | "sphairahedron"
-    | null = null;
   /**
    * The ACTIVE surface session's shape: `"escape"` for the escape-time fold
    * render and `"bulb"` for the Mandelbulb — the two FORWARD-ORBIT objects,
@@ -464,98 +244,12 @@ export class Ui {
     surfaceKind: null,
     glass: null,
   };
-  /** Full DOCUMENT-derived Surface gate result, pushed on every eligibility
-   * refresh. The shared transform editor needs all three axes: `status` and
-   * `note` disable with the exact full refusal, while `kind` distinguishes an
-   * IFS map material from the head-only forward routes. This is deliberately
-   * not {@link surfaceSessionKind}: selection and authoring stay reachable
-   * before, during, and after a renderer session, and describe what the next
-   * Surface entry can consume even while another renderer is active. */
-  private surfaceEligibility: SurfaceEligibilityResult = {
-    status: "eligible",
-    note: null,
-    kind: null,
-  };
   /** The first positively-weighted transform — the one finish a
    * forward-orbit session reads (see {@link surfaceForwardSlot}); refreshed
    * with every transform-list render, the panel's feed of the whole set. */
   private forwardHead = 0;
-  // Auto-tumble speed: the shared autoMotion preference lives above; this
-  // contextual speed is This-session only and never enters FourDPose. The
-  // row hides in a live 4D surface session, where ambient motion is parked.
-  private readonly fourDTumbleRow: HTMLElement;
-  private readonly automaticMotionParkedHint: HTMLElement;
-  private readonly fourDTumbleSpeedSlider: HTMLInputElement;
-  private readonly fourDTumbleSpeedNumeric: RangeNumberControl;
-  private readonly fourDTumbleSpeedLabel: HTMLElement;
-  /** Is the projection ACTUALLY tumbling right now (main.ts's
-   * `fourDView.tumbleOn`, whose default this matches)? Mirrored here because
-   * the canvas help box names the motion and would otherwise claim a tumble
-   * that is parked. Deliberately not the checkbox — unlike `sliceOn` (see
-   * updateLabels' syncViewRows call), the control is not the truth: a
-   * build replay's showcase forces the tumble on for its duration WITHOUT
-   * touching the user's control (build-showcase.ts), and the help box
-   * describes the canvas, not the panel. Kept in step by
-   * {@link setFourDTumbleActive}, {@link resetFourDTumbleSpeed}, and the toggle's
-   * own change handler. */
-  private fourDTumbleActive = true;
-  /** Last dimension reflected by updateLabels, used by the stable View
-   * section's contextual row sync. */
-  private viewIsNonFlat = false;
-  /** True where continuous automatic motion is deliberately parked while
-   * manual view gestures remain live (currently Surface, so refinement can
-   * settle). The shared preference remains editable for the next live home. */
-  private automaticMotionParked = false;
-  /** True while automatic motion waits for somebody to move the view a link
-   * brought (`opened-link.ts`). */
-  private automaticMotionHeld = false;
-  private readonly colorModeRow: HTMLElement;
-  /** The 4D Color select's wrapper — {@link colorModeRow}'s non-flat sibling
-   * in the Scene color section: exactly one of the pair shows, and
-   * `#rampPaletteRow` sits statically beneath them (gate and gated
-   * co-located, with no DOM re-homing). */
-  private readonly fourDColorRow: HTMLElement;
-  /** The 4D depth-fade toggle's wrapper — renderStyleRow's non-flat sibling
-   * in the Points Depth section. */
-  private readonly fourDDepthFadeRow: HTMLElement;
-  private readonly renderStyleRow: HTMLElement;
-  private readonly depthDimensionalRefusal: HTMLElement;
-
-  /**
-   * The table-driven scalar controls (see control-spec.ts's SCALAR_CONTROLS),
-   * bound to their live elements once in the constructor — replacing the old
-   * per-control element fields. The constructor loop throws on any missing
-   * element (via {@link byId}), so ui.test.ts's index.html coverage test
-   * still guards every table id.
-   */
-  private readonly scalars = new Map<
-    string,
-    {
-      spec: ScalarControlSpec;
-      input: HTMLInputElement | HTMLSelectElement;
-      label: HTMLElement | null;
-      numeric: RangeNumberControl | null;
-    }
-  >();
 
   private readonly colors: ColorPanel;
-
-  /** Per-mode fallback for the accordion when the previously open section is
-   * no longer applicable after a renderer switch. A still-visible open
-   * section wins and survives the switch; otherwise this restores the mode's
-   * last contextual choice/default. `""` = the user deliberately collapsed
-   * everything in that mode. Session-only, like `renderMode` itself. */
-  private readonly openSectionByMode: Record<RenderMode, string> = {
-    points: "presetSection",
-    flame: "flameToneSection",
-    solid: "solidColorSection",
-    surface: "surfaceColorSection",
-    glass: "glassSection",
-  };
-
-  /** The render mode {@link updateLabels} last saw — its change is what
-   * triggers the accordion restore above. */
-  private sectionMode: RenderMode = "points";
 
   constructor(doc: Document = document) {
     this.doc = doc;
@@ -568,16 +262,15 @@ export class Ui {
     )) {
       normalizeRangeWrappingLabel(range);
     }
-    this.helpTitle = this.byId("helpTitle");
     this.panelTitle = this.byId("panelTitle");
-    this.helpText = this.byId("helpText");
     this.menuToggle = this.byId("menuToggle");
     this.backdrop = this.byId("backdrop");
     this.panel = this.byId("panel");
     this.transformCount = this.byId("transformCount");
     this.addBtn = this.byId("addBtn");
     this.addEmitterSelect = this.byId("addEmitterSelect");
-    this.appendBundledShapeOptions(
+    appendBundledShapeOptions(
+      doc,
       this.addEmitterSelect,
       BUNDLED_EMITTER_SHAPES,
       "custom",
@@ -585,36 +278,10 @@ export class Ui {
     this.removeBtn = this.byId("removeBtn");
     this.undoBtn = this.byId("undoBtn");
     this.redoBtn = this.byId("redoBtn");
-    this.presetSelect = this.byId("presetSelect");
-    // The Real light group rides the preset menu itself: one
-    // "Replace with preset" door rather than a second select beside it. The
-    // entries are minted here so SURFACE_LIGHTING_STARTERS stays the single
-    // source of their ids and labels (index.html owns the PRESET names the
-    // same way, one list each).
-    this.surfaceLightingStarterGroup = this.byId<HTMLOptGroupElement>(
-      "surfaceLightingStarterGroup",
-    );
-    for (const entry of SURFACE_LIGHTING_STARTERS) {
-      const option = doc.createElement("option");
-      option.value = surfaceLightingStarterValue(entry.id);
-      option.textContent = entry.label;
-      this.surfaceLightingStarterGroup.appendChild(option);
-    }
-    // Every entry the menu loads, starters included, with its name as
-    // shown (the markup's line breaks collapsed), so a mark comes and goes
-    // without touching the name.
-    this.presetEntries = Array.from(
-      this.presetSelect.querySelectorAll("option"),
-    )
-      .filter((option) => option.value !== "")
-      .map((option) => ({
-        option,
-        name: (option.textContent ?? "").replace(/\s+/g, " ").trim(),
-      }));
-    this.presetSection = this.byId<HTMLDetailsElement>("presetSection");
-    this.presetMorphHint = this.byId("presetMorphHint");
-    this.presetSection.addEventListener("toggle", () =>
-      this.handlers?.onPresetSectionToggle?.(),
+    this.presets = new PresetMenu(
+      doc,
+      (id) => this.byId(id),
+      () => this.handlers,
     );
     this.surfaceLightingControls = new SurfaceLightingControls(
       this.byId("surfaceAuthoredLightingControls"),
@@ -641,51 +308,39 @@ export class Ui {
     this.driftBtn = this.byId("driftBtn");
     this.driftTitle = this.driftBtn.title;
     this.regenerateBtn = this.byId("regenerateBtn");
-    this.saveSceneFileBtn = this.byId("saveSceneFileBtn");
-    this.saveSceneFileTitle = this.saveSceneFileBtn.title;
-    this.saveFlameFileBtn = this.byId("saveFlameFileBtn");
-    this.saveCollectionBtn = this.byId("saveCollectionBtn");
 
-    this.copyLinkBtn = this.byId("copyLinkBtn");
-    this.copyLinkTitle = this.copyLinkBtn.title;
-    this.linkRendererRow = this.byId("linkRendererRow");
-    this.linkRendererToggle = this.byId("linkRendererToggle");
-    this.linkRendererLabel = this.byId("linkRendererLabel");
-    this.describeSceneBtn = this.byId("describeSceneBtn");
-    this.describeModal = this.byId("describeModal");
-    this.describeBackdrop = this.byId("describeBackdrop");
-    this.describeCloseBtn = this.byId("describeCloseBtn");
-    this.describeText = this.byId("describeText");
-    this.describeChars = this.byId("describeChars");
-    this.describeRerollBtn = this.byId("describeRerollBtn");
-    this.describeCopyBtn = this.byId("describeCopyBtn");
-    this.describeIncludeLink = this.byId("describeIncludeLink");
-    this.describeLinkOption = this.byId("describeLinkOption");
-    this.localAssetShareNote = this.byId("localAssetShareNote");
-    this.exportCollectionBtn = this.byId("exportCollectionBtn");
-    this.exportCollectionTitle = this.exportCollectionBtn.title;
-    this.exportCollectionNote = this.byId("exportCollectionNote");
-    this.importFileBtn = this.byId("importFileBtn");
-    this.importFileInput = this.byId("importFileInput");
-    this.collectionCount = this.byId("collectionCount");
-
-    this.aboutBtn = this.byId("aboutBtn");
-    this.aboutModal = this.byId("aboutModal");
-    this.aboutBackdrop = this.byId("aboutBackdrop");
-    this.aboutCloseBtn = this.byId("aboutCloseBtn");
-    this.aboutWatchBtn = this.byId("aboutWatchBtn");
     this.watchBuildBtn = this.byId("watchBuildBtn");
     this.replayCaption = this.byId("replayCaption");
     this.focus = new DialogFocus(this.byId("exportModal"));
     const byId = <T extends HTMLElement>(id: string): T => this.byId<T>(id);
     const reason = (note: HTMLElement, text: string): void =>
       this.setReasonNote(note, text);
+    this.dialogs = new PanelDialogs(byId, this.focus);
+    this.files = new SceneFileActions(byId, (note, text) =>
+      this.setReasonNote(note, text),
+    );
     this.output = new OutputPanel(this.focus, byId, reason);
     this.timeline = new TimelineView(doc, byId, reason);
     this.progress = new ProgressView(byId);
+    this.helpBox = new HelpBox(doc, byId, this.mouse);
+    this.viewRows = new ViewRows(doc, byId, {
+      panelContext: () => this.panelContext,
+      surfaceSessionKind: () => this.surfaceSessionKind,
+    });
+    this.colorRows = new ColorRows(byId, {
+      scalars: () => this.scalars,
+      colors: () => this.colors,
+    });
+    this.modeSwitch = new ModeSwitch(byId, {
+      select: (id) => this.scalars.select(id),
+      input: (id) => this.scalars.input(id),
+      toast: (message) => this.flashToast(message),
+      eligibilityChanged: () => this.transformEditor.applyMaterialDisclosure(),
+    });
+    this.sections = new RendererSections(doc, byId, this.panel);
     this.sceneRows = new SceneRows(byId, {
-      setDisabled: (id, disabled) => this.setScalarDisabled(id, disabled),
-      select: (id) => this.scalarSelect(id),
+      setDisabled: (id, disabled) => this.scalars.setDisabled(id, disabled),
+      select: (id) => this.scalars.select(id),
       realLight: () => this.surfaceLightingControls.real,
       colors: () => this.colors,
       landedLatticeCloud: () => this.tiling.landedLatticeCloud,
@@ -695,8 +350,8 @@ export class Ui {
     this.legend = new LegendView(doc, byId);
     this.toasts = new Toast(doc, byId("toast"));
     this.subjects = new SubjectSections(byId, {
-      setDisabled: (id, disabled) => this.setScalarDisabled(id, disabled),
-      select: (id) => this.scalarSelect(id),
+      setDisabled: (id, disabled) => this.scalars.setDisabled(id, disabled),
+      select: (id) => this.scalars.select(id),
       reason,
     });
     this.gallery = new GalleryPanel(
@@ -706,17 +361,6 @@ export class Ui {
       (note, text) => this.setReasonNote(note, text),
     );
     this.evolution = new EvolutionPanel(doc, this.focus, (id) => this.byId(id));
-    this.glowBrightnessRow = this.byId("glowBrightnessRow");
-    this.colorGammaRow = this.byId("colorGammaRow");
-    this.rampPaletteRow = this.byId("rampPaletteRow");
-    this.colorDimensionalRefusal = this.byId("colorDimensionalRefusal");
-    this.solidColorModeRow = this.byId("solidColorModeRow");
-    this.solidFourDColorRow = this.byId("solidFourDColorRow");
-    this.solidOrbitPaletteRow = this.byId("solidOrbitPaletteRow");
-    this.solidRampPaletteRow = this.byId("solidRampPaletteRow");
-    this.solidColorGammaRow = this.byId("solidColorGammaRow");
-    this.backgroundShapeRow = this.byId("backgroundShapeRow");
-    this.backgroundFlamePaletteRow = this.byId("backgroundFlamePaletteRow");
     this.shapeComposer = new ShapeComposerPanel(doc, (options) =>
       this.pairDynamicRange(options),
     );
@@ -726,28 +370,8 @@ export class Ui {
       (id) => this.byId(id),
       (options) => this.pairDynamicRange(options),
     );
-    // Both composition pickers use independent DOM options and handlers, but
-    // share this one clone operation and source vocabulary. The preset menu
-    // remains the source of display names; main.ts's resolver reads the same
-    // `preset:<key>` values from either picker.
-    const appendPresetSources = (group: HTMLOptGroupElement): void => {
-      for (const option of Array.from(
-        this.presetSelect.querySelectorAll("option"),
-      )) {
-        if (!option.value) continue;
-        // The Real light entries live in that menu but are not systems a
-        // composition can take as a source — they are whole scene documents,
-        // and the source resolver reads `preset:`/`saved:` keys
-        // only, so a cloned `preset:starter:…` would resolve to nothing.
-        if (option.value.startsWith(SURFACE_LIGHTING_STARTER_PREFIX)) continue;
-        const clone = this.doc.createElement("option");
-        clone.value = `preset:${option.value}`;
-        clone.textContent = option.textContent;
-        group.appendChild(clone);
-      }
-    };
-    appendPresetSources(this.schedule.presets);
-    appendPresetSources(this.xaos.presets);
+    this.presets.appendSources(this.schedule.presets);
+    this.presets.appendSources(this.xaos.presets);
     this.finalTransformToggle = this.byId("finalTransformToggle");
     this.transformEditor = new TransformEditor(this.byId("transformEditor"), {
       handlers: () => this.handlers,
@@ -756,291 +380,50 @@ export class Ui {
       hint: (id, final) => this.editHint(id, final),
       reason: (note, text) => this.setReasonNote(note, text),
       material: () => ({
-        eligibility: this.surfaceEligibility,
+        eligibility: this.modeSwitch.eligibility,
         forwardHead: this.forwardHead,
         sphereInversionPresent: this.subjects.sphereInversionPresent,
         sphairahedronPresent: this.subjects.sphairahedronPresent,
         realLight: this.surfaceLightingControls.real,
       }),
     });
-    this.pointsSections = [
-      this.byId<HTMLDetailsElement>("cloudSection"),
-      this.byId<HTMLDetailsElement>("colorSection"),
-      this.byId<HTMLDetailsElement>("pointsDepthSection"),
-    ];
-    this.flameSections = [
-      this.byId<HTMLDetailsElement>("flameToneSection"),
-      this.byId<HTMLDetailsElement>("flameBlurSection"),
-    ];
-    this.solidSections = [
-      this.byId<HTMLDetailsElement>("solidColorSection"),
-      this.byId<HTMLDetailsElement>("solidSurfaceSection"),
-      this.byId<HTMLDetailsElement>("solidLightingSection"),
-    ];
-    this.surfaceCondensationSection = this.byId<HTMLDetailsElement>(
-      "surfaceCondensationSection",
-    );
     this.surfaceRendererLightingGroup = this.byId(
       "surfaceRendererLightingGroup",
     );
-    this.modeButtons = {
-      points: this.byId("modePointsBtn"),
-      flame: this.byId("modeFlameBtn"),
-      solid: this.byId("modeSolidBtn"),
-      surface: this.byId("modeSurfaceBtn"),
-      glass: this.byId("modeGlassBtn"),
-    };
-    this.softwareRendererNote = this.byId("softwareRendererNote");
-    this.flameStatus = this.byId("flameStatus");
-    this.solidStatus = this.byId("solidStatus");
-    this.surfaceStatus = this.byId("surfaceStatus");
     this.glass = new GlassPanel(doc, {
       setDisabled: (id, disabled) => {
-        this.setScalarDisabled(id, disabled);
+        this.scalars.setDisabled(id, disabled);
       },
       setRampDisabled: (kind, disabled) => {
         this.colors.setRampDisabled(kind, disabled);
       },
     });
     this.formula = new FormulaPanel(doc, (id, disabled) => {
-      this.setScalarDisabled(id, disabled);
+      this.scalars.setDisabled(id, disabled);
     });
     this.finalLensNote = this.byId("finalLensNote");
-    this.surfaceEligibilityRecoveryBtn = this.byId(
-      "surfaceEligibilityRecoveryBtn",
-    );
     this.surfacePreviewToggle = this.byId("surfacePreviewToggle");
-    this.lightMarkersRow = this.byId("lightMarkersRow");
     this.lightMarkersToggle = this.byId("lightMarkersToggle");
-    this.rendererQualityControls = {
-      points: this.byId("pointsQualityControls"),
-      flame: this.byId("flameQualityControls"),
-      solid: this.byId("solidQualityControls"),
-      surface: this.byId("surfaceQualityControls"),
-    };
-    this.adaptiveResolutionRow = this.byId("adaptiveResolutionRow");
     this.surfaceAntialiasNote = this.byId("surfaceAntialiasNote");
-    this.flameSupersampleNote = this.byId("flameSupersampleNote");
-    this.flameBackendNote = this.byId("flameBackendNote");
-    this.surfacePaletteRow = this.byId("surfacePaletteRow");
-    this.surfaceColorSpeedRow = this.byId("surfaceColorSpeedRow");
-    this.surfaceCondensationCustom = this.byId("surfaceCondensationCustom");
     this.surfaceTrapPrimitiveEditor = this.byId("surfaceTrapPrimitiveEditor");
-    this.viewControls = this.byId("viewControls");
-    this.pointsLayoutRow = this.byId("pointsLayoutRow");
-    this.pointsParallelViewsControls = this.byId("pointsParallelViewsControls");
-    this.pointsParallelViewsToggle = this.byId("pointsParallelViewsToggle");
-    this.pointsParallelViewsNote = this.byId("pointsParallelViewsNote");
-    this.pointsViewGrid = this.byId("pointsViewGrid");
-    this.pointsLayoutButtons = {
-      single: this.byId("pointsSingleViewBtn"),
-      four: this.byId("pointsFourViewBtn"),
-    };
-    this.threeDSavedViewScope = this.byId("threeDSavedViewScope");
-    this.fourDSavedViewScope = this.byId("fourDSavedViewScope");
-    this.continuousZoomRow = this.byId("continuousZoomRow");
-    this.continuousZoomToggle = this.byId("continuousZoomToggle");
-    this.continuousZoomUnavailableNote = this.byId(
-      "continuousZoomUnavailableNote",
-    );
-    this.continuousZoomControls = this.byId("continuousZoomControls");
-    this.continuousZoomStatus = this.byId("continuousZoomStatus");
-    this.continuousZoomResetBtn = this.byId("continuousZoomResetBtn");
-    this.fourDSliceToggle = this.byId("fourDSliceToggle");
-    this.fourDSliceToggleRow = this.byId("fourDSliceToggleRow");
-    this.fourDSliceRow = this.byId("fourDSliceRow");
-    this.fourDSliceSlider = this.byId("fourDSliceSlider");
-    this.fourDSliceLabel = this.byId("fourDSliceLabel");
-    this.fourDSliceThicknessRow = this.byId("fourDSliceThicknessRow");
-    this.fourDSliceThicknessUnavailableNote = this.byId(
-      "fourDSliceThicknessUnavailableNote",
-    );
-    this.fourDSliceThicknessSlider = this.byId("fourDSliceThicknessSlider");
-    this.fourDSliceThicknessLabel = this.byId("fourDSliceThicknessLabel");
-    this.fourDSliceRelColorToggle = this.byId("fourDSliceRelColorToggle");
-    this.fourDSliceRelColorRow = this.byId("fourDSliceRelColorRow");
-    this.autoMotionToggle = this.byId("autoMotionToggle");
-    this.autoOrbitRow = this.byId("autoOrbitRow");
-    this.autoOrbitSpeedSlider = this.byId("autoOrbitSpeedSlider");
-    this.autoOrbitSpeedLabel = this.byId("autoOrbitSpeedLabel");
-    this.fourDTumbleRow = this.byId("fourDTumbleRow");
-    this.automaticMotionParkedHint = this.byId("automaticMotionParkedHint");
-    this.fourDTumbleSpeedSlider = this.byId("fourDTumbleSpeedSlider");
-    this.fourDTumbleSpeedLabel = this.byId("fourDTumbleSpeedLabel");
-    this.autoOrbitSpeedNumeric = enhanceRangeWithNumber(
-      this.autoOrbitSpeedSlider,
-      {
-        min: 0.1,
-        max: 3,
-        step: 0.1,
-        ariaLabel: "Orbit speed exact value",
-        formatValue: (value) => value.toFixed(1),
-        onInput: (value, source) => {
-          if (source !== "number") return;
-          this.autoOrbitSpeedLabel.textContent = `${value.toFixed(1)}×`;
-          this.handlers?.onAutoOrbitSpeedInput(value);
-        },
-      },
-    );
-    this.fourDTumbleSpeedNumeric = enhanceRangeWithNumber(
-      this.fourDTumbleSpeedSlider,
-      {
-        min: 0.1,
-        max: 3,
-        step: 0.1,
-        ariaLabel: "Tumble speed exact value",
-        formatValue: (value) => value.toFixed(1),
-        onInput: (value, source) => {
-          if (source !== "number") return;
-          this.fourDTumbleSpeedLabel.textContent = `${value.toFixed(1)}×`;
-          this.handlers?.onFourDTumbleSpeedInput(value);
-        },
-      },
-    );
-    this.fourDSliceNumeric = enhanceRangeWithNumber(this.fourDSliceSlider, {
-      min: -1,
-      max: 1,
-      step: 0.01,
-      ariaLabel: "Slice position exact value",
-      formatValue: (value) => value.toFixed(2),
-      onInput: (value, source) => {
-        if (source !== "number") return;
-        this.fourDSliceLabel.textContent = value.toFixed(2);
-        this.handlers?.onFourDSliceInput(value);
-      },
-      onCommit: () => this.handlers?.onFourDSliceCommit(),
-    });
-    this.fourDSliceThicknessNumeric = enhanceRangeWithNumber(
-      this.fourDSliceThicknessSlider,
-      {
-        min: 0,
-        max: 0.5,
-        step: 0.01,
-        ariaLabel: "Slice thickness exact value",
-        formatValue: (value) => value.toFixed(2),
-        onInput: (value, source) => {
-          if (source !== "number") return;
-          this.fourDSliceThicknessLabel.textContent = value.toFixed(2);
-          this.handlers?.onFourDSliceThicknessInput(value);
-        },
-      },
-    );
-    this.colorModeRow = this.byId("colorModeRow");
-    this.fourDColorRow = this.byId("fourDColorRow");
-    this.fourDDepthFadeRow = this.byId("fourDDepthFadeRow");
-    this.renderStyleRow = this.byId("renderStyleRow");
-    this.depthDimensionalRefusal = this.byId("depthDimensionalRefusal");
-    for (const spec of SCALAR_CONTROLS) {
-      const input = this.byId<HTMLInputElement | HTMLSelectElement>(spec.id);
-      const numeric =
-        spec.kind === "range" && input instanceof HTMLInputElement
-          ? enhanceRangeWithNumber(input, {
-              min: spec.numeric.min,
-              max: spec.numeric.max,
-              step: spec.numeric.step,
-              allowedValues: spec.numeric.allowedValues,
-              enforceStep: spec.numeric.enforceStep,
-              widenToDraft: spec.numeric.widenToDraft === true,
-              precision: spec.numeric.precision,
-              adapter: {
-                rangeToNumber: spec.numeric.rangeToNumber ?? ((value) => value),
-                numberToRange: spec.numeric.numberToRange ?? ((value) => value),
-              },
-              ariaLabel: `${spec.numeric.accessibleLabel} exact value`,
-              onInput: (value, source) => {
-                if (source === "number") {
-                  this.handlers?.onScalarControl(
-                    spec,
-                    value,
-                    "input",
-                    "number",
-                  );
-                }
-              },
-              onCommit: spec.commit
-                ? (value) =>
-                    this.handlers?.onScalarControl(
-                      spec,
-                      value,
-                      "commit",
-                      "number",
-                    )
-                : undefined,
-            })
-          : null;
-      this.scalars.set(spec.id, {
-        spec,
-        input,
-        label: spec.label ? this.byId(spec.label.id) : null,
-        numeric,
-      });
-    }
-    this.appendBundledShapeOptions(
-      this.scalarSelect("surfaceTrapShape"),
+    this.scalars = new ScalarControls(doc, byId, () => this.handlers);
+    appendBundledShapeOptions(
+      doc,
+      this.scalars.select("surfaceTrapShape"),
       BUNDLED_TRAP_SHAPES,
       "custom",
     );
-    this.appendBundledShapeOptions(
-      this.scalarSelect("tilingClip"),
+    appendBundledShapeOptions(
+      doc,
+      this.scalars.select("tilingClip"),
       BUNDLED_TILING_CLIP_SHAPES,
       "authored",
     );
     this.tiling = new TilingSection((id) => this.byId(id), {
-      setDisabled: (id, disabled) => this.setScalarDisabled(id, disabled),
-      select: (id) => this.scalarSelect(id),
+      setDisabled: (id, disabled) => this.scalars.setDisabled(id, disabled),
+      select: (id) => this.scalars.select(id),
     });
     this.colors = new ColorPanel(doc, (id) => this.byId(id));
-
-    // Panel accordion: the sections are exclusive-open <details
-    // name="panel-section"> groups, so the browser owns which one is open
-    // (plus the keyboard/AT semantics). Ui adds just two things on top: the
-    // per-render-mode memory of the open section (recorded here, restored in
-    // updateLabels), and a scroll re-anchor, because when the section that
-    // just auto-closed sat ABOVE the tapped one, the collapse shifts the
-    // tapped summary up — on a phone, clean out of view.
-    for (const section of Array.from(
-      this.panel.querySelectorAll<HTMLDetailsElement>("details.panel-section"),
-    )) {
-      section.addEventListener("toggle", () => {
-        if (!section.open) {
-          // A deliberate collapse (nothing left open) clears the mode's
-          // memory; the auto-close half of an exclusive switch does not,
-          // because the newly-opened section is already open in the DOM by
-          // the time either element's toggle event fires. Nor does an
-          // applicability close: updateLabels leaves .hidden on the section,
-          // preserving its contextual memory for when that mode returns.
-          if (
-            !section.classList.contains("hidden") &&
-            this.openSectionByMode[this.sectionMode] === section.id &&
-            !this.panel.querySelector("details.panel-section[open]")
-          ) {
-            this.openSectionByMode[this.sectionMode] = "";
-          }
-          return;
-        }
-        this.openSectionByMode[this.sectionMode] = section.id;
-        const summary = section.querySelector("summary");
-        // jsdom implements neither requestAnimationFrame (without
-        // pretendToBeVisual) nor scrollIntoView — and this is polish, not
-        // correctness, so skip it quietly where it's unavailable.
-        if (typeof summary?.scrollIntoView !== "function") return;
-        this.doc.defaultView?.requestAnimationFrame?.(() => {
-          // Re-anchor only while the panel is actually on screen. This
-          // toggle also fires for PROGRAMMATIC opens — updateLabels'
-          // per-mode accordion restore — which the drift show triggers on
-          // every flame/solid leg with the panel closed, i.e. parked
-          // off-screen at translateX(100%). scrollIntoView would then ask
-          // the browser to reveal an off-screen-right element, and phone
-          // browsers oblige by panning the viewport toward it (~86vw, the
-          // panel's mobile width) — shoving the whole app off-screen until
-          // a reload. A tap on a summary, the case this anchor exists for,
-          // can only ever happen with the panel open. Checked at rAF time,
-          // not toggle time: the panel could close in between.
-          if (!this.panel.classList.contains("open")) return;
-          summary.scrollIntoView({ block: "nearest" });
-        });
-      });
-    }
 
     // A vertical scroll swipe that lands on a slider must not edit it, and it
     // does not even try: the guard PREVENTS the tap-jump rather than undoing
@@ -1081,57 +464,6 @@ export class Ui {
       },
       { passive: true },
     );
-  }
-
-  /** The live input element behind a table-driven control, for the few spots
-   * outside the generic sync that need the element itself (e.g. the legend's
-   * palette display names). Throws on an unknown id — a table id typo is a
-   * programming error, same contract as {@link byId}. */
-  private scalarInput(id: string): HTMLInputElement | HTMLSelectElement {
-    const bound = this.scalars.get(id);
-    if (!bound) throw new Error(`No scalar control spec for #${id}`);
-    return bound.input;
-  }
-
-  /** Set an app-owned availability gate on a table control and its exact
-   * companion together. Keeping this explicit avoids sampling the range
-   * touch guard's one-frame suppression as if it were durable UI state. */
-  private setScalarDisabled(id: string, disabled: boolean): void {
-    const bound = this.scalars.get(id);
-    if (!bound) throw new Error(`No scalar control spec for #${id}`);
-    bound.input.disabled = disabled;
-    bound.numeric?.setDisabled(disabled);
-  }
-
-  /** {@link scalarInput} narrowed to a `<select>` (for `.options` access). */
-  private scalarSelect(id: string): HTMLSelectElement {
-    const input = this.scalarInput(id);
-    if (!(input instanceof HTMLSelectElement)) {
-      throw new Error(`Scalar control #${id} is not a <select>`);
-    }
-    return input;
-  }
-
-  /** Insert registry-backed options immediately before an optional sentinel.
-   * Static markup owns only classic/custom values, so an obsolete hard-coded
-   * bundled option remains visible as a duplicate and fails the exact-option
-   * contract tests instead of silently drifting from the registry. */
-  private appendBundledShapeOptions(
-    select: HTMLSelectElement,
-    entries: readonly BundledShapeDefinition[],
-    beforeValue?: string,
-  ): void {
-    const before = beforeValue
-      ? Array.from(select.options).find(
-          (option) => option.value === beforeValue,
-        )
-      : undefined;
-    for (const entry of entries) {
-      const option = this.doc.createElement("option");
-      option.value = entry.kind;
-      option.textContent = bundledShapeOptionLabel(entry);
-      select.insertBefore(option, before ?? null);
-    }
   }
 
   private byId<T extends HTMLElement>(id: string): T {
@@ -1203,433 +535,36 @@ export class Ui {
     this.removeBtn.addEventListener("click", () => handlers.onRemove());
     this.undoBtn.addEventListener("click", () => handlers.onUndo());
     this.redoBtn.addEventListener("click", () => handlers.onRedo());
-    // The preset menu acts as a one-shot action list: fire the chosen preset,
-    // then snap back to the placeholder so it never implies a persistent mode.
-    this.presetSelect.addEventListener("change", () => {
-      const value = this.presetSelect.value;
-      this.presetSelect.value = "";
-      if (!value) return;
-      // The Real light group shares the door, not the load path: a starter
-      // is a whole scene snapshot (camera, backdrop, palette, rig), so it
-      // routes to its own handler and never reaches onPreset.
-      const starter = surfaceLightingStarterFromValue(value);
-      if (starter) {
-        handlers.onSurfaceLightingStarter?.(starter);
-        return;
-      }
-      handlers.onPreset(value as Preset);
-    });
     this.schedule.bind(handlers);
     this.xaos.bind(handlers);
     this.surpriseBtn.addEventListener("click", () => handlers.onSurprise());
     this.driftBtn.addEventListener("click", () => handlers.onDriftToggle());
     this.regenerateBtn.addEventListener("click", () => handlers.onRegenerate());
-    this.saveSceneFileBtn.addEventListener("click", () =>
-      handlers.onSaveSceneFile(),
-    );
-    this.saveFlameFileBtn.addEventListener("click", () =>
-      handlers.onSaveFlameFile(),
-    );
-    this.saveCollectionBtn.addEventListener("click", () =>
-      handlers.onSaveToCollection(),
-    );
-    this.exportCollectionBtn.addEventListener("click", () =>
-      handlers.onExportCollection(),
-    );
-    // "⬆ Import file" just opens the hidden picker; the input's change event
-    // is what carries the chosen file to the app. The value reset lets the
-    // SAME file be picked twice in a row (change wouldn't re-fire on an
-    // unchanged value) — e.g. import a backup, delete an entry, re-import.
-    this.importFileBtn.addEventListener("click", () =>
-      this.importFileInput.click(),
-    );
-    this.importFileInput.addEventListener("change", () => {
-      const file = this.importFileInput.files?.[0];
-      this.importFileInput.value = "";
-      if (file) handlers.onImportFile(file);
-    });
     this.gallery.bind(handlers);
-    this.copyLinkBtn.addEventListener("click", () => handlers.onCopyLink());
-    this.linkRendererToggle.addEventListener("change", () => {
-      handlers.onLinkRendererToggle(this.linkRendererToggle.checked);
-    });
-    this.describeSceneBtn.addEventListener("click", () =>
-      handlers.onDescribeOpen(),
-    );
-    // Closing the description dialog is a pure view concern (the text is
-    // the caller's; nothing to reset) — the ✕, the backdrop and Escape all
-    // just closeDescribe(), the gallery-close pattern.
-    this.describeCloseBtn.addEventListener("click", () => this.closeDescribe());
-    this.describeBackdrop.addEventListener("click", () => this.closeDescribe());
-    this.describeRerollBtn.addEventListener("click", () =>
-      handlers.onDescribeReroll(),
-    );
-    this.describeCopyBtn.addEventListener("click", () =>
-      handlers.onDescribeCopy(),
-    );
-    this.describeIncludeLink.addEventListener("change", () =>
-      handlers.onDescribeLinkChange(this.describeIncludeLink.checked),
-    );
 
     this.evolution.bind(handlers);
     this.output.bind(handlers);
     this.timeline.bind(handlers);
     this.progress.bind(handlers);
     this.sceneRows.bind(handlers);
+    this.presets.bind(handlers);
+    this.files.bind(handlers);
+    this.modeSwitch.bind(handlers);
+    this.dialogs.bind(handlers);
+    this.viewRows.bind(handlers);
     this.subjects.bind(handlers);
-    // The About dialog is the same kind of pure view concern: opening
-    // it needs no handler (the dialog is static content), and closing
-    // it mirrors the gallery's ✕/backdrop/Escape trio exactly.
-    this.aboutBtn.addEventListener("click", () => this.openAbout());
-    this.aboutCloseBtn.addEventListener("click", () => this.closeAbout());
-    this.aboutBackdrop.addEventListener("click", () => this.closeAbout());
-    // Two entry points for the same replay — the About dialog's own button
-    // and the Cloud section's — both fire the one handler.
-    this.aboutWatchBtn.addEventListener("click", () => handlers.onWatchBuild());
     this.watchBuildBtn.addEventListener("click", () => handlers.onWatchBuild());
-    // Every table-driven scalar control (see control-spec.ts) shares one
-    // listener shape: read the element's raw value/checked and hand it, with
-    // its spec, to the app's single scalar pipeline. Sliders report "input"
-    // (live while dragging); selects and checkboxes report "change".
-    for (const { spec, input } of this.scalars.values()) {
-      const event = spec.kind === "range" ? "input" : "change";
-      input.addEventListener(event, () =>
-        handlers.onScalarControl(
-          spec,
-          spec.kind === "checkbox" && input instanceof HTMLInputElement
-            ? input.checked
-            : input.value,
-        ),
-      );
-      // Commit-on-release: a range spec that declares `commit` ALSO gets
-      // the trailing "change" event a range input fires once the drag ends
-      // — reported as the "commit" phase, on top of (not instead of) the
-      // "input" listener above, which already covered every tick during
-      // the drag itself.
-      if (spec.kind === "range" && spec.commit) {
-        input.addEventListener("change", () =>
-          handlers.onScalarControl(spec, input.value, "commit"),
-        );
-      }
-    }
-    // Recovery uses the SAME table-driven control path as a manual edit, so
-    // reducer, undo/save, eligibility refresh and renderer effects cannot
-    // drift. The app handler runs synchronously; once it re-enables Surface,
-    // hand focus to the action's destination.
-    this.surfaceEligibilityRecoveryBtn.addEventListener("click", () => {
-      if (this.surfaceEligibility.recovery === "includeCondensationRoot") {
-        const input = this.scalarSelect("surfaceCondensationBandMode");
-        input.value = "root";
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      } else if (
-        this.surfaceEligibility.recovery === "disableShapeTrapGeometry"
-      ) {
-        const input = this.scalarInput("surfaceTrapGeometryCheckbox");
-        if (!(input instanceof HTMLInputElement)) {
-          throw new Error("Surface trap Geometry is not a checkbox");
-        }
-        if (input.checked) input.click();
-      }
-      this.modeButtons.surface.focus();
-    });
+    this.scalars.bind(handlers);
     this.finalTransformToggle.addEventListener("change", () =>
       handlers.onToggleFinalTransform(this.finalTransformToggle.checked),
     );
-    for (const mode of RENDER_MODES) {
-      this.modeButtons[mode].addEventListener("click", () =>
-        handlers.onRenderMode(mode),
-      );
-    }
-    for (const layout of ["single", "four"] as const) {
-      this.pointsLayoutButtons[layout].addEventListener("click", () => {
-        this.setPointsViewLayout(layout);
-        handlers.onPointsViewLayout(layout);
-      });
-    }
-    this.pointsParallelViewsToggle.addEventListener("change", () => {
-      const projection: PointsAxisProjection = this.pointsParallelViewsToggle
-        .checked
-        ? "parallel"
-        : "perspective";
-      this.setPointsAxisProjection(projection);
-      handlers.onPointsAxisProjection(projection);
-    });
-    // The adjacent live-region note is the modality-independent refusal path.
-    // A disabled segment still swallows clicks, while pointer events ARE
-    // dispatched for disabled form controls, so touch also gets a transient
-    // toast as a supplement to the persistent note and hover tooltip.
-    this.modeButtons.surface.addEventListener("pointerdown", () => {
-      const surface = this.modeButtons.surface;
-      if (surface.disabled && surface.title) this.flashToast(surface.title);
-    });
-    this.autoMotionToggle.addEventListener("change", () => {
-      const on = this.autoMotionToggle.checked;
-      // One control owns the browser preference in both dimensions. The
-      // contextual speed reveal and help text still describe the mechanism
-      // currently visible on canvas.
-      this.syncViewRows();
-      if (this.viewIsNonFlat && !this.automaticMotionParked) {
-        this.fourDTumbleActive = on;
-      }
-      handlers.onAutoMotionToggle(on);
-    });
-    this.continuousZoomToggle.addEventListener("change", () => {
-      const on = this.continuousZoomToggle.checked;
-      this.continuousZoomControls.classList.toggle("hidden", !on);
-      this.syncContinuousZoomAvailability();
-      handlers.onContinuousZoomToggle(on);
-    });
-    this.continuousZoomResetBtn.addEventListener("click", () => {
-      handlers.onContinuousZoomReset();
-    });
     this.surfacePreviewToggle.addEventListener("change", () => {
       handlers.onSurfacePreviewToggle(this.surfacePreviewToggle.checked);
     });
     this.lightMarkersToggle.addEventListener("change", () => {
       handlers.onLightMarkersToggle(this.lightMarkersToggle.checked);
     });
-    this.autoOrbitSpeedSlider.addEventListener("input", () => {
-      const value = Number(this.autoOrbitSpeedSlider.value);
-      this.autoOrbitSpeedLabel.textContent = `${value.toFixed(1)}×`;
-      handlers.onAutoOrbitSpeedInput(value);
-    });
-    this.fourDTumbleSpeedSlider.addEventListener("input", () => {
-      const value = Number(this.fourDTumbleSpeedSlider.value);
-      this.fourDTumbleSpeedLabel.textContent = `${value.toFixed(1)}×`;
-      handlers.onFourDTumbleSpeedInput(value);
-    });
-    this.fourDSliceToggle.addEventListener("change", () => {
-      const on = this.fourDSliceToggle.checked;
-      // The position slider only means anything while the slice is on — a
-      // pure view reveal, so the UI owns it. Slice state never enters AppState,
-      // though a FourDPose snapshot carries it as Saved view framing.
-      this.syncViewRows();
-      handlers.onFourDSliceToggle(on);
-    });
-    this.fourDSliceSlider.addEventListener("input", () => {
-      const value = Number(this.fourDSliceSlider.value);
-      this.fourDSliceLabel.textContent = value.toFixed(2);
-      handlers.onFourDSliceInput(value);
-    });
-    this.fourDSliceSlider.addEventListener("change", () => {
-      handlers.onFourDSliceCommit();
-    });
-    this.fourDSliceThicknessSlider.addEventListener("input", () => {
-      const value = Number(this.fourDSliceThicknessSlider.value);
-      this.fourDSliceThicknessLabel.textContent = value.toFixed(2);
-      handlers.onFourDSliceThicknessInput(value);
-    });
-    this.fourDSliceRelColorToggle.addEventListener("change", () =>
-      handlers.onFourDSliceRelColorToggle(
-        this.fourDSliceRelColorToggle.checked,
-      ),
-    );
     this.colors.bind(handlers);
-  }
-
-  /** Reflect a 4D slice state in the panel controls — how a restored
-   * document's saved 4D pose, applied to the view out from under the UI
-   * (main.ts's applyFourDPose), keeps the panel truthful. The position row
-   * shows/hides with the toggle exactly as its change handler does;
-   * `thickness` rides along, since a saved pose carries one whether or not
-   * the session it lands in is showing that row. */
-  setFourDSlice(
-    on: boolean,
-    center: number,
-    relColor: boolean,
-    thickness: number,
-  ): void {
-    this.fourDSliceToggle.checked = on;
-    this.syncViewRows();
-    this.fourDSliceNumeric.setValue(center, { force: true });
-    this.fourDSliceLabel.textContent = center.toFixed(2);
-    this.fourDSliceThicknessNumeric.setValue(thickness, { force: true });
-    this.fourDSliceThicknessLabel.textContent = thickness.toFixed(2);
-    this.fourDSliceRelColorToggle.checked = relColor;
-  }
-
-  /**
-   * Show or hide the 4D View rows for the mode the panel is in, reading the
-   * toggles' own live `checked` state. Normally the position slider rides
-   * the W-slice toggle and the speed slider rides the tumble toggle — pure
-   * view reveals the UI owns. Neither enters AppState: a FourDPose snapshots
-   * slice framing, auto-motion is browser-owned, and speed is session-only.
-   *
-   * A LIVE 4D surface session has no slice choice to offer. That
-   * tracer marches a `w = w0` cross-section unconditionally — `sliceOn`
-   * never reaches it (main.ts pushes only `sliceCenter`/`sliceThickness`
-   * into `setSurface4View`) — so the toggle would be a lie, while the
-   * position slider is the mode's defining parameter and the one control
-   * that makes its continuous family of 3D fractals reachable. Hide the
-   * toggle, show the slider regardless.
-   *
-   * The thickness slider is that toggle's exact complement: the
-   * slab it widens is a property of the tracer's own distance estimator, so
-   * it shows ONLY in a live surface session. The point cloud's slice has a
-   * fixed Gaussian width of its own that this control does not touch.
-   *
-   * The contextual tumble-speed row hides in that session: ambient motion
-   * PARKS there — every tick would invalidate the frame and pin the tier
-   * scheduler in preview, so the settle could never arm. The one preference
-   * checkbox stays visible beside its parked/next-Points disclosure. A view a
-   * link brought makes motion wait the same way, wherever it could run.
-   */
-  private syncViewRows(): void {
-    const sliceOn = this.fourDSliceToggle.checked;
-    const motionOn = this.autoMotionToggle.checked;
-    const motionWaits = this.automaticMotionParked || this.automaticMotionHeld;
-    this.syncContinuousZoomAvailability();
-    this.threeDSavedViewScope.classList.toggle("hidden", this.viewIsNonFlat);
-    this.fourDSavedViewScope.classList.toggle("hidden", !this.viewIsNonFlat);
-    this.autoOrbitRow.classList.toggle(
-      "hidden",
-      this.viewIsNonFlat || motionWaits || !motionOn,
-    );
-    this.automaticMotionParkedHint.classList.toggle(
-      "hidden",
-      !this.automaticMotionParked && !(this.automaticMotionHeld && motionOn),
-    );
-    this.fourDTumbleRow.classList.toggle(
-      "hidden",
-      !this.viewIsNonFlat || motionWaits || !motionOn,
-    );
-    this.fourDSliceToggleRow.classList.toggle(
-      "hidden",
-      !this.viewIsNonFlat ||
-        this.fourDSurfaceLive ||
-        this.panelContext.renderMode === "glass",
-    );
-    this.fourDSliceRow.classList.toggle(
-      "hidden",
-      !this.viewIsNonFlat ||
-        (!this.fourDSurfaceLive &&
-          this.panelContext.renderMode !== "glass" &&
-          !sliceOn),
-    );
-    // The thickness row stays VISIBLE in every live 4D surface session
-    // and DISABLES with the reason when the session's fold set refuses
-    // the slab — a silently vanishing control reads as "impossible, no
-    // idea why", where the truth is a per-fold-family soundness rule the
-    // user can act on (boxfold keeps the slab).
-    this.fourDSliceThicknessRow.classList.toggle(
-      "hidden",
-      !this.fourDSurfaceLive,
-    );
-    const slabRefused = this.fourDSurfaceLive && !this.fourDSlabAvailable;
-    this.fourDSliceThicknessNumeric.setDisabled(slabRefused);
-    if (slabRefused) {
-      // The session clamps the slab to 0 whatever the thumb says — show
-      // the clamped truth rather than a lying nonzero thumb. (Thickness
-      // is session view state; resetFourDSlice zeroes it on every 4D
-      // entry anyway, so no user-authored value is being discarded.)
-      this.fourDSliceThicknessNumeric.setValue(0, { force: true });
-      this.fourDSliceThicknessLabel.textContent = "0.00";
-    }
-    // TWO SESSIONS REFUSE THE SLAB AND THEY OWE DIFFERENT REASONS, each
-    // named by the branch that refused it: a swirl final (its inverse
-    // curves the segment with no point cover), a condensation shape (the
-    // carried solid's set distance needs its own segment evaluator), and
-    // the LATTICE Space tiling arm (its walls need their own crossing
-    // enumeration). A 4D escape-time session refuses it at every fold
-    // family, because a forward orbit has no branch enumeration at all:
-    // the box fold that the IFS descent's cover handles is exactly the one
-    // that turns a segment into a bent polyline here. Spherefold/mandelbox
-    // IFS sessions no longer appear here at all — their slab is answered
-    // by the bounded midpoint cover, a segment-exact fold set under a
-    // FINITE group by the wall split, and a nonlinear one by the
-    // split-plus-cover composition (each folded piece covered at its own
-    // midpoints).
-    this.fourDSliceThicknessRow.title = !slabRefused
-      ? ""
-      : this.fourDSlabRefusal === "swirl"
-        ? "A swirl final transform curves a thick slice. Surface currently " +
-          "supports its zero-thickness slices."
-        : this.fourDSlabRefusal === "sphereInversion"
-          ? `Slab thickness is unavailable in a sphere-inversion scene: ${SPHERE_INVERSION_SLAB_REFUSAL}. A zero-thickness slice remains available.`
-          : this.fourDSlabRefusal === "menger"
-            ? `Slab thickness is unavailable in a Menger-carve scene: ${MENGER_SLAB_REFUSAL}. A zero-thickness slice remains available.`
-            : this.fourDSlabRefusal === "sphairahedron"
-              ? `Slab thickness is unavailable in a sphairahedron scene: ${SPHAIRAHEDRON_SLAB_REFUSAL}. A zero-thickness slice remains available.`
-              : this.fourDSlabRefusal === "condensation"
-                ? "Slab thickness is unavailable with a condensation shape: its " +
-                  "carried solid needs its own set-distance evaluator for a " +
-                  "segment. A zero-thickness slice remains available."
-                : this.fourDSlabRefusal === "tiling"
-                  ? "Slab thickness is unavailable with lattice Space tiling: its " +
-                    "mirror walls need their own segment enumeration. A " +
-                    "zero-thickness slice remains available."
-                  : this.surfaceSessionKind === "escape"
-                    ? "Slab thickness is unavailable in the escape-time render: its " +
-                      "orbit runs the maps FORWARD, with no branches to thread a " +
-                      "segment through, so a slab has no certificate at any fold " +
-                      "family. The IFS surface render keeps it."
-                    : "";
-    this.fourDSliceThicknessUnavailableNote.textContent =
-      this.fourDSliceThicknessRow.title;
-    this.fourDSliceThicknessUnavailableNote.classList.toggle(
-      "hidden",
-      !slabRefused,
-    );
-  }
-
-  /** Camera motion is frozen in Flame. An already-active saved deep view keeps
-   * its toggle enabled there so it can always be exited/reset; a fresh mode
-   * cannot be started until the user returns to a live-camera renderer. */
-  private syncContinuousZoomAvailability(): void {
-    const frozen = this.panelContext.renderMode === "flame";
-    const active = this.continuousZoomToggle.checked;
-    // Flat Flame normally hides its frozen View section, but an armed mode
-    // keeps the shell reachable until the user exits or resets it.
-    this.viewControls.classList.toggle(
-      "hidden",
-      frozen && this.panelContext.dimension === "flat" && !active,
-    );
-    this.continuousZoomToggle.disabled = frozen && !active;
-    this.continuousZoomRow.title = frozen
-      ? active
-        ? "Flame freezes the camera; Continuous zoom can still be reset or exited."
-        : "Continuous zoom cannot start while Flame freezes the camera."
-      : "";
-    this.continuousZoomUnavailableNote.classList.toggle("hidden", !frozen);
-  }
-
-  /** Reflect Saved-view zoom state and its runtime renderer/detail disclosure.
-   * The output is intentionally not aria-live: wheel ticks may be rapid; the
-   * app announces only discrete precision/work caps through its toast. */
-  setContinuousZoom(enabled: boolean, status: string): void {
-    this.continuousZoomToggle.checked = enabled;
-    this.continuousZoomControls.classList.toggle("hidden", !enabled);
-    if (this.continuousZoomStatus.textContent !== status) {
-      this.continuousZoomStatus.textContent = status;
-    }
-    this.syncContinuousZoomAvailability();
-  }
-
-  /** Whether the live 4D surface session can take a slab at all (see
-   * {@link fourDSlabAvailable}) — surface-plan.ts derives it from the system's
-   * `slabSupported4` (a nonlinear fold set is answered by the bounded
-   * midpoint cover, under a finite tiling through the split-plus-cover
-   * composition; only swirl/condensation/lattice refuse), and the session
-   * resets it to true as it ends. */
-  setFourDSlabAvailable(
-    available: boolean,
-    reason:
-      | "swirl"
-      | "tiling"
-      | "condensation"
-      | "sphereInversion"
-      | "menger"
-      | "sphairahedron"
-      | null = null,
-  ): void {
-    if (
-      this.fourDSlabAvailable === available &&
-      this.fourDSlabRefusal === reason
-    )
-      return;
-    this.fourDSlabAvailable = available;
-    this.fourDSlabRefusal = reason;
-    this.syncViewRows();
   }
 
   /** Which shape the active surface session actually routed to (see
@@ -1680,88 +615,6 @@ export class Ui {
     this.sceneRows.syncBalloon(this.panelContext);
   }
 
-  /** Reset the 4D slice controls to off/centered — called on every 4D entry so
-   * a slice left behind by the previous visit never silently applies. The
-   * slice-relative color option resets with it: it's slice view state, and the
-   * fresh-visit default is the faithful whole-cloud ramp. So does the slab
-   * thickness, whose fresh-visit default is the zero-thickness
-   * cross-section. */
-  resetFourDSlice(): void {
-    this.setFourDSlice(false, 0, false, 0);
-  }
-
-  /** Reset only the contextual 3D speed on a fresh flat-view visit. The
-   * browser-owned on/off choice is shared with 4D and must survive the
-   * dimension transition untouched. */
-  resetAutoOrbitSpeed(): void {
-    this.autoOrbitSpeedNumeric.setValue(1, { force: true });
-    this.autoOrbitSpeedLabel.textContent = "1.0×";
-  }
-
-  /** Reset only the contextual 4D speed and mirror the mechanism's actual
-   * activity for help text. The shared preference checkbox is not reset. */
-  resetFourDTumbleSpeed(on: boolean): void {
-    this.fourDTumbleSpeedNumeric.setValue(1, { force: true });
-    this.fourDTumbleSpeedLabel.textContent = "1.0×";
-    this.fourDTumbleActive = on;
-  }
-
-  /** Mirror a tumble on/off that did NOT come from the panel control — today
-   * only the build replay's showcase, which forces the projection to tumble
-   * for the replay and puts the prior flag back afterwards without ever
-   * touching the user's checkbox (see {@link fourDTumbleActive}).
-   * Wording-only: callers refresh the help box with the {@link updateLabels}
-   * they already run. */
-  setFourDTumbleActive(on: boolean): void {
-    this.fourDTumbleActive = on;
-  }
-
-  /** Whether automatic motion waits for somebody to move the view a link
-   * brought. Wording and rows: callers follow with {@link updateLabels}. */
-  setMotionHeld(held: boolean): void {
-    this.automaticMotionHeld = held;
-  }
-
-  /** Reflect the single browser-owned automatic-motion choice. Used at boot
-   * and by the canvas Space key; programmatic writes do not dispatch the DOM
-   * change handler or persist the preference themselves. */
-  setAutoMotionToggle(on: boolean): void {
-    this.autoMotionToggle.checked = on;
-    this.syncViewRows();
-    if (this.viewIsNonFlat && !this.automaticMotionParked) {
-      this.fourDTumbleActive = on;
-    }
-  }
-
-  /** Reflect the session-only Points workspace choice in its control and
-   * inert on-canvas labels. Programmatic boot/mode restores dispatch no DOM
-   * event and therefore cannot loop back into the app handler. */
-  setPointsViewLayout(layout: PointsViewLayout): void {
-    this.pointsViewLayout = layout;
-    this.syncPointsViewLayout();
-  }
-
-  /** Reflect the session-only fixed-pane projection choice. */
-  setPointsAxisProjection(projection: PointsAxisProjection): void {
-    this.pointsAxisProjection = projection;
-    this.pointsParallelViewsToggle.checked = projection === "parallel";
-  }
-
-  private syncPointsViewLayout(): void {
-    for (const layout of ["single", "four"] as const) {
-      const active = layout === this.pointsViewLayout;
-      const button = this.pointsLayoutButtons[layout];
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
-    }
-    const visible =
-      this.pointsViewLayout === "four" &&
-      this.panelContext.renderMode === "points";
-    this.pointsViewGrid.classList.toggle("hidden", !visible);
-    this.doc.body.classList.toggle("points-four-view", visible);
-    this.pointsParallelViewsControls.classList.toggle("hidden", !visible);
-  }
-
   /**
    * Reflect the sphairahedron family's mode refusal: disable both mode
    * buttons with the reason on their tooltips and key the Balloon rows'
@@ -1808,7 +661,6 @@ export class Ui {
     // What the ACTIVE mode draws: a sphere-inversion block's dimension in
     // Surface, the preserved transforms' in Points/Flame/Solid (state.ts).
     const nonFlat = displayedIsNonFlat(state);
-    this.viewIsNonFlat = nonFlat;
     const panelContext: PanelContext = {
       renderMode: state.renderMode,
       dimension: nonFlat ? "nonFlat" : "flat",
@@ -1821,52 +673,7 @@ export class Ui {
     this.addBtn.disabled = transformLimitReached;
     this.addEmitterSelect.disabled = transformLimitReached;
     this.removeBtn.disabled = state.transforms.length <= 1;
-    // One table-driven sync for every scalar control (see control-spec.ts's
-    // SCALAR_CONTROLS): the element's value/checked from the spec's `read`,
-    // the readout text from its `label` — replacing the old per-control
-    // lines. Kind discriminates the spec union; the instanceof narrows the
-    // element to match (a checkbox spec is always bound to an <input>).
-    for (const { spec, input, label, numeric } of this.scalars.values()) {
-      if (spec.kind === "checkbox") {
-        if (input instanceof HTMLInputElement) input.checked = spec.read(state);
-      } else if (spec.kind === "range") {
-        const value = spec.numeric.read(state);
-        // Most numeric domains are fixed. Imported condensation/trap bands may
-        // legitimately exceed the sliders' convenience spans, so expand to
-        // the document instead of clamping or throwing during synchronization
-        // (the authored-shape editor follows the same rule). Twist is the one
-        // genuinely state-dependent bound: a full turn aliases zero, making
-        // order - 1 the last distinct value.
-        const span = spec.numeric.bounds?.(state) ?? spec.numeric;
-        let min = Math.min(span.min, value);
-        let max =
-          spec.id === "symmetryTwistSlider"
-            ? Math.min(spec.numeric.max, state.symmetry.order - 1)
-            : Math.max(span.max, value);
-        if (spec.numeric.bounds && input instanceof HTMLInputElement) {
-          // A state-dependent span also moves the retained range element,
-          // BEFORE setValue maps the thumb (a browser sanitizes a range's
-          // value into its min/max). While the slider is focused — mid-drag —
-          // it only widens, so the track never rescales under the pointer.
-          if (this.doc.activeElement === input) {
-            min = Math.min(min, Number(input.min));
-            max = Math.max(max, Number(input.max));
-          }
-          input.min = String(min);
-          input.max = String(max);
-        }
-        numeric?.setBounds({ min, max, step: spec.numeric.step });
-        numeric?.setAllowedValues(spec.numeric.allowedValues);
-        numeric?.setValue(value);
-        // setValue also maps the retained thumb. Write the spec's canonical
-        // range-domain value last so off-detent/logarithmic controls keep the
-        // same nearest-thumb policy as before this feature.
-        input.value = spec.read(state);
-      } else {
-        input.value = spec.read(state);
-      }
-      if (spec.label && label) label.textContent = spec.label.text(state);
-    }
+    this.scalars.sync(state);
     this.colors.syncRamps(state);
     this.surfaceLightingControls.sync(state, panelContext);
     this.transformEditor.applyMaterialDisclosure();
@@ -1877,10 +684,10 @@ export class Ui {
     if (light) {
       const { text, rest } = light;
       this.setReasonNote(this.surfaceLightingDisclosure, text);
-      this.setScalarDisabled("surfaceLightAzimuthSlider", rest.turn);
-      this.setScalarDisabled("surfaceLightElevationSlider", rest.turn);
-      this.setScalarDisabled("surfaceAmbientSlider", rest.ambient);
-      this.setScalarDisabled("surfaceEnvLightSlider", rest.environment);
+      this.scalars.setDisabled("surfaceLightAzimuthSlider", rest.turn);
+      this.scalars.setDisabled("surfaceLightElevationSlider", rest.turn);
+      this.scalars.setDisabled("surfaceAmbientSlider", rest.ambient);
+      this.scalars.setDisabled("surfaceEnvLightSlider", rest.environment);
     }
 
     this.schedule.sync(state, panelContext);
@@ -1895,119 +702,13 @@ export class Ui {
     this.finalLensNote.classList.toggle("hidden", !dormantLens);
     this.subjects.syncSphereInversion(state);
 
-    // The render-mode segmented control is the panel's one fixed switch
-    // between the three sibling renderers; each mode's own params show
-    // beneath it. Reflect the active segment…
-    for (const mode of RENDER_MODES) {
-      const active = state.renderMode === mode;
-      this.modeButtons[mode].classList.toggle("active", active);
-      this.modeButtons[mode].setAttribute("aria-pressed", String(active));
-    }
-    // …and swap in the active mode's contextual inspectors. Each renderer
-    // owns one visible Scene color section; Atmosphere remains shared, with
-    // Fog/Tint's finer gate owned by syncFogRows.
-    const rendering = state.renderMode !== "points";
-    this.pointsLayoutRow.classList.toggle("hidden", rendering);
-    // "4D" is a DERIVED property of the system (see affine4.ts's systemIsFlat
-    // via state.ts's systemIsNonFlat), NOT a fourth render mode — so this is a
-    // VIEW gate, orthogonal to the segmented control above. The presets block,
-    // transform list, and editor all STAY VISIBLE and live for a non-flat
-    // system exactly as for a flat one — only the controls that are genuinely
-    // meaningless while viewing the 4D shader path (color mode/contrast, depth
-    // style — neither reaches the 4D projection or its own w-driven coloring;
-    // symmetry, by contrast, stays put — the 4D chaos game has a kaleidoscope
-    // stage of its own) hide; their 4D look siblings (the 4D Color and
-    // depth-fade rows) replace them in the corresponding Color and Depth
-    // sections, and the 4D View section's tumble/slice block replaces the 3D
-    // View block. All four render
-    // modes stay available while non-flat: the flame/solid renders snapshot
-    // the entry 4D view and restart on settled manual edits, and the surface
-    // tracer poses the 4D attractor live. Flame and Solid accept settled
-    // manual rotor/slice edits by restarting their active worker; Surface
-    // re-poses and re-marches every frame.
-    this.pointsParallelViewsNote.textContent = nonFlat
-      ? "When on, X, Y, and Z use parallel views of the projected 4D scene. Current, 4D rotation, and the W slice are unchanged."
-      : "When on, X, Y, and Z keep the same size at every depth. Current stays perspective.";
-    this.automaticMotionParked =
-      state.renderMode === "surface" ||
-      state.renderMode === "glass" ||
-      (nonFlat &&
-        (state.renderMode === "flame" || state.renderMode === "solid"));
-    this.automaticMotionParkedHint.textContent =
-      state.renderMode === "glass"
-        ? "Glass pauses automatic motion for refinement and keeps manual turns live."
-        : state.renderMode === "surface"
-          ? "Surface pauses automatic motion while rendering settles; your setting resumes in Points or Solid."
-          : this.automaticMotionParked
-            ? "Automatic motion pauses for this 4D render. Manual 4D turns and W-slice changes restart it."
-            : "Paused to keep the view you opened. Move it to start.";
-    this.linkRendererRow.classList.toggle(
-      "hidden",
-      state.renderMode === "points",
-    );
-    this.linkRendererLabel.textContent = `Link opens in ${RENDERER_NAMES[state.renderMode]}`;
+    this.modeSwitch.sync(state.renderMode);
+    this.files.sync(state.renderMode);
     this.tiling.sync(state, nonFlat, this.panelContext);
-    this.syncPointsViewLayout();
     this.syncEditHints(state, nonFlat);
-    // A non-flat system in Surface mode is always the 4D tracer: the session
-    // routes on this same predicate (surface-eligibility.ts asks it too),
-    // ahead of the flat-only escape-time and fold/affine paths.
-    // Exact glass runs that same session.
-    this.fourDSurfaceLive =
-      nonFlat &&
-      (state.renderMode === "surface" ||
-        panelContext.glass?.subject === "exact");
     this.panelTitle.textContent = nonFlat ? "4D IFS Fractal" : "3D IFS Fractal";
-    for (const section of this.pointsSections) {
-      section.classList.toggle("hidden", rendering);
-    }
+    this.sections.sync(state, panelContext);
     this.sceneRows.syncFog(state, panelContext);
-    for (const section of this.flameSections) {
-      section.classList.toggle("hidden", state.renderMode !== "flame");
-    }
-    for (const section of this.solidSections) {
-      section.classList.toggle("hidden", state.renderMode !== "solid");
-    }
-    // Glass has Surface's group, with samples of its own for the rounded skin.
-    const quality = state.renderMode === "glass" ? "surface" : state.renderMode;
-    for (const [mode, controls] of Object.entries(
-      this.rendererQualityControls,
-    )) {
-      controls.classList.toggle("hidden", mode !== quality);
-    }
-    this.adaptiveResolutionRow.classList.toggle(
-      "hidden",
-      state.renderMode !== "points" && state.renderMode !== "solid",
-    );
-    this.byId("surfaceColorSection").classList.toggle(
-      "hidden",
-      resolvePanelApplicability("surfaceColor", panelContext).kind !==
-        "enabled",
-    );
-    // View / Device, browser lifetime: only Surface and Solid read it. Points
-    // shows its guides while the Lighting section is open; Flame is unlit.
-    this.lightMarkersRow.classList.toggle(
-      "hidden",
-      state.renderMode !== "surface" && state.renderMode !== "solid",
-    );
-    // The surface palette select means anything for "palette", "rings",
-    // "sheets" and "shapeTrap" — all four sample the user-selected palette
-    // — like glowBrightnessRow, hidden whenever none of those is active.
-    this.surfacePaletteRow.classList.toggle(
-      "hidden",
-      state.surface.colorSource !== "palette" &&
-        state.surface.colorSource !== "rings" &&
-        state.surface.colorSource !== "sheets" &&
-        state.surface.colorSource !== "shapeTrap",
-    );
-    // The color-speed slider only shapes the "palette" source's orbit-trap
-    // blend weight — inert for rings/sheets (a different coordinate off
-    // the same descent) and every other source, so it hides unless
-    // "palette" is exactly the active one.
-    this.surfaceColorSpeedRow.classList.toggle(
-      "hidden",
-      state.surface.colorSource !== "palette",
-    );
     this.glass.sync(state, panelContext);
     // One shared Balloon presentation stays in place across renderer and
     // dimension changes. Surface route and Solid centre refusals disable that
@@ -2035,339 +736,17 @@ export class Ui {
       "trap",
       (shape) => this.handlers?.onShapeTrapShape(shape),
     );
-    const condensationApplicability = resolvePanelApplicability(
-      "surfaceCondensation",
-      panelContext,
-    );
-    const condensationLive =
-      condensationApplicability.kind === "enabled" &&
-      state.transforms.some(
-        (transform) =>
-          (transform.weight ?? 1) > 0 && transform.emitter !== undefined,
-      );
-    this.surfaceCondensationSection.classList.toggle(
-      "hidden",
-      !condensationLive,
-    );
-    this.surfaceCondensationCustom.classList.toggle(
-      "hidden",
-      !condensationLive ||
-        state.condensationDepthBand?.maxDepth === 0 ||
-        state.condensationDepthBand === undefined,
-    );
-    // …including each render's status block above the accordion. Undo/Redo
-    // remains visible in the shared strip because both the buttons and their
-    // keyboard shortcuts time-travel the document in every mode.
-    this.flameStatus.classList.toggle("hidden", state.renderMode !== "flame");
-    this.solidStatus.classList.toggle("hidden", state.renderMode !== "solid");
     this.output.setMotionRecordingRefused(state.renderMode === "glass");
-    this.surfaceStatus.classList.toggle(
-      "hidden",
-      state.renderMode !== "surface",
-    );
-    // One stable View section follows every live-camera renderer. Flat Solid
-    // keeps its automatic turntable; Surface keeps manual camera/rotor/slice
-    // controls but visibly parks continuous motion so refinement can settle.
-    // syncContinuousZoomAvailability owns flat Flame's exception so toggling
-    // an armed mode off can hide this shell immediately. A non-flat
-    // Flame/Solid keeps manual rotor/slice controls through restart-on-settle.
-    this.syncViewRows();
-    // The slice-relative option only touches the w-ramp palettes, so its row
-    // hides under the baked 4D color modes — the same single source of truth
-    // (color.ts) the shader's bake-vs-uniform dispatch keys on — and under a
-    // live surface session, whose tracer has no w ramp at all (its color
-    // sources are by-transform / palette / height / 4D radius / rings /
-    // sheets, none of which the remap touches).
-    this.fourDSliceRelColorRow.classList.toggle(
-      "hidden",
-      this.fourDSurfaceLive ||
-        state.renderMode === "glass" ||
-        fourDColorNeedsAttribute(state.fourDColor),
-    );
-    // Inside Points, dormant flat look remains visible-disabled beside an
-    // accessible reason instead of silently disappearing. Its stored value
-    // is untouched and becomes editable again when the document returns to
-    // flat. The whole Points Scene color section is mode-gated above.
-    this.colorModeRow.classList.remove("hidden");
-    this.scalarInput("colorMode").disabled = nonFlat;
-    this.colorDimensionalRefusal.classList.toggle("hidden", !nonFlat);
-    // The active 4D look sits beside that dormant flat selector in the same
-    // authored Color home rather than moving into View.
-    this.fourDColorRow.classList.toggle("hidden", !nonFlat);
-    this.fourDDepthFadeRow.classList.toggle("hidden", !nonFlat);
-    this.renderStyleRow.classList.remove("hidden");
-    const renderStyle = this.scalarInput("renderStyle") as HTMLSelectElement;
-    renderStyle.disabled = false;
-    // The dedicated 4D material/composer carries Glow/Bloom and DOF. Aerial's
-    // colored fog and EDL's single-front-depth assumption still do not compose
-    // with translucent additive W layers, so disable exactly those choices
-    // without erasing a stored flat selection.
-    for (const option of renderStyle.options) {
-      option.disabled =
-        nonFlat && (option.value === "aerial" || option.value === "edl");
-    }
-    this.depthDimensionalRefusal.classList.toggle("hidden", !nonFlat);
-    // The Symmetry section deliberately does NOT gate on `nonFlat`: every
-    // render path sweeps or expands the kaleidoscope for a 4D system too, so
-    // the controls stay editable — and the old "parked kaleidoscope" note died
-    // with the hiding, since no authored symmetry is inert anymore (a w-plane
-    // or twist makes the system itself 4D). The manual brightness override
-    // only means anything for the glow render style, so — like the flame/solid
-    // sub-panels above — it's hidden whenever that style isn't the active one
-    // under the stored Glow selection even while non-flat, where it remains
-    // visible-disabled with its parent refusal.
-    this.glowBrightnessRow.classList.toggle(
-      "hidden",
-      state.renderStyle !== "glow",
-    );
-    this.setScalarDisabled("glowBrightnessSlider", false);
-    // The shared ramp/contrast inputs also feed Surface Height/Radius. Keep
-    // those rows reachable during such a Surface session independently of
-    // the Points/4D color selection shown above; otherwise the active
-    // dimensional color choice owns their ordinary dependent visibility.
-    const activeSurfaceRamp =
-      state.renderMode === "surface" &&
-      (state.surface.colorSource === "height" ||
-        state.surface.colorSource === "radius");
-    this.rampPaletteRow.classList.toggle(
-      "hidden",
-      !activeSurfaceRamp &&
-        (nonFlat
-          ? !fourDColorModeUsesRampPalette(state.fourDColor)
-          : !colorModeUsesRampPalette(state.colorMode)),
-    );
-    // Contrast is part of Surface's normalized Height/Radius LUT in both
-    // dimensions; outside that active consumer it remains flat Points detail.
-    const storedFlatGamma = colorModeUsesGamma(state.colorMode);
-    const activeFourDGamma = fourDColorModeUsesGamma(state.fourDColor);
-    this.colorGammaRow.classList.toggle(
-      "hidden",
-      !activeSurfaceRamp && !storedFlatGamma && !(nonFlat && activeFourDGamma),
-    );
-    this.setScalarDisabled(
-      "colorGammaSlider",
-      nonFlat && !activeSurfaceRamp && !activeFourDGamma,
-    );
-    // Solid starts with the same dimensional selector as Points. Its one
-    // additional Orbit palette option reveals the palette branch; ordinary
-    // modes use the same ramp/position/contrast dependency gates as Points.
-    const solidActive = state.renderMode === "solid";
-    const solidOrbitActive = solidActive && state.solid.paletteId !== "legacy";
-    this.solidColorModeRow.classList.toggle("hidden", !solidActive || nonFlat);
-    this.solidFourDColorRow.classList.toggle(
-      "hidden",
-      !solidActive || !nonFlat,
-    );
-    this.solidOrbitPaletteRow.classList.toggle("hidden", !solidOrbitActive);
-    const solidColorModeActive = solidActive && !solidOrbitActive;
-    const solidUsesRamp = nonFlat
-      ? fourDColorModeUsesRampPalette(state.fourDColor)
-      : colorModeUsesRampPalette(state.colorMode);
-    this.solidRampPaletteRow.classList.toggle(
-      "hidden",
-      !solidColorModeActive || !solidUsesRamp,
-    );
-    const solidUsesGamma = nonFlat
-      ? fourDColorModeUsesGamma(state.fourDColor)
-      : colorModeUsesGamma(state.colorMode);
-    this.solidColorGammaRow.classList.toggle(
-      "hidden",
-      !solidColorModeActive || !solidUsesGamma,
-    );
-    this.colors.syncPickers(state, nonFlat, solidColorModeActive);
-    // The gradient shape has no meaning for the Flame backdrop's per-pixel
-    // image. Hide the row while that mode is selected without clearing its
-    // authored value — switching back restores the same shape.
-    this.backgroundShapeRow.classList.toggle(
-      "hidden",
-      state.background.mode === "flame",
-    );
-    this.backgroundFlamePaletteRow.classList.toggle(
-      "hidden",
-      state.background.mode !== "flame",
-    );
-    // The generated backdrop runs the chaos game on the transforms, which a
-    // sphere-inversion block replaces, so main.ts rests it on the gradient
-    // placeholder and the Flame choice disables without prose (the owner's
-    // no-ambient-copy rule). Only the Flame choice is refused: every other
-    // backdrop still draws.
-    const blockPresent = state.sphereInversion !== undefined;
-    const flameOption = Array.from(
-      this.scalarSelect("background").options,
-    ).find((option) => option.value === "flame");
-    if (flameOption) flameOption.disabled = blockPresent;
-    // Accordion applicability/restore runs after every section-level gate
-    // above. Close anything now hidden, even when applicability changed
-    // without a mode switch; a hidden section must never remain open. On a
-    // mode switch, an open section that remains visible survives — sharedness
-    // is derived from current applicability, not a hardcoded family/id list.
-    // Only when none survives do we restore the destination mode's remembered
-    // contextual section/default (see openSectionByMode). A remembered `""`
-    // leaves the destination deliberately all-collapsed.
-    const openSections = Array.from(
-      this.panel.querySelectorAll<HTMLDetailsElement>(
-        "details.panel-section[open]",
-      ),
-    );
-    const stillApplicable = openSections.find(
-      (section) => !section.classList.contains("hidden"),
-    );
-    for (const open of openSections) {
-      if (open.classList.contains("hidden")) open.open = false;
-    }
-
-    if (state.renderMode !== this.sectionMode) {
-      this.sectionMode = state.renderMode;
-      if (stillApplicable) {
-        // It is now the destination mode's active section too. Recording it
-        // keeps a later deliberate collapse meaningful: collapsed-all must
-        // clear this mode instead of resurrecting its older fallback.
-        this.openSectionByMode[state.renderMode] = stillApplicable.id;
-      } else {
-        const remembered = this.openSectionByMode[state.renderMode];
-        const target = remembered ? this.doc.getElementById(remembered) : null;
-        if (
-          target instanceof HTMLDetailsElement &&
-          !target.classList.contains("hidden")
-        ) {
-          target.open = true;
-        }
-      }
-    }
+    this.viewRows.sync(state, nonFlat, panelContext.glass);
+    this.colorRows.sync(state, nonFlat);
+    this.sections.settle(state.renderMode);
     this.legend.update(state, nonFlat, (control, id) =>
       this.paletteNameFor(control, id),
     );
-    const axisViewHelp = `Axis views: fixed · ${this.pointsAxisProjection}`;
-
-    if (state.renderMode === "flame") {
-      this.helpTitle.textContent = "Flame Render";
-      this.setHelpLines(["Rendering the frozen camera view…"]);
-    } else if (state.renderMode === "solid") {
-      // Unlike the flame's frozen view, the solid render's volume is
-      // world-space: the camera stays fully interactive while it converges.
-      this.helpTitle.textContent = "Solid Render";
-      this.setHelpLines(
-        this.mouse
-          ? ["Drag: Orbit", "Right-drag: Pan", "Scroll: Zoom"]
-          : ["1 finger: Rotate", "2 fingers: Pan/Zoom"],
-      );
-    } else if (state.renderMode === "surface") {
-      // The surface DE is world-space like the solid volume — same live
-      // camera, same gesture lines.
-      this.helpTitle.textContent = "Surface Render";
-      this.setHelpLines(
-        this.mouse
-          ? ["Drag: Orbit", "Right-drag: Pan", "Scroll: Zoom"]
-          : ["1 finger: Rotate", "2 fingers: Pan/Zoom"],
-      );
-    } else if (state.renderMode === "glass") {
-      this.helpTitle.textContent = "Glass Render";
-      this.setHelpLines(
-        this.mouse
-          ? [
-              "Drag: Orbit",
-              "Right-drag: Pan",
-              "Scroll: Zoom",
-              ...(nonFlat ? ["Shift-drag: Turn in 4D"] : []),
-            ]
-          : ["1 finger: Rotate", "2 fingers: Pan/Zoom"],
-      );
-    } else if (nonFlat) {
-      // The 4D projection tumbles on its own (pause/speed in the panel); the
-      // camera orbits the projected cloud exactly like camera mode, and Shift
-      // retargets drag/scroll to the hidden w-planes — the help box is the
-      // most visible gesture surface, so the Shift line lives here as well as
-      // in the panel hint. Touch has no Shift; it keeps the orbit lines only.
-      // Takes priority over a transform/final-lens selection (unlike the OLD
-      // 4D mode's forced-null selection) — there is no draggable guide box in
-      // the projection no matter which transform is selected in the
-      // (still-live) list, so the canvas gesture is always this one; only the
-      // panel's own editor responds to the selection.
-      this.helpTitle.textContent = "4D Projection";
-      // The opening line describes the cloud rather than a gesture, so it has
-      // to track the tumble: a parked projection that still claimed to be
-      // tumbling read as a broken view, and the paused wording points back at
-      // the control that parked it just as the running one introduces the
-      // motion.
-      const subject =
-        this.fourDTumbleActive && !this.automaticMotionHeld
-          ? "Auto-tumbling 4D IFS"
-          : "4D IFS (tumble paused)";
-      this.setHelpLines(
-        this.pointsViewLayout === "four"
-          ? this.mouse
-            ? [
-                subject,
-                axisViewHelp,
-                "Current: drag/scroll view",
-                "Current + Shift: turn 4D",
-              ]
-            : [subject, axisViewHelp, "Current: rotate/pan/zoom"]
-          : this.mouse
-            ? [
-                subject,
-                "Drag: Orbit",
-                "Scroll: Zoom",
-                "Shift-drag: Turn XW/YW",
-                "Shift-scroll: Turn ZW",
-              ]
-            : [subject, "1 finger: Rotate", "2 fingers: Pan/Zoom"],
-      );
-    } else if (state.selectedTransform === null) {
-      this.helpTitle.textContent = "Camera Mode";
-      this.setHelpLines(
-        this.pointsViewLayout === "four"
-          ? this.mouse
-            ? [axisViewHelp, "Current: drag/pan/scroll view"]
-            : [axisViewHelp, "Current: rotate/pan/zoom"]
-          : this.mouse
-            ? ["Drag: Orbit", "Right-drag: Pan", "Scroll: Zoom"]
-            : ["1 finger: Rotate", "2 fingers: Pan/Zoom"],
-      );
-    } else if (state.selectedTransform === "final") {
-      // The lens has no draggable guide box, so the canvas keeps orbiting the
-      // camera; the panel sliders do the editing.
-      this.helpTitle.textContent = "Final Transform";
-      this.setHelpLines(
-        this.pointsViewLayout === "four"
-          ? this.mouse
-            ? [
-                "A lens on the whole cloud",
-                axisViewHelp,
-                "Current: drag/scroll view",
-              ]
-            : [
-                "A lens on the whole cloud",
-                axisViewHelp,
-                "Current: rotate/pan/zoom",
-              ]
-          : this.mouse
-            ? ["A lens on the whole cloud", "Drag: Orbit", "Scroll: Zoom"]
-            : [
-                "A lens on the whole cloud",
-                "1 finger: Rotate",
-                "2 fingers: Pan/Zoom",
-              ],
-      );
-    } else {
-      this.helpTitle.textContent = `Transform ${state.selectedTransform + 1}`;
-      this.setHelpLines(
-        this.pointsViewLayout === "four"
-          ? this.mouse
-            ? [
-                "Any pane: drag to move",
-                "Any pane: right-drag to rotate",
-                "Any pane: scroll to scale",
-              ]
-            : [
-                "Any pane: drag to move",
-                "Any pane: pinch/twist to resize/rotate",
-              ]
-          : this.mouse
-            ? ["Drag: Move", "Right-drag: Rotate", "Scroll: Scale"]
-            : ["1 finger: Move", "Pinch: Scale", "Twist: Rotate"],
-      );
-    }
+    this.helpBox.sync(state, {
+      nonFlat,
+      ...this.viewRows.helpView,
+    });
 
     this.panel.classList.toggle("open", state.panelOpen);
     this.backdrop.classList.toggle(
@@ -2518,41 +897,6 @@ export class Ui {
       : "Unavailable: your system asks for reduced motion";
   }
 
-  /** Reflect the saved-scene count on the "▦ Gallery (N)" button — and on
-   * "⬇ Back up collection"'s enabled state: an empty collection has
-   * nothing to back up, and the swapped-in title says so instead of
-   * leaving a dead button unexplained, the same self-explaining pattern as
-   * {@link syncGalleryDriftBtn}. {@link exportCollectionNote} mirrors the
-   * same reason in prose beside the button — see
-   * {@link setDriftAvailable}'s doc comment for why. */
-  setCollectionCount(count: number): void {
-    this.collectionCount.textContent = String(count);
-    this.exportCollectionBtn.disabled = count === 0;
-    this.exportCollectionBtn.title =
-      count === 0
-        ? "Nothing saved yet — ★ Save to collection first"
-        : this.exportCollectionTitle;
-    this.setReasonNote(
-      this.exportCollectionNote,
-      count === 0 ? "Nothing saved yet — ★ Save to collection first." : "",
-    );
-  }
-
-  /** Local mesh bytes cannot ride the compact URL hash. Keep Copy Link visibly
-   * unavailable while leaving scene-file export enabled: its version-2 bundle
-   * carries the canonical source geometry to another browser. */
-  setPortableLinkSharingAvailable(available: boolean): void {
-    const reason = available
-      ? ""
-      : "This scene uses a local mesh. Save a scene file to share its bundled geometry; compact links cannot carry it.";
-    this.copyLinkBtn.disabled = !available;
-    this.copyLinkBtn.title = available ? this.copyLinkTitle : reason;
-    this.linkRendererToggle.disabled = !available;
-    this.saveSceneFileBtn.disabled = false;
-    this.saveSceneFileBtn.title = this.saveSceneFileTitle;
-    this.setReasonNote(this.localAssetShareNote, reason);
-  }
-
   openGallery(scenes: SavedScene[]): void {
     this.gallery.openGallery(scenes);
   }
@@ -2563,77 +907,11 @@ export class Ui {
     this.gallery.renderGallery(scenes);
   }
 
-  /** Open the "What is this?" dialog, arm Escape-to-close and trap focus. */
-  openAbout(): void {
-    this.aboutModal.classList.remove("hidden");
-    this.focus.trap(this.aboutModal, this.aboutCloseBtn, () =>
-      this.closeAbout(),
-    );
-  }
-
-  /** Hide the "What is this?" dialog, drop its focus stack entry and
-   * restore focus to whatever opened it — skipped while the export modal
-   * still stands above (see `DialogFocus.release`). Idempotent. */
-  closeAbout(): void {
-    this.aboutModal.classList.add("hidden");
-    this.focus.release(this.aboutModal);
-  }
-
-  /**
-   * Open the scene-description dialog, arm Escape-to-close and trap focus.
-   * The dialog is pure view: the caller composes the text and paints it
-   * through {@link setDescribeText} — the derivation and its reroll live in
-   * `describe.ts` + main.ts, and this layer never reads state.
-   */
-  openDescribe(): void {
-    this.describeModal.classList.remove("hidden");
-    this.focus.trap(this.describeModal, this.describeCloseBtn, () =>
-      this.closeDescribe(),
-    );
-  }
-
-  closeDescribe(): void {
-    if (this.describeModal.classList.contains("hidden")) return;
-    this.describeModal.classList.add("hidden");
-    this.focus.release(this.describeModal);
-  }
-
-  /** Paint the description and its live character count — the one number
-   * that tells the user whether their edit still fits the post it is for.
-   * The optional note rides the same line ("link shortened via da.gd"),
-   * disclosing what got refined while the user was composing. */
-  setDescribeText(text: string, linkNote?: string): void {
-    this.describeText.value = text;
-    this.describeChars.textContent = `${text.length} characters${
-      linkNote ? ` · ${linkNote}` : ""
-    }`;
-  }
-
-  /** The dialog's current text, edits included — the copy button's payload. */
-  describeTextValue(): string {
-    return this.describeText.value;
-  }
-
-  /** Availability of the "Include scene link" option: mesh scenes have no
-   * link (the Copy-link button's own rule), so the checkbox disables with
-   * its label dimmed, and an availability flip mid-session clears a stale
-   * checked state rather than copying a link that cannot be built. */
-  setDescribeLinkAvailability(available: boolean): void {
-    this.describeIncludeLink.disabled = !available;
-    this.describeLinkOption.classList.toggle("disabled", !available);
-    if (!available) this.describeIncludeLink.checked = false;
-  }
-
-  /** The checkbox's current state — the caller recomposes around it. */
-  describeIncludesLink(): boolean {
-    return this.describeIncludeLink.checked;
-  }
-
   /** The display name of a palette id, read off the panel `<select>` that
    * picked it — the legend's own lookup, exposed so the scene description
    * names palettes the same words the legend captions them with. */
   paletteNameFor(control: LegendPaletteControl, id: PaletteSelection): string {
-    return paletteDisplayName(this.scalarSelect(control), id);
+    return paletteDisplayName(this.scalars.select(control), id);
   }
 
   openMutations(): void {
@@ -2710,41 +988,6 @@ export class Ui {
     this.timeline.setTimelineLoaded(id);
   }
 
-  /** Whether the Systems section, home of the preset menu, is open. */
-  presetSectionOpen(): boolean {
-    return this.presetSection.open;
-  }
-
-  /** The values of the preset menu's entries, in menu order. */
-  presetMenuValues(): string[] {
-    return this.presetEntries.map((entry) => entry.option.value);
-  }
-
-  /**
-   * Mark the preset menu's entries that would morph in Surface from the
-   * timeline's last keyframe (`preset-morph-marks.ts`): an entry `marks`
-   * maps to true carries the mark after its name, every other entry its
-   * name alone. `hint` is the line under the menu, which the menu names as
-   * its description; null marks nothing and hides the line.
-   */
-  setPresetMorphMarks(
-    marks: ReadonlyMap<string, boolean> | null,
-    hint: string | null,
-  ): void {
-    for (const { option, name } of this.presetEntries) {
-      const label = presetMorphMarkLabel(
-        name,
-        marks?.get(option.value) === true,
-      );
-      if (option.textContent !== label) option.textContent = label;
-    }
-    const text = hint ?? "";
-    if (this.presetMorphHint.textContent !== text) {
-      this.presetMorphHint.textContent = text;
-    }
-    this.presetMorphHint.classList.toggle("hidden", hint === null);
-  }
-
   setTimelineNextLegVerdict(verdict: TimelineLegVerdict | null): void {
     this.timeline.setTimelineNextLegVerdict(verdict);
   }
@@ -2785,93 +1028,6 @@ export class Ui {
     this.progress.setFlameEstimateProgress(done, total);
   }
 
-  /**
-   * Reflect whether the supersample slider's requested value had to be
-   * reduced to stay under the accumulation memory budget (see the flame
-   * worker's `clampSupersampleToBudget` use in `flame-worker-core.ts`) — a
-   * runtime, device-dependent fact that
-   * isn't part of AppState, so (like {@link setFlameProgress}) this is a
-   * targeted setter main.ts calls directly rather than something
-   * `updateLabels` derives from state. Pass `null` when running at the
-   * requested value unclamped, to clear the note.
-   *
-   * TEXT ALONE drives visibility here and in the four sibling status notes:
-   * the element stays rendered — never `.hidden` — because a live region
-   * entering the accessibility tree already populated announces unreliably,
-   * and this note is re-cleared at every render start, so populate-then-unhide
-   * was its only path. style.css's `:empty` rule collapses the cleared state.
-   */
-  setFlameSupersampleNote(effective: number | null, requested?: number): void {
-    if (effective === null) {
-      this.flameSupersampleNote.textContent = "";
-      return;
-    }
-    this.flameSupersampleNote.textContent =
-      requested !== undefined
-        ? `Reduced to ${effective}× (from ${requested}×) to fit available memory.`
-        : `Reduced to ${effective}× to fit available memory.`;
-  }
-
-  /**
-   * Which accumulation engine is driving the current flame render — reflects
-   * the worker's one-time-per-backend `"backend"` event (see
-   * `flame-worker-core.ts`'s `FlameAccumBackend`), so a GPU render (or a
-   * mid-session fallback to CPU) is visible rather than silent. `adapter` is
-   * whatever label the GPU backend factory discovered (e.g. a `GPUAdapterInfo`
-   * description); omitted for the CPU backend, or a GPU one with no better
-   * label to offer. `detail` is a short why-am-I-on-CPU annotation ("GPU
-   * failed", "WebGPU unavailable") shown when the CPU backend is a FALLBACK
-   * rather than the natural choice — the one-word answer that makes a field
-   * report of "it says CPU" diagnosable. `software` is the worker backend
-   * event's own GPUAdapterInfo fallback/SwiftShader tell, escalating this
-   * note's tier: true swaps the note's class from informational
-   * `.flame-note-info` to warning `.flame-note` — software rasterization must
-   * not pass as a normal backend note. The swap runs on every non-null call
-   * (not just the software→hardware transition), so a later hardware backend
-   * note un-escalates cleanly. `null` clears the note, mirroring
-   * {@link setFlameSupersampleNote}'s contract (cleared at the start of every
-   * render, before the fresh worker reports its own) — the tier classes are
-   * left alone on that path, since an empty note shows neither way. Text alone
-   * drives visibility (see {@link setFlameSupersampleNote}): the element stays
-   * rendered so the live region actually announces the restart-time CPU
-   * fallback.
-   */
-  setFlameBackendNote(
-    backend: "gpu" | "cpu" | null,
-    adapter?: string,
-    detail?: string,
-    software = false,
-  ): void {
-    if (backend === null) {
-      this.flameBackendNote.textContent = "";
-      return;
-    }
-    this.flameBackendNote.textContent =
-      backend === "gpu"
-        ? `GPU accumulation${adapter ? ` (${adapter})` : ""}`
-        : `CPU accumulation${detail ? ` — ${detail}` : ""}`;
-    this.flameBackendNote.classList.toggle("flame-note", software);
-    this.flameBackendNote.classList.toggle("flame-note-info", !software);
-  }
-
-  /**
-   * Device-level software-rasterizer warning: unlike the per-mode notes
-   * elsewhere in this file, this one sits OUTSIDE every render mode (see
-   * `softwareRendererNote`'s placement in index.html, ahead of `flameStatus`)
-   * because a silently software-rendered session — the trigger incident was a
-   * browser-blocklisted GPU — is exactly as misleading in Points as it is in
-   * Flame or Surface. Warning-tier `.flame-note` (red, `var(--bad)`) per the
-   * style.css contract: software rasterization standing in for the real GPU is
-   * a "not quite what you asked for" condition, not a routine informational
-   * note. A runtime, device-dependent fact that isn't part of `AppState`, so —
-   * like {@link setFlameBackendNote} — this is a targeted setter main.ts calls
-   * directly rather than something `updateLabels` derives. `null` clears the
-   * note; text alone drives visibility (see {@link setFlameSupersampleNote}).
-   */
-  setSoftwareRendererNote(text: string | null): void {
-    this.softwareRendererNote.textContent = text ?? "";
-  }
-
   setSampledSolidStatus(status: SampledSolidStatus): void {
     this.progress.setSampledSolidStatus(status);
   }
@@ -2894,72 +1050,6 @@ export class Ui {
     this.sceneRows.syncBalloon(this.panelContext);
   }
 
-  /**
-   * Reflect a subject families' composite Flame/Solid refusal —
-   * `surface-eligibility.ts`'s `subjectRenderModeRefusal`, the first
-   * subject family in the derivation's order that refuses the mode: a
-   * non-null note disables both mode buttons and rides their `title`
-   * tooltips; `null` restores the default affordance. ONE writer for the
-   * SHARED buttons: the per-family setters used to each write them, and
-   * the last writer's null note re-enabled what the first family's refusal
-   * had disabled (the si gate's toast phase caught it). A block arriving
-   * under a live Flame/Solid session is main.ts's toast, not panel copy.
-   */
-  setSubjectModeRefusal(note: string | null): void {
-    const { flame, solid } = this.modeButtons;
-    flame.disabled = note !== null;
-    solid.disabled = note !== null;
-    flame.title = note ?? "Fractal-flame exposure of the current view";
-    solid.title =
-      note ?? "Sampled voxel-density Solid; distinct from analytic Surface";
-  }
-
-  /**
-   * Reflect the surface render's marchability (from `analyzeSurfaceSystem` +
-   * the uniform-array cap): `ineligible` disables the mode button and rides
-   * its complete reason on the button's own title tooltip; `degraded` keeps
-   * it enabled with the analyzer's exact detail on the tooltip before entry
-   * (which may describe an alternate valid object, not merely reduced
-   * fidelity); `eligible` restores the default affordance. The strip between
-   * the mode switch and Undo/Redo carries no prose (the owner's red line);
-   * a refused door's toast (main.ts) names the reason for touch. main.ts
-   * recomputes this on every document change, including drag ticks, so the
-   * equality-guarded title never chatters when its text is unchanged.
-   */
-  setSurfaceEligibility(
-    status: "eligible" | "degraded" | "ineligible",
-    detail: string | null,
-    kind: SurfaceRouteKind | null = null,
-    recovery: SurfaceEligibilityRecovery | null = null,
-  ): void {
-    const button = this.modeButtons.surface;
-    const blocked = status === "ineligible";
-    const refusal = `Surface render unavailable: ${detail ?? "not marchable"}`;
-    const tooltip = blocked
-      ? refusal
-      : status === "degraded" && detail
-        ? detail
-        : "Sphere-traced surface of the attractor";
-    button.disabled = blocked;
-    if (button.title !== tooltip) button.title = tooltip;
-    this.surfaceEligibilityRecoveryBtn.classList.toggle(
-      "hidden",
-      !blocked || recovery === null,
-    );
-    this.surfaceEligibilityRecoveryBtn.textContent =
-      recovery === "includeCondensationRoot"
-        ? "Use root shapes"
-        : "Turn trap geometry off";
-    this.surfaceEligibilityRecoveryBtn.title = refusal;
-    // The full verdict reaches the shared transform editor: re-applied to a
-    // live editor here because the gate refresh runs AFTER the editor build
-    // on every refresh path. Store it rather than only its route so a later
-    // editor rebuild cannot lose an ineligibility reason.
-    this.surfaceEligibility = { status, note: detail, kind };
-    if (recovery !== null) this.surfaceEligibility.recovery = recovery;
-    this.transformEditor.applyMaterialDisclosure();
-  }
-
   setSurfaceProgress(progress: SurfaceProgress | null): void {
     this.progress.setSurfaceProgress(progress);
   }
@@ -2975,12 +1065,6 @@ export class Ui {
    * {@link setSurfacePreviewToggle} discipline. */
   setLightMarkersToggle(on: boolean): void {
     this.lightMarkersToggle.checked = on;
-  }
-
-  /** Seed "Link opens in …" from the stored viewer pref at boot, the same
-   * way. */
-  setLinkRendererToggle(on: boolean): void {
-    this.linkRendererToggle.checked = on;
   }
 
   /** Disclose a diagnostic query override beside the authored choice; no
@@ -3056,12 +1140,158 @@ export class Ui {
     this.transformEditor.setFinalSwirlRadius(state);
   }
 
-  private setHelpLines(lines: string[]): void {
-    this.helpText.replaceChildren();
-    for (const line of lines) {
-      const div = this.doc.createElement("div");
-      div.textContent = line;
-      this.helpText.appendChild(div);
-    }
+  setFourDSlice(
+    on: boolean,
+    center: number,
+    relColor: boolean,
+    thickness: number,
+  ): void {
+    this.viewRows.setFourDSlice(on, center, relColor, thickness);
+  }
+
+  setContinuousZoom(enabled: boolean, status: string): void {
+    this.viewRows.setContinuousZoom(enabled, status);
+  }
+
+  setFourDSlabAvailable(
+    available: boolean,
+    reason:
+      | "swirl"
+      | "tiling"
+      | "condensation"
+      | "sphereInversion"
+      | "menger"
+      | "sphairahedron"
+      | null = null,
+  ): void {
+    this.viewRows.setFourDSlabAvailable(available, reason);
+  }
+
+  resetFourDSlice(): void {
+    this.viewRows.resetFourDSlice();
+  }
+
+  resetAutoOrbitSpeed(): void {
+    this.viewRows.resetAutoOrbitSpeed();
+  }
+
+  resetFourDTumbleSpeed(on: boolean): void {
+    this.viewRows.resetFourDTumbleSpeed(on);
+  }
+
+  setFourDTumbleActive(on: boolean): void {
+    this.viewRows.setFourDTumbleActive(on);
+  }
+
+  setMotionHeld(held: boolean): void {
+    this.viewRows.setMotionHeld(held);
+  }
+
+  setAutoMotionToggle(on: boolean): void {
+    this.viewRows.setAutoMotionToggle(on);
+  }
+
+  setPointsViewLayout(layout: PointsViewLayout): void {
+    this.viewRows.setPointsViewLayout(layout);
+  }
+
+  setPointsAxisProjection(projection: PointsAxisProjection): void {
+    this.viewRows.setPointsAxisProjection(projection);
+  }
+
+  openAbout(): void {
+    this.dialogs.openAbout();
+  }
+
+  closeAbout(): void {
+    this.dialogs.closeAbout();
+  }
+
+  openDescribe(): void {
+    this.dialogs.openDescribe();
+  }
+
+  closeDescribe(): void {
+    this.dialogs.closeDescribe();
+  }
+
+  setDescribeText(text: string, linkNote?: string): void {
+    this.dialogs.setDescribeText(text, linkNote);
+  }
+
+  describeTextValue(): string {
+    return this.dialogs.describeTextValue();
+  }
+
+  setDescribeLinkAvailability(available: boolean): void {
+    this.dialogs.setDescribeLinkAvailability(available);
+  }
+
+  describeIncludesLink(): boolean {
+    return this.dialogs.describeIncludesLink();
+  }
+
+  setFlameSupersampleNote(effective: number | null, requested?: number): void {
+    this.progress.setFlameSupersampleNote(effective, requested);
+  }
+
+  setFlameBackendNote(
+    backend: "gpu" | "cpu" | null,
+    adapter?: string,
+    detail?: string,
+    software = false,
+  ): void {
+    this.progress.setFlameBackendNote(backend, adapter, detail, software);
+  }
+
+  setSoftwareRendererNote(text: string | null): void {
+    this.progress.setSoftwareRendererNote(text);
+  }
+
+  setSubjectModeRefusal(note: string | null): void {
+    this.modeSwitch.setSubjectModeRefusal(note);
+  }
+
+  setSurfaceEligibility(
+    status: "eligible" | "degraded" | "ineligible",
+    detail: string | null,
+    kind: SurfaceRouteKind | null = null,
+    recovery: SurfaceEligibilityRecovery | null = null,
+  ): void {
+    this.modeSwitch.setSurfaceEligibility(status, detail, kind, recovery);
+  }
+
+  presetSectionOpen(): boolean {
+    return this.presets.presetSectionOpen();
+  }
+
+  presetMenuValues(): string[] {
+    return this.presets.presetMenuValues();
+  }
+
+  setPresetMorphMarks(
+    marks: ReadonlyMap<string, boolean> | null,
+    hint: string | null,
+  ): void {
+    this.presets.setPresetMorphMarks(marks, hint);
+  }
+
+  /** Reflect the saved-scene count on the "▦ Gallery (N)" button — and on
+   * "⬇ Back up collection"'s enabled state: an empty collection has
+   * nothing to back up, and the swapped-in title says so instead of
+   * leaving a dead button unexplained, the same self-explaining pattern as
+   * {@link syncGalleryDriftBtn}. {@link exportCollectionNote} mirrors the
+   * same reason in prose beside the button — see
+   * {@link setDriftAvailable}'s doc comment for why. */
+  setCollectionCount(count: number): void {
+    this.files.setCollectionCount(count);
+  }
+
+  setPortableLinkSharingAvailable(available: boolean): void {
+    this.files.setPortableLinkSharingAvailable(available);
+  }
+
+  setLinkRendererToggle(on: boolean): void {
+    this.files.setLinkRendererToggle(on);
   }
 }
