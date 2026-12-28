@@ -20,7 +20,8 @@ surroundings. The rounded skin offers studio or scene surroundings.
 | `src/fractal/glass-gpu.ts`          | The same in WGSL, and the uniform they share        |
 | `src/app/glass-view.ts`             | Document inputs, the fit cache and moving quality   |
 | `src/app/glass-color.ts`            | Each scene's colors, for the picture and the legend |
-| `src/app/glass-compute.ts`          | The device, the passes, pacing, teardown            |
+| `src/app/glass-device.ts`           | The device, its resources, teardown                 |
+| `src/app/glass-compute.ts`          | The passes and their pacing                         |
 | `src/app/gpu-bench/glass.ts`        | The check of the two against each other             |
 | `src/app/gpu-bench/glass-scenes.ts` | The ten reference scenes, shimmer and speed helpers |
 | `scripts/glass-engine.probe.mjs`    | Draws the sheet, measures shimmer and speed         |

@@ -1,10 +1,6 @@
 import { vi } from "vitest";
-import {
-  GlassDevice,
-  glassQuality,
-  glassShapeKey,
-  glassStripRows,
-} from "./glass-compute";
+import { glassQuality, glassShapeKey, glassStripRows } from "./glass-compute";
+import { GlassDevice } from "./glass-device";
 import type { GlassPicture } from "./glass-compute";
 import { presetTransforms } from "../fractal/presets";
 import { rotationMatrix4 } from "../fractal/affine4";
