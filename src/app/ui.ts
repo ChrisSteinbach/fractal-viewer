@@ -1,5 +1,22 @@
 import { DialogFocus } from "./dialog-focus";
 import {
+  OutputPanel,
+  type ClipExportStatus,
+  type OutputHandlers,
+} from "./output-panel";
+import {
+  TimelineView,
+  type TimelineHandlers,
+  type TimelineLegVerdict,
+} from "./timeline-view";
+import {
+  ProgressView,
+  type ProgressHandlers,
+  type SurfaceProgress,
+} from "./progress-view";
+export type { ClipExportStatus } from "./output-panel";
+export type { TimelineLegVerdict } from "./timeline-view";
+import {
   GalleryPanel,
   galleryTimestamp,
   type GalleryHandlers,
@@ -62,22 +79,8 @@ import {
 } from "../fractal/tiling";
 import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
-import {
-  isMotionBlockMode,
-  MOTION_SPEED_MAX,
-  MOTION_SPEED_MIN,
-} from "./timeline";
 import type { TimelineStep } from "./timeline";
-import {
-  beginSampledSolidStatus,
-  progressSampledSolidStatus,
-  resolveSampledSolidResolution,
-  sampledSolidConvergencePercent,
-  sampledSolidIsReduced,
-  sampledSolidSnapshotText,
-  sampledSolidStatusText,
-  type SampledSolidStatus,
-} from "./solid-render-status";
+import { type SampledSolidStatus } from "./solid-render-status";
 import type { AppState, RenderMode } from "./state";
 import {
   realLightHasLamps,
@@ -116,7 +119,6 @@ import type { XaosHandlers } from "./xaos-editor";
 import { XaosPanel } from "./xaos-panel";
 
 import {
-  formatIterationCount,
   SCALAR_CONTROLS,
   SCENE_FLOOR_CONTROL_IDS,
   shapeTrapSelectValue,
@@ -159,16 +161,13 @@ import {
 import { deriveLegend } from "./legend-spec";
 import type { LegendPaletteControl, LegendSpec } from "./legend-spec";
 import { MOBILE_BREAKPOINT } from "./constants";
-import { aboutTime, type ExportProgressInit } from "./export-progress";
+import { type ExportProgressInit } from "./export-progress";
 import {
   pointCountLabel,
   type FlameTilingOutcome,
   type PointTilingOutcome,
 } from "./point-tiling-outcome";
 import type { SolidTilingSessionResolution } from "../fractal/solid-tiling-session";
-import { videoCaptureSupported } from "./recorder";
-import { offlineExportSupported } from "./video-encode";
-import { MOTION_CLIP_MAX_FPS, MOTION_CLIP_MIN_FPS } from "./motion-export";
 import { installSliderScrollGuard } from "./slider-scroll-guard";
 import {
   enhanceRangeWithNumber,
@@ -248,29 +247,11 @@ export type { SurfaceSessionKind } from "./panel-applicability";
 /** The current edit target: a transform index, the final transform, or none. */
 type EditTarget = number | "final" | null;
 
-/** What the clip-export status card shows (`setClipExportStatus`). */
-/** One leg verdict line in the Timeline section: what a continuous-motion
- * Surface leg does when it plays, in `surface-leg-verdict.ts`'s words.
- * `warn` when the leg leaves Surface. */
-export interface TimelineLegVerdict {
-  tone: "ok" | "warn";
-  text: string;
-}
-
-export type ClipExportStatus =
-  | {
-      phase: "running";
-      done: number;
-      total: number;
-      /** What is left at the pace so far, in ms. */
-      leftMs?: number;
-      detail?: string;
-    }
-  | { phase: "saved"; partial: boolean; frames: number; fileName: string }
-  | { phase: "failed"; message: string };
-
 export interface UiHandlers
   extends
+    OutputHandlers,
+    TimelineHandlers,
+    ProgressHandlers,
     GalleryHandlers,
     EvolutionHandlers,
     XaosHandlers,
@@ -362,21 +343,6 @@ export interface UiHandlers
     source?: "range" | "number",
   ) => void;
   onRegenerate: () => void;
-  onSavePng: () => void;
-  onRecordVideoToggle: () => void;
-  /** "🎞 Record motion" was clicked: start (or, while one runs, stop) the
-   * frame-exact clip of the active render session's automatic motion. */
-  onRecordMotionToggle: () => void;
-  /** The motion-clip length slider moved: session-only seconds, never in
-   * the document (the tumbleSpeed pattern). */
-  onMotionClipDurationInput: (seconds: number) => void;
-  /** The motion-clip rate slider moved: session-only frames/second, the
-   * same session-only pattern. */
-  onMotionClipFpsInput: (fps: number) => void;
-  /** The Timeline section's Clip rate slider moved: the frame-exact timeline
-   * export's session-only frames/second, its own knob (the motion clip's
-   * bounds and units, not its value). */
-  onTimelineExportFpsInput: (fps: number) => void;
   /** "⤓ Save scene file" was clicked: download the current scene document as
    * a JSON file — the file counterpart of "🔗 Copy link". */
   onSaveSceneFile: () => void;
@@ -387,58 +353,6 @@ export interface UiHandlers
    * saved-scene collection. */
   onSaveToCollection: () => void;
 
-  /** "📍 Add keyframe" was clicked: append the current view — scene
-   * document + camera pose + non-flat FourDPose + a thumbnail of what's
-   * showing — to the animation timeline. */
-  onTimelineAddKeyframe: () => void;
-  /** "▶ Play timeline" / "■ Stop" was clicked: toggle timeline playback —
-   * session-only motion like the drift show; main.ts owns the policy. */
-  onTimelinePlayToggle: () => void;
-  /** "⏺ Export clip" was clicked: play the timeline while recording the
-   * canvas to a downloadable video clip. */
-  onTimelineExport: () => void;
-  /** The export progress modal's Cancel button was clicked, or Escape was
-   * pressed while it was open, cancellable, and the ONLY open modal (a
-   * stacked Escape belongs to the dialog beneath): abort the in-flight
-   * capture. Both routes land here rather than a bare hideExportProgress() —
-   * the modal has no ✕ or backdrop close, since an accidental dismissal must
-   * not silently abandon a multi-minute export. */
-  onExportCancel: () => void;
-  /** The clip-export status card's "Stop and save" was clicked: end the
-   * running frame-exact video export; the partial clip still saves. */
-  onClipExportStop: () => void;
-  /** The export progress modal's second action was clicked: stop waiting for
-   * the render to finish and save the picture as it stands. Shown only for a
-   * run that offered it — see `showExportProgress`'s `deliverEarly`
-   * — and deliberately NOT on the Escape route, which stays cancel-only. */
-  onExportDeliverEarly: () => void;
-  /** "⬇ Back up timeline" was clicked: download the authored timeline —
-   * keyframe steps + the playback determinism seed — as a JSON backup file,
-   * the timeline counterpart of {@link onExportCollection}. */
-  onExportTimeline: () => void;
-  /** A timeline row's thumbnail was clicked: load that keyframe into the
-   * editor by its id — a whole-system replacement, like a gallery load —
-   * and mark its row (`setTimelineLoaded`). */
-  onTimelineLoadStep: (id: string) => void;
-  /** The loaded timeline row's Replace was clicked: write the current scene
-   * into that keyframe, keeping its id, place, timings and motion flag. */
-  onTimelineReplaceStep: (id: string) => void;
-  /** A timeline row's ✕ was clicked: remove that keyframe by its id. */
-  onTimelineRemoveStep: (id: string) => void;
-  /** A timeline row's ↑/↓ was clicked: move that keyframe one slot earlier
-   * (-1) or later (+1) in playback order. */
-  onTimelineMoveStep: (id: string, delta: -1 | 1) => void;
-  /** A timeline row's morph/hold seconds input committed a new value —
-   * already parsed and converted to MILLISECONDS; only the edited field is
-   * present. Non-numeric input never reaches this (the row restores itself). */
-  onTimelineStepTiming: (
-    id: string,
-    timing: { morphMs?: number; holdMs?: number },
-  ) => void;
-  /** A Flame or Surface timeline row's continuous-motion toggle or speed changed:
-   * `enabled` false unflags the step; true flags it, with `speed` the
-   * row's committed speed or undefined for "inherit" (timeline-editor.ts resolves). */
-  onTimelineStepMotion: (id: string, enabled: boolean, speed?: number) => void;
   /** "🔗 Copy link" was clicked: copy a shareable URL of the current scene. */
   onCopyLink: () => void;
   /** "✍️ Describe" was clicked: open the scene-description dialog with a
@@ -505,10 +419,6 @@ export interface UiHandlers
   /** The "Link opens in …" checkbox under Copy link moved: a per-browser
    * viewer pref, and the renderer it names is the one on screen. */
   onLinkRendererToggle: (checked: boolean) => void;
-  /** The progress row's "Skip preview" button was clicked: abandon the
-   * in-flight preview and start the full-detail render of this view now.
-   * One-shot — the next move previews as usual. */
-  onSurfaceSkipPreview: () => void;
   /** The 3D orbit-speed slider moved: `value` is the rate multiplier (×). */
   onAutoOrbitSpeedInput: (value: number) => void;
   /** The 4D soft w-slice was toggled on or off. */
@@ -641,63 +551,6 @@ interface ToastAction {
 }
 
 /**
- * The four coarse boundaries `setFlameProgress`/
- * `setSolidProgress`/`setSurfaceProgress` announce through
- * the hidden `renderProgressAnnouncer` live region — four utterances per
- * render, not the hundreds a live region wired straight to the visible
- * per-repaint readout would produce.
- */
-const PROGRESS_ANNOUNCE_QUARTILES = [25, 50, 75, 100] as const;
-
-/**
- * The highest {@link PROGRESS_ANNOUNCE_QUARTILES} boundary at or below `pct`,
- * or 0 if `pct` hasn't reached 25 yet.
- */
-function highestProgressQuartile(pct: number): number {
-  let reached = 0;
-  for (const q of PROGRESS_ANNOUNCE_QUARTILES) {
-    if (pct >= q) reached = q;
-  }
-  return reached;
-}
-
-/**
- * Shared quartile-announce decision for `setFlameProgress`/
- * `setSolidProgress`/`setSurfaceProgress`/
- * `setFlameEstimateProgress`: `armed` is the highest quartile
- * already announced this phase (0 = none), kept on the caller's own field.
- * Returns `armed` unchanged and a null `text` for the common case — a
- * repaint that hasn't crossed a new boundary — or the boundary just crossed
- * plus its speech text, `"<spokenPrefix>, N percent"`. A pct that skips a
- * boundary (20% -> 60%) reports only the HIGHEST one newly crossed (50, not
- * 25 then 50), since `highestProgressQuartile` always returns the top of
- * the ladder at or below `pct`. `spokenPrefix` is the whole spoken clause
- * before the number (e.g. "Flame render", "Density estimate"), so a phase
- * with its own ladder can't accidentally inherit another's wording.
- */
-function crossedProgressQuartile(
-  spokenPrefix: string,
-  pct: number,
-  armed: number,
-): { armed: number; text: string | null } {
-  const reached = highestProgressQuartile(pct);
-  if (reached <= armed) return { armed, text: null };
-  return { armed: reached, text: `${spokenPrefix}, ${reached} percent` };
-}
-
-/**
- * Pulls the engine token ("WebGPU", "WebGPU (software)", "WebGL") out of a
- * surface progress label for `setSurfaceProgress`'s one-shot
- * live-region announcement. surface-progress.ts always writes
- * "<Preview|Full detail> · <engine>" — the part after the separator is the engine. Returns null for a
- * label with no " · " (defensive; every real caller includes one).
- */
-function surfaceProgressEngine(label: string): string | null {
-  const sep = label.indexOf(" · ");
-  return sep === -1 ? null : label.slice(sep + 3);
-}
-
-/**
  * Owns the control panel and the dynamic transform list. All DOM is built with
  * `createElement`/`textContent` (never `innerHTML`) so user-influenced strings
  * can never be interpreted as markup.
@@ -774,22 +627,6 @@ export class Ui {
   private readonly driftBtn: HTMLButtonElement;
   private readonly driftTitle: string;
   private readonly regenerateBtn: HTMLButtonElement;
-  private readonly savePngBtn: HTMLButtonElement;
-  /** "⤓ Save PNG"'s authored title, restored once a capture finishes — the
-   * disabled-while-busy state swaps in a why-explaining one, the same
-   * self-explaining pattern as {@link exportCollectionTitle}. */
-  private readonly savePngTitle: string;
-  private readonly recordVideoBtn: HTMLButtonElement;
-  private readonly recordMotionBtn: HTMLButtonElement;
-  private readonly motionClipDurationSlider: HTMLInputElement;
-  private readonly motionClipDurationNumeric: RangeNumberControl;
-  private readonly motionClipDurationLabel: HTMLElement;
-  private readonly motionClipFpsSlider: HTMLInputElement;
-  private readonly motionClipFpsNumeric: RangeNumberControl;
-  private readonly motionClipFpsLabel: HTMLElement;
-  private readonly timelineExportFpsSlider: HTMLInputElement;
-  private readonly timelineExportFpsNumeric: RangeNumberControl;
-  private readonly timelineExportFpsLabel: HTMLElement;
   private readonly saveSceneFileBtn: HTMLButtonElement;
   private readonly saveSceneFileTitle: string;
   private readonly saveFlameFileBtn: HTMLButtonElement;
@@ -830,68 +667,6 @@ export class Ui {
 
   private readonly toast: HTMLElement;
 
-  // Animation timeline: an always-applicable authoring section like
-  // Collection/Export (adding a keyframe works from a flame/solid render too).
-  // Play/Export mirror the Drift toggle's
-  // lit/self-explaining-disabled-title pattern — see syncTimelineButtons.
-  private readonly timelineAddBtn: HTMLButtonElement;
-  private readonly timelinePlayBtn: HTMLButtonElement;
-  private readonly timelinePlayTitle: string;
-  private readonly timelineExportBtn: HTMLButtonElement;
-  private readonly timelineExportTitle: string;
-  /** The reason-in-prose sibling SHARED by {@link timelinePlayTitle}'s and
-   * {@link timelineExportTitle}'s disabled swaps — see
-   * {@link syncTimelineButtons}. One note is safe because the two buttons
-   * are never disabled for different reasons at once. */
-  private readonly timelineNote: HTMLElement;
-  private readonly exportTimelineBtn: HTMLButtonElement;
-  /** "⬇ Back up timeline"'s authored title, restored whenever the button
-   * re-enables — the disabled state swaps in a why-explaining one, the same
-   * self-explaining pattern as {@link exportCollectionTitle}. */
-  private readonly exportTimelineTitle: string;
-  private readonly timelineStatus: HTMLElement;
-  private readonly timelineList: HTMLElement;
-  private readonly timelineEmpty: HTMLElement;
-  /** The live verdict on the leg a keyframe of this scene would add
-   * ({@link setTimelineNextLegVerdict}). */
-  private readonly timelineNextLeg: HTMLElement;
-  /** Each inside Surface leg's verdict, by its arriving step's id
-   * ({@link setTimelineLegVerdicts}), kept across row rebuilds. */
-  private timelineLegVerdicts: ReadonlyMap<string, TimelineLegVerdict> =
-    new Map();
-  /** The rendered rows, by step id, with each row's 1-based number: the ids
-   * ride no markup. */
-  private timelineRows = new Map<string, { row: HTMLElement; n: number }>();
-  /** The keyframe last loaded into the editor, by step id
-   * ({@link setTimelineLoaded}): its row is marked and offers Replace. Kept
-   * across row rebuilds; null marks none. */
-  private timelineLoadedId: string | null = null;
-  /** Inputs to the Play/Export buttons' disabled state (see
-   * syncTimelineButtons): reduced-motion availability
-   * ({@link setTimelineAvailable}), whether playback is running
-   * ({@link setTimelineActive}), and whether there's anything to play
-   * ({@link renderTimeline}). */
-  private timelineAvailable = true;
-  private timelineActive = false;
-  private timelineStepCount = 0;
-  /** Non-null while the offline frame-exact export runs: the progress
-   * fragment the Export button shows — and the signal that the button
-   * is currently the run's CANCEL affordance rather than a start
-   * ({@link setTimelineExportProgress}). */
-  private timelineExportProgress: string | null = null;
-
-  // "What is this?" About dialog: mirrors the gallery modal's own shape
-  // (open button, backdrop, close button). aboutWatchBtn and watchBuildBtn
-  // are the two "▶ Watch it build" entry points — the About dialog and the
-  // Cloud section — both firing the same onWatchBuild handler;
-  // The clip-export status card (index.html's comment), driven by
-  // setClipExportStatus for both frame-exact video exports.
-  private readonly clipExportStatus: HTMLElement;
-  private readonly clipExportText: HTMLElement;
-  private readonly clipExportBar: HTMLElement;
-  private readonly clipExportStopBtn: HTMLButtonElement;
-  private readonly clipExportDismissBtn: HTMLButtonElement;
-
   // replayCaption is the narration pill build-showcase.ts drives during the replay
   // via setReplayCaption.
   private readonly aboutBtn: HTMLButtonElement;
@@ -902,35 +677,10 @@ export class Ui {
   private readonly watchBuildBtn: HTMLButtonElement;
   private readonly replayCaption: HTMLElement;
 
-  // Export progress modal: a BLOCKING modal shown for the duration of a
-  // Save PNG capture, reusing the gallery modal's chrome. Unlike the three
-  // modals above, closing it is not a pure view concern — Cancel has to
-  // abort real GPU work — so it has no bare close*() method; see
-  // showExportProgress/setExportProgress/hideExportProgress below.
-  private readonly exportModal: HTMLElement;
-  private readonly exportTitle: HTMLElement;
-  private readonly exportDetail: HTMLElement;
-  private readonly exportProgress: HTMLElement;
-  private readonly exportCancelBtn: HTMLButtonElement;
-  /** The optional second action — "stop waiting and save what's there".
-   * DETACHED from the document, not merely hidden, whenever the run in
-   * flight did not offer it: an action nobody is being offered must not be
-   * tabbable, queryable, or readable as a stale label. Held here across
-   * those absences, re-inserted by {@link showExportProgress}, whose `init`
-   * also writes the label — the app owns the words. `isConnected` is
-   * therefore the single source of truth for "is it on offer", with no
-   * mirrored flag to drift from it. */
-  private readonly exportDeliverBtn: HTMLButtonElement;
-  /** Whether the in-flight capture can be cancelled — mirrored from the
-   * last {@link showExportProgress} call, since the export modal's Escape
-   * action (armed there) needs it after the fact. Cancel has no
-   * {@link exportDeliverBtn}-style absence: it is the one button the dialog
-   * always has a place for, so it hides in place, which is also what keeps
-   * it out of the modal focus ring's answer with no flag for the ring to
-   * consult. */
-  private exportCancellable = false;
-
   private readonly focus: DialogFocus;
+  private readonly output: OutputPanel;
+  private readonly timeline: TimelineView;
+  private readonly progress: ProgressView;
   private readonly gallery: GalleryPanel;
   private readonly evolution: EvolutionPanel;
   private dynamicRangeSequence = 0;
@@ -1029,68 +779,6 @@ export class Ui {
    * below, so it stays visible across a render-mode switch instead of
    * disappearing with whichever status section owned it. */
   private readonly softwareRendererNote: HTMLElement;
-  /**
-   * Render-progress announcer: ONE shared visually-hidden live region for
-   * all three progress-bearing render modes below — flame, solid and surface
-   * are mutually exclusive (only one render mode is ever active), so there
-   * is no cross-mode collision to arbitrate. The visible
-   * flameProgress/solidProgress/surfaceProgress readouts stay bare, non-live
-   * text on purpose (see each setter's own doc); this element instead gets
-   * text authored FOR SPEECH ("Flame render, 50 percent"), written at coarse
-   * quartile boundaries only — see setFlameProgress/setSolidProgress/
-   * setSurfaceProgress and {@link crossedProgressQuartile}.
-   */
-  private readonly renderProgressAnnouncer: HTMLElement;
-  /**
-   * The highest quartile already announced THIS render (0 = none yet), one
-   * per progress-bearing mode — armed back to 0 whenever that mode's setter
-   * sees its own reset signal (flame/solid: `iterationsDone` 0; surface:
-   * `null`), exactly mirroring how the visible readout itself resets, so a
-   * restart re-arms the announcer instead of finding every boundary already
-   * "reached" by the render it replaced.
-   */
-  private flameAnnouncedQuartile = 0;
-  private solidAnnouncedQuartile = 0;
-  private surfaceAnnouncedQuartile = 0;
-  /**
-   * The highest quartile already announced for the CURRENT flame
-   * density-estimate pass (0 = none). A SEPARATE ladder from
-   * {@link flameAnnouncedQuartile} on purpose: the estimate runs after the
-   * iterations have already announced "Flame render, 100 percent", so
-   * feeding its 0..100 into that same ladder would either stay silent
-   * forever (already armed at 100) or speak a nonsensical step backwards.
-   * Re-armed by {@link setFlameEstimating} — one pulse per pass — so each
-   * long estimate speaks its own "Density estimate, N percent" quartiles.
-   */
-  private flameEstimateAnnouncedQuartile = 0;
-  /**
-   * Surface-only one-shots, on a DIFFERENT cadence from the quartile fields
-   * above: a cheap system's preview/settle job can complete within a single
-   * frame, so re-arming per JOB (as the quartile above does, via
-   * setSurfaceProgress's `null` reset) would re-announce the engine dozens of
-   * times over one drag. `surfaceAnnouncedEngine` instead remembers the
-   * last-announced value and announces again only on an actual change (e.g. a
-   * mid-session compute -> WebGL fallback) — never reset by `null`.
-   * `surfaceAntialiasingAnnounced` is a rising-edge flag on the OPPOSITE
-   * cadence: it clears on every `null` and on every progress update whose
-   * detail stops mentioning it (supersampling's cadence is silent through pass
-   * 1 of 8), so each new settle's antialiasing phase earns its own one-shot.
-   */
-  private surfaceAnnouncedEngine: string | null = null;
-  private surfaceAntialiasingAnnounced = false;
-  /**
-   * The progress state {@link setSurfaceProgress} last actually rendered —
-   * surface mode's caller re-sends a settled frame's snapshot every RAF tick,
-   * so the setter compares before writing. Keyed on the FULL rendered state
-   * (text, bar, row visibility, skip visibility), never pct alone: a cheap
-   * system's null -> 100% -> null cycle must keep landing.
-   */
-  private surfaceProgressApplied: {
-    text: string;
-    progressValue: string;
-    rowHidden: boolean;
-    skipHidden: boolean;
-  } | null = null;
   // The render-mode blocks that are NOT part of any accordion section. They
   // sit above ALL the sections in index.html: floating content wedged between
   // two collapsed headers reads as the open content of the header above it.
@@ -1100,13 +788,6 @@ export class Ui {
   private readonly solidStatus: HTMLElement;
   private readonly flameSupersampleNote: HTMLElement;
   private readonly flameBackendNote: HTMLElement;
-  private readonly flameProgress: HTMLElement;
-  private readonly solidResolutionNote: HTMLElement;
-  private readonly solidProgress: HTMLElement;
-  /** One model backs the visible row, memory note, and speech cadence. Main
-   * supplies complete snapshots; the two legacy narrow setters below merely
-   * adapt older call sites/tests into this same model. */
-  private sampledSolidStatus = beginSampledSolidStatus(192, 0);
   /** Whether the active Solid session's centre-density probe permits the
    * query-space echo. Session routing owns this transient result; it is not
    * authored AppState and never changes the shared Balloon editor's value. */
@@ -1190,7 +871,6 @@ export class Ui {
    * authored trap geometry resolves the refusal. Never part of the contextual
    * Surface inspector sections. */
   private readonly surfaceEligibilityRecoveryBtn: HTMLButtonElement;
-  private readonly surfaceProgress: HTMLElement;
   // The preview tier under user control: the quick-previews checkbox is a
   // per-BROWSER viewer pref main.ts seeds at boot
   // (setSurfacePreviewToggle), and the skip button is the one-shot escape
@@ -1199,7 +879,6 @@ export class Ui {
   private readonly surfacePreviewToggle: HTMLInputElement;
   private readonly lightMarkersRow: HTMLElement;
   private readonly lightMarkersToggle: HTMLInputElement;
-  private readonly surfaceSkipPreviewBtn: HTMLButtonElement;
   /** One stable Quality accordion with one contextual control group per
    * renderer. The section itself never moves or closes on a mode switch. */
   private readonly rendererQualityControls: Record<
@@ -1550,17 +1229,6 @@ export class Ui {
     this.driftBtn = this.byId("driftBtn");
     this.driftTitle = this.driftBtn.title;
     this.regenerateBtn = this.byId("regenerateBtn");
-    this.savePngBtn = this.byId("savePngBtn");
-    this.savePngTitle = this.savePngBtn.title;
-    this.recordVideoBtn = this.byId("recordVideoBtn");
-    this.recordVideoBtn.classList.toggle("hidden", !videoCaptureSupported());
-    this.recordMotionBtn = this.byId("recordMotionBtn");
-    this.motionClipDurationSlider = this.byId("motionClipDurationSlider");
-    this.motionClipDurationLabel = this.byId("motionClipDurationLabel");
-    this.motionClipFpsSlider = this.byId("motionClipFpsSlider");
-    this.motionClipFpsLabel = this.byId("motionClipFpsLabel");
-    this.timelineExportFpsSlider = this.byId("timelineExportFpsSlider");
-    this.timelineExportFpsLabel = this.byId("timelineExportFpsLabel");
     this.saveSceneFileBtn = this.byId("saveSceneFileBtn");
     this.saveSceneFileTitle = this.saveSceneFileBtn.title;
     this.saveFlameFileBtn = this.byId("saveFlameFileBtn");
@@ -1589,26 +1257,6 @@ export class Ui {
     this.importFileInput = this.byId("importFileInput");
     this.collectionCount = this.byId("collectionCount");
 
-    this.timelineAddBtn = this.byId("timelineAddBtn");
-    this.timelinePlayBtn = this.byId("timelinePlayBtn");
-    this.timelinePlayTitle = this.timelinePlayBtn.title;
-    this.timelineExportBtn = this.byId("timelineExportBtn");
-    this.timelineExportTitle = this.timelineExportBtn.title;
-    this.timelineNote = this.byId("timelineNote");
-    this.exportTimelineBtn = this.byId("exportTimelineBtn");
-    this.exportTimelineTitle = this.exportTimelineBtn.title;
-    // Visible when EITHER capture path exists: the realtime MediaRecorder
-    // capture, or the offline frame-exact WebCodecs export — main.ts's
-    // onTimelineExport routes between them.
-    this.timelineExportBtn.classList.toggle(
-      "hidden",
-      !videoCaptureSupported() && !offlineExportSupported(),
-    );
-    this.timelineStatus = this.byId("timelineStatus");
-    this.timelineNextLeg = this.byId("timelineNextLeg");
-    this.timelineList = this.byId("timelineList");
-    this.timelineEmpty = this.byId("timelineEmpty");
-
     this.toast = this.byId("toast");
     // Pause-on-hover/focus: the element is permanent, so the four
     // listeners bind once here rather than per flashToast. mouseenter only
@@ -1626,15 +1274,13 @@ export class Ui {
     this.aboutWatchBtn = this.byId("aboutWatchBtn");
     this.watchBuildBtn = this.byId("watchBuildBtn");
     this.replayCaption = this.byId("replayCaption");
-    this.clipExportStatus = this.byId("clipExportStatus");
-    this.clipExportText = this.byId("clipExportText");
-    this.clipExportBar = this.byId("clipExportBar");
-    this.clipExportStopBtn = this.byId<HTMLButtonElement>("clipExportStopBtn");
-    this.clipExportDismissBtn = this.byId<HTMLButtonElement>(
-      "clipExportDismissBtn",
-    );
-    this.exportModal = this.byId("exportModal");
-    this.focus = new DialogFocus(this.exportModal);
+    this.focus = new DialogFocus(this.byId("exportModal"));
+    const byId = <T extends HTMLElement>(id: string): T => this.byId<T>(id);
+    const reason = (note: HTMLElement, text: string): void =>
+      this.setReasonNote(note, text);
+    this.output = new OutputPanel(this.focus, byId, reason);
+    this.timeline = new TimelineView(doc, byId, reason);
+    this.progress = new ProgressView(byId);
     this.gallery = new GalleryPanel(
       doc,
       this.focus,
@@ -1642,17 +1288,6 @@ export class Ui {
       (note, text) => this.setReasonNote(note, text),
     );
     this.evolution = new EvolutionPanel(doc, this.focus, (id) => this.byId(id));
-    this.exportTitle = this.byId("exportTitle");
-    this.exportDetail = this.byId("exportDetail");
-    this.exportProgress = this.byId("exportProgress");
-    this.exportCancelBtn = this.byId("exportCancelBtn");
-    this.exportDeliverBtn = this.byId("exportDeliverBtn");
-    // ...and straight back out. index.html declares the button so the
-    // dialog's full vocabulary — both its actions, in their order, with
-    // their classes — stays readable in the markup; this makes the DEFAULT
-    // state the true one. showExportProgress re-inserts it for a run that
-    // offers the action, and takes it out again for one that does not.
-    this.exportDeliverBtn.remove();
     this.glowBrightnessRow = this.byId("glowBrightnessRow");
     this.balloonEchoCheckbox = this.byId("balloonEchoCheckbox");
     this.balloonNote = this.byId("balloonNote");
@@ -1757,7 +1392,6 @@ export class Ui {
       glass: this.byId("modeGlassBtn"),
     };
     this.softwareRendererNote = this.byId("softwareRendererNote");
-    this.renderProgressAnnouncer = this.byId("renderProgressAnnouncer");
     this.flameStatus = this.byId("flameStatus");
     this.solidStatus = this.byId("solidStatus");
     this.surfaceStatus = this.byId("surfaceStatus");
@@ -1857,11 +1491,9 @@ export class Ui {
     this.surfaceEligibilityRecoveryBtn = this.byId(
       "surfaceEligibilityRecoveryBtn",
     );
-    this.surfaceProgress = this.byId("surfaceProgress");
     this.surfacePreviewToggle = this.byId("surfacePreviewToggle");
     this.lightMarkersRow = this.byId("lightMarkersRow");
     this.lightMarkersToggle = this.byId("lightMarkersToggle");
-    this.surfaceSkipPreviewBtn = this.byId("surfaceSkipPreviewBtn");
     this.rendererQualityControls = {
       points: this.byId("pointsQualityControls"),
       flame: this.byId("flameQualityControls"),
@@ -1872,9 +1504,6 @@ export class Ui {
     this.surfaceAntialiasNote = this.byId("surfaceAntialiasNote");
     this.flameSupersampleNote = this.byId("flameSupersampleNote");
     this.flameBackendNote = this.byId("flameBackendNote");
-    this.flameProgress = this.byId("flameProgress");
-    this.solidResolutionNote = this.byId("solidResolutionNote");
-    this.solidProgress = this.byId("solidProgress");
     this.surfacePaletteRow = this.byId("surfacePaletteRow");
     this.surfaceColorSpeedRow = this.byId("surfaceColorSpeedRow");
     this.surfaceCondensationCustom = this.byId("surfaceCondensationCustom");
@@ -1988,57 +1617,6 @@ export class Ui {
       },
       onCommit: () => this.handlers?.onFourDSliceCommit(),
     });
-    this.motionClipDurationNumeric = enhanceRangeWithNumber(
-      this.motionClipDurationSlider,
-      {
-        min: 2,
-        max: 60,
-        step: 1,
-        ariaLabel: "Clip length exact value",
-        // The FIELD reads the bare number; the "Ns" unit is the label's.
-        formatValue: (value) => String(Math.round(value)),
-        onInput: (value, source) => {
-          if (source !== "number") return;
-          const seconds = Math.round(value);
-          this.motionClipDurationLabel.textContent = `${String(seconds)}s`;
-          this.handlers?.onMotionClipDurationInput(seconds);
-        },
-      },
-    );
-    this.motionClipFpsNumeric = enhanceRangeWithNumber(
-      this.motionClipFpsSlider,
-      {
-        min: MOTION_CLIP_MIN_FPS,
-        max: MOTION_CLIP_MAX_FPS,
-        step: 1,
-        ariaLabel: "Clip rate exact value",
-        // The FIELD reads the bare number; the "fps" unit is the label's.
-        formatValue: (value) => String(Math.round(value)),
-        onInput: (value, source) => {
-          if (source !== "number") return;
-          const fps = Math.round(value);
-          this.motionClipFpsLabel.textContent = `${String(fps)}fps`;
-          this.handlers?.onMotionClipFpsInput(fps);
-        },
-      },
-    );
-    this.timelineExportFpsNumeric = enhanceRangeWithNumber(
-      this.timelineExportFpsSlider,
-      {
-        min: MOTION_CLIP_MIN_FPS,
-        max: MOTION_CLIP_MAX_FPS,
-        step: 1,
-        ariaLabel: "Timeline clip rate exact value",
-        // The FIELD reads the bare number; the "fps" unit is the label's.
-        formatValue: (value) => String(Math.round(value)),
-        onInput: (value, source) => {
-          if (source !== "number") return;
-          const fps = Math.round(value);
-          this.timelineExportFpsLabel.textContent = `${String(fps)}fps`;
-          this.handlers?.onTimelineExportFpsInput(fps);
-        },
-      },
-    );
     this.fourDSliceThicknessNumeric = enhanceRangeWithNumber(
       this.fourDSliceThicknessSlider,
       {
@@ -2356,31 +1934,6 @@ export class Ui {
     this.surpriseBtn.addEventListener("click", () => handlers.onSurprise());
     this.driftBtn.addEventListener("click", () => handlers.onDriftToggle());
     this.regenerateBtn.addEventListener("click", () => handlers.onRegenerate());
-    this.savePngBtn.addEventListener("click", () => handlers.onSavePng());
-    this.recordVideoBtn.addEventListener("click", () =>
-      handlers.onRecordVideoToggle(),
-    );
-    this.recordMotionBtn.addEventListener("click", () =>
-      handlers.onRecordMotionToggle(),
-    );
-    this.motionClipDurationSlider.addEventListener("input", () => {
-      const value = Number(this.motionClipDurationSlider.value);
-      if (Number.isFinite(value)) {
-        handlers.onMotionClipDurationInput(value);
-      }
-    });
-    this.motionClipFpsSlider.addEventListener("input", () => {
-      const value = Number(this.motionClipFpsSlider.value);
-      if (Number.isFinite(value)) {
-        handlers.onMotionClipFpsInput(value);
-      }
-    });
-    this.timelineExportFpsSlider.addEventListener("input", () => {
-      const value = Number(this.timelineExportFpsSlider.value);
-      if (Number.isFinite(value)) {
-        handlers.onTimelineExportFpsInput(value);
-      }
-    });
     this.saveSceneFileBtn.addEventListener("click", () =>
       handlers.onSaveSceneFile(),
     );
@@ -2428,22 +1981,10 @@ export class Ui {
       handlers.onDescribeLinkChange(this.describeIncludeLink.checked),
     );
 
-    // Timeline: the three top-level actions are parameterless, like
-    // Surprise Me / Drift — row-level actions (remove/move/timing) are
-    // wired per-row in renderTimeline instead.
-    this.timelineAddBtn.addEventListener("click", () =>
-      handlers.onTimelineAddKeyframe(),
-    );
-    this.timelinePlayBtn.addEventListener("click", () =>
-      handlers.onTimelinePlayToggle(),
-    );
-    this.timelineExportBtn.addEventListener("click", () =>
-      handlers.onTimelineExport(),
-    );
-    this.exportTimelineBtn.addEventListener("click", () =>
-      handlers.onExportTimeline(),
-    );
     this.evolution.bind(handlers);
+    this.output.bind(handlers);
+    this.timeline.bind(handlers);
+    this.progress.bind(handlers);
     // The About dialog is the same kind of pure view concern: opening
     // it needs no handler (the dialog is static content), and closing
     // it mirrors the gallery's ✕/backdrop/Escape trio exactly.
@@ -2454,30 +1995,6 @@ export class Ui {
     // and the Cloud section's — both fire the one handler.
     this.aboutWatchBtn.addEventListener("click", () => handlers.onWatchBuild());
     this.watchBuildBtn.addEventListener("click", () => handlers.onWatchBuild());
-    // The export progress modal deliberately does NOT mirror the
-    // ✕/backdrop/Escape trio above: index.html wires no ✕ and leaves the
-    // backdrop unbound (an accidental dismissal must not silently abandon a
-    // multi-minute export), and Cancel is not a pure view concern like
-    // closeGallery/closeAbout/closeMutations — it has to abort real GPU
-    // work, so the click (and the Escape action showExportProgress arms)
-    // route through the app via onExportCancel instead of a bare
-    // hideExportProgress() call.
-    this.exportCancelBtn.addEventListener("click", () =>
-      handlers.onExportCancel(),
-    );
-    // The clip card's Stop ends real work, so it routes through the app;
-    // Dismiss only hides a finished card — a pure view concern.
-    this.clipExportStopBtn.addEventListener("click", () =>
-      handlers.onClipExportStop(),
-    );
-    this.clipExportDismissBtn.addEventListener("click", () =>
-      this.setClipExportStatus(null),
-    );
-    // Same reasoning for the second action: it ends a real wait and commits
-    // to a file, so it routes through the app rather than the view.
-    this.exportDeliverBtn.addEventListener("click", () =>
-      handlers.onExportDeliverEarly(),
-    );
     // The shared balloon echo's one "Inflate" command. The app handler reads
     // the active renderer to choose live motion or Flame's restart path.
     this.balloonInflateButton.addEventListener("click", () =>
@@ -2608,9 +2125,6 @@ export class Ui {
     });
     this.lightMarkersToggle.addEventListener("change", () => {
       handlers.onLightMarkersToggle(this.lightMarkersToggle.checked);
-    });
-    this.surfaceSkipPreviewBtn.addEventListener("click", () => {
-      handlers.onSurfaceSkipPreview();
     });
     this.autoOrbitSpeedSlider.addEventListener("input", () => {
       const value = Number(this.autoOrbitSpeedSlider.value);
@@ -4105,15 +3619,7 @@ export class Ui {
     // keyboard shortcuts time-travel the document in every mode.
     this.flameStatus.classList.toggle("hidden", state.renderMode !== "flame");
     this.solidStatus.classList.toggle("hidden", state.renderMode !== "solid");
-    this.recordMotionBtn.disabled = state.renderMode === "glass";
-    this.byId("recordMotionRow").classList.toggle(
-      "hidden",
-      state.renderMode === "glass",
-    );
-    this.byId("recordMotionHint").textContent =
-      state.renderMode === "glass"
-        ? "Automatic motion clips are available in Flame, Solid and Surface."
-        : "Records Flame, Solid or Surface automatic motion, one fully rendered frame at a time.";
+    this.output.setMotionRecordingRefused(state.renderMode === "glass");
     this.surfaceStatus.classList.toggle(
       "hidden",
       state.renderMode !== "surface",
@@ -4482,65 +3988,28 @@ export class Ui {
     this.redoBtn.disabled = !canRedo;
   }
 
-  /** Reflect recorder state on the record button; null label means idle. */
   setRecordingState(elapsedLabel: string | null): void {
-    const recording = elapsedLabel !== null;
-    this.recordVideoBtn.textContent = recording
-      ? `■ Stop ${elapsedLabel}`
-      : "● Record video";
-    this.recordVideoBtn.classList.toggle("btn-ghost", !recording);
-    this.recordVideoBtn.classList.toggle("btn-red", recording);
+    this.output.setRecordingState(elapsedLabel);
   }
 
-  /** Reflect the motion-clip export on its button (the export-clip
-   * pattern): non-null ("42%") relabels it with the run's progress and
-   * keeps it ENABLED as the run's cancel affordance; null restores the
-   * idle label. The red style rides with the recorder's recording state
-   * for one "these two record" read. */
   setRecordMotionState(progress: string | null): void {
-    const recording = progress !== null;
-    this.recordMotionBtn.textContent = recording
-      ? `⏳ Recording ${progress}`
-      : "🎞 Record motion";
-    this.recordMotionBtn.classList.toggle("btn-ghost", !recording);
-    this.recordMotionBtn.classList.toggle("btn-red", recording);
-    this.recordMotionBtn.title = recording
-      ? "Stop recording — the partial clip still saves"
-      : "Record a frame-exact clip of this render's automatic motion";
+    this.output.setRecordMotionState(progress);
   }
 
-  /** Sync the motion-clip length readout (session-only, like the tumble
-   * speed's label). */
   setMotionClipDuration(seconds: number): void {
-    this.motionClipDurationLabel.textContent = `${String(Math.round(seconds))}s`;
-    this.motionClipDurationNumeric.setValue(Math.round(seconds), {
-      force: true,
-    });
+    this.output.setMotionClipDuration(seconds);
   }
 
-  /** Sync the motion-clip rate readout (session-only, same pattern). */
   setMotionClipFps(fps: number): void {
-    this.motionClipFpsLabel.textContent = `${String(Math.round(fps))}fps`;
-    this.motionClipFpsNumeric.setValue(Math.round(fps), { force: true });
+    this.output.setMotionClipFps(fps);
   }
 
-  /** How long each of the two frame-exact exports will take, or null where
-   * there is nothing to say. */
   setClipNotes(motion: string | null, timeline: string | null): void {
-    for (const [id, text] of [
-      ["recordMotionNote", motion],
-      ["timelineExportNote", timeline],
-    ] as const) {
-      const note = this.byId(id);
-      note.classList.toggle("hidden", text === null);
-      this.setReasonNote(note, text ?? "");
-    }
+    this.output.setClipNotes(motion, timeline);
   }
 
-  /** Sync the timeline export's rate readout (session-only, same pattern). */
   setTimelineExportFps(fps: number): void {
-    this.timelineExportFpsLabel.textContent = `${String(Math.round(fps))}fps`;
-    this.timelineExportFpsNumeric.setValue(Math.round(fps), { force: true });
+    this.output.setTimelineExportFps(fps);
   }
 
   /**
@@ -4772,129 +4241,24 @@ export class Ui {
     this.evolution.setMutationCellUnavailable(index, reason);
   }
 
-  /** Show the blocking export modal: a Save PNG capture is starting and may
-   * run for minutes on a surface render with no other feedback otherwise on
-   * screen. `cancellable: false` states honestly that the work cannot be
-   * interrupted — a single GPU submission cannot be stopped mid-draw — and
-   * HIDES the Cancel button rather than offering a dead one. `deliverEarly`
-   * is the second action under the same rule: absent — every caller but the
-   * flame Save-PNG's wait — leaves the modal with exactly one button, and
-   * its label comes from the app because only the app knows what the early
-   * picture will be. Arms the shared focus trap (`DialogFocus.trap`,
-   * released on {@link hideExportProgress}) with this modal's one
-   * non-uniform Escape action: cancel, and ONLY while
-   * {@link exportCancellable} — never the early-save action, which a stray
-   * Escape must never commit to — and resets the readout to 0% so a new run
-   * never opens showing the previous run's number. */
   showExportProgress(init: ExportProgressInit): void {
-    this.exportTitle.textContent = init.title;
-    this.exportDetail.textContent = init.detail;
-    this.exportCancellable = init.cancellable;
-    this.exportCancelBtn.classList.toggle("hidden", !init.cancellable);
-    // Both branches are idempotent: `before` on an already-placed node is a
-    // move to where it already is, `remove` on a detached one does nothing.
-    if (init.deliverEarly) {
-      this.exportDeliverBtn.textContent = init.deliverEarly.label;
-      this.exportCancelBtn.before(this.exportDeliverBtn);
-    } else {
-      this.exportDeliverBtn.remove();
-    }
-    this.exportProgress.classList.remove("flame-progress-estimating");
-    this.exportProgress.textContent = "0%";
-    this.exportProgress.style.setProperty("--progress", "0%");
-    this.exportModal.classList.remove("hidden");
-    // Cancel keeps the opening focus wherever it exists: Enter on a modal
-    // that just appeared under the user's hands must not commit to a file.
-    // Off-offer, the shared trap falls back to the ring's first member —
-    // the early-save action when that is the only button up — or to the
-    // dialog box itself when the run put up none.
-    this.focus.trap(this.exportModal, this.exportCancelBtn, () => {
-      if (this.exportCancellable) this.handlers?.onExportCancel();
-    });
+    this.output.showExportProgress(init);
   }
 
-  /** Update the readout. `pct: null` is the honest indeterminate state: the
-   * bar drops to 0 and the row takes the `.flame-progress-estimating` pulse
-   * (the codebase's one busy affordance), showing `note` alone. */
   setExportProgress(status: { pct: number | null; note: string }): void {
-    if (status.pct === null) {
-      this.exportProgress.classList.add("flame-progress-estimating");
-      this.exportProgress.style.setProperty("--progress", "0%");
-      this.exportProgress.textContent = status.note;
-      return;
-    }
-    this.exportProgress.classList.remove("flame-progress-estimating");
-    this.exportProgress.style.setProperty(
-      "--progress",
-      `${String(status.pct)}%`,
-    );
-    this.exportProgress.textContent = `${String(status.pct)}% · ${status.note}`;
+    this.output.setExportProgress(status);
   }
 
-  /** Hide the modal, drop its focus stack entry, restore focus.
-   * Idempotent. */
   hideExportProgress(): void {
-    if (this.exportModal.classList.contains("hidden")) return;
-    this.exportModal.classList.add("hidden");
-    // The early-save action belongs to the run that offered it, so it goes
-    // out with that run rather than waiting for the next
-    // showExportProgress to decide: nothing is offering it in between, and
-    // MEASURED — a browser run caught the leftover from a flame export
-    // still sitting in the page during a solid one, which is the exact
-    // "hidden is not absent" hole this detach discipline exists to close.
-    this.exportDeliverBtn.remove();
-    // Clear text too, not just hide: a stale percent left in textContent
-    // reads as a live render to settle-scraping harnesses.
-    this.exportProgress.textContent = "";
-    this.exportProgress.style.setProperty("--progress", "0%");
-    this.exportProgress.classList.remove("flame-progress-estimating");
-    this.focus.release(this.exportModal);
+    this.output.hideExportProgress();
   }
 
-  /** Reflect a capture in flight on the Save PNG button: the modal's
-   * scrim blocks it once shown, but the grace period leaves a window
-   * where a second press would start a second capture. */
   setSavePngBusy(busy: boolean): void {
-    this.savePngBtn.disabled = busy;
-    this.savePngBtn.title = busy
-      ? "Already exporting — wait for it to finish"
-      : this.savePngTitle;
+    this.output.setSavePngBusy(busy);
   }
 
-  /**
-   * Drive the clip-export status card: a running export's frame count and
-   * bar (with Stop), a finished one's outcome (with Dismiss), or null to
-   * hide it. The time left and `detail` ride after the count (a solid
-   * keyframe's sampling).
-   */
   setClipExportStatus(status: ClipExportStatus | null): void {
-    if (status === null) {
-      this.clipExportStatus.classList.add("hidden");
-      return;
-    }
-    const running = status.phase === "running";
-    let fraction = 1;
-    if (status.phase === "running") {
-      fraction = status.total > 0 ? Math.min(1, status.done / status.total) : 0;
-      this.clipExportText.textContent = `Exporting clip — frame ${String(
-        Math.min(status.done, status.total),
-      )} of ${String(status.total)} (${String(Math.round(fraction * 100))}%)${
-        status.leftMs === undefined ? "" : ` · ${aboutTime(status.leftMs)} left`
-      }${status.detail === undefined ? "" : ` · ${status.detail}`}`;
-    } else if (status.phase === "saved") {
-      this.clipExportText.textContent = `${
-        status.partial ? "Partial clip saved" : "Clip saved"
-      } — ${String(status.frames)} frames · ${status.fileName}`;
-    } else {
-      this.clipExportText.textContent = `Export failed — ${status.message}`;
-    }
-    this.clipExportBar.style.setProperty(
-      "--progress",
-      `${String(fraction * 100)}%`,
-    );
-    this.clipExportStopBtn.hidden = !running;
-    this.clipExportDismissBtn.hidden = running;
-    this.clipExportStatus.classList.remove("hidden");
+    this.output.setClipExportStatus(status);
   }
 
   /** Show the "Watch it build" narration pill, or hide it with null. */
@@ -4907,61 +4271,18 @@ export class Ui {
     this.replayCaption.classList.remove("hidden");
   }
 
-  /**
-   * (Re)build the timeline rows in playback order: called by timeline-editor.ts at boot
-   * and after every timeline edit (add/remove/move/retime/replace).
-   * `durationLabel` arrives preformatted (e.g. "0:18") — main.ts owns
-   * formatting the summed morph/hold milliseconds into a clock label. All
-   * DOM is built with `createElement`, never `innerHTML` — the same stance
-   * as {@link renderGallery}: a step's thumbnail only ever sets `img.src`,
-   * and its id only ever rides a closure, never markup.
-   */
   renderTimeline(steps: TimelineStep[], durationLabel: string): void {
-    this.timelineStepCount = steps.length;
-    this.timelineEmpty.classList.toggle("hidden", steps.length > 0);
-    this.timelineStatus.classList.toggle("hidden", steps.length === 0);
-    if (steps.length > 0) {
-      const n = steps.length;
-      this.timelineStatus.textContent = `${n} keyframe${n === 1 ? "" : "s"} · ${durationLabel}`;
-    } else {
-      this.timelineStatus.textContent = "";
-    }
-    this.timelineRows = new Map();
-    this.timelineList.replaceChildren(
-      ...steps.map((step, i) => this.timelineRow(step, i, steps.length)),
-    );
-    this.syncTimelineButtons();
+    this.timeline.renderTimeline(steps, durationLabel);
   }
 
-  /**
-   * Show each inside Surface leg's verdict on its arriving row, by step id
-   * (leg-forecasts.ts): whether it morphs in Surface or fades out and in
-   * through the backdrop, and why. A row absent from `verdicts` shows none:
-   * not an inside Surface leg, or not judged yet. Kept for the rows
-   * {@link renderTimeline} rebuilds.
-   */
   setTimelineLegVerdicts(
     verdicts: ReadonlyMap<string, TimelineLegVerdict>,
   ): void {
-    this.timelineLegVerdicts = verdicts;
-    for (const [id, { row }] of this.timelineRows) {
-      this.applyTimelineLegVerdict(row, verdicts.get(id) ?? null);
-    }
+    this.timeline.setTimelineLegVerdicts(verdicts);
   }
 
-  /**
-   * Mark the keyframe last loaded into the editor (main.ts's
-   * `onTimelineLoadStep`), by step id: its row is outlined, its thumbnail
-   * button reads as current, and it offers Replace — the only row that
-   * does, since writing the scene into a keyframe nobody opened is the
-   * accident the mark exists to rule out. Null marks none. Kept for the rows
-   * {@link renderTimeline} rebuilds, like the leg verdicts.
-   */
   setTimelineLoaded(id: string | null): void {
-    this.timelineLoadedId = id;
-    for (const [stepId, { row, n }] of this.timelineRows) {
-      this.applyTimelineLoaded(row, stepId, n);
-    }
+    this.timeline.setTimelineLoaded(id);
   }
 
   /** Whether the Systems section, home of the preset menu, is open. */
@@ -4999,440 +4320,20 @@ export class Ui {
     this.presetMorphHint.classList.toggle("hidden", hint === null);
   }
 
-  /** Show the live verdict on the leg a keyframe of the scene being edited
-   * would add after the last one, a flagged Surface keyframe; null clears
-   * it. A live region, so only a changed verdict is announced. */
   setTimelineNextLegVerdict(verdict: TimelineLegVerdict | null): void {
-    const el = this.timelineNextLeg;
-    const text = verdict?.text ?? "";
-    if (el.textContent !== text) el.textContent = text;
-    const warn = verdict?.tone === "warn";
-    el.classList.toggle("flame-note", warn);
-    el.classList.toggle("flame-note-info", !warn);
+    this.timeline.setTimelineNextLegVerdict(verdict);
   }
 
-  /** Put `verdict` on `row` as its last line, or take the line away. */
-  private applyTimelineLegVerdict(
-    row: HTMLElement,
-    verdict: TimelineLegVerdict | null,
-  ): void {
-    let line = row.querySelector<HTMLElement>(
-      ":scope > .timeline-step-verdict",
-    );
-    if (verdict === null) {
-      line?.remove();
-      return;
-    }
-    if (line === null) {
-      line = this.doc.createElement("p");
-      row.appendChild(line);
-    }
-    line.className = `${verdict.tone === "warn" ? "flame-note" : "flame-note-info"} timeline-step-verdict`;
-    if (line.textContent !== verdict.text) line.textContent = verdict.text;
-  }
-
-  /** Build one {@link renderTimeline} row for `step` at position `i`
-   * (0-based) of `total` rows — the display number, the disabled-arrow
-   * ends, and the two timing inputs all key off these. */
-  private timelineRow(
-    step: TimelineStep,
-    i: number,
-    total: number,
-  ): HTMLElement {
-    const n = i + 1;
-    const row = this.doc.createElement("div");
-    row.className = "timeline-step";
-
-    const index = this.doc.createElement("span");
-    index.className = "timeline-step-index";
-    index.textContent = String(n);
-    row.appendChild(index);
-
-    // The picture is the "load this keyframe into the editor" button — the
-    // gallery card's own idiom (galleryCard), one row over.
-    const load = this.doc.createElement("button");
-    load.type = "button";
-    load.className = "timeline-step-load";
-    load.setAttribute("aria-label", `Load keyframe ${n} into the editor`);
-    load.title = "Load this keyframe into the editor to change it";
-    load.addEventListener("click", () =>
-      this.handlers?.onTimelineLoadStep(step.id),
-    );
-    if (step.thumbnail) {
-      const img = this.doc.createElement("img");
-      img.className = "timeline-step-thumb";
-      img.src = step.thumbnail;
-      img.alt = "";
-      img.loading = "lazy";
-      load.appendChild(img);
-    } else {
-      // Capture failed, or the step predates thumbnails — a neutral
-      // placeholder still reads as "a keyframe" and keeps the row's layout,
-      // the same stance as renderGallery's card placeholder.
-      const placeholder = this.doc.createElement("div");
-      placeholder.className = "timeline-step-noimg";
-      placeholder.textContent = "◆";
-      load.appendChild(placeholder);
-    }
-    row.appendChild(load);
-
-    if (step.mode !== undefined) {
-      // A keyframe captured from a flame/solid/surface render plays back
-      // in that renderer and holds until it converges (the surface render
-      // converges instantly) — flagged with the same glyph vocabulary as
-      // galleryCard's mode caption. A plain (points) step gets no element
-      // at all.
-      const mode = this.doc.createElement("span");
-      mode.className = "timeline-step-mode";
-      if (step.mode === "solid") mode.classList.add("sampled-solid");
-      mode.textContent =
-        step.mode === "flame"
-          ? "✺"
-          : step.mode === "solid"
-            ? `◆ ${step.solidStatus ? sampledSolidSnapshotText(step.solidStatus) : "Solid · resolution and convergence unavailable"}`
-            : "◈";
-      mode.title =
-        step.mode === "solid"
-          ? `Plays as ${step.solidStatus ? sampledSolidSnapshotText(step.solidStatus) : "Solid; saved resolution and convergence unavailable"} — playback builds a fresh sampled session and holds until it converges`
-          : `Plays as a ${step.mode} render — playback holds until it converges`;
-      mode.setAttribute("role", "img");
-      mode.setAttribute(
-        "aria-label",
-        step.mode === "solid"
-          ? `${step.solidStatus ? sampledSolidSnapshotText(step.solidStatus) : "Solid; resolution and convergence unavailable"} keyframe`
-          : `${step.mode} render keyframe`,
-      );
-      row.appendChild(mode);
-    }
-
-    // The first keyframe is entered by a cut (timeline.ts's playbackTimings):
-    // its stored morph is inert, so the field is disabled beside that reason
-    // rather than offering a number playback never reads. It keeps its value,
-    // which comes back to life if a reorder moves another keyframe first.
-    const cut = i === 0;
-    row.appendChild(
-      this.timelineTimingInput(
-        "morph",
-        step.morphMs,
-        cut
-          ? "The first keyframe is a cut, so it has no morph"
-          : "Seconds the morph into this keyframe takes",
-        cut
-          ? `Morph seconds into keyframe ${n}, unused: the first keyframe is a cut`
-          : `Morph seconds into keyframe ${n}`,
-        (morphMs) => this.handlers?.onTimelineStepTiming(step.id, { morphMs }),
-        cut,
-      ),
-    );
-    row.appendChild(
-      this.timelineTimingInput(
-        "hold",
-        step.holdMs,
-        "Seconds to hold on this keyframe before moving on",
-        `Hold seconds on keyframe ${n}`,
-        (holdMs) => this.handlers?.onTimelineStepTiming(step.id, { holdMs }),
-      ),
-    );
-
-    row.appendChild(this.timelineMotionControl(step, n));
-    if (step.motionSpeed !== undefined) row.classList.add("in-motion-block");
-
-    const actions = this.doc.createElement("div");
-    actions.className = "timeline-step-actions";
-
-    const up = this.doc.createElement("button");
-    up.type = "button";
-    up.className = "timeline-step-btn";
-    up.textContent = "↑";
-    up.setAttribute("aria-label", `Move keyframe ${n} earlier`);
-    up.disabled = i === 0;
-    up.addEventListener("click", () =>
-      this.handlers?.onTimelineMoveStep(step.id, -1),
-    );
-    actions.appendChild(up);
-
-    const down = this.doc.createElement("button");
-    down.type = "button";
-    down.className = "timeline-step-btn";
-    down.textContent = "↓";
-    down.setAttribute("aria-label", `Move keyframe ${n} later`);
-    down.disabled = i === total - 1;
-    down.addEventListener("click", () =>
-      this.handlers?.onTimelineMoveStep(step.id, 1),
-    );
-    actions.appendChild(down);
-
-    const remove = this.doc.createElement("button");
-    remove.type = "button";
-    remove.className = "timeline-step-btn timeline-step-delete";
-    remove.textContent = "✕";
-    remove.setAttribute("aria-label", `Remove keyframe ${n}`);
-    remove.addEventListener("click", () =>
-      this.handlers?.onTimelineRemoveStep(step.id),
-    );
-    actions.appendChild(remove);
-
-    row.appendChild(actions);
-    this.timelineRows.set(step.id, { row, n });
-    this.applyTimelineLoaded(row, step.id, n);
-    this.applyTimelineLegVerdict(
-      row,
-      this.timelineLegVerdicts.get(step.id) ?? null,
-    );
-    return row;
-  }
-
-  /**
-   * Mark `row` (step `id`, keyframe `n`) as the one loaded into the editor,
-   * or take the mark away: the outline, `aria-current` on its thumbnail
-   * button, and the Replace line under its controls (ahead of any leg
-   * verdict, which is appended last). Replace is the row's own action, so
-   * it lives on the row it writes into, and only there: Add keyframe never
-   * changes meaning, and a row that was not opened cannot be overwritten by
-   * a stray click.
-   */
-  private applyTimelineLoaded(row: HTMLElement, id: string, n: number): void {
-    const loaded = id === this.timelineLoadedId;
-    row.classList.toggle("loaded", loaded);
-    const load = row.querySelector<HTMLElement>(":scope > .timeline-step-load");
-    if (loaded) load?.setAttribute("aria-current", "true");
-    else load?.removeAttribute("aria-current");
-    const existing = row.querySelector<HTMLElement>(
-      ":scope > .timeline-step-replace",
-    );
-    if (!loaded) {
-      existing?.remove();
-      return;
-    }
-    if (existing !== null) return;
-    const line = this.doc.createElement("div");
-    line.className = "timeline-step-replace";
-    const replace = this.doc.createElement("button");
-    replace.type = "button";
-    replace.className = "btn btn-blue timeline-step-replace-btn";
-    replace.textContent = "⇄ Replace with current scene";
-    replace.setAttribute(
-      "aria-label",
-      `Replace keyframe ${n} with the current scene`,
-    );
-    replace.title =
-      "Write the current scene — system, view and renderer — into this keyframe";
-    replace.setAttribute("aria-describedby", "timelineReplaceHint");
-    replace.addEventListener("click", () => {
-      const focused = this.doc.activeElement === replace;
-      this.handlers?.onTimelineReplaceStep(id);
-      // The replace rebuilt the rows (renderTimeline), this button with
-      // them: hand keyboard focus to its successor rather than the page.
-      if (focused && !replace.isConnected) {
-        this.timelineRows
-          .get(id)
-          ?.row.querySelector<HTMLElement>(".timeline-step-replace-btn")
-          ?.focus();
-      }
-    });
-    const hint = this.doc.createElement("p");
-    hint.id = "timelineReplaceHint";
-    hint.className = "flame-hint";
-    hint.textContent = "Keeps this keyframe's place, timings and motion.";
-    line.append(replace, hint);
-    row.querySelector(":scope > .timeline-step-actions")?.after(line);
-  }
-
-  /**
-   * A row's continuous-motion control: a toggle that makes this keyframe a
-   * member of a continuous-motion block (contiguous flagged rows of one
-   * renderer play with the orbit/tumble running and morph in place, in
-   * Flame or in Surface), and — while on — its speed in the orbit/tumble
-   * speed sliders' units. Flame and Surface keyframes only
-   * (`isMotionBlockMode`, the store's own rule): any other row shows the
-   * toggle disabled beside its reason.
-   */
-  private timelineMotionControl(step: TimelineStep, n: number): HTMLElement {
-    const wrapper = this.doc.createElement("div");
-    wrapper.className = "timeline-step-timing timeline-step-motion";
-    wrapper.appendChild(this.doc.createTextNode("motion"));
-
-    const controls = this.doc.createElement("div");
-    controls.className = "timeline-step-motion-controls";
-    const on = step.motionSpeed !== undefined;
-    const toggle = this.doc.createElement("button");
-    toggle.type = "button";
-    toggle.className = "timeline-step-btn timeline-step-motion-toggle";
-    toggle.textContent = "↻";
-    toggle.setAttribute("aria-pressed", String(on));
-    toggle.setAttribute("aria-label", `Continuous motion from keyframe ${n}`);
-    if (isMotionBlockMode(step.mode)) {
-      const renderer = step.mode === "flame" ? "Flame" : "Surface";
-      toggle.title = on
-        ? `Continuous motion: orbits while morphing in ${renderer}, gliding between saved views — click to turn off`
-        : `Keep orbiting through this keyframe, morphing in ${renderer}`;
-      toggle.addEventListener("click", () =>
-        this.handlers?.onTimelineStepMotion(step.id, !on),
-      );
-    } else {
-      toggle.disabled = true;
-      toggle.title = "Continuous motion needs a Flame or Surface keyframe";
-    }
-    controls.appendChild(toggle);
-
-    if (on) {
-      const speed = this.doc.createElement("input");
-      speed.type = "number";
-      speed.min = String(MOTION_SPEED_MIN);
-      speed.max = String(MOTION_SPEED_MAX);
-      speed.step = "0.1";
-      speed.value = String(step.motionSpeed);
-      speed.title = "Orbit or tumble speed through this keyframe";
-      speed.setAttribute("aria-label", `Motion speed at keyframe ${n}`);
-      speed.addEventListener("change", () => {
-        const value = Number(speed.value);
-        if (speed.value === "" || !Number.isFinite(value)) {
-          speed.value = String(step.motionSpeed);
-          return;
-        }
-        this.handlers?.onTimelineStepMotion(step.id, true, value);
-      });
-      controls.appendChild(speed);
-    }
-    wrapper.appendChild(controls);
-    return wrapper;
-  }
-
-  /** One morph/hold `<input type="number">`, wrapped in its labeled
-   * `label.timeline-step-timing`. Committing an empty or non-finite value
-   * restores the input's displayed seconds from `currentMs` instead of
-   * calling `onCommit` — the row undoes the bad edit in place rather than
-   * ever sending a garbage value on; range clamping is the store's job
-   * (`timeline.ts`'s `clampMs`), so the min/max attributes here are just
-   * affordance. */
-  private timelineTimingInput(
-    fieldLabel: "morph" | "hold",
-    currentMs: number,
-    title: string,
-    ariaLabel: string,
-    onCommit: (ms: number) => void,
-    disabled = false,
-  ): HTMLElement {
-    const wrapper = this.doc.createElement("label");
-    wrapper.className = "timeline-step-timing";
-    wrapper.appendChild(this.doc.createTextNode(fieldLabel));
-
-    const input = this.doc.createElement("input");
-    input.type = "number";
-    input.min = "0";
-    input.max = "30";
-    input.step = "0.5";
-    input.value = String(currentMs / 1000);
-    input.title = title;
-    input.disabled = disabled;
-    input.setAttribute("aria-label", ariaLabel);
-    input.addEventListener("change", () => {
-      const secs = Number(input.value);
-      if (input.value === "" || !Number.isFinite(secs)) {
-        input.value = String(currentMs / 1000);
-        return;
-      }
-      onCommit(Math.round(secs * 1000));
-    });
-    wrapper.appendChild(input);
-    return wrapper;
-  }
-
-  /** Mirror {@link setDriftActive}'s lit/"stop"-affordance shape for the
-   * Play button: "■ Stop" + pressed + blue while playback runs, "▶ Play
-   * timeline" + ghost otherwise. */
   setTimelineActive(on: boolean): void {
-    this.timelineActive = on;
-    this.timelinePlayBtn.textContent = on ? "■ Stop" : "▶ Play timeline";
-    this.timelinePlayBtn.setAttribute("aria-pressed", String(on));
-    this.timelinePlayBtn.classList.toggle("btn-ghost", !on);
-    this.timelinePlayBtn.classList.toggle("btn-blue", on);
-    this.syncTimelineButtons();
+    this.timeline.setTimelineActive(on);
   }
 
-  /** Enable/disable timeline PLAYBACK for the OS reduced-motion preference —
-   * mirrors {@link setDriftAvailable}. "📍 Add keyframe" is unaffected:
-   * authoring isn't motion. */
   setTimelineAvailable(available: boolean): void {
-    this.timelineAvailable = available;
-    this.syncTimelineButtons();
+    this.timeline.setTimelineAvailable(available);
   }
 
-  /** Reflect the offline frame-exact export's progress on the Export
-   * button: non-null (e.g. "42%") relabels it "⏳ Exporting 42%" and
-   * keeps it ENABLED as the run's cancel affordance (main.ts routes the
-   * click to a stop; the partial clip still saves); null restores the
-   * ordinary label and disabled-state derivation. */
   setTimelineExportProgress(progress: string | null): void {
-    this.timelineExportProgress = progress;
-    this.timelineExportBtn.textContent =
-      progress === null ? "⏺ Export clip" : `⏳ Exporting ${progress}`;
-    this.syncTimelineButtons();
-  }
-
-  /** Self-explaining disabled-state derivation for Play/Export — the
-   * `syncGalleryDriftBtn` pattern: each button's `disabled` and `title` are
-   * re-derived from the remembered availability/active/count flags whenever
-   * any of them changes. {@link timelineNote} mirrors the same reason in
-   * prose beside the pair, in the SAME priority order as the two title
-   * derivations below so it can never disagree with what they show — see
-   * {@link setDriftAvailable}'s doc comment for why a note is needed at
-   * all, and {@link timelineNote}'s own doc comment for why one shared note
-   * is safe for two buttons. */
-  private syncTimelineButtons(): void {
-    const empty = this.timelineStepCount === 0;
-    // "⬇ Back up timeline" only needs something to write: a pure data
-    // read, so neither reduced motion nor a running playback disables it —
-    // the emptiness-only rule "⬇ Back up collection" follows
-    // (setCollectionCount), unlike its Play/Export-clip neighbors below.
-    this.exportTimelineBtn.disabled = empty;
-    this.exportTimelineBtn.title = empty
-      ? "Add a keyframe first — there's nothing to back up yet"
-      : this.exportTimelineTitle;
-
-    this.timelinePlayBtn.disabled =
-      !this.timelineActive && (!this.timelineAvailable || empty);
-    this.timelinePlayBtn.title = !this.timelineAvailable
-      ? "Unavailable: your system asks for reduced motion"
-      : empty
-        ? "Add a keyframe or two first"
-        : this.timelinePlayTitle;
-
-    // Mid-offline-export the button is the run's cancel affordance:
-    // always enabled, whatever the availability/active flags say (the
-    // run being active is exactly why it must stay clickable).
-    if (this.timelineExportProgress !== null) {
-      this.timelineExportBtn.disabled = false;
-      this.timelineExportBtn.title =
-        "Stop exporting — the partial clip still saves";
-      // Mid-export neither button is stuck-disabled-unexplained: Export is
-      // the run's own cancel affordance (forced enabled just above) and
-      // Play reads "■ Stop" the whole run (main.ts's timelinePlayback
-      // sets timelineActive before the first setTimelineExportProgress
-      // call, and nothing clears it before the last) — so its own
-      // `!timelineActive && …` disabled check above is already false.
-      this.setReasonNote(this.timelineNote, "");
-      return;
-    }
-    this.timelineExportBtn.disabled =
-      !this.timelineAvailable || empty || this.timelineActive;
-    this.timelineExportBtn.title = !this.timelineAvailable
-      ? "Unavailable: your system asks for reduced motion"
-      : empty
-        ? "Add a keyframe or two first"
-        : this.timelineActive
-          ? "Already playing — stop first"
-          : this.timelineExportTitle;
-    this.setReasonNote(
-      this.timelineNote,
-      !this.timelineAvailable
-        ? "Unavailable: your system asks for reduced motion."
-        : empty
-          ? "Add a keyframe or two first."
-          : this.timelineActive
-            ? "Export is unavailable while the timeline is playing — stop first."
-            : "",
-    );
+    this.timeline.setTimelineExportProgress(progress);
   }
 
   /**
@@ -5628,103 +4529,16 @@ export class Ui {
     }
   }
 
-  /** Reflect flame-render progress as an iteration count and percentage.
-   * Also clears the busy state {@link setFlameEstimating} set — every
-   * `progress`/`sharedFrame` event from the worker is what ends an
-   * "estimating" spell, whichever one arrives next. */
   setFlameProgress(iterationsDone: number, iterationsBudget: number): void {
-    // floor, not round: a 99.7%-done progressive frame must not claim
-    // "(100%)" — reading 100% while the image is still not final is exactly
-    // the ambiguity the busy indicator exists to remove.
-    const pct =
-      iterationsBudget > 0
-        ? Math.min(100, Math.floor((iterationsDone / iterationsBudget) * 100))
-        : 100;
-    const done = formatIterationCount(iterationsDone);
-    const budget = formatIterationCount(iterationsBudget);
-    this.flameProgress.classList.remove("flame-progress-estimating");
-    this.flameProgress.textContent = `${done} / ${budget} iterations (${pct}%)`;
-    this.flameProgress.style.setProperty("--progress", `${pct}%`);
-    this.announceFlameProgress(pct);
+    this.progress.setFlameProgress(iterationsDone, iterationsBudget);
   }
 
-  /**
-   * The live-region half of {@link setFlameProgress}: announces only a
-   * newly crossed {@link PROGRESS_ANNOUNCE_QUARTILES} boundary. `pct <= 0`
-   * is this readout's own reset signal — a fresh session's
-   * `setFlameProgress(0, budget)` (see main.ts's flame `resetProgress`) and
-   * the worker's mid-session "restarted" event both call it that way — so
-   * it re-arms the quartile rather than being treated as a crossing, and
-   * clears the announcer text too: a render that restarts right after
-   * reaching (say) 25% and lands on 25% again must still mutate the live
-   * region, and an unchanged string is not guaranteed to re-announce.
-   */
-  private announceFlameProgress(pct: number): void {
-    if (pct <= 0) {
-      this.flameAnnouncedQuartile = 0;
-      this.renderProgressAnnouncer.textContent = "";
-      return;
-    }
-    const { armed, text } = crossedProgressQuartile(
-      "Flame render",
-      pct,
-      this.flameAnnouncedQuartile,
-    );
-    this.flameAnnouncedQuartile = armed;
-    if (text !== null) this.renderProgressAnnouncer.textContent = text;
-  }
-
-  /**
-   * Busy pulse for the worker's adaptive density-estimation pass: shown right
-   * when the worker posts `estimating` (it has just begun planning the pass).
-   * The worker's banded pass follows with `estimateProgress` events carrying
-   * done/total — {@link setFlameEstimateProgress} replaces this with a
-   * determinate percentage — and a pass quick enough to finish in its first
-   * band sends no determinate event at all, so on a common quick pass this
-   * pulse simply lasts until the frame event replaces it. Cleared by the next
-   * {@link setFlameProgress} call, which the following
-   * `progress`/`sharedFrame` event always triggers.
-   */
   setFlameEstimating(): void {
-    // One pulse per pass: re-arm the estimate's own quartile ladder so a
-    // re-estimate (after the iterations already spoke their 100%) still gets
-    // its "Density estimate, N percent" announcements.
-    this.flameEstimateAnnouncedQuartile = 0;
-    this.flameProgress.textContent = "applying density estimate…";
-    this.flameProgress.classList.add("flame-progress-estimating");
+    this.progress.setFlameEstimating();
   }
 
-  /**
-   * Determinate half of {@link setFlameEstimating}: the worker's banded
-   * density-estimate pass reporting work done against its fixed total (see
-   * the worker's `estimateProgress` event). Renders the same `--progress`
-   * fill the iteration bar uses, with the phase named in the text, and ends
-   * the busy pulse. Deliberately a separate setter from
-   * {@link setFlameProgress} so the estimate phase can never touch the
-   * iteration counters or their text.
-   *
-   * The live-region announcer COVERS this phase, on its own ladder and
-   * wording ("Density estimate, 50 percent"): the estimate is often the
-   * longest single wait in a Flame render, and silence there is exactly the
-   * accessibility gap the announcer exists to close. The ladder is re-armed
-   * once per pass by {@link setFlameEstimating}; a pass that finishes in its
-   * first band never reaches this setter at all, so the common quick pass
-   * keeps the iteration announcement standing.
-   */
   setFlameEstimateProgress(done: number, total: number): void {
-    // floor, not round, mirroring setFlameProgress: 99.7% must not read 100.
-    const pct =
-      total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 100;
-    this.flameProgress.textContent = `applying density estimate… ${pct}%`;
-    this.flameProgress.style.setProperty("--progress", `${pct}%`);
-    this.flameProgress.classList.remove("flame-progress-estimating");
-    const { armed, text } = crossedProgressQuartile(
-      "Density estimate",
-      pct,
-      this.flameEstimateAnnouncedQuartile,
-    );
-    this.flameEstimateAnnouncedQuartile = armed;
-    if (text !== null) this.renderProgressAnnouncer.textContent = text;
+    this.progress.setFlameEstimateProgress(done, total);
   }
 
   /**
@@ -5814,79 +4628,16 @@ export class Ui {
     this.softwareRendererNote.textContent = text ?? "";
   }
 
-  /** Reflect every disclosed fact about the active sampled Solid session from
-   * one model. This is the main-thread entry point used by live progress,
-   * memory fallback, restart, cancellation and failure paths. */
   setSampledSolidStatus(status: SampledSolidStatus): void {
-    this.sampledSolidStatus = status;
-    const pct = sampledSolidConvergencePercent(status);
-    const done = (status.iterationsDone / 1_000_000).toFixed(1);
-    const budget = (status.iterationsBudget / 1_000_000).toFixed(1);
-    this.solidProgress.textContent = `${sampledSolidStatusText(status)} · ${done}M / ${budget}M iterations`;
-    this.solidProgress.style.setProperty("--progress", `${pct}%`);
-    const resolutionNote = sampledSolidIsReduced(status)
-      ? `Memory fallback active: requested ${status.requestedResolution}³, rendering ${String(status.effectiveResolution)}³ voxels.`
-      : "";
-    if (this.solidResolutionNote.textContent !== resolutionNote) {
-      this.solidResolutionNote.textContent = resolutionNote;
-    }
-    this.announceSolidProgress(pct);
+    this.progress.setSampledSolidStatus(status);
   }
 
-  /** Compatibility adapter for callers that only own convergence counters. */
   setSolidProgress(iterationsDone: number, iterationsBudget: number): void {
-    this.setSampledSolidStatus(
-      progressSampledSolidStatus(
-        this.sampledSolidStatus,
-        iterationsDone,
-        iterationsBudget,
-      ),
-    );
+    this.progress.setSolidProgress(iterationsDone, iterationsBudget);
   }
 
-  /** The live-region half of {@link setSolidProgress} — see
-   * {@link announceFlameProgress}, its mirror. */
-  private announceSolidProgress(pct: number): void {
-    if (pct <= 0) {
-      this.solidAnnouncedQuartile = 0;
-      this.renderProgressAnnouncer.textContent = "";
-      return;
-    }
-    const { armed, text } = crossedProgressQuartile(
-      "Solid render",
-      pct,
-      this.solidAnnouncedQuartile,
-    );
-    this.solidAnnouncedQuartile = armed;
-    if (text !== null) this.renderProgressAnnouncer.textContent = text;
-  }
-
-  /**
-   * Reflect whether the resolution slider's requested value had to be reduced
-   * to fit the worker's memory budget — the solid render's counterpart to
-   * {@link setFlameSupersampleNote}, with the same `null`-clears contract and
-   * the same text-driven visibility.
-   */
   setSolidResolutionNote(effective: number | null, requested?: number): void {
-    // `null` used to mean "clear". In the worker protocol it means the
-    // requested resolution is effective, so preserve that meaning when a
-    // requested value accompanies it; the no-argument clear used on session
-    // teardown starts a fresh pending model.
-    if (effective === null && requested === undefined) {
-      this.sampledSolidStatus = beginSampledSolidStatus(
-        this.sampledSolidStatus.requestedResolution,
-        this.sampledSolidStatus.iterationsBudget,
-      );
-      this.solidResolutionNote.textContent = "";
-      return;
-    }
-    this.setSampledSolidStatus(
-      resolveSampledSolidResolution(
-        this.sampledSolidStatus,
-        effective,
-        requested,
-      ),
-    );
+    this.progress.setSolidResolutionNote(effective, requested);
   }
 
   /**
@@ -5965,139 +4716,8 @@ export class Ui {
     this.transformEditor.applyMaterialDisclosure();
   }
 
-  /**
-   * Reflect the surface trace's coverage: heavy fold poses grind their
-   * preview/settle strip jobs for seconds to MINUTES, and the mode's verdict
-   * is to never give up on a frame — this row is what lets the user decide
-   * whether the pose is worth the wait. Same text-plus-underline idiom as
-   * {@link setFlameProgress}; `null` hides the row (instant renders and
-   * settled frames, the common case, never show it). Unlike the flame/solid
-   * rows it hides rather than parking at 0%, because most surface renders
-   * finish within a frame or two and a permanent "0%" would read as a stuck
-   * render. POSE-derived and polled from the render loop — never shares
-   * {@link setSurfaceEligibility}'s document-derived button tooltip. `detail`
-   * is a fallback-reason token ("compute failed" / "compute unavailable")
-   * appended TRAILING after the percentage, so the engine token and
-   * percentage stay the prominent read — the render-backend disclosure's
-   * legibility lesson: the eye catches leading tokens.
-   *
-   * `skippable` shows the one-shot "Skip preview" button under the row —
-   * surface-progress.ts sets it exactly while a preview is grinding (the phase
-   * with a full render to skip TO): a WebGL preview strip job, or the compute
-   * path's unbudgeted completion pass. The button hides with the row, and
-   * settles never show it (there is nothing after a settle to skip to).
-   */
-  setSurfaceProgress(
-    progress: {
-      label: string;
-      pct: number;
-      detail?: string;
-      skippable?: boolean;
-    } | null,
-  ): void {
-    const text =
-      progress === null
-        ? ""
-        : `${progress.label} ${String(progress.pct)}%${progress.detail ? ` — ${progress.detail}` : ""}`;
-    const progressValue = progress === null ? "0%" : `${String(progress.pct)}%`;
-    const rowHidden = progress === null;
-    const skipHidden = progress?.skippable !== true;
-    const applied = this.surfaceProgressApplied;
-    if (
-      applied !== null &&
-      applied.text === text &&
-      applied.progressValue === progressValue &&
-      applied.rowHidden === rowHidden &&
-      applied.skipHidden === skipHidden
-    ) {
-      return;
-    }
-    this.surfaceProgressApplied = {
-      text,
-      progressValue,
-      rowHidden,
-      skipHidden,
-    };
-    this.surfaceSkipPreviewBtn.classList.toggle("hidden", skipHidden);
-    if (progress === null) {
-      // Clear text too, not just hide: a stale "99%" left in textContent
-      // reads as a live percent to settle-scraping harnesses.
-      this.surfaceProgress.textContent = "";
-      this.surfaceProgress.classList.add("hidden");
-      this.surfaceProgress.style.setProperty("--progress", progressValue);
-      this.announceSurfaceProgress(null);
-      return;
-    }
-    this.surfaceProgress.textContent = text;
-    this.surfaceProgress.style.setProperty("--progress", progressValue);
-    this.surfaceProgress.classList.remove("hidden");
-    this.announceSurfaceProgress(progress);
-  }
-
-  /**
-   * The live-region half of {@link setSurfaceProgress}. `null` is
-   * this row's own reset signal (mirrors flame/solid's `pct <= 0` — see
-   * {@link announceFlameProgress}): re-arms the quartile and the
-   * antialiasing one-shot for whichever preview/settle job comes next, and
-   * clears the announcer so a re-armed render landing on the same quartile
-   * still mutates the live region. The engine one-shot deliberately does
-   * NOT reset here — see {@link surfaceAnnouncedEngine}'s field doc: a
-   * cheap system can cycle null -> 100% -> null once a frame during a drag,
-   * and re-announcing "using WebGPU" on every one of those jobs would be
-   * exactly the chatter this feature exists to avoid.
-   *
-   * A single call can have up to three genuinely new facts to speak (engine
-   * first seen or changed, antialiasing just started, a quartile just
-   * crossed) — collected and spoken as ONE utterance rather than raced as
-   * three separate writes to the shared announcer.
-   */
-  private announceSurfaceProgress(
-    progress: { label: string; pct: number; detail?: string } | null,
-  ): void {
-    if (progress === null) {
-      // Re-arm for the next job — but unlike flame/solid's reset, do NOT
-      // clear the announcer text (wave-5 review finding): surface nulls
-      // arrive a frame after a settle completes, so a clear here wiped the
-      // just-written "100 percent" before a screen reader could dequeue
-      // the polite utterance — the one boundary that says the picture is
-      // done. The text persists until the next genuinely new utterance
-      // overwrites it; the narrow cost is that a later settle crossing the
-      // SAME quartile as the last text written is not re-spoken, which is
-      // the lesser loss by far.
-      this.surfaceAnnouncedQuartile = 0;
-      this.surfaceAntialiasingAnnounced = false;
-      return;
-    }
-    const toAnnounce: string[] = [];
-    const engine = surfaceProgressEngine(progress.label);
-    if (engine !== null && engine !== this.surfaceAnnouncedEngine) {
-      this.surfaceAnnouncedEngine = engine;
-      toAnnounce.push(`Surface render, using ${engine}`);
-    }
-    const antialiasing =
-      progress.detail?.includes("antialiasing pass") ?? false;
-    if (antialiasing && !this.surfaceAntialiasingAnnounced) {
-      toAnnounce.push("Surface render, antialiasing passes underway");
-    }
-    this.surfaceAntialiasingAnnounced = antialiasing;
-    // Quartiles speak for FULL-DETAIL jobs only (wave-5 review finding):
-    // preview jobs recycle continuously under auto-orbit/auto-tumble — a
-    // motion that never parks would otherwise cross 25/50/75/100 per
-    // preview, forever, which is the exact chatter this feature exists to
-    // prevent. The settle is the render whose progress means something to
-    // wait for, and it only runs on a parked view.
-    if (progress.label.startsWith("Full detail")) {
-      const { armed, text } = crossedProgressQuartile(
-        "Surface render",
-        progress.pct,
-        this.surfaceAnnouncedQuartile,
-      );
-      this.surfaceAnnouncedQuartile = armed;
-      if (text !== null) toAnnounce.push(text);
-    }
-    if (toAnnounce.length > 0) {
-      this.renderProgressAnnouncer.textContent = toAnnounce.join(". ");
-    }
+  setSurfaceProgress(progress: SurfaceProgress | null): void {
+    this.progress.setSurfaceProgress(progress);
   }
 
   /** Seed the "Quick previews" checkbox from the stored viewer pref at boot

@@ -152,6 +152,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/download.ts",
       "src/app/flame-session.ts",
       "src/app/glass-session.ts",
@@ -184,6 +185,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/download.ts",
       "src/app/glass-session.ts",
       "src/app/still-export.ts",
@@ -211,6 +213,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/download.ts",
       "src/app/glass-session.ts",
       "src/app/scene-library.ts",
@@ -305,6 +308,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/download.ts",
       "src/app/still-export.ts",
       "src/app/surface-scene*",
@@ -322,6 +326,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/fractal/sphairahedron.ts",
       "src/fractal/sphairahedron-de.ts",
@@ -427,6 +432,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/swirl-lens.ts",
@@ -491,6 +497,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/download.ts",
       "src/app/still-export.ts",
       "src/app/surface-scene*",
@@ -504,6 +511,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "cache-eligible",
     modules: [
+      "src/app/output-panel.ts",
       "src/app/download.ts",
       "src/app/still-export.ts",
       "src/app/surface-scene*",
@@ -541,6 +549,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/app/surface-material.ts",
       ...COMPUTE_RENDERER,
@@ -595,6 +604,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       ...TRANSFORM_EDITOR,
       "src/app/surface-scene*",
       "src/fractal/surface-lighting.ts",
@@ -641,6 +651,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/output-panel.ts",
       "src/app/download.ts",
       "src/app/still-export.ts",
       "src/app/surface-scene*",
@@ -671,6 +682,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/app/background.ts",
       "src/app/load-hints.ts",
@@ -693,6 +705,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/dialog-focus.ts",
       "src/app/gallery-panel.ts",
       "src/app/ui.ts",
@@ -739,6 +752,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/gallery-panel.ts",
       "src/app/dialog-focus.ts",
       ...TRANSFORM_EDITOR,
@@ -768,6 +782,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/flame-session.ts",
       "src/app/glass-session.ts",
       "src/app/scene-library.ts",
@@ -816,6 +831,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/fractal/surface-de-gpu*",
       "src/app/surface-material.ts",
@@ -853,6 +869,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/surface-scene*",
       "src/fractal/escape-de.ts",
       "src/fractal/escape-de-4d.ts",
@@ -879,6 +896,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/fractal/tiling.ts",
       "src/app/ui.ts",
       "src/app/control-spec*",
@@ -926,6 +944,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       "src/fractal/sphere-inversion.ts",
       "src/fractal/sphere-inversion-de.ts",
       "src/fractal/sphere-inversion-de-4d.ts",
@@ -964,6 +983,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/output-panel.ts",
       "src/app/picture-scene.ts",
       "src/app/download.ts",
       "src/app/flame-session.ts",
@@ -980,6 +1000,8 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/output-panel.ts",
+      "src/app/timeline-view.ts",
       "src/app/block-views.ts",
       "src/app/clip-notes.ts",
       "src/app/download.ts",
@@ -1006,6 +1028,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/output-panel.ts",
+      "src/app/timeline-view.ts",
+      "src/app/progress-view.ts",
       "src/app/block-views.ts",
       "src/app/clip-notes.ts",
       "src/app/download.ts",
@@ -1108,6 +1133,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/output-panel.ts",
+      "src/app/timeline-view.ts",
+      "src/app/progress-view.ts",
       "src/app/gallery-panel.ts",
       "src/app/evolution-panel.ts",
       "src/app/dialog-focus.ts",
@@ -1125,6 +1153,9 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/output-panel.ts",
+      "src/app/timeline-view.ts",
+      "src/app/progress-view.ts",
       "src/app/composition-source.ts",
       "src/app/schedule-editor.ts",
       "src/app/schedule-panel.ts",
@@ -1144,6 +1175,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       "src/app/slider-scroll-guard.ts",
       ...VARIATION_EDITOR,
       "src/app/ui.ts",
@@ -1176,6 +1208,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      "src/app/progress-view.ts",
       ...TRANSFORM_EDITOR,
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",
@@ -1187,6 +1220,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "lifecycle",
     modules: [
+      "src/app/progress-view.ts",
       ...TRANSFORM_EDITOR,
       "src/app/surface-scene*",
       "src/fractal/surface-pattern.ts",

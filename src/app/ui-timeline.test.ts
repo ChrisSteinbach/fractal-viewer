@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { initialState } from "./state";
 import { Ui } from "./ui";
 import {
   beginSampledSolidStatus,
@@ -173,6 +174,22 @@ describe("Ui record video button", () => {
     expect(recordVideoBtn().textContent).toBe("● Record video");
     expect(recordVideoBtn().classList.contains("btn-ghost")).toBe(true);
     expect(recordVideoBtn().classList.contains("btn-red")).toBe(false);
+  });
+});
+
+describe("Ui record motion button", () => {
+  it("is refused beside its reason under Glass, which has no automatic motion", () => {
+    const ui = new Ui(document);
+
+    ui.updateLabels({ ...initialState(true), renderMode: "glass" });
+
+    expect(
+      (document.getElementById("recordMotionBtn") as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(document.getElementById("recordMotionHint")?.textContent).toContain(
+      "available in Flame, Solid and Surface",
+    );
   });
 });
 
@@ -601,6 +618,17 @@ describe("Ui timeline section", () => {
     ui.setTimelineLoaded(null);
     expect(rows().some((row) => row.classList.contains("loaded"))).toBe(false);
     expect(replaceButton(rows()[1])).toBeNull();
+  });
+
+  it("offers Replace on no row once the loaded keyframe is removed", () => {
+    const ui = new Ui(document);
+    ui.renderTimeline([step("a"), step("b")], "0:12");
+    ui.setTimelineLoaded("a");
+
+    ui.renderTimeline([step("b")], "0:06");
+
+    expect(replaceButton(rows()[0])).toBeNull();
+    expect(rows()[0].classList.contains("loaded")).toBe(false);
   });
 
   it("puts the Replace line ahead of the row's leg verdict", () => {
