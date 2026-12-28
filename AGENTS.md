@@ -350,10 +350,10 @@ Each is stated in full, with its evidence, in the module entry named.
   `focus-picker`, `canvas-pick`, `color-*`,
   `surface-lighting-*`, `glass-panel`, `formula-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-*`, `xaos-*`, `edit-hints`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene` (+ `-veil`), `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
-  `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-camera`, `live-view`, `points-generation`, `points-cloud`, `points-picture`,
+  `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-*`, `points-generation`, `points-cloud`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-*`, `compose-*`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
-  `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `export-handlers`, `view-handlers`, `subject-edits`, `surface-diagnostics`, `main`, `state-probes`,
+  `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `*-handlers`, `*-edits`, `surface-diagnostics`, `main`, `startup`, `page-*`, `canvas-gestures`, `control-effects`, `panel-refresh`, `software-renderer-note`, `browser-queries`, `state-probes`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
   `flame-*`, `glass-*`,

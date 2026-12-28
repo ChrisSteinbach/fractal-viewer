@@ -343,7 +343,33 @@ they say more.
   `"cancel"` means DISCARD, the optional `"deliver"` means stop and
   keep. Cancellation is a REQUEST, never an instant stop. `aboutTime` words
   a guess at how long something takes. Pure, tested.
-- `main.ts` — entry point; wires state <-> scene <-> ui <-> interactions.
+- `main.ts` — entry point: builds the parts in the order they depend on one
+  another and hands each what it needs. A part declared later is passed as a
+  function, so nothing is read before it exists. Nothing in it decides,
+  remembers or times anything on its own, apart from holding `state`.
+- `startup.ts` — opening the page (the renderer, the saved scene and its
+  meshes, the first state, or why not) and the order the app comes up in: the
+  capped first cloud from the pinned boot seed, the saved framing, the panel,
+  the full cloud, the address's renderer (tested).
+- `compose-surface.ts`, `compose-renderers.ts`, `compose-editing.ts`,
+  `compose-panel.ts` — wiring only, as `compose-shows.ts` is: the Surface
+  renderer; the other renderers beside Points; editing and moving between
+  documents; the panel's handlers.
+- `document-edits.ts` — the one choreography every edit goes through, the look
+  a replaced document owes the scene, and the selection and mesh pins that must
+  not outlive their maps (tested). `live-document.ts` is the document as it
+  stands on screen, camera and 4D view included (tested).
+- `panel-refresh.ts` — redrawing the panel after a change, and why Real light
+  is off (tested). `software-renderer-note.ts` — the one CPU-rendering warning;
+  the WebGL fact wins over a session's (tested).
+- `control-effects.ts` — what the panel's simple controls do to whatever is
+  drawing (tested).
+- `page-events.ts` — undo keys, dropped files, resizes, address changes, page
+  hide and reduced motion (tested). `page-notices.ts` — the error, update and
+  render-failure banners and crash reporting (tested). `browser-queries.ts` —
+  WebGL support, clipboard, reduced motion and the flame perf flag (tested).
+- `canvas-gestures.ts` — which renderer a canvas gesture reaches: the frozen
+  camera, 4D turns, the slice keys and Space (tested).
 - `scalar-edit.ts` — the pipeline every panel slider, select and checkbox goes
   through (tested): view guard, undo checkpoint, reducer, declared effects.
 - `surface-lighting-handlers.ts` — the panel's Surface lighting edits (tested):

@@ -114,18 +114,23 @@ describe("GPU impact policy", () => {
       ).full,
     ).toBe(false);
   });
-  it("analyses the real main.ts's worker idiom instead of refusing the file", () => {
-    // Pinned against the shipped entry point the way the scenario-roster
-    // test is pinned against the shipped roster: the selector must never
-    // again be one refused idiom away from a forced full sweep on the file
-    // most PRs touch. Each spec resolves to a real worker module.
-    const source = readFileSync(
-      new URL("../src/app/main.ts", import.meta.url),
-      "utf8",
-    );
-    const specs = imports("src/app/main.ts", source);
-    for (const worker of ["cloud-worker", "flame-worker", "voxel-worker"]) {
-      expect(specs).toContain(`./${worker}.ts`);
+  it("analyses the app's real worker idiom instead of refusing the file", () => {
+    // Pinned against the shipped files the way the scenario-roster test is
+    // pinned against the shipped roster: the selector must never again be one
+    // refused idiom away from a forced full sweep on files most PRs touch.
+    // Each spec resolves to a real worker module.
+    for (const [path, workers] of [
+      ["src/app/main.ts", ["cloud-worker"]],
+      ["src/app/compose-renderers.ts", ["flame-worker", "voxel-worker"]],
+    ] as const) {
+      const source = readFileSync(
+        new URL(`../${path}`, import.meta.url),
+        "utf8",
+      );
+      const specs = imports(path, source);
+      for (const worker of workers) {
+        expect(specs).toContain(`./${worker}.ts`);
+      }
     }
   });
   it("does not read a one-argument runtime URL as a module reference", () => {
