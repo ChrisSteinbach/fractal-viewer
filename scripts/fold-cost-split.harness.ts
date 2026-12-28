@@ -32,8 +32,8 @@
  *  - March every ray with a CPU emulator of `surface-material.ts`'s main()
  *    loop (sphere gate, cone-eps hit test, step budget, `t += d *
  *    stepScale`) at the shipped FULL tier's budget (`SURFACE_FULL_MARCH_STEPS
- *    = 160`, confirmed at `src/app/surface-material.ts:2118`) and hit floor
- *    (`SURFACE_FULL_HIT_FLOOR = 1.0e-5`, same file:2128), GRIDLESS
+ *    = 160`, in `src/app/surface-material-limits.ts`) and hit floor
+ *    (`SURFACE_FULL_HIT_FLOOR = 1.0e-5`, same file), GRIDLESS
  *    (`grid = null` throughout — no empty-space skip): the brief's ask is
  *    the DE's own cost, and a grid would substitute cheap texture reads for
  *    some march steps and muddy exactly the split under measurement. This
@@ -224,9 +224,9 @@ import {
 // (`FULL_MARCH_STEPS`) and `fold-phantom.harness.ts` (`ACCEPT_FULL_HIT_FLOOR`).
 // ---------------------------------------------------------------------
 
-/** `SURFACE_FULL_MARCH_STEPS`, `src/app/surface-material.ts:2118`. */
+/** `SURFACE_FULL_MARCH_STEPS`, `src/app/surface-material-limits.ts`. */
 const SURFACE_FULL_MARCH_STEPS = 160;
-/** `SURFACE_FULL_HIT_FLOOR`, `src/app/surface-material.ts:2128`. */
+/** `SURFACE_FULL_HIT_FLOOR`, `src/app/surface-material-limits.ts`. */
 const SURFACE_FULL_HIT_FLOOR = 1.0e-5;
 
 /** Full-resolution frame height the shipped app derives `uAcceptPixelEps`

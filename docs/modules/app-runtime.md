@@ -42,7 +42,8 @@ they say more.
   `scene.ts` adds no method that only passes a call on to it. See
   `app-surface-webgl.md`.
   Three.js stays in this file, `solid-scene.ts`, `picture-scene*.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
-  `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
+  `voxel-material.ts`, and the `surface-material*.ts` tracer modules that build
+  materials and textures.
   Captures:
   `captureFrame`/`captureSolidFrame`/`surface.captureSurfaceFrame` render at export
   scale (clamped to device limits + 8192px); flame accumulates at export size so

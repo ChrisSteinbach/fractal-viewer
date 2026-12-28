@@ -145,7 +145,7 @@ import type { Vec3 } from "./types";
  *
  * THREE DIMENSIONS ONLY, and that is a REFUSAL rather than an unfinished
  * lift. A 4D session's rotor and w-slice are LIVE per-frame view state
- * (`surface-material-4d.ts`'s `setSurfaceView4`), so the sliced set a grid
+ * (`surface-material-4d-scene.ts`'s `setSurfaceView4`), so the sliced set a grid
  * would have to bound moves every frame and a build would be invalidated as
  * fast as it completed — where this module's whole premise is that ONE
  * build serves a whole session (`surface-session.ts` requests exactly one

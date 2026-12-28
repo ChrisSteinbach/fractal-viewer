@@ -3,7 +3,8 @@
  * WebGL Surface program compiles in ({@link surfaceSystemWants}), the
  * comparison that decides a rebuild ({@link surfaceSystemProgramMismatch}),
  * the escape arm's post flag, and the tracer's uniform-array capacities.
- * `surface-material.ts` installs and packs on these (and re-exports them);
+ * The tracer installs and packs on these (and `surface-material.ts`
+ * re-exports them);
  * they live apart so a caller that judges programs without drawing them
  * carries no GLSL. The Surface leg verdict worker is that caller
  * (`surface-leg-verdict-client.ts`): `surface-material.ts` builds its
@@ -32,7 +33,8 @@ import type { ShapeSpec } from "../fractal/shapes";
  * gated high orders out of the mode; the descent now sweeps sectors around
  * the base maps instead (three scalar uniforms, no slots), so the budget
  * is the bare active-map count at ANY order. The app gates on that count
- * before entering the mode, so `setSurfaceSystem` (`surface-material.ts`)
+ * before entering the mode, so `setSurfaceSystem`
+ * (`surface-material-ifs-system.ts`)
  * treats overflow as a bug, not a degrade. */
 export const SURFACE_MAX_MAPS = 24;
 

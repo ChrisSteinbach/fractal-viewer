@@ -324,7 +324,7 @@ function sliceLift(w0: number): Lift {
  * `rotor` is the WORLD rotor exactly as `four-d-view.ts`'s `matrix()` produces
  * it (row-major, attractor space INTO view space). The tracer needs the
  * opposite direction and a rotation's inverse is its transpose, which is why
- * `surface-material-4d.ts`'s `setSurfaceView4` builds `uInvRotor` from the
+ * `surface-material-4d-scene.ts`'s `setSurfaceView4` builds `uInvRotor` from the
  * SAME 16 numbers with rows and columns swapped. So this reads column-major:
  * `out[i] = sum_j rotor[j*4 + i] * v[j]`.
  */

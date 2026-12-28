@@ -209,7 +209,9 @@ they say more.
   `tiling-balloon.verify.mjs` and `native-gl-trace.*.mjs` observe this without
   added GL calls. Pure, tested. Evidence and the remaining backend boundary
   are in `docs/surface-strip-pipeline.md`.
-- `surface-material.ts` — GLSL3 full-screen-quad sphere tracer mirroring
+- `surface-material.ts` — the 3D tracer's import path. It holds no code:
+  it re-exports the `surface-material-*.ts` modules listed below, whose
+  shared record follows. GLSL3 full-screen-quad sphere tracer mirroring
   `surface-de.ts`'s `estimateDistanceRefined` line for line, the same
   oracle discipline as `flame-gpu.ts`; BASE maps packed into fixed-size
   (24-slot) uniform arrays, with kaleidoscope sectors swept from three
@@ -366,7 +368,8 @@ they say more.
   Full record — the variant KB sizes and their history, the Mesa link
   cliff, the probe-width A/B and the grid-budget measurement, and the
   coverage-alpha leak — in `docs/surface-glsl-tracers.md`.
-- `surface-material-4d.ts` — 4D twin: sphere-traces the
+- `surface-material-4d.ts` — the 4D tracer's import path, re-exporting the
+  `surface-material-4d-*.ts` modules listed below. 4D twin: sphere-traces the
   `w = w0` slice of the rotor-posed 4D attractor, mirroring
   `surface-de-4d.ts`'s `estimateDistance4Refined` line for line (refined
   certificates + width-4 beam — the 4D spike's measured ghost eliminator
@@ -420,3 +423,63 @@ they say more.
   `setSurfaceSystem4` and `retargetSurfaceSystem4`.
   Full record — the measured source sizes and the strip threshold
   arithmetic — in `docs/surface-glsl-tracers.md`.
+
+The 3D tracer's modules. The 4D tracer imports the shared ones from here and
+never restates them. Only `-create`, `-present` and `-textures` (and the 4D
+`-create`) construct Three.js objects; the assembler, preprocessor, limits,
+fragment and GLSL builders are plain string work that needs no browser. The
+emitted text of every variant, every refusal and the installed material state
+are pinned by `surface-material-digest.test.ts`; a deliberate change re-records
+its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`.
+
+- `surface-material-limits.ts` — the fixed capacities the GLSL bakes and the
+  per-tier march, shadow, occlusion and hit-floor budgets both dimensions
+  seed.
+- `surface-material-preprocess.ts` — resolves the variant arms' `#if` lines
+  JS-side and strips a resolved source past `SURFACE_GLSL_STRIP_BYTES`.
+- `surface-material-assembler.ts` — the 3D variant assembler: the legal arm
+  combinations and their refusals, the tiling, lighting and baked-shape
+  splices, then the size rule. The 4D assembler runs its source through it.
+- `surface-material-fragment.ts` — the 3D fragment source every variant is
+  resolved from.
+- `surface-material-shape-source.ts` — the GLSL emitted for authored shapes:
+  condensation distance dispatch and the baked mesh-atlas sampler.
+- `surface-material-tiling-glsl.ts` — the finite and lattice tiling wrappers
+  applied to a composed source as text, for both dimensions.
+- `surface-material-create.ts` — the 3D material: placeholder uniforms and the
+  classic variant's source.
+- `surface-material-blocks.ts` — the uniform blocks beside the uniforms: post
+  inverses and the sphere-inversion tables.
+- `surface-material-textures.ts` — colour LUT, empty-space grid and mesh-atlas
+  textures and the calls that replace them; the 4D material shares the LUT and
+  mesh setters.
+- `surface-material-present.ts` — what draws a traced frame: the vertex
+  shader, the blit and opacity-mix materials and the per-map opacity states.
+- `surface-material-rebuild.ts` — which installs regenerate the program: the
+  system variant and each forward arm's rebuild reason, read-only.
+- `surface-material-ifs-system.ts` — packs a `SurfaceDE` into a material,
+  installs its variant, and retargets it in place.
+- `surface-material-escape-system.ts` — the escape-time and Mandelbulb
+  installs and retargets.
+- `surface-material-subject-system.ts` — the Menger, sphairahedron and
+  sphere-inversion installs.
+- `surface-material-shape-install.ts` — the shape trap's live and baked state
+  and the condensation shapes a rebuild reads back.
+- `surface-material-tiling-install.ts` — the installed tiling: what it
+  compiles, when it relinks and its live uniforms, both dimensions.
+- `surface-material-scene.ts` — balloon, ground plane, materials and lighting
+  over whatever system is installed; each reassembles only when its define
+  flips.
+
+The 4D tracer's modules:
+
+- `surface-material-4d-fragment.ts` — the 4D fragment source every variant is
+  resolved from.
+- `surface-material-4d-assembler.ts` — the swirl lens text transform and the
+  4D assembly through the 3D assembler.
+- `surface-material-4d-create.ts` — the 4D material: placeholder uniforms and
+  the std140 per-map block.
+- `surface-material-4d-rebuild.ts` — which installs regenerate the 4D program.
+- `surface-material-4d-system.ts` — packs a `SurfaceDE4`, installs its
+  variant and retargets it in place.
+- `surface-material-4d-scene.ts` — the rotor and slice view and the scene arms.

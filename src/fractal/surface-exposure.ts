@@ -21,7 +21,7 @@
  *
  * ONE DEFINITION, TWO LANGUAGES. {@link surfaceExposureGlsl} emits the shader
  * from the constants the CPU half reads. The live pane develops its light in
- * the present blit (surface-material.ts), where a moved slider is one uniform.
+ * the present blit (surface-material-present.ts), where a moved slider is one uniform.
  * Captures develop theirs on the CPU, band by band, because a 4x export's
  * light would not fit in memory at once. `scripts/surface-exposure.verify.mjs`
  * holds the two together: a saved PNG has to match the pane.

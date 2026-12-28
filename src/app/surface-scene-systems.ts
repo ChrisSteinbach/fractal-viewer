@@ -177,7 +177,7 @@ export function placeSurfaceSystem(
  * Retarget the installed 3D IFS system IN PLACE — a continuous-motion
  * block's next system, which must not pay a session entry. The material
  * packs exactly what {@link setSurfaceSystem} would and refuses whatever
- * would regenerate the program (surface-material.ts's
+ * would regenerate the program (surface-material-ifs-system.ts's
  * `retargetSurfaceSystem`, one predicate for both); the placement is the
  * install's own {@link placeSurfaceSystem}.
  *

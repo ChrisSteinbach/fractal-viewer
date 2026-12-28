@@ -6199,7 +6199,7 @@ interface SurfaceDeResults {
  * query MECHANICS stay the harness's verbatim. */
 const SURFACE_CLOUD_POINTS = 100_000;
 
-/** `SURFACE_FULL_MARCH_STEPS` mirror (`src/app/surface-material.ts`) — the
+/** `SURFACE_FULL_MARCH_STEPS` mirror (`src/app/surface-material-limits.ts`) — the
  * full-tier whole-ray analytic budget the timing march replays. Duplicated
  * like the harness emulators do (fold-cost-split.harness.ts's convention)
  * rather than importing the three-laden material module. */
@@ -6562,7 +6562,7 @@ const SURFACE_FRAME_BUDGET_MS = 120_000;
 const SURFACE_FRAME_BUDGET_SW_MS = 300_000;
 
 /** Leg B full-tier shading budgets — `SURFACE_FULL_SHADOW_STEPS` /
- * `SURFACE_FULL_AO_TAPS` mirrors (surface-material.ts), duplicated like
+ * `SURFACE_FULL_AO_TAPS` mirrors (surface-material-limits.ts), duplicated like
  * {@link SURFACE_MARCH_STEPS} is. */
 const SURFACE_FRAME_SHADOW_STEPS = 32;
 const SURFACE_FRAME_AO_TAPS = 5;

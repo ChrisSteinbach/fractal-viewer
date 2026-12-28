@@ -45,7 +45,7 @@ export interface SurfaceComputeFrameSpec {
   marchSteps: number;
   shadowSteps: number;
   aoTaps: number;
-  /** Tier hit floor (fraction of boundingRadius) — surface-material.ts's
+  /** Tier hit floor (fraction of boundingRadius) — surface-material-limits.ts's
    * SURFACE_FULL_HIT_FLOOR / SURFACE_PREVIEW_HIT_FLOOR. */
   hitFloor: number;
   lightDir: Vec3;

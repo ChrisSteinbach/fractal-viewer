@@ -926,7 +926,7 @@ export interface AppState {
    * together with Solid's `floorEnabled`. For Surface: an
    * infinite floor beneath the session ball, catching the fractal's
    * penumbra shadow — see `surface-scene.ts`'s `setSurfaceGroundPlane` and
-   * `surface-material.ts`'s `SurfaceGroundPlaneSpec`/WGSL `PLANE` arm.
+   * `surface-material-scene.ts`'s `SurfaceGroundPlaneSpec`/WGSL `PLANE` arm.
    * Surface-mode only, render-side — unlike {@link balloonEcho} this has no
    * explorer-echo presence in the points render. In an eligible IFS session,
    * {@link balloonEcho} takes precedence while both are on: the two never
