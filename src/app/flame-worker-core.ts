@@ -645,7 +645,7 @@ export type FlameWorkerEvent =
   | {
       /**
        * Determinate progress for an in-flight adaptive density-estimation
-       * pass, in the pass's own WORK units (see `flame.ts`'s
+       * pass, in the pass's own WORK units (see `flame-adaptive.ts`'s
        * `AdaptiveDownsampleJob`): `done` is monotonic within one pass and
        * reaches exactly `total`, which is fixed before the first tap is
        * gathered. Emitted at most once per
@@ -968,7 +968,7 @@ export interface FlameAccumBackend {
    * device over the RESIDENT accumulation histogram instead of the CPU
    * job `createAdaptiveDownsampleJob`. A GPU backend implements this (the
    * CPU backend does NOT — its live accumulator is already display-cheap to
-   * process locally, and `flame.ts`'s banded job is both the oracle and the
+   * process locally, and `flame-adaptive.ts`'s banded job is both the oracle and the
    * fallback); `beginAdaptiveRebuild` prefers it whenever it exists and
    * falls back to the CPU job — into the SAME `out` slot — on any non-abort
    * throw or rejection, so a GPU failure can never leave a half-written
@@ -3473,7 +3473,7 @@ export class FlameWorkerSession {
    *   between bands; any non-abort failure falls back to the CPU job below,
    *   into the SAME slot, under the same pass id.
    * - Otherwise (CPU accumulation, or a fallback) the banded CPU job of
-   *   `flame.ts`'s `createAdaptiveDownsampleJob` runs exactly as before:
+   *   `flame-adaptive.ts`'s `createAdaptiveDownsampleJob` runs exactly as before:
    *   plan synchronously (fixing the work total), run the FIRST band inline
    *   (so a quick pass still finishes in the caller's own tick, exactly as
    *   the pre-banding synchronous pass did), then one band per scheduled

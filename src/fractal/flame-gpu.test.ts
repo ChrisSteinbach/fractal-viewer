@@ -2741,7 +2741,7 @@ describe("packGpuDownsample", () => {
   const P_COL_WEIGHT_SUM_OFFSET = 9;
 
   /** Independent restatement of downsampleFlame's phase/sigma/radius
-   * derivation (flame.ts) — the oracle packGpuDownsample's kernel values
+   * derivation (flame-downsample.ts) — the oracle packGpuDownsample's kernel values
    * must agree with, computed here from scratch rather than imported. */
   function expectedKernel(
     scale: number,

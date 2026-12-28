@@ -1,6 +1,6 @@
 /**
  * Measurement harness for the banded adaptive density-estimate pass —
- * `flame.ts`'s `createAdaptiveDownsampleJob`, which the flame worker drives
+ * `flame-adaptive.ts`'s `createAdaptiveDownsampleJob`, which the flame worker drives
  * across scheduler ticks so the finished-frame estimate reports determinate
  * progress instead of an opaque multi-second wait.
  *

@@ -9,8 +9,12 @@ and measured records live in this file and the module's own header.
 Each module's header comment and its subsystem doc remain authoritative where
 they say more.
 
-- `flame.ts` — CPU fractal-flame: `accumulateFlame` (2D histogram) +
-  `tonemapFlame` (exposure/gamma/vibrancy, and flam3's optional
+- `flame.ts` — CPU fractal-flame: `accumulateFlame` (2D histogram), and the
+  public door for the display stages the 3D and 4D renders share:
+  `flame-histogram.ts` (the one histogram layout, what a deposit weight means
+  in it, and the supersample budget), `flame-downsample.ts` (the preview's
+  fixed-radius filter), `flame-adaptive.ts` (density estimation) and
+  `flame-tonemap.ts`. `tonemapFlame` (exposure/gamma/vibrancy, and flam3's optional
   `highlightPower`: absent is the per-channel clip, `>= 0` the
   hue-preserving one — `docs/flame-interop.md` "Highlight power"; the
   tone-map is CPU-only, so it has no WGSL mirror and serves 3D and 4D

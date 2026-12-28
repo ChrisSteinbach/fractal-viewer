@@ -244,7 +244,7 @@ export interface VoxelGrid {
   orbit: Vec3 | null;
   /**
    * The orbit's color coordinate (flam3 semantics) — the voxel
-   * counterpart of `flame.ts`'s `FlameHistogram.orbitColor`: a value in
+   * counterpart of `flame-histogram.ts`'s `FlameHistogram.orbitColor`: a value in
    * `[0, 1]` that blends toward the picked transform's slot each step,
    * indexing a smooth gradient palette when {@link accumulateVoxels} is given
    * a `colorLUT`. Kept on the grid — alongside {@link orbit} — so a chunked
