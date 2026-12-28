@@ -6,6 +6,7 @@ import { TimelineView, type TimelineLegVerdict } from "./timeline-view";
 import { LegendView } from "./legend-view";
 import { Toast, type ToastAction } from "./toast";
 import { TransformList, type EditTarget } from "./transform-list";
+import { SceneRows } from "./scene-rows";
 import { TilingSection } from "./tiling-section";
 import { SubjectSections } from "./subject-sections";
 import { ProgressView, type SurfaceProgress } from "./progress-view";
@@ -49,7 +50,6 @@ import type { SavedScene } from "./collection";
 import type { TimelineStep } from "./timeline";
 import { type SampledSolidStatus } from "./solid-render-status";
 import type { AppState, RenderMode } from "./state";
-import { realLightHasLamps } from "../fractal/real-light";
 import type { FocusInView } from "./surface-focus";
 import {
   SurfaceFocusControls,
@@ -71,19 +71,10 @@ import type {
   PointsAxisProjection,
   PointsViewLayout,
 } from "./points-view-layout";
-import {
-  RENDER_MODES,
-  RENDERER_NAMES,
-  displayedIsNonFlat,
-  sceneFloorsDiffer,
-} from "./state";
+import { RENDER_MODES, RENDERER_NAMES, displayedIsNonFlat } from "./state";
 import { XaosPanel } from "./xaos-panel";
 
-import {
-  SCALAR_CONTROLS,
-  SCENE_FLOOR_CONTROL_IDS,
-  shapeTrapSelectValue,
-} from "./control-spec";
+import { SCALAR_CONTROLS, shapeTrapSelectValue } from "./control-spec";
 import type { ScalarControlSpec } from "./control-spec";
 import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
 import {
@@ -94,9 +85,7 @@ import {
   type SurfaceEligibilityResult,
   type SurfaceRouteKind,
 } from "./surface-eligibility";
-import { SPHAIRAHEDRON_DORMANT_REASON } from "./sphairahedron-controls";
 import {
-  BALLOON_CENTRE_REFUSAL_REASON,
   resolvePanelApplicability,
   type PanelContext,
   type SurfaceSessionKind,
@@ -137,39 +126,6 @@ function usesMouse(): boolean {
     typeof window !== "undefined" &&
     window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches === true
   );
-}
-
-const SURFACE_FLOOR_BALLOON_REASON =
-  "Floor unavailable while Balloon encloses this Surface. Its saved setting is preserved; turn Balloon off to edit or show it.";
-/** The Floor section's per-view timing line (docs/panel-ia.md, Floor). */
-const FLOOR_VIEW_HINTS = {
-  solid: "Balloon temporarily hides the floor without clearing settings.",
-  surface: "Turning the floor on or off restarts Surface.",
-  glass: "Floor changes redraw the glass.",
-  exactGlass: "Turning the floor on or off restarts the glass.",
-} as const;
-const FOG_REAL_SKY_REASON =
-  "Real light has its own sky, and Mist instead of Fog (under Lighting). Background, Fog and Tint are kept.";
-const FOG_REAL_LAMPS_REASON =
-  "Real light has Mist instead of Fog (under Lighting). Fog and Tint are kept.";
-const FOG_FOUR_D_DORMANT_REASON =
-  "Fog and Tint are kept; 4D Points dim with Depth fade instead.";
-const FOG_FOUR_D_BALLOON_REASON =
-  "Fog changes Balloon’s fade horizon only; Tint does not color Balloon.";
-
-function foglessPointsStyleName(state: AppState): string {
-  switch (state.renderStyle) {
-    case "glow":
-      return "Glow + Bloom";
-    case "dof":
-      return "Depth of Field";
-    case "edl":
-      return "Eye-Dome Lighting";
-    case "depthFade":
-      return "Depth Fade";
-    case "aerial":
-      return "Aerial Haze";
-  }
 }
 
 /**
@@ -290,6 +246,7 @@ export class Ui {
   private readonly output: OutputPanel;
   private readonly timeline: TimelineView;
   private readonly progress: ProgressView;
+  private readonly sceneRows: SceneRows;
   private readonly transforms: TransformList;
   private readonly legend: LegendView;
   private readonly toasts: Toast;
@@ -300,21 +257,6 @@ export class Ui {
   private dynamicRangeSequence = 0;
 
   private readonly glowBrightnessRow: HTMLElement;
-  // One shared Balloon presentation. The checkbox and scalar inputs are
-  // table-driven (see SCALAR_CONTROLS); the palette remains authorable while
-  // off, while the radius/tint rows are dependent detail.
-  private readonly balloonEchoCheckbox: HTMLInputElement;
-  private readonly balloonNote: HTMLElement;
-  private readonly balloonPaletteSelect: HTMLSelectElement;
-  private readonly balloonRadiusRow: HTMLElement;
-  private readonly balloonInflateButton: HTMLButtonElement;
-  /** The balloon echo's tint picker — same shape as fogTintColorInput
-   * below: the strength slider beside it is table-driven
-   * (SCALAR_CONTROLS's `balloonTintStrength` entry), so only the color
-   * input needs its own reference here. balloonTintRow hides/shows exactly
-   * with balloonRadiusRow (state.balloonEcho) — see the row toggles in
-   * updateLabels. */
-  private readonly balloonTintRow: HTMLElement;
   private readonly colorGammaRow: HTMLElement;
   private readonly rampPaletteRow: HTMLElement;
   private readonly colorDimensionalRefusal: HTMLElement;
@@ -333,13 +275,6 @@ export class Ui {
   /** The generated Flame backdrop's own palette row. Unlike the gradient
    * shape, it shows only while the image-backed mode is selected. */
   private readonly backgroundFlamePaletteRow: HTMLElement;
-  /** The Fog/Tint pair stays visible as authored Look state. These references
-   * let {@link syncFogRows} disable density and tint independently: a Points
-   * Balloon consumes density even when the main cloud has no fog pass, but it
-   * never consumes fog tint. The scalar sliders remain table-driven. */
-  private readonly fogSlider: HTMLInputElement;
-  private readonly fogTintStrengthInput: HTMLInputElement;
-  private readonly fogNote: HTMLElement;
   private readonly shapeComposer: ShapeComposerPanel;
   private readonly schedule: SchedulePanel;
   private readonly xaos: XaosPanel;
@@ -377,10 +312,6 @@ export class Ui {
   private readonly solidStatus: HTMLElement;
   private readonly flameSupersampleNote: HTMLElement;
   private readonly flameBackendNote: HTMLElement;
-  /** Whether the active Solid session's centre-density probe permits the
-   * query-space echo. Session routing owns this transient result; it is not
-   * authored AppState and never changes the shared Balloon editor's value. */
-  private solidBalloonAvailable = true;
   private readonly finalLensNote: HTMLElement;
 
   /** Glass's own section and colors, its mode button and its status line. */
@@ -426,27 +357,6 @@ export class Ui {
    * Surface session whose Shape copies section is applicable. */
   private readonly surfaceCondensationCustom: HTMLElement;
   private readonly surfaceTrapPrimitiveEditor: HTMLElement;
-  // The scene's one floor, in one section that shows among Solid's,
-  // Surface's and Glass's own settings. The floor stays authored while an
-  // effective Surface Balloon owns the enclosing geometry: the checkbox
-  // disables beside the reason and its dependent settings collapse. Solid's
-  // Balloon hides the floor without touching the editor.
-  private readonly floorSection: HTMLDetailsElement;
-  private readonly floorEnabledCheckbox: HTMLInputElement;
-  private readonly floorEnabledNote: HTMLElement;
-  private readonly floorViewHint: HTMLElement;
-  private readonly floorDifferNote: HTMLElement;
-  private readonly floorStudioNote: HTMLElement;
-  private readonly floorDependentRows: readonly HTMLElement[];
-  /** The pentagrid pattern's authored details, visible only while the
-   * section's pattern select reads "pentagrid" on top of the row's own
-   * floor-visibility conditions. */
-  private readonly floorPentagridRows: readonly HTMLElement[];
-  /** Whether a pre-join scene's two saved floors differ, refreshed by
-   * updateLabels for the Floor section. */
-  private floorsDiffer = false;
-  private readonly flameHighlightPowerRow: HTMLElement;
-  private readonly flameHighlightHint: HTMLElement;
 
   // One stable VIEW section owns the browser's single automatic-motion
   // choice. Its contextual rows explain what that choice drives here: the
@@ -773,6 +683,14 @@ export class Ui {
     this.output = new OutputPanel(this.focus, byId, reason);
     this.timeline = new TimelineView(doc, byId, reason);
     this.progress = new ProgressView(byId);
+    this.sceneRows = new SceneRows(byId, {
+      setDisabled: (id, disabled) => this.setScalarDisabled(id, disabled),
+      select: (id) => this.scalarSelect(id),
+      realLight: () => this.surfaceLightingControls.real,
+      colors: () => this.colors,
+      landedLatticeCloud: () => this.tiling.landedLatticeCloud,
+      holdsSubjectScene: () => this.subjects.holdsSubjectScene,
+    });
     this.transforms = new TransformList(doc, byId("transformList"), this.mouse);
     this.legend = new LegendView(doc, byId);
     this.toasts = new Toast(doc, byId("toast"));
@@ -789,12 +707,6 @@ export class Ui {
     );
     this.evolution = new EvolutionPanel(doc, this.focus, (id) => this.byId(id));
     this.glowBrightnessRow = this.byId("glowBrightnessRow");
-    this.balloonEchoCheckbox = this.byId("balloonEchoCheckbox");
-    this.balloonNote = this.byId("balloonNote");
-    this.balloonPaletteSelect = this.byId("balloonPalette");
-    this.balloonRadiusRow = this.byId("balloonRadiusRow");
-    this.balloonInflateButton = this.byId("balloonInflateButton");
-    this.balloonTintRow = this.byId("balloonTintRow");
     this.colorGammaRow = this.byId("colorGammaRow");
     this.rampPaletteRow = this.byId("rampPaletteRow");
     this.colorDimensionalRefusal = this.byId("colorDimensionalRefusal");
@@ -805,9 +717,6 @@ export class Ui {
     this.solidColorGammaRow = this.byId("solidColorGammaRow");
     this.backgroundShapeRow = this.byId("backgroundShapeRow");
     this.backgroundFlamePaletteRow = this.byId("backgroundFlamePaletteRow");
-    this.fogSlider = this.byId("fogSlider");
-    this.fogTintStrengthInput = this.byId("fogTintStrength");
-    this.fogNote = this.byId("fogNote");
     this.shapeComposer = new ShapeComposerPanel(doc, (options) =>
       this.pairDynamicRange(options),
     );
@@ -917,31 +826,6 @@ export class Ui {
     this.surfaceColorSpeedRow = this.byId("surfaceColorSpeedRow");
     this.surfaceCondensationCustom = this.byId("surfaceCondensationCustom");
     this.surfaceTrapPrimitiveEditor = this.byId("surfaceTrapPrimitiveEditor");
-    this.floorSection = this.byId<HTMLDetailsElement>("floorSection");
-    this.floorEnabledCheckbox = this.byId("floorEnabledCheckbox");
-    this.floorEnabledNote = this.byId("floorEnabledNote");
-    this.floorViewHint = this.byId("floorViewHint");
-    this.floorDifferNote = this.byId("floorDifferNote");
-    this.floorStudioNote = this.byId("floorStudioNote");
-    this.floorDependentRows = [
-      this.byId("floorPaletteTieRow"),
-      this.byId("floorPatternRow"),
-      this.byId("floorTileScaleRow"),
-      this.byId("floorEmissionRow"),
-    ];
-    this.floorPentagridRows = [
-      "floorPentagridShift0Row",
-      "floorPentagridShift1Row",
-      "floorPentagridShift2Row",
-      "floorPentagridShift3Row",
-      "floorPentagridShift4Row",
-      "floorPentagridRotationRow",
-      "floorPentagridRuleRow",
-      "floorPentagridPaletteRow",
-      "floorPentagridGroutRow",
-    ].map((id) => this.byId(id));
-    this.flameHighlightPowerRow = this.byId("flameHighlightPowerRow");
-    this.flameHighlightHint = this.byId("flameHighlightHint");
     this.viewControls = this.byId("viewControls");
     this.pointsLayoutRow = this.byId("pointsLayoutRow");
     this.pointsParallelViewsControls = this.byId("pointsParallelViewsControls");
@@ -1391,6 +1275,7 @@ export class Ui {
     this.output.bind(handlers);
     this.timeline.bind(handlers);
     this.progress.bind(handlers);
+    this.sceneRows.bind(handlers);
     this.subjects.bind(handlers);
     // The About dialog is the same kind of pure view concern: opening
     // it needs no handler (the dialog is static content), and closing
@@ -1402,11 +1287,6 @@ export class Ui {
     // and the Cloud section's — both fire the one handler.
     this.aboutWatchBtn.addEventListener("click", () => handlers.onWatchBuild());
     this.watchBuildBtn.addEventListener("click", () => handlers.onWatchBuild());
-    // The shared balloon echo's one "Inflate" command. The app handler reads
-    // the active renderer to choose live motion or Flame's restart path.
-    this.balloonInflateButton.addEventListener("click", () =>
-      handlers.onBalloonInflate(),
-    );
     // Every table-driven scalar control (see control-spec.ts) shares one
     // listener shape: read the element's raw value/checked and hand it, with
     // its spec, to the app's single scalar pipeline. Sliders report "input"
@@ -1772,8 +1652,8 @@ export class Ui {
           ? this.panelContext.renderMode
           : "surface",
     };
-    this.syncBalloonRows(context);
-    this.syncFloorRows(context);
+    this.sceneRows.syncBalloon(context);
+    this.sceneRows.refreshFloor(context);
   }
 
   /** Why real light cannot draw this scene here, or null when it can. The
@@ -1796,169 +1676,8 @@ export class Ui {
    * authored balloon flag remains checked while refused so switching to an
    * eligible system restores the user's intent rather than erasing it. */
   setSolidBalloonAvailable(available: boolean): void {
-    this.solidBalloonAvailable = available;
-    this.syncBalloonRows();
-  }
-
-  /** Apply Fog/Tint's exact consumer record from docs/panel-ia.md. Both are
-   * authored Scene / Look state and therefore stay visible across renderer
-   * changes. The registry answers for the renderer and the Glass scene; what
-   * is left here are document predicates beyond its axes: Points' depth style,
-   * the authored Balloon flag and Real light.
-   *
-   * Density and tint split only in Points: Balloon reuses density for its
-   * bounded radial horizon, but has its own independent Balloon Tint. */
-  private syncFogRows(state: AppState, context: PanelContext): void {
-    const applies = resolvePanelApplicability("fog", context);
-    const nonFlat = context.dimension === "nonFlat";
-    const points = state.renderMode === "points";
-    const pointsMainFog =
-      !nonFlat &&
-      (state.renderStyle === "depthFade" || state.renderStyle === "aerial");
-    const realLight =
-      state.renderMode === "surface" && this.surfaceLightingControls.real;
-    const mainFog =
-      applies.kind === "enabled" && !realLight && (!points || pointsMainFog);
-    const balloonHorizon = points && state.balloonEcho;
-
-    this.setScalarDisabled("fogSlider", !mainFog && !balloonHorizon);
-    this.colors.setFogDisabled(!mainFog);
-    this.setScalarDisabled("fogTintStrength", !mainFog);
-
-    let reason = "";
-    if (!mainFog) {
-      if (applies.kind === "disabled") {
-        // The studio's reason already stands above, beside Background.
-        reason = context.glass ? "" : applies.reason;
-      } else if (realLight) {
-        reason = realLightHasLamps(state.surface.lighting)
-          ? FOG_REAL_LAMPS_REASON
-          : FOG_REAL_SKY_REASON;
-      } else if (nonFlat) {
-        reason = balloonHorizon
-          ? FOG_FOUR_D_BALLOON_REASON
-          : FOG_FOUR_D_DORMANT_REASON;
-      } else {
-        const style = foglessPointsStyleName(state);
-        reason = balloonHorizon
-          ? `Fog affects Balloon’s fade horizon; ${style} has no fog pass, and Tint ignores Balloon.`
-          : `Fog and Tint are kept for other renderers; ${style} has no depth-fog pass.`;
-      }
-    }
-    this.fogNote.textContent = reason;
-    this.fogNote.classList.toggle("hidden", reason === "");
-  }
-
-  /** Apply the active consumer's refusal to the one authored presentation.
-   * Authored values survive disabled Surface/Solid sessions; palette remains
-   * pre-authorable while merely off, and size/tint are dependent detail. */
-  private syncBalloonRows(context: PanelContext = this.panelContext): void {
-    const applicability = resolvePanelApplicability("balloon", context);
-    const solidRefused =
-      context.renderMode === "solid" && !this.solidBalloonAvailable;
-    const refused = applicability.kind === "disabled" || solidRefused;
-    const reason = solidRefused
-      ? BALLOON_CENTRE_REFUSAL_REASON
-      : context.surfaceKind === "sphereInversion"
-        ? SPHERE_INVERSION_DORMANT_REASON
-        : context.surfaceKind === "sphairahedron"
-          ? SPHAIRAHEDRON_DORMANT_REASON
-          : applicability.kind === "disabled"
-            ? applicability.reason
-            : "";
-    const showDependent = !refused && this.balloonEchoCheckbox.checked;
-    const heldLattice =
-      context.renderMode === "points" &&
-      this.balloonEchoCheckbox.checked &&
-      this.tiling.landedLatticeCloud;
-    // Not disabled: Surface's session refusal asks the user to turn it off.
-    const heldSphereInversion =
-      context.renderMode === "points" &&
-      this.balloonEchoCheckbox.checked &&
-      this.subjects.holdsSubjectScene;
-    const pendingReason = heldLattice
-      ? "Balloon stays dormant over the earlier lattice cloud until regeneration installs finite or ordinary Points. Use Regenerate if Auto-update is off."
-      : heldSphereInversion
-        ? "Balloon stays dormant over this subject block's scene: the family has no echo. The setting is kept for other scenes."
-        : "";
-
-    this.balloonEchoCheckbox.disabled = refused;
-    this.balloonPaletteSelect.disabled = refused;
-    this.balloonRadiusRow.classList.toggle("hidden", !showDependent);
-    this.balloonTintRow.classList.toggle("hidden", !showDependent);
-    this.balloonNote.textContent = reason || pendingReason;
-    this.balloonNote.classList.toggle(
-      "hidden",
-      !refused && !heldLattice && !heldSphereInversion,
-    );
-
-    this.colors.setRampDisabled("balloon", refused);
-  }
-
-  /** The scene floor's one section (state.ts's SceneFloor). It shows among
-   * Solid's, Surface's and Glass's own settings and edits the floor all
-   * three draw. Surface: only an applicable, enabled Balloon owns the
-   * enclosure — the checkbox disables beside the reason and the details
-   * collapse, while refused escape/bulb sessions leave Floor fully usable
-   * even with the authored Balloon checkbox checked. Solid's Balloon hides
-   * the floor renderer-side and never disables the editor. Rounded Glass
-   * with studio surroundings shows the floor dormant beside the reason. A
-   * pre-join scene whose two saved floors differ says so. Visibility reads
-   * the synced controls (updateLabels syncs the scalars from state before
-   * reaching this call, and the session-kind setter runs between state
-   * changes, where the synced values still are the state's). */
-  private syncFloorRows(context: PanelContext = this.panelContext): void {
-    const applicability = resolvePanelApplicability("floor", context);
-    this.floorSection.classList.toggle(
-      "hidden",
-      applicability.kind === "hidden",
-    );
-    const refused = applicability.kind === "disabled";
-    const balloonOwnsSurface =
-      context.renderMode === "surface" &&
-      this.balloonEchoCheckbox.checked &&
-      resolvePanelApplicability("balloon", context).kind === "enabled";
-    for (const id of SCENE_FLOOR_CONTROL_IDS)
-      this.setScalarDisabled(id, refused);
-    this.floorEnabledCheckbox.disabled = refused || balloonOwnsSurface;
-    this.floorEnabledNote.textContent = balloonOwnsSurface
-      ? SURFACE_FLOOR_BALLOON_REASON
-      : "";
-    this.floorEnabledNote.classList.toggle("hidden", !balloonOwnsSurface);
-    this.floorStudioNote.textContent = refused ? applicability.reason : "";
-    this.floorStudioNote.classList.toggle("hidden", !refused);
-    this.floorDifferNote.classList.toggle("hidden", !this.floorsDiffer);
-    const hint =
-      context.renderMode === "solid"
-        ? FLOOR_VIEW_HINTS.solid
-        : context.renderMode === "surface"
-          ? FLOOR_VIEW_HINTS.surface
-          : context.glass === null || refused
-            ? ""
-            : context.glass.subject === "exact"
-              ? FLOOR_VIEW_HINTS.exactGlass
-              : FLOOR_VIEW_HINTS.glass;
-    this.floorViewHint.textContent = hint;
-    this.floorViewHint.classList.toggle("hidden", hint === "");
-    const showDependent =
-      !balloonOwnsSurface && this.floorEnabledCheckbox.checked;
-    for (const row of this.floorDependentRows) {
-      row.classList.toggle("hidden", !showDependent);
-    }
-    const showPentagrid =
-      showDependent &&
-      this.scalarSelect("floorPatternSelect").value === "pentagrid";
-    for (const row of this.floorPentagridRows) {
-      row.classList.toggle("hidden", !showPentagrid);
-    }
-  }
-
-  /** Flame's highlight power is dependent detail of its switch: hidden
-   * while the hue-keeping highlight is off (absent in the document). */
-  private syncFlameHighlightRow(state: AppState): void {
-    const on = state.flame.highlightPower !== undefined;
-    this.flameHighlightPowerRow.classList.toggle("hidden", !on);
-    this.flameHighlightHint.classList.toggle("hidden", !on);
+    this.sceneRows.setSolidBalloonAvailable(available);
+    this.sceneRows.syncBalloon(this.panelContext);
   }
 
   /** Reset the 4D slice controls to off/centered — called on every 4D entry so
@@ -2055,7 +1774,7 @@ export class Ui {
    */
   setSphairahedronScenePresent(present: boolean): void {
     this.subjects.setSphairahedronScenePresent(present);
-    this.syncBalloonRows();
+    this.sceneRows.syncBalloon(this.panelContext);
   }
 
   /** A map editor's own line of the same table, which exists only while the
@@ -2242,7 +1961,7 @@ export class Ui {
     for (const section of this.pointsSections) {
       section.classList.toggle("hidden", rendering);
     }
-    this.syncFogRows(state, panelContext);
+    this.sceneRows.syncFog(state, panelContext);
     for (const section of this.flameSections) {
       section.classList.toggle("hidden", state.renderMode !== "flame");
     }
@@ -2293,10 +2012,9 @@ export class Ui {
     // One shared Balloon presentation stays in place across renderer and
     // dimension changes. Surface route and Solid centre refusals disable that
     // authored editor in place without clearing its document state.
-    this.syncBalloonRows(panelContext);
-    this.syncFlameHighlightRow(state);
-    this.floorsDiffer = sceneFloorsDiffer(state);
-    this.syncFloorRows(panelContext);
+    this.sceneRows.syncBalloon(panelContext);
+    this.sceneRows.syncFlameHighlight(state);
+    this.sceneRows.syncFloor(state, panelContext);
     this.formula.sync(state, panelContext);
     // The Menger carve's section — always reachable (it AUTHORS the second
     // subject block), its controls disabled beside the mode reason in
@@ -3173,7 +2891,7 @@ export class Ui {
    */
   setSphereInversionScenePresent(present: boolean): void {
     this.subjects.setSphereInversionScenePresent(present);
-    this.syncBalloonRows();
+    this.sceneRows.syncBalloon(this.panelContext);
   }
 
   /**

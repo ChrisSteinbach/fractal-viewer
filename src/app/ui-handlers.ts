@@ -1,6 +1,7 @@
 /**
  * Everything the control panel asks of the application.
  */
+import type { SceneRowsHandlers } from "./scene-rows";
 import type { OutputHandlers } from "./output-panel";
 import type { TimelineHandlers } from "./timeline-view";
 import type { EditTarget } from "./transform-list";
@@ -27,6 +28,7 @@ import type { BundledEmitterKind } from "./bundled-shapes";
 
 export interface UiHandlers
   extends
+    SceneRowsHandlers,
     SubjectHandlers,
     OutputHandlers,
     TimelineHandlers,
@@ -207,8 +209,4 @@ export interface UiHandlers
   /** "▶ Watch it build" was clicked (in the About dialog or the panel):
    * replay how the chaos game accretes the current cloud, point by point. */
   onWatchBuild: () => void;
-  /** "Inflate" was clicked: sweep the balloon echo's radius from a
-   * crumpled ball out to its rest size, turning the echo on first if it
-   * wasn't already. */
-  onBalloonInflate: () => void;
 }
