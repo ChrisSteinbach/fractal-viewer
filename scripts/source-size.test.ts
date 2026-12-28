@@ -43,7 +43,6 @@ const LIMITS: Record<string, number> = {
   "src/fractal/flame.ts": 1_150,
   "src/fractal/morph.ts": 2_250,
   "src/fractal/mutate-system.ts": 2_050,
-  "src/fractal/point-tiling.ts": 1_400,
   "src/fractal/real-light-gpu.ts": 1_700,
   "src/fractal/surface-de-4d.ts": 5_800,
   "src/fractal/surface-de.ts": 4_650,
