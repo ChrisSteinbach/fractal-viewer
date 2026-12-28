@@ -333,6 +333,19 @@ they say more.
   3,528 did in eight. So it does not try longer, it says the Timeline's reason. A
   pass takes a few tenths of a second more, for Swirl Tetrahedron 3 s in all and
   for the 4D one 10 (2 without), where one verdict takes a quarter of a second.
+- `evolution-snapshot-validation.ts` — the exact, rejecting check of a crossover
+  parent. It never repairs, clamps, rounds or copies: repair is the portable
+  codec's job (`persist-*.ts`), and must never become a crossover step. This
+  file keeps what only the whole document can answer: the scene's field list,
+  map ids and counts, a palette one block needs from another, and the mesh
+  budget. The field lists and checks are grouped by domain:
+  `evolution-exact-wire.ts` (the primitives), `-variations`, `-shapes`,
+  `-transforms` (one map and its 4D extension), `-subjects`, `-look`
+  (palettes, background, tints, symmetry), `-renderers` (Flame, Solid,
+  Surface, Glass) and `-view` (camera and 4D pose). Every field list
+  `satisfies Fields<T>`, so a new document field fails compilation until it is
+  given a policy. The order of the calls is behaviour: it decides which refusal
+  a scene with several faults gets.
 - `evolution-pictures.ts` — the dialog's pictures. ONE RULE: A TILE SHOWS ITS
   SCENE THE WAY A PICK OPENS IT, and `rendererFor` is what both ask. That is
   Surface while Surface is on screen and, wherever the user is, for the shapes
