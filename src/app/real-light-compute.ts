@@ -15,9 +15,11 @@
  */
 import {
   REAL_LIGHT_CLOSE_PATHS_WGSL,
+  REAL_LIGHT_PATHS_WGSL,
+} from "../fractal/real-light-gpu-paths";
+import {
   REAL_LIGHT_FRAME_BYTES,
   REAL_LIGHT_JOB_BYTES,
-  REAL_LIGHT_PATHS_WGSL,
   REAL_LIGHT_TALLY as TALLY,
   REAL_LIGHT_TILE,
 } from "../fractal/real-light-gpu";
@@ -297,7 +299,8 @@ export class RealLightCompute {
     const copy = await copies.whole(shape, pipelines);
     if (!copy) return null;
     const group0 = copies.shapeGroup(shape, jobs.write("params", shape.params));
-    if (!(await copies.placeFloor(group0, pipelines, view, copy))) return null;
+    if (!(await copies.floors.placeFloor(group0, pipelines, view, copy)))
+      return null;
     const seen = await copies.refine(
       shape,
       group0,
@@ -325,7 +328,8 @@ export class RealLightCompute {
     const copy = await copies.whole(shape, pipelines, true);
     if (!copy) return null;
     const group0 = copies.shapeGroup(shape, jobs.write("params", shape.params));
-    if (!(await copies.placeFloor(group0, pipelines, view, copy))) return null;
+    if (!(await copies.floors.placeFloor(group0, pipelines, view, copy)))
+      return null;
     jobs.buffer("pixels", 16);
     jobs.buffer("light", 16);
     jobs.buffer("side", 8);
@@ -342,7 +346,7 @@ export class RealLightCompute {
       weight: 1,
       paths: 1,
     });
-    if (!(await copies.look(pipelines, group0, group1, view))) return null;
+    if (!(await copies.rays.look(pipelines, group0, group1, view))) return null;
     const pixel = await jobs.read("pixels", 16);
     await jobs.finishJobs();
     if (!alive() || new Uint32Array(pixel)[3] >>> 30 === 0) return null;
@@ -488,7 +492,7 @@ export class RealLightCompute {
       position();
       const viewStart = performance.now();
       const seen = await jobs.part(from, share, () =>
-        copies.look(pipelines, group0, group1, picture),
+        copies.rays.look(pipelines, group0, group1, picture),
       );
       if (!seen) return null;
       const lightStart = performance.now();

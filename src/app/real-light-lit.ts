@@ -366,7 +366,7 @@ export class RealLightLit {
         blur,
       });
       const seen = await half(2 * v, () =>
-        copies.look(pipelines, group0, group1, view, how.asks),
+        copies.rays.look(pipelines, group0, group1, view, how.asks),
       );
       if (!seen) return null;
       const asked = await jobs.paced("ask", tiles, (first, count) => {

@@ -191,11 +191,14 @@ bench:surface` (`--display=:0` for real-driver rows;
   `--surface-shade-width=N` reruns the probe-width A/B). Full record —
   every core in full, measured verdicts, bench legs and classifier
   design, the trap-normalizer history — in `docs/surface-gpu-kernels.md`.
-- `real-light-gpu.ts` — real light's passes, appended to a scene's `realLight`
-  entry library (`surface-de-gpu.ts`: the shape's distance, color, normal,
-  floor and backdrop as functions, their text cut out of the classic shading
-  entry). `REAL_LIGHT_SHAPE_PASSES_WGSL` asks the exact shape: scan, copy,
-  camera rays, floor. `REAL_LIGHT_FLOOD_WGSL` and the light passes need the
+- `real-light-gpu.ts` — the wire of real light: binding numbers, the tally,
+  the frame and level structs with their packers. Its passes are in
+  `real-light-gpu-shape.ts`, `-flood.ts` and `-paths.ts`, appended to a scene's
+  `realLight` entry library (`surface-de-gpu.ts`: the shape's distance, color,
+  normal, floor and backdrop as functions, their text cut out of the classic
+  shading entry), with every program and packed buffer pinned by digest
+  (`real-light-gpu-digest.test.ts`). `REAL_LIGHT_SHAPE_PASSES_WGSL` asks the
+  exact shape: scan, copy, camera rays, floor. `REAL_LIGHT_FLOOD_WGSL` and the light passes need the
   copy only and compile once for all scenes, except an escape-time shape's
   (`REAL_LIGHT_CLOSE_PATHS_WGSL`), whose rays start on the exact shape. Own
   bind group 1; the frozen Surface params wire is untouched. Held to

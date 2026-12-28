@@ -651,9 +651,11 @@ they say more.
   A share under 1, on a Timeline leg to or from the ordinary light, draws both
   and mixes them as light (`runMixedLight`), the real one first: it knows where
   the floor is.
-- `real-light-copy.ts` — every pass of real light that asks the exact shape:
-  makes and keeps the scene's copy, finds the floor it stands on, traces camera
-  rays, looks up colors and normals. The copy is keyed by the maps themselves,
+- `real-light-copy.ts` — makes and keeps the scene's copy, the first part of
+  every pass of real light that asks the exact shape. Its camera rays, which
+  also look up colors and normals, are `real-light-rays.ts`; where the floor
+  goes is `real-light-floor.ts`; the words the three share are
+  `real-light-view.ts`. The copy is keyed by the maps themselves,
   the slice and the colors, so a new camera or lamp reuses it, and so does a
   Timeline step that only changes the light. A PICTURE HAS ONE FLOOR
   (`floorHeight`). The shapes that a faded map's picture is the mean of share
