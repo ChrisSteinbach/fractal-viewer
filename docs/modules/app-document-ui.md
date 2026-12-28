@@ -235,6 +235,8 @@ they say more.
 - `transform-list.ts` lists the camera, the maps and the final lens.
 - `ui-handlers.ts` declares everything the panel asks of the application,
   composed from each section's own handlers.
+- `scene-rows.ts` sets the availability of Fog and Tint, the balloon echo,
+  the scene floor and Flame's highlight power across renderers.
 - `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
   happens and in which order. It holds the family, the tickets that drop late
   loads, and nothing of the page: `main.ts` hands it the scene on screen, a
