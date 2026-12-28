@@ -346,7 +346,7 @@ Each is stated in full, with its evidence, in the module entry named.
 - `docs/modules/app-document-ui.md` — `background`, `state*`,
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
-  `ramp-editor`, `output-panel`, `progress-view`, `subject-sections`, `variation-*`, `editor-*`, `transform-editor`,
+  `ramp-editor`, `output-panel`, `progress-view`, `*-section*`, `variation-*`, `editor-*`, `transform-editor`,
   `scene-file`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui`, `control-spec*`,
   `range-number-control`, `legend-spec`, `describe`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,

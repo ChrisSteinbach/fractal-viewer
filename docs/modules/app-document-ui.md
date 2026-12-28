@@ -226,6 +226,9 @@ they say more.
   inversion sections and puts the sections a block replaces into their
   dormant state. `Ui` releases a replaced system's sections before their
   owners re-sync and reapplies sphere-inversion dormancy after them.
+- `tiling-section.ts` paints the space tiling rows and their per-renderer
+  disclosure. It owns the point count and the landed tiling results, which
+  the balloon rows read through `landedLatticeCloud`.
 - `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
   happens and in which order. It holds the family, the tickets that drop late
   loads, and nothing of the page: `main.ts` hands it the scene on screen, a
