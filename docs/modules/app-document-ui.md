@@ -211,6 +211,17 @@ they say more.
 - `evolution-panel.ts` presents workspace actions, comparisons, locks and
   the nine preview cells. It forwards user actions to the lab and retains
   focus and native controls while preview and status updates arrive.
+- `timeline-view.ts` builds the keyframe rows with their timing and motion
+  inputs, the loaded mark and Replace, the Surface leg verdicts, and the
+  Play, Export clip and Back up buttons. It keeps verdicts and the mark by
+  step id so they survive a rebuild. `TimelineEditor` owns the document and
+  playback owns the run.
+- `output-panel.ts` covers what leaves as a file: Save PNG, video and motion
+  recording, the clip rates and time notes, the clip-export status card and
+  the export progress dialog. Escape on that dialog only ever cancels.
+- `progress-view.ts` draws the Flame, Solid and Surface progress rows and
+  speaks their quartiles through one hidden live region, comparing before it
+  writes because a settled Surface frame re-sends its state every tick.
 - `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
   happens and in which order. It holds the family, the tickets that drop late
   loads, and nothing of the page: `main.ts` hands it the scene on screen, a
