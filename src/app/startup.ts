@@ -1,10 +1,18 @@
 /**
- * The order the app comes up in once everything is built and bound: the first
- * picture, the saved framing, the panel, the full cloud and the address's
- * renderer. Each step leans on the ones before it.
+ * How the app comes up: {@link openPage} finds what it needs before anything
+ * can be built, and {@link runStartup} is the order it comes up in once
+ * everything is built and bound — the first picture, the saved framing, the
+ * panel, the full cloud and the address's renderer. Each step leans on the
+ * ones before it.
  */
+import { setPinnedCustomMeshAssets } from "../fractal/mesh-shapes";
 import type { createPointsGeneration } from "./points-generation";
-import type { SceneSnapshot } from "./persist";
+import { fromSnapshot, toSnapshot } from "./persist";
+import type { loadScene, SceneSnapshot } from "./persist";
+import type { createSceneAssets } from "./scene-assets";
+import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
+import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
+import { initialState } from "./state";
 
 type Generation = ReturnType<typeof createPointsGeneration>;
 
@@ -35,6 +43,60 @@ export const BOOT_SYNC_MAX_POINTS = 30_000;
  * every edit/preset/surprise-me still rolls fresh.
  */
 export const BOOT_SEED = 0x5eedb007;
+
+export interface OpenPageDeps<Scene> {
+  container: HTMLElement | null;
+  webglAvailable: () => boolean;
+  createScene: (container: HTMLElement) => Scene;
+  showError: (message: string) => void;
+  loadScene: typeof loadScene;
+  assetStore: ReturnType<typeof createSceneAssets>["assetStore"];
+  panelOpen: boolean;
+}
+
+/**
+ * The renderer, the scene the page was opened with and the first state, or
+ * `null` after saying why the app cannot start.
+ */
+export async function openPage<Scene>(deps: OpenPageDeps<Scene>) {
+  const { container, showError } = deps;
+  if (!container) {
+    showError("Missing #container element.");
+    return null;
+  }
+  if (!deps.webglAvailable()) {
+    showError(
+      "WebGL is not supported. Please use a modern browser like Chrome or Firefox.",
+    );
+    return null;
+  }
+  let scene: Scene;
+  try {
+    scene = deps.createScene(container);
+  } catch (e) {
+    showError(`Failed to create WebGL renderer: ${(e as Error).message}`);
+    return null;
+  }
+  const opened = deps.loadScene();
+  const saved = opened?.scene ?? null;
+  if (saved && sceneHasCustomMeshes(saved)) {
+    try {
+      await hydrateSceneCustomMeshes(saved, deps.assetStore());
+    } catch (error) {
+      showError(
+        `This local scene could not be opened without all of its mesh assets: ${
+          error instanceof Error ? error.message : "asset resolution failed"
+        }`,
+      );
+      return null;
+    }
+  }
+  const state = saved
+    ? fromSnapshot(saved, initialState(deps.panelOpen))
+    : initialState(deps.panelOpen);
+  setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
+  return { scene, opened, saved, state };
+}
 
 export interface StartupDeps {
   /** The document the page opened with, if it had one. */
