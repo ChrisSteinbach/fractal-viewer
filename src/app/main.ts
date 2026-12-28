@@ -30,7 +30,6 @@ import { FourDTween, FourDView } from "./four-d-view";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import { isLatticeTilingSpec } from "../fractal/tiling";
-import { emitterOnlySurfaceBandRefusal } from "../fractal/surface-de";
 import {
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
@@ -78,6 +77,7 @@ import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
 import { createFrameLoop } from "./frame-loop";
+import { createScalarEdit } from "./scalar-edit";
 import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
 import { createSurfaceFocusControl } from "./surface-focus-control";
 import { installStateProbes } from "./state-probes";
@@ -141,7 +141,6 @@ import {
   RENDERER_NAMES,
 } from "./state";
 import type { AppState, RenderMode } from "./state";
-import { applyScalarControl } from "./control-spec";
 import type { ControlEffects } from "./control-spec";
 import {
   decodeScene,
@@ -2251,64 +2250,21 @@ async function main(): Promise<void> {
     ...xaos.handlers,
     ...evolutionLab.handlers,
     onDriftToggle: () => drift.toggle(),
-    // The generic scalar pipeline: view guard → undo checkpoint +
-    // debounced save for document edits → the spec's own parse + reducer →
-    // label sync → the spec's declared side effects. Per-control semantics
-    // (worker forwards, restarts, live tone-maps) live on the SCALAR_CONTROLS
-    // entries in control-spec.ts, next to the control they belong to.
-    onScalarControl: (spec, raw, phase = "input", source = "range") => {
-      if (spec.view === "flat" && points.fourD) return;
-      if (spec.view === "nonFlat" && !points.fourD) return;
-      // Commit-on-release: the drag's own "input" events already ran the
-      // branch below for every intermediate value — each its own
-      // undo-coalesced edit — so by the time the trailing "change" reports
-      // this commit, the settled value is already live. Route it straight to
-      // the spec's `commit` effect and stop: re-applying the reducer here
-      // would be a no-op on the same value, and re-running beginEdit would
-      // risk cutting a second undo checkpoint for an edit that already
-      // happened.
-      if (phase === "commit") {
-        if (spec.kind === "range") spec.commit?.(state, controlEffects, state);
-        return;
-      }
-      const previous = state;
-      const candidate = applyScalarControl(state, spec, raw, source);
-      if (
-        surfaceActive() &&
-        candidate.condensationDepthBand !== state.condensationDepthBand
-      ) {
-        const refusal = emitterOnlySurfaceBandRefusal(
-          candidate.transforms,
-          candidate.condensationDepthBand,
-        );
-        if (refusal !== null) {
-          // Reject before the undo checkpoint or renderer restart: an empty
-          // band would otherwise exit Surface and hide its recovery control.
-          ui.updateLabels(state);
-          ui.flashToast(`Levels unchanged: ${refusal}.`);
-          return;
-        }
-      }
-      // Undoable document edits end the drift show; the session-only specs
-      // (persisted: false — e.g. autoUpdate) are view preferences and leave
-      // it running, like camera input. Notify: a slider/select/ checkbox edit
-      // is exactly the "the user was doing something else" case.
-      if (spec.persisted !== false) {
-        stopShows({ notify: true });
-        editSession.beginEdit();
-      }
-      state = candidate;
-      ui.updateLabels(state);
-      spec.effect?.(state, controlEffects, previous);
-      // The light angle rows move the classic light's marker.
-      lightGuides.refresh();
-      // A construction that came, left or changed its form is drawn by the
-      // guides too. (applyEdit, which refreshes them all, is not on this path.)
-      guides.refreshChanged();
-      // Threshold and the shared balloon toggle/radius can change the live
-      // centre-density refusal without a new worker event.
-      ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
-    },
+    onScalarControl: createScalarEdit({
+      state: () => state,
+      replace: (next) => {
+        state = next;
+      },
+      viewIs4D: () => points.fourD,
+      surfaceActive,
+      effects: controlEffects,
+      ui,
+      stopShows: () => stopShows({ notify: true }),
+      beginEdit: () => editSession.beginEdit(),
+      lightGuides,
+      guides,
+      scene,
+    }),
     ...createColorEditor({
       ...documentEditor,
       effects: controlEffects,
