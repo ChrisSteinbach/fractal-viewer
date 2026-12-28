@@ -27,7 +27,7 @@
  * Plus one dense synthetic frame, where every kernel is fully occupied, so
  * the sheet also answers "did the dense/default path regress?".
  *
- * THE PRE-CHANGE IMPLEMENTATION is a verbatim transcription of `flame.ts`'s
+ * THE PRE-CHANGE IMPLEMENTATION is a verbatim transcription of `flame-adaptive.ts`'s
  * plan + gather as they stood before the clip (its constants, kernel
  * construction, occupancy table, per-cell radius mapping and flat gather,
  * one-shot instead of banded — the two are pinned byte-identical by
@@ -96,7 +96,7 @@
  * VERDICT: the residual pass moves to the GPU compute gather at the
  * FlameAccumBackend seam, and that port SHIPPED: `adaptiveDisplay` on the
  * backend seam (shared by 3D and 4D through one `GpuFlameBackend`), the
- * class map resolved CPU-side by `flame.ts`'s `adaptiveClassMap`, the
+ * class map resolved CPU-side by `flame-adaptive.ts`'s `adaptiveClassMap`, the
  * occupied-footprint clip and bitmap walk mirrored in WGSL, and the CPU job
  * kept as oracle and fallback. Interactive bar stated by the decision: <=
  * ~2s at this window, i.e. twice the measured progressive tick; the worst

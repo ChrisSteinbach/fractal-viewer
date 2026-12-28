@@ -4452,7 +4452,7 @@ export function convertGpuHistogram(
 
 // ---------------------------------------------------------------------------
 // Progressive display downsample: a two-pass separable Gaussian
-// compute filter that mirrors `flame.ts`'s `downsampleFlame` in structure,
+// compute filter that mirrors `flame-downsample.ts`'s `downsampleFlame` in structure,
 // not just in spirit — see that function's doc for the CPU algorithm this
 // restates. Moves the PROGRESSIVE (not-yet-finished) redisplay's downsample
 // onto the GPU, over the RESIDENT histogram buffer, so a redisplay tick
@@ -4485,7 +4485,7 @@ export function convertGpuHistogram(
 // histogram, so tight tolerances are valid there).
 
 /**
- * Restates `flame.ts`'s private (unexported) `MIN_FILTER_SIGMA` — the
+ * Restates `flame-downsample.ts`'s private (unexported) `MIN_FILTER_SIGMA` — the
  * downsample kernel's sigma floor, in output pixels, for a `filterRadius` of
  * 0 or smaller. Not imported because that module must not change to add an
  * export just for this (see this module's own doc for the broader "restated,
@@ -4660,7 +4660,7 @@ export interface PackedGpuDownsample {
 
 /**
  * Pack the uniform + weight table for the two-pass separable GPU downsample
- * — the exact kernel `downsampleFlame` (`flame.ts`, lines ~620-745)
+ * — the exact kernel `downsampleFlame` (`flame-downsample.ts`)
  * computes, restated as two 1-D passes (see {@link FLAME_GPU_DOWNSAMPLE_WGSL}'s
  * doc for why that restatement is exact, not approximate). `srcW`/`srcH` are
  * the ACCUMULATION resolution (display size x effective supersample);
@@ -4817,7 +4817,7 @@ export function convertGpuDisplayHistogram(
 // Finished-frame adaptive density-estimate gather
 // ---------------------------------------------------------------------------
 //
-// The GPU port of `flame.ts`'s `adaptiveDownsampleFlame` /
+// The GPU port of `flame-adaptive.ts`'s `adaptiveDownsampleFlame` /
 // `createAdaptiveDownsampleJob`, run over the resident emulated-u64
 // histogram exactly as the progressive display downsample above is. The CPU
 // job remains the oracle and the fallback (see `flame-worker-core.ts`'s
@@ -4834,7 +4834,7 @@ export function convertGpuDisplayHistogram(
 //   edge renormalization. A source whose own kernel does not reach the cell
 //   contributes zero. There is no per-destination normalization: mass is
 //   conserved per source, as in flam3.
-// - The per-cell CLASS MAPPING is `flame.ts`'s `adaptiveClassMap`, run on the
+// - The per-cell CLASS MAPPING is `flame-adaptive.ts`'s `adaptiveClassMap`, run on the
 //   CPU and uploaded (`classOf`). A quantized width-class boundary is a
 //   DISCONTINUITY, so it must never be picked from f32 GPU counts. With the
 //   map uploaded, only the per-tap arithmetic below is f32.
@@ -4912,8 +4912,8 @@ export const ADAPTIVE_CLASS_U32S = 6;
  * writes — the display downsample's X/Y pair relies on the same
  * guarantee), and `adaptiveGather` runs the banded row gather.
  *
- * `TILE` is `flame.ts`'s {@link OCCUPANCY_TILE} interpolated. The per-tap
- * weight is `flame.ts`'s `runAdaptiveScatter` weight read from the other
+ * `TILE` is `flame-adaptive.ts`'s {@link OCCUPANCY_TILE} interpolated. The per-tap
+ * weight is `flame-adaptive.ts`'s `runAdaptiveScatter` weight read from the other
  * end: `kernelX[sx - baseX + radiusX] * kernelY[...] * normX[sx] *
  * normY[sy]` of the SOURCE's class.
  */
@@ -5272,7 +5272,7 @@ export interface PackedGpuAdaptive {
 /**
  * Pack everything the adaptive gather binds from the SAME resident
  * histogram and params the CPU oracle consumes. The class mapping, kernels
- * and per-source edge renormalization are `flame.ts`'s `adaptiveClassMap`
+ * and per-source edge renormalization are `flame-adaptive.ts`'s `adaptiveClassMap`
  * (CPU, f64 — see the section doc for why); this function only narrows them
  * to f32 and scans the bitmap and work units, so the GPU's weights are the
  * CPU scatter's modulo f32 rounding — the measured tolerance the agreement

@@ -195,7 +195,7 @@ export const MAX_FLAME_SUPERSAMPLE = 3;
 
 /**
  * Defaults for the adaptive density-estimation blur (see
- * `flame.ts`'s `DensityEstimatorParams`). estimatorCurve's range and default
+ * `flame-adaptive.ts`'s `DensityEstimatorParams`). estimatorCurve's range and default
  * follow that type's doc ("flam3-ish values sit around 0.3-0.6"); the MIN is
  * a small positive floor, not 0 — `count ** 0` is 1 regardless of count,
  * which would pin every cell at the widest radius and make the whole

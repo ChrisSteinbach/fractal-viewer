@@ -487,7 +487,7 @@ function flameToScene(
   if (vibrancy !== undefined) {
     snapshot.flame.vibrancy = clampToSpec(PARAM.flameVibrancy, vibrancy);
   }
-  // flam3's hue-preserving highlight (flame.ts TonemapParams.highlightPower).
+  // flam3's hue-preserving highlight (flame-tonemap.ts's TonemapParams.highlightPower).
   // Absent or negative is flam3's per-channel clip, which is ours, so the
   // field stays absent; base.flame never carries one into an import that
   // lacks it.
