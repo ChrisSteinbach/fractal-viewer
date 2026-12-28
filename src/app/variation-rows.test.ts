@@ -110,3 +110,14 @@ it("leaves a refused draft behind when the selection changes", () => {
     expect.objectContaining({ variations: [{ type: "boxfold", weight: -4 }] }),
   );
 });
+
+it("ignores an input queued on a detached row after selection changes", () => {
+  const ui = new Ui(document);
+  const handlers = noopHandlers();
+  ui.bind(handlers);
+  ui.renderTransformEditor(map({ type: "julian", weight: 1 }), 0, 2);
+  const previous = editorSlider("Julian power");
+  ui.renderTransformEditor(map({ type: "swirl", weight: 2 }), 1, 2);
+  edit(previous, 2);
+  expect(handlers.onTransformGeometry).not.toHaveBeenCalled();
+});

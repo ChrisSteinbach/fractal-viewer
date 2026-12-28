@@ -476,6 +476,18 @@ they say more.
   and the backdrop is the only reflection source. Physically right, a
   mirror in an unlit room, so the hint and `docs/controls.md` DISCLOSE it
   rather than the BRDF fudging it.
+- `editor-draft.ts` creates a detached transform draft on selection and
+  refresh. `publishTransform` returns a map or final lens edit. Missing
+  fields stay absent unless a removal needs to cross the merging reducer.
+  A lens has no selection weight, opacity, finish or pattern.
+- `editor-axis.ts` builds paired numeric rows and mirror buttons and owns
+  degree conversion and input precision. `editor-affine.ts` shares one
+  channel implementation across the pre-affine and Post groups. It keeps
+  the current decomposition when the document echoes the same post matrix,
+  preserving the chosen mirror axis and Euler angles during a drag.
+- `editor-w.ts` edits W and Post W. The pre-affine scale follows XYZ until
+  explicitly authored. The post scale defaults to one. An unshareable
+  automatic value remains visible and the row explains refused edits.
 - `editor-range.ts` defines the paired slider and exact input used by the
   transform editor. It keeps both bounds in sync on external edits.
 - `variation-fields.ts` defines row order, display labels and edit ranges.
@@ -576,7 +588,7 @@ they say more.
   (the transform weight's is logarithmic), never to the raw number, and
   `widenLimit` stops it where the saved file would change the value (a
   variation weight's ±100, `w.scale`'s 1.5 ceiling, a Scale below 0). The
-  transform editor passes explicit precision (`ui.ts`'s
+  transform editor passes explicit precision (`editor-axis.ts`'s
   `EXACT_LINEAR_PRECISION` 4, matching `persist.ts`'s `round4`;
   `EXACT_DEGREE_PRECISION` 2) to its channel, weight and W rows, and its
   weight row widens past the 20 convenience span on load, sync and typed
