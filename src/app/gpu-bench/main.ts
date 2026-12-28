@@ -6127,7 +6127,7 @@ interface SurfaceDeResults {
    * body ({@link runSurfaceComputeFrame4Leg}) on `fold4Boxfold` instead of
    * `aff4Kaleido`. An `ifs4` target whose DE carries fold maps routes
    * `SurfaceComputeRenderer.create` to `core: "fold4"` on its own
-   * (`deHasFolds4`, surface-compute.ts) — nothing in the leg is
+   * (`deHasFolds4`, surface-compute-plan.ts) — nothing in the leg is
    * aff4Kaleido-specific — so this pins the SAME production loop (4-pipeline
    * compile, fold-fan prior scaling, march slices, shade batches, per-frame
    * view4 repack) through the fold4 core the way {@link computeFrame4} pins
@@ -16541,7 +16541,7 @@ function surface4CpuSanityRate(
  * end on the same renderer: `spec.view4` is per-renderFrame state, exactly
  * scene.ts's live rotor/slice contract. Generic over `sys`:
  * `SurfaceComputeRenderer.create` picks `core: "affine4"` vs `core:
- * "fold4"` from `deHasFolds4(sys.de)` on its own (surface-compute.ts), so
+ * "fold4"` from `deHasFolds4(sys.de)` on its own (surface-compute-plan.ts), so
  * this same body backs both the affine4 leg (aff4Kaleido) and the fold4
  * leg (fold4Boxfold) — nothing here is aff4Kaleido-specific. colorSource 3
  * (radius) so the rotor-lifted shade arm (the `visRadius4` normalizer)
@@ -26304,7 +26304,7 @@ async function runSurfaceDeSection(
       // runSurfaceComputeFrame4Leg body, on the fold4Slab fixture instead
       // of aff4Kaleido. SurfaceComputeRenderer.create routes an ifs4
       // target whose DE carries fold maps to core:"fold4" on its own
-      // (deHasFolds4, surface-compute.ts), so nothing here duplicates the
+      // (deHasFolds4, surface-compute-plan.ts), so nothing here duplicates the
       // leg's create/frame protocol — only this invocation block, mirroring
       // how computeFrame/computeFrameLens already share one leg function
       // with per-system invocation blocks. Same gates as the leg above.

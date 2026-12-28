@@ -86,6 +86,13 @@ const PANEL_VIEWS = [
 const COMPUTE_RENDERER = [
   "src/app/surface-compute.ts",
   "src/app/surface-compute-batches.ts",
+  "src/app/surface-compute-layouts.ts",
+  "src/app/surface-compute-pins.ts",
+  "src/app/surface-compute-plan.ts",
+  "src/app/surface-compute-raster.ts",
+  "src/app/surface-compute-target.ts",
+  "src/app/surface-compute-timing.ts",
+  "src/app/surface-compute-types.ts",
   "src/app/surface-compute-schedule.ts",
   "src/app/surface-compute-sweep.ts",
   "src/app/surface-compute-transport.ts",

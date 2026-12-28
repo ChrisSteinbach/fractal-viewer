@@ -16,7 +16,7 @@ export const SURFACE_COMPUTE_PASS_TARGET_MS = 250;
  * few dozen passes. */
 export const SURFACE_COMPUTE_MAX_STEPS_PER_PASS = 32;
 
-/** Ceiling on {@link surfaceComputeMarchStepsPin}: unlike the chunk and
+/** Ceiling on {@link SurfaceComputeSchedulePins.marchSteps}: unlike the chunk and
  * hit pins, marchSteps has no downstream `Math.min` — it seeds
  * `stepsThisPass` directly, which rides unmodified into `writeParams` as
  * a per-dispatch DE-steps-per-ray count, so an unclamped pin is the one

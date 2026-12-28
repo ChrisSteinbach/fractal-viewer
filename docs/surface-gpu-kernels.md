@@ -218,7 +218,7 @@ missing chaos graph, or a hybrid schedule THROWS (the fold frontiers' oracle
 reads no state ball, and a schedule's level bounds govern its levels). Off,
 the emitted source is byte-identical to the pre-lane text — the digest pins
 hold unchanged. The app turns the flag on for chaos descent targets with no
-schedule (`surface-compute.ts`'s `targetStateBounds`, kernel and packer from
+schedule (`surface-compute-plan.ts`'s `targetStateBounds`, kernel and packer from
 one derivation), and the bench's xaos legs derive it through
 `surfaceChaosStateBounds` the same way.
 
@@ -744,7 +744,7 @@ The option requires `slabExt` and
 refuses `tiling` (tiled 4D slabs are refused at pack); `lens` composes
 (cover outside the lens wrapper). `packSurface4GpuParams` now throws only
 where the CPU entries refuse (`slabSupported4` — swirl final or
-condensation), and `surface-compute.ts` derives `canSlab`/`slabCover` from
+condensation), and `surface-compute-plan.ts` derives `canSlab`/`slabCover` from
 `slabSupported4`/`slabExact4` for untiled ifs4 targets. Bench leg M5b
 (`cover4SpherePair` and `cover4MandelFinal` at h = 0/0.10R/0.25R) gates
 fail=0 against the composed CPU oracle; measured rows, the identity
