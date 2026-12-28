@@ -120,6 +120,7 @@ export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/describe-session.ts",
   "src/app/frame-loop.ts",
   "src/app/renderer-eligibility.ts",
+  "src/app/state-probes.ts",
   "src/app/scene.ts",
   "src/app/solid-scene.ts",
   "src/app/solid-placement.ts",
