@@ -56,7 +56,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  *   chains plus the rank-3/4 V1/V2 validity slots, with the refined sibling
  *   certificate `refinedCert` on every escaped sibling — `surface-de.ts`'s
  *   `descend` refine=TRUE, i.e. {@link estimateDistanceRefined}, which is
- *   what `surface-material.ts`'s affine arm (its `#else` body, the f32
+ *   what `surface-material-glsl-affine.ts`'s body (the f32
  *   formulation this port follows line for line) marches. Reusing the fold
  *   frontier for affine maps would NOT be the same estimator (width 12 vs
  *   the ladder's 4, no refinement), so a second body is the only shape that
@@ -123,7 +123,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  *   DIMENSION UP: `surface-de-4d.ts`'s `estimateDistance4Refined` — the
  *   width-4 refined beam with the rank-3/4 validity slots over 4×4+t
  *   inverse maps — for the systems `analyzeSurfaceSystem4` admits, i.e.
- *   the estimator `surface-material-4d.ts` marches. The public
+ *   the estimator `surface-material-4d-glsl-descent.ts` marches. The public
  *   signature stays `surfaceDE(pIn: vec3f, …)`: the VIEW LIFT lives in
  *   the body's own prologue (`q = rotorInv · vec4f(pIn, w0)`, the GLSL
  *   tracer's uInvRotor line), the slice-thickness slab rides a per-chain
@@ -287,7 +287,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  * the CPU route for `foldFinal` systems — over EITHER core. The chosen
  * descent body is emitted with its declaration token-renamed `fn
  * surfaceDE(` → `fn surfaceDECore(` — {@link renameToProbe}'s
- * mechanism playing `surface-material.ts`'s `#define surfaceDE
+ * mechanism playing `surface-material-glsl-lens.ts`'s `#define surfaceDE
  * surfaceDECore` move; neither body calls itself, so the declaration
  * site is the whole rename — and a new `surfaceDE` wrapper emitted
  * after it owns the public signature, so the mode entries' call sites

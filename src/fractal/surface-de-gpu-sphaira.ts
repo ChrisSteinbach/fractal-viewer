@@ -33,7 +33,7 @@ ${pattern ? `  info.source4 = vec4f(p, 0.0);` : ""}
   // The SPHAIRA cores: sphairahedron-de.ts / -4d.ts's IIS fold +
   // accumulated-Jacobian estimate — the pass-restart face scan over the
   // construction's tables (binding 1, `sphTable`), the SURFACE_SPHAIRA
-  // GLSL arm's f32 formulation (surface-material.ts, the fallback this
+  // GLSL arm's f32 formulation (surface-material-glsl-sphaira.ts, the fallback this
   // core replaces on the compute route). Structurally the menger core:
   // no descent, no frontier, no orbit — cutoff is accepted for signature
   // parity and ignored (every return IS the cutoff-0 result, trivially

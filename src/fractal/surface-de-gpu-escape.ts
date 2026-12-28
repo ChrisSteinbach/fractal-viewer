@@ -163,7 +163,7 @@ ${pattern ? `  info.source4 = vec4f(p, 0.0);` : ""}
   // The ESCAPE core: escape-de.ts's estimateEscapeDistance —
   // the forward fold orbit with the Buddhi/Rrrola scalar derivative,
   // DE = |v| / dr — in the SURFACE_ESCAPE GLSL arm's f32 formulation
-  // (surface-material.ts, the variant this core replaces on the compute
+  // (surface-material-glsl-escape.ts, the variant this core replaces on the compute
   // route). No descent, no frontier, no prunes: the loop is fixed-cost,
   // so `cutoff` is accepted for signature parity and ignored (every
   // return IS the cutoff-0 result, trivially the cutoff contract) and

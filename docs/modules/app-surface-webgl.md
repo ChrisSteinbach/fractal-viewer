@@ -441,7 +441,22 @@ its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`.
   combinations and their refusals, the tiling, lighting and baked-shape
   splices, then the size rule. The 4D assembler runs its source through it.
 - `surface-material-fragment.ts` — the 3D fragment source every variant is
-  resolved from.
+  resolved from: the conditional chain that chooses which of the GLSL modules
+  below a variant keeps.
+- `surface-material-glsl-condensation.ts`, `-glsl-query.ts`,
+  `-glsl-certificate.ts` — what the 3D descent bodies share: the C0 records
+  and their helpers, the sector step and fold radii, and the certificates a
+  frozen escaped candidate folds.
+- `surface-material-glsl-affine.ts`, `-glsl-affine-hit.ts` — the affine
+  descent's value body and its hit-shading overload.
+- `surface-material-glsl-fold.ts`, `-glsl-fold-hit.ts` — the fold-frontier
+  descent (instantiated for the march and the shading probe) and its hit
+  overload.
+- `surface-material-glsl-lens.ts` — the fold lens: the core rename and the
+  wrapper that takes the public `surfaceDE` names.
+- `surface-material-glsl-escape.ts`, `-glsl-bulb.ts`, `-glsl-menger.ts`,
+  `-glsl-sphaira.ts`, `-glsl-sphere-inversion.ts` — one subject arm each,
+  replacing the descent bodies wholesale.
 - `surface-material-shape-source.ts` — the GLSL emitted for authored shapes:
   condensation distance dispatch and the baked mesh-atlas sampler.
 - `surface-material-tiling-glsl.ts` — the finite and lattice tiling wrappers
@@ -475,8 +490,15 @@ The 4D tracer's modules:
 
 - `surface-material-4d-fragment.ts` — the 4D fragment source every variant is
   resolved from.
-- `surface-material-4d-assembler.ts` — the swirl lens text transform and the
-  4D assembly through the 3D assembler.
+- `surface-material-4d-glsl-condensation.ts`, `-4d-glsl-query.ts`,
+  `-4d-glsl-certificate.ts` — the 4D descent's shared C0 records, slab segment
+  helpers, sector step and certificates.
+- `surface-material-4d-glsl-descent.ts`, `-4d-glsl-hit.ts` — the 4D beam's
+  value body (slab query included) and its hit-shading overload.
+- `surface-material-4d-glsl-lens.ts` — the swirl lens text transform over the
+  composed 4D source.
+- `surface-material-4d-assembler.ts` — the 4D assembly through the 3D
+  assembler.
 - `surface-material-4d-create.ts` — the 4D material: placeholder uniforms and
   the std140 per-map block.
 - `surface-material-4d-rebuild.ts` — which installs regenerate the 4D program.

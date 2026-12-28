@@ -134,7 +134,7 @@ they say more.
   `estimateEscapeDistance` iterates the maps FORWARD with ONE shared
   scalar running derivative (Buddhi/Rrrola `DE = |v|/dr` — the field's
   standard heuristic, not a certified bound), mirrored by
-  `surface-material.ts`'s `SURFACE_ESCAPE` variant and
+  `surface-material-glsl-escape.ts`'s `SURFACE_ESCAPE` arm and
   `surface-de-gpu.ts`'s `core:"escape"` kernel. `ESCAPE_STEP_SCALE` is
   the one marcher-damping definition both mirrors import, and it STAYS
   0.35 AT EVERY CHAIN LENGTH, MEASURED rather than assumed (refuting a

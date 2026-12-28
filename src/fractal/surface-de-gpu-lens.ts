@@ -72,7 +72,7 @@ fn lensUnpostLinear4(v: vec4f) -> vec4f {
 
   // The FOLD FINAL lens: `descendLens` (surface-de.ts)
   // one level up — exactly the GLSL SURFACE_FOLD_LENS move
-  // (surface-material.ts's `#define surfaceDE surfaceDECore`) in this
+  // (surface-material-glsl-lens.ts's `#define surfaceDE surfaceDECore`) in this
   // generator's own token-rename idiom: the descent body keeps its text
   // under the name `surfaceDECore`, the wrapper owns the public
   // `surfaceDE`, and the mode entries' call sites never change. The

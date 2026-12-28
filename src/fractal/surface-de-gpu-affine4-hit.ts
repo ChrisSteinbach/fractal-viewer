@@ -32,7 +32,7 @@ export function buildAffine4Hit({
   } = condensation;
   const { core4Params, lift4Text } = shared;
 
-  // 4D hit-info: surface-material-4d.ts's shading
+  // 4D hit-info: surface-material-4d-glsl-hit.ts's shading
   // overload (the out-param surfaceDE), trajectory term for term — the
   // width-4 refined ladder behind the SAME view lift as the value body,
   // under the colors-only convention the fold/affine twins set: best and

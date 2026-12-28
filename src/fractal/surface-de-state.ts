@@ -379,7 +379,7 @@ export interface SurfaceSymmetry {
 
 /**
  * {@link SurfaceSymmetry.plane} as the shader int both surface backends
- * branch on — the GLSL `uSymPlane` uniform (`surface-material.ts`) and the
+ * branch on — the GLSL `uSymPlane` uniform (`surface-material-glsl-query.ts`) and the
  * WGSL `params.symPlane` word (`surface-de-gpu.ts`), which is why it lives
  * here rather than in either of them: one numeric contract, one definition,
  * no drift.

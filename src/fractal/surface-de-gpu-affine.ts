@@ -28,7 +28,7 @@ export function buildAffine({
   } = condensation;
   const { descentPrologue } = shared;
 
-  // Affine hit-info descent (surface-material.ts's affine shading
+  // Affine hit-info descent (surface-material-glsl-affine-hit.ts's affine shading
   // overload, trajectory term for term): the width-4 refined ladder
   // WITHOUT its value side — `best`/`refinedCert` never steer the ladder
   // (keys route the beam, escape/bounding radii route the chains), and
@@ -371,7 +371,7 @@ ${pattern ? `  info.source4 = vec4f(q, 0.0);` : ""}
   // The AFFINE core: `descend`'s refine=TRUE path —
   // {@link estimateDistanceRefined}, the estimator a fold-free base map
   // set is entitled to — ported term for term from its GLSL mirror
-  // (`surface-material.ts`'s `#else` arm, the f32 formulation reference).
+  // (`surface-material-glsl-affine.ts`, the f32 formulation reference).
   // FIXED width 4, exactly as that mirror hardcodes it: A/B are the beam
   // chains, V1/V2 the rank-3/4 validity slots, which hold the
   // level's rank-3/4 candidates ONLY while those stay in-sphere. Every

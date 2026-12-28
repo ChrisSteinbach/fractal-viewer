@@ -117,7 +117,7 @@ The suffixes below all follow `surface-de-gpu-`.
   the POWER-map form.
   `core:"affine4"` (the 4D cut) is the refined ladder ONE DIMENSION UP —
   `surface-de-4d.ts`'s `estimateDistance4Refined`, the estimator
-  `surface-material-4d.ts` marches — with the rotor prologue, the slab
+  `surface-material-4d-glsl-descent.ts` marches — with the rotor prologue, the slab
   riding one half-extent register, and the swept kaleidoscope. ITS TAIL
   ALWAYS STORES THE ROW-MAJOR BYTES of the matrix the body applies, the
   packer performing the one real transpose (`setSurfaceView4`'s exact

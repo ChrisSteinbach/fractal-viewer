@@ -72,7 +72,7 @@ function jitterBoxLimit(rng: Rng, value: number, spread: number): number {
  * at the classic 0.5 / 1 / 1, so a document carrying non-classic radii
  * rendered one object on the CPU estimators and a DIFFERENT one on every GPU
  * path, and no in-app producer was allowed to create such a document. That
- * divergence is CLOSED — `surface-material.ts`, `surface-de-gpu.ts` and both
+ * divergence is CLOSED — `surface-material-glsl-fold.ts`, `surface-de-gpu.ts` and both
  * flame kernels all read the authored lengths now, and
  * `surface-material-4d.ts` needed nothing, carrying no fold GLSL at all. The
  * rule stays anyway, now by CHOICE: a mutation grid must stay a grid of the

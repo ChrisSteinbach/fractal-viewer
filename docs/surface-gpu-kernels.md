@@ -562,7 +562,7 @@ Cost is the clamp, and the corrected clamp-cost record moved it a long way:
 6.78 / 10.59 / 31.44% of really-hit pixels at one / two / six links, up to
 15.8% over the whole surface. The 1.9-8.6% this line used to quote was wrong
 three ways — the two populations' labels were swapped where
-`surface-material.ts` records them, 1.9% is the TWO-link row rather than
+`surface-material-glsl-escape.ts` records them, 1.9% is the TWO-link row rather than
 anything at six, and the pixel figures predate the set-extent correction.
 
 **THE PIXEL-POPULATION ROW IS POSE-DEPENDENT AND ITS POSE MOVED** (the
@@ -641,7 +641,7 @@ sigmaMax = 1 systems and fails 545/700 and 259/700 queries on
 
 The refined ladder ONE DIMENSION UP — `surface-de-4d.ts`'s
 `estimateDistance4Refined` behind the app's view lift, the estimator
-`surface-material-4d.ts` marches. The body's prologue does `rotorInv ·
+`surface-material-4d-glsl-descent.ts` marches. The body's prologue does `rotorInv ·
 vec4f(p, w0)` (the GLSL's `uInvRotor` line), the slab rides one vec4f
 half-extent register beside every point (linear parts alone, gated on the
 dynamically uniform `sliceHalfW > 0`), and the kaleidoscope sweeps ONE

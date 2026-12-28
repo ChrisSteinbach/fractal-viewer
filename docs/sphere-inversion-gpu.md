@@ -739,7 +739,7 @@ a mid-session device loss fall back to the arm in 3D. 4D stays compute-only,
 refused and disclosed exactly as before.
 
 **What it mirrors.** The arm (`SURFACE_SPHERE_INVERSION` in
-`src/app/surface-material.ts`) is the WGSL `siEstimate`/`siGeneration`/
+`src/app/surface-material-glsl-sphere-inversion.ts`) is the WGSL `siEstimate`/`siGeneration`/
 `siSeedMember` statement for statement. It is not a fresh transcription of the
 CPU oracle, so its only departures from the CPU estimator are the WGSL core's
 four recorded ones (radial reject + nearest centre, the `1e-6` slack, the

@@ -6244,7 +6244,7 @@ const SURFACE_MAX_STEPS_PER_PASS = 32;
 
 /** The affine core's ladder width: fixed at the CPU oracle's
  * production `SurfaceDE.beamWidth`, which `buildSurfaceDE` always sets to
- * 4 and `surface-material.ts`'s affine arm hardcodes. Unlike the fold
+ * 4 and `surface-material-glsl-affine.ts` hardcodes. Unlike the fold
  * frontier there is no width to sweep — so every affine agreement row is
  * a GATING row. */
 const SURFACE_AFFINE_LADDER_WIDTH = 4;
@@ -22462,7 +22462,7 @@ async function runSurfaceDeSection(
 
     // ----- M3: the AFFINE4 core's agreement leg — GATING -----
     // The 4D refined ladder behind the view lift — `estimateDistance4Refined`
-    // (surface-de-4d.ts) as `surface-material-4d.ts` marches it — pinned
+    // (surface-de-4d.ts) as `surface-material-4d-glsl-descent.ts` marches it — pinned
     // against the COMPOSED f64 oracle (`estimateSurface4Composed`: the same
     // lift in f64, then the estimator, which applies `de.final` itself).
     // One pipeline serves all four systems (the kernel source is
