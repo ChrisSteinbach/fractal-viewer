@@ -6,9 +6,27 @@
  * instant teardown is requested. See that class's own doc for why this file
  * exists — a fake GPUDevice/GPUBuffer pair is the only way to drive a state
  * machine whose real inputs are a GPU driver's timing.
+ *
+ * Also pins the two factories' startup: what they reject with, and that a
+ * build that fails destroys the device it acquired.
  */
-import { GpuFlameBackend, type GpuFlameBackendInit } from "./flame-gpu-backend";
-import { FlameGpuAdaptiveAbortError } from "./flame-worker-core";
+import {
+  GpuFlameBackend,
+  createGpuFlameBackend,
+  createGpuFlameBackend4,
+  type GpuFlameBackendInit,
+} from "./flame-gpu-backend";
+import { fakeFlameDevice, installWebGpuFlags } from "./flame-gpu-fake.fixture";
+import {
+  FlameGpuAdaptiveAbortError,
+  FlameGpuSizeError,
+  FlameGpuUnavailableError,
+} from "./flame-worker-core";
+import type {
+  FlameAccumBackend,
+  GpuBackendRequest,
+  GpuBackendRequest4,
+} from "./flame-worker-core";
 import { createFlameHistogram } from "../fractal/flame";
 import type { FlameHistogram } from "../fractal/flame";
 
@@ -20,19 +38,8 @@ import type { FlameHistogram } from "../fractal/flame";
 // spec's own flag bits; nothing here reads them besides passing them through
 // to this file's fake `mapAsync`, which ignores its arguments entirely).
 globalThis.GPUMapMode = { READ: 0x0001, WRITE: 0x0002 };
-// Same stand-in rationale, for the adaptive resources' buffer creation.
-globalThis.GPUBufferUsage = {
-  MAP_READ: 0x0001,
-  MAP_WRITE: 0x0002,
-  COPY_SRC: 0x0004,
-  COPY_DST: 0x0008,
-  INDEX: 0x0010,
-  VERTEX: 0x0020,
-  UNIFORM: 0x0040,
-  STORAGE: 0x0080,
-  INDIRECT: 0x0100,
-  QUERY_RESOLVE: 0x0200,
-};
+// Same stand-in rationale, for the buffer usage and shader stage flags.
+installWebGpuFlags();
 
 // ---------------------------------------------------------------------------
 // Test harness
@@ -378,6 +385,36 @@ describe("GpuFlameBackend teardown", () => {
     expect(deviceDestroy).toHaveBeenCalledTimes(1);
   });
 
+  it("defers device.destroy() until a parked adaptiveDisplay() readback unwinds", async () => {
+    const { backend, deviceDestroy, resolveWork, resolveAdaptiveMap } =
+      createHarness();
+    const hist = createFlameHistogram(2, 2);
+    hist.hits.fill(1);
+    hist.hitMass = 4;
+    hist.maxHits = 1;
+    const pending = backend.adaptiveDisplay(
+      hist,
+      {
+        estimatorRadius: 1,
+        estimatorMinimumRadius: 0,
+        estimatorCurve: 0.4,
+      },
+      createFlameHistogram(2, 2),
+    );
+    await flushMicrotasks();
+    resolveWork(); // occupancy fence
+    await flushMicrotasks();
+    resolveWork(); // band fence; the readback map is now parked
+    await flushMicrotasks();
+
+    backend.destroy();
+    expect(deviceDestroy).toHaveBeenCalledTimes(0);
+
+    resolveAdaptiveMap();
+    await pending;
+    expect(deviceDestroy).toHaveBeenCalledTimes(1);
+  });
+
   it("unmaps the staging buffer even when the snapshot converter throws", async () => {
     // A converter throw inside the mapped section used to leave the ONE
     // reusable staging buffer mapped, so every later mapAsync rejected and
@@ -565,5 +602,128 @@ describe("GpuFlameBackend adaptiveDisplay", () => {
     await flushMicrotasks();
     resolveAdaptiveMap();
     await second;
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The two factories' startup, up to the backend they hand the session.
+// ---------------------------------------------------------------------------
+
+const SIZES = {
+  width: 8,
+  height: 8,
+  displayWidth: 4,
+  displayHeight: 4,
+  progressiveFilterRadius: 0.5,
+  seed: 1,
+};
+
+const REQUEST_3D: GpuBackendRequest = {
+  ...SIZES,
+  transforms: [
+    {
+      id: 0,
+      position: [0.5, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [0.5, 0.5, 0.5],
+    },
+  ],
+  finalTransform: null,
+  order: 1,
+  plane: "xz",
+  palette: "legacy",
+  projection: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+};
+
+const REQUEST_4D: GpuBackendRequest4 = {
+  ...SIZES,
+  transforms4: [{ position: [0.5, 0, 0, 0], scale: [0.5, 0.5, 0.5, 0.5] }],
+  finalTransform4: null,
+  order: 1,
+  plane: "xz",
+  twist: 0,
+  projection: new Float64Array(20),
+  view: {
+    invWAmp: 1,
+    sliceOn: false,
+    sliceCenter: 0,
+    sliceWidth: 0.1,
+    sliceRelativeColor: false,
+  },
+  color: { kind: "wRamp", side: { neg: [0, 0, 0], pos: [0, 0, 0] } },
+};
+
+const FACTORIES: [string, () => Promise<FlameAccumBackend>][] = [
+  ["3D", () => createGpuFlameBackend(REQUEST_3D)],
+  ["4D", () => createGpuFlameBackend4(REQUEST_4D)],
+];
+
+/** Stand in for `navigator.gpu` with an adapter that hands out `device`. */
+function stubAdapter(device: GPUDevice): void {
+  vi.stubGlobal("navigator", {
+    gpu: {
+      requestAdapter: () =>
+        Promise.resolve({
+          limits: device.limits,
+          info: { vendor: "fake", architecture: "", device: "" },
+          requestDevice: () => Promise.resolve(device),
+        }),
+    },
+  });
+}
+
+describe.each(FACTORIES)("%s GPU flame backend startup", (_name, create) => {
+  beforeEach(() => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("is unavailable without navigator.gpu", async () => {
+    vi.stubGlobal("navigator", {});
+
+    await expect(create()).rejects.toBeInstanceOf(FlameGpuUnavailableError);
+  });
+
+  it("is unavailable when no adapter answers", async () => {
+    vi.stubGlobal("navigator", {
+      gpu: { requestAdapter: () => Promise.resolve(null) },
+    });
+
+    await expect(create()).rejects.toBeInstanceOf(FlameGpuUnavailableError);
+  });
+
+  it("destroys the acquired device once when the size is refused", async () => {
+    const fake = fakeFlameDevice({ limits: { maxBufferSize: 16 } });
+    stubAdapter(fake.device);
+
+    await expect(create()).rejects.toBeInstanceOf(FlameGpuSizeError);
+
+    expect(fake.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroys the acquired device once when a kernel does not compile", async () => {
+    const fake = fakeFlameDevice({ compileError: "flame-gpu adaptive kernel" });
+    stubAdapter(fake.device);
+
+    await expect(create()).rejects.toThrow("adaptive WGSL compilation failed");
+
+    expect(fake.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands back a warmed backend over a live device", async () => {
+    const fake = fakeFlameDevice();
+    stubAdapter(fake.device);
+
+    const backend = await create();
+
+    expect(backend.kind).toBe("gpu");
+    expect(fake.submit).toHaveBeenCalledTimes(1);
+    expect(fake.destroy).not.toHaveBeenCalled();
+    backend.destroy();
+    backend.destroy();
+    expect(fake.destroy).toHaveBeenCalledTimes(1);
   });
 });

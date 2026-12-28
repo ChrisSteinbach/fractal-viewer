@@ -102,6 +102,14 @@ const FLAME_WORKER = [
   "src/app/flame-accum-budget.ts",
 ] as const;
 
+/** The Flame worker's WebGPU backend and its parts. */
+const FLAME_GPU_BACKEND = [
+  "src/app/flame-gpu-backend.ts",
+  "src/app/flame-gpu-program.ts",
+  "src/app/flame-gpu-resources.ts",
+  "src/app/flame-gpu-adaptive-pass.ts",
+] as const;
+
 /** The CPU flame: the accumulator, its histogram and the display stages. */
 const FLAME_CPU = [
   "src/fractal/flame.ts",
@@ -1073,7 +1081,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/worker-host.ts",
       ...FLAME_CPU,
       ...FLAME_WORKER,
-      "src/app/flame-gpu-backend.ts",
+      ...FLAME_GPU_BACKEND,
     ],
   },
   {
@@ -1191,7 +1199,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/flame-session.ts",
       "src/app/worker-host.ts",
-      "src/app/flame-gpu-backend.ts",
+      ...FLAME_GPU_BACKEND,
       ...FLAME_WORKER,
     ],
   },
