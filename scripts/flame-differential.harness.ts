@@ -503,7 +503,7 @@ function rgbaToRgb(
 /**
  * The production CPU flame path, end to end: accumulate at the target size,
  * the finished-frame adaptive downsample at the imported estimator params
- * (exactly what `flame-worker-core.ts`'s `rebuildDisplay(adaptive: true)`
+ * (exactly what `flame-worker-display.ts`'s `rebuildDisplay(adaptive: true)`
  * runs on a finished frame), then the imported tone map.
  */
 function renderOurs(

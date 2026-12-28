@@ -37,7 +37,7 @@ import type { PaletteSpec, RampPalette, RgbStop } from "./palette";
 
 /** The non-geometry half of a flame render that a continuous-motion leg
  * blends. Field names and meanings are the flame worker's `start`
- * command's (see `src/app/flame-worker-core.ts`). */
+ * command's (see `src/app/flame-worker-protocol.ts`). */
 export interface FlameLook {
   palette: PaletteSpec;
   exposure: number;

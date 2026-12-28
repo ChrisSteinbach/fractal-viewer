@@ -4115,7 +4115,7 @@ function prepare4D(
 }
 
 /**
- * The session's `buildFourDColor` dispatch (flame-worker-core.ts), restated
+ * The session's `buildFourDColor` dispatch (flame-worker-scene.ts), restated
  * over a {@link ScenarioDef4D}: a non-`"legacy"` palette wins (structural),
  * `"legacy"` dispatches on the explorer color mode — same precedence, same
  * LUT/palette constructors, so the bench renders the exact color pipeline

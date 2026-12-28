@@ -544,6 +544,20 @@ they say more.
   `setSymmetry` is the document's own kaleidoscope, so it clears any
   sample's `blend`. GPU failure recovery ladder: retry smaller -> fresh
   device -> CPU fallback.
+  OWNERSHIP. `flame-worker-core.ts` owns the commands, the ONE active
+  accumulation (generation, engine, progress) and the chunk loop: only it
+  starts, replaces or reschedules. `flame-worker-scene.ts` holds what is
+  rendered (orbit, view, colors, balloon, tiling, random stream), builds the
+  engines' inputs, and each live edit answers whether the histogram is now
+  wrong. `flame-backend-selection.ts` holds engine, size and recovery
+  (budget, learned ceilings, adapter vetting, the ladder) and ASKS the
+  session to restart. `flame-worker-display.ts` owns every frame published
+  (snapshot, display slots, tone and estimator settings, the adaptive pass,
+  `progress`/`sharedFrame`) and reads the run without changing it.
+  `flame-accum-backend.ts` is the engine seam, its failure classes and the
+  two CPU engines; `flame-worker-protocol.ts` the commands and events;
+  `flame-accum-budget.ts` the memory budget the main thread sends. The
+  public names still import from `flame-worker-core.ts`.
 - `flame-perf.ts` — opt-in flame throughput diagnostics (`?flameperf`).
 - `voxel-worker.ts` / `voxel-worker-core.ts` — solid render worker (transfer
   only). Its non-flat session shares Flame's retained-geometry,
