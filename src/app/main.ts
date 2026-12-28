@@ -92,6 +92,7 @@ import { glowExposure } from "./exposure";
 import { createDescribeSession } from "./describe-session";
 import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
+import { createBalloonInflate } from "./balloon-inflate";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
@@ -142,13 +143,9 @@ import { TimelineClip } from "./timeline-clip";
 import { createOfflineEncoder, offlineExportSupported } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
 import {
-  DEFAULT_BALLOON_RADIUS,
   initialState,
-  MIN_BALLOON_RADIUS,
   resolveBalloonPalette,
   selectTransform,
-  setBalloonEcho,
-  setBalloonRadius,
   setPanelOpen,
   setSurfaceFocus,
   setShapeTrap,
@@ -171,7 +168,7 @@ import type { SceneSnapshot } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection, type SavedSceneMode } from "./collection";
 import { encodeFlameFile } from "./flame-file";
-import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
+import { hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
 import type { Vec3 } from "../fractal/types";
 import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
@@ -927,13 +924,20 @@ async function main(): Promise<void> {
     ui.setMotionHeld(openedLink.holdsView);
     ui.updateLabels(state);
   });
-  // The balloon echo's "Inflate" replay: non-null while the radius sweep is
-  // animating, holding the ms timestamp it started at (nowMs() — see
-  // onBalloonInflate and the push in tickRender). Cleared on completion (t >=
-  // 1) or by a genuine user edit to the checkbox/slider (control-spec.ts's
-  // cancelBalloonSweep effect) — never by the sweep's own per-frame reducer
-  // calls, which bypass that effect entirely.
-  let balloonSweepStartMs: number | null = null;
+  const balloonInflate = createBalloonInflate({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    now: () => nowMs(),
+    reducedMotion: () => prefersReducedMotion(),
+    scene,
+    updateLabels: (next) => ui.updateLabels(next),
+    syncPalette: () => syncBalloonPaletteToScene(),
+    surfaceActive: () => surfaceActive(),
+    restartSurface: () => controlEffects.restartSurfaceRender(),
+    restartFlame: () => controlEffects.restartFlameRender(),
+  });
 
   const viewerPrefs = loadViewerPrefs();
   const liveView = createLiveView({
@@ -1998,9 +2002,7 @@ async function main(): Promise<void> {
     refreshUi,
     applyCameraPose,
     cancelGlide: () => fourDTween.cancel(),
-    stopBalloon: () => {
-      balloonSweepStartMs = null;
-    },
+    stopBalloon: () => balloonInflate.cancel(),
     finishMorph: () => morphTween.finish(),
     restartSurface: () => controlEffects.restartSurfaceRender(),
     refreshGuides: () => guides.refresh(),
@@ -2318,9 +2320,7 @@ async function main(): Promise<void> {
     syncSphairahedron: () => refreshUi(),
     applyBackground: applyBackgroundNow,
     trackAutoBackground,
-    cancelBalloonSweep: () => {
-      balloonSweepStartMs = null;
-    },
+    cancelBalloonSweep: () => balloonInflate.cancel(),
   };
   scene.onFlameImageLost = () => {
     // Glass lost its WebGPU device too and has to trace the picture again.
@@ -2482,63 +2482,7 @@ async function main(): Promise<void> {
     }),
     onRegenerate: () => regenerate(),
     onWatchBuild: showcase.watch,
-    // "Inflate": animate the balloon's radius from a crumpled near-center
-    // ball out to its rest size — tickLogic's absolute-time poll pushes the
-    // sweep every frame while balloonSweepStartMs is set, in Points, Solid,
-    // and Surface. Flame lands at rest and starts one new exposure instead.
-    // Turns the balloon on first if it wasn't already,
-    // mirroring the checkbox effects' own enabled(+radius) push
-    // (control-spec.ts), so a click from off plays the whole sweep instead of
-    // silently jumping straight to rest — the shared control uses the
-    // mode-appropriate path below.
-    // Session-only replay motion, like an auto-orbit tick: no undo checkpoint, no
-    // stopShows (the balloon pair's OWN persistence still applies at whatever
-    // the sweep is left resting on, via the next ordinary edit's debounced
-    // save — this handler itself just never cuts one).
-    onBalloonInflate: () => {
-      // A histogram cannot animate the radius in place: every radius is a
-      // different set of deposited buckets, and restarting once per display
-      // frame would prevent convergence entirely. In Flame, the shared
-      // Inflate affordance therefore lands directly at the rest pose and
-      // starts one fresh accumulation. Points, Solid, and Surface retain the
-      // live sweep below.
-      if (state.renderMode === "flame") {
-        balloonSweepStartMs = null;
-        state = setBalloonEcho(state, true);
-        state = setBalloonRadius(state, DEFAULT_BALLOON_RADIUS);
-        syncBalloonPaletteToScene();
-        scene.setBalloonEchoEnabled(true);
-        scene.setBalloonEchoRadius(state.balloonRadius);
-        scene.setSurfaceBalloonRadius(state.balloonRadius);
-        ui.updateLabels(state);
-        controlEffects.restartFlameRender();
-        return;
-      }
-      if (!state.balloonEcho) {
-        state = setBalloonEcho(state, true);
-        if (surfaceActive()) {
-          // Variant-level change, exactly like the shared Balloon checkbox
-          // effect (control-spec.ts): re-enter the session so it
-          // recompiles/reroutes with the balloon on, rather than writing a
-          // uniform the active variant doesn't carry.
-          controlEffects.restartSurfaceRender();
-        } else {
-          syncBalloonPaletteToScene();
-          scene.setBalloonEchoEnabled(true);
-          scene.setBalloonEchoRadius(state.balloonRadius);
-        }
-        ui.updateLabels(state);
-      }
-      if (prefersReducedMotion()) {
-        balloonSweepStartMs = null;
-        state = setBalloonRadius(state, DEFAULT_BALLOON_RADIUS);
-        scene.setBalloonEchoRadius(state.balloonRadius);
-        scene.setSurfaceBalloonRadius(state.balloonRadius);
-        ui.updateLabels(state);
-        return;
-      }
-      balloonSweepStartMs = nowMs();
-    },
+    onBalloonInflate: () => balloonInflate.start(),
     onRecordVideoToggle: () => {
       // That clip may be of another size, and the recorder films one size only.
       void motionClip.giveWay().then(() => recorder.toggle());
@@ -3061,55 +3005,7 @@ async function main(): Promise<void> {
     // one sets out.
     drift.tick();
     timelinePlayback.tick(now);
-    // The balloon's "Inflate" replay: while a sweep is running, ease its
-    // radius from MIN_BALLOON_RADIUS up to the rest target over
-    // BALLOON_SWEEP_MS. Lives HERE rather than in tickRender because it keys
-    // off ABSOLUTE time (now - balloonSweepStartMs) exactly like the tween
-    // samples above, not a per-mode render dt — and tickLogic runs
-    // unconditionally every frame where tickRender's per-mode branches
-    // early-return, so one poll here covers Points, Solid, and Surface. Flame
-    // never arms the sweep (its handler lands once at rest). Direct reducer +
-    // scene calls, not the onScalarControl
-    // pipeline (this is session-only replay motion, not a user edit — no undo
-    // checkpoint, no save, and critically it can never reach the
-    // control-spec.ts effects that call cancelBalloonSweep, or the sweep
-    // would cancel itself every tick). Both scene channels are pushed every
-    // tick — setBalloonEchoRadius for the explorer echo,
-    // setSurfaceBalloonRadius for the surface balloon — each equality-guarded
-    // and inert for whichever renderer isn't active, exactly the same "push
-    // both, let the setters no-op" idiom as applyDecodedSnapshot's load-time
-    // push; the surface compute path reads the scene's stored rMult from its
-    // own per-frame spec, so this is the complete set with nothing extra to
-    // wire for that path. No tier changes needed for the surface march during
-    // a sweep (the balloon spike's analysis): a sweeping frame is a PREVIEW
-    // under the budget-capped rungs the interaction tier already uses, and
-    // settle only ever arms once the view (and now the radius) is parked —
-    // the sweep's own motion keeps invalidating the frame exactly like a
-    // camera drag does. The rest pose fits the full-tier budget (measured
-    // mandelbox-lens p95 131 steps < the 160-step full-tier cap), so an
-    // unattended Inflate click always settles cleanly; only a user who
-    // manually PARKS the slider mid-sweep on a lens monster (the
-    // early-inflation transient, p95 215 steps at R=0.35rho) can reach a
-    // settle whose deepest creases exhaust the budget — disclosed as softer
-    // detail there, never a watchdog exposure (the bounded strip pump owns
-    // that safety regardless of how expensive the frame gets).
-    if (balloonSweepStartMs !== null) {
-      const t = (now - balloonSweepStartMs) / BALLOON_SWEEP_MS;
-      if (t >= 1) {
-        balloonSweepStartMs = null;
-        state = setBalloonRadius(state, DEFAULT_BALLOON_RADIUS);
-      } else {
-        const u = t * t * (3 - 2 * t); // smoothstep easing
-        state = setBalloonRadius(
-          state,
-          MIN_BALLOON_RADIUS +
-            (DEFAULT_BALLOON_RADIUS - MIN_BALLOON_RADIUS) * u,
-        );
-      }
-      scene.setBalloonEchoRadius(state.balloonRadius);
-      scene.setSurfaceBalloonRadius(state.balloonRadius);
-      ui.updateLabels(state);
-    }
+    balloonInflate.tick(now);
   }
 
   /**
