@@ -615,3 +615,14 @@ export interface SurfaceDistanceSample {
   d: number;
   stride: number;
 }
+
+/** How many chains the fold frontier ({@link descendFold}) keeps alive.
+ * Sized by measurement (the fold probe's exhaustive-reference sweep):
+ * with region floors, floored keys, the drop-fold rule and the
+ * floor-vs-best prune, the exhaustive frontier peaks at 10 (mandelbox
+ * stress pair) to 33 (spherefold stress pair) live chains, and width 12
+ * already reproduces the exhaustive values on every probe class
+ * (on-attractor max 1.7e-8R vs width 8's 1.5e-3R erosion); widths past 12
+ * buy nothing measurable. Fixed — the GLSL mirror sizes its arrays with
+ * the same constant. */
+export const SURFACE_FOLD_BEAM_WIDTH = 12;

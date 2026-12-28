@@ -266,29 +266,6 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   the map each point records (`surface-root-hidden.test.ts`, 3D and 4D),
   beside a bit-for-bit twin: the hidden system IS a one-level schedule over
   its visible maps.
-- `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
-  `surface-de-inverses.ts`, `surface-de-build.ts`, `surface-de-query.ts` —
-  the parts of `surface-de.ts`, which stays the import path and re-exports
-  every public name. State: the prepared descriptor, the fold radii and the
-  constants the 4D twin imports. Transforms: singular values, fold and
-  variation classification and the whole-system refusals. Bounds: probe
-  windows, fitted and origin balls, the analytic closure, component frames,
-  schedule depth bounds and the enclosure. Inverses: recursive, schedule and
-  emitter records, chaos masks and the final lens. Build: eligibility and
-  `buildSurfaceDE`, together because a swirl lens's eligibility builds a raw
-  descriptor. Query: the rules every descent asks. The 4D twins carry the
-  same names with `-4d`, import what has one definition in both dimensions,
-  and keep the 4D arithmetic and its reduction order.
-- `surface-de-carriers.ts`, `surface-de-stamps.ts`, `surface-de-lens.ts` and
-  their `-4d` twins — more of the estimators: the native-trap carriers the
-  builder calibrates patterns with; condensation's pre-band stamp expansion,
-  called by the descents with their own frontier; and the fold or swirl final
-  lens, which seeds root descents through the untouched cores. In 4D the
-  per-query rules and point arithmetic (the post inverse with its slab
-  half-extent, the segment radius) are `surface-de-query-4d.ts`. Scratch
-  stays with the one query that owns it. The order post, sector, schedule,
-  fold branch, inverse map and slice extent is the descent's, not a module's
-  to reorder.
 - `surface-opacity.ts` — what `Transform.opacity` means to the renderers
   that descend the maps, 3D and 4D alike: the share of what lies behind
   that the map's top-level piece covers, the RAW value
@@ -339,6 +316,39 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   (the Mandelbox-plus-tiling acceptance case, live), the lattice arm
   still refuses. Proof:
   `docs/surface-slice-thickness.md`.
+- `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
+  `surface-de-inverses.ts`, `surface-de-build.ts`, `surface-de-query.ts` —
+  the parts of `surface-de.ts`, which stays the import path and re-exports
+  every public name. State: the prepared descriptor, the fold radii and the
+  constants the 4D twin imports. Transforms: singular values, fold and
+  variation classification and the whole-system refusals. Bounds: probe
+  windows, fitted and origin balls, the analytic closure, component frames,
+  schedule depth bounds and the enclosure. Inverses: recursive, schedule and
+  emitter records, chaos masks and the final lens. Build: eligibility and
+  `buildSurfaceDE`, together because a swirl lens's eligibility builds a raw
+  descriptor. Query: the rules every descent asks. The 4D twins carry the
+  same names with `-4d`, import what has one definition in both dimensions,
+  and keep the 4D arithmetic and its reduction order.
+- `surface-de-carriers.ts`, `surface-de-stamps.ts`, `surface-de-lens.ts` and
+  their `-4d` twins — more of the estimators: the native-trap carriers the
+  builder calibrates patterns with; condensation's pre-band stamp expansion,
+  called by the descents with their own frontier; and the fold or swirl final
+  lens, which seeds root descents through the untouched cores. In 4D the
+  per-query rules and point arithmetic (the post inverse with its slab
+  half-extent, the segment radius) are `surface-de-query-4d.ts`. Scratch
+  stays with the one query that owns it. The order post, sector, schedule,
+  fold branch, inverse map and slice extent is the descent's, not a module's
+  to reorder.
+- `surface-de-descent.ts`, `surface-de-fold.ts`, `surface-de-certificate.ts` —
+  the descents, one owner each: the affine beam ladder (ordinary and refined
+  in one body, told apart by `refine`), the fold frontier (ordinary and
+  refined, with its scratch and test tap) and the one-level refined
+  certificate. In 4D the two affine estimators are two modules,
+  `surface-de-descent-4d.ts` and `surface-de-refined-4d.ts`, beside
+  `surface-de-fold-4d.ts` and the fold frontier's
+  `surface-de-certificate-4d.ts`; the refined affine one keeps its own
+  certificate closure. `surface-de.ts` and `surface-de-4d.ts` hold the public
+  queries, the shading widths and the slab gates, and choose the descent.
 - `surface-grid.ts` — empty-space skip grid for the 3D surface march:
   conservative distance floors, priced per-system by
   `surfaceGridEstimator`, sampled by the 3D march before paying a
