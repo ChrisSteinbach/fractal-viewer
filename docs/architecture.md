@@ -1306,7 +1306,7 @@ source and packed bytes.
 
 The shared `ShapeSpec` vocabulary admits both bundled catalog meshes and local
 content-addressed meshes by stable id. While a watertight indexed asset is
-resident, `mesh-shapes.ts` shares one prepared representation: the exact
+resident, `mesh-prepare.ts` builds one shared prepared representation: the exact
 triangle-area CDF drives CPU and Flame GPU surface sampling, while those same
 prepared triangles produce a conservative 64³
 R32F signed-distance node lattice. Exact nearest and parity queries use a

@@ -313,7 +313,7 @@ Each is stated in full, with its evidence, in the module entry named.
 ### Module index
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
-  `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `morph`,
+  `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph`,
   `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets` (and its side tables), `project4`,
   `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.

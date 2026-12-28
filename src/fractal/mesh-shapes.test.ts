@@ -708,3 +708,113 @@ describe("conservative mesh SDF bake", () => {
     expect(() => bakeMeshSdf(ID, 12.5)).toThrow(/8\.\.128/);
   });
 });
+
+describe("mesh diagnostics, CDF boundaries and ray ties", () => {
+  it("names each invalid input exactly", () => {
+    const { vertices, triangles } = tetraFixture([0, 0, 0]);
+    const rejects = (run: () => unknown, message: string): void => {
+      expect(run).toThrow(new RangeError(message));
+    };
+    rejects(
+      () => ingestMeshAsset("nope" as typeof ID, vertices, triangles),
+      "invalid mesh asset id: nope",
+    );
+    rejects(
+      () => ingestMeshAsset(ID, vertices, triangles, "  "),
+      "mesh asset name must contain 1..160 characters",
+    );
+    rejects(
+      () => ingestMeshAsset(ID, vertices.slice(1), triangles),
+      "mesh asset needs at least four vertices",
+    );
+    rejects(
+      () => ingestMeshAsset(ID, vertices, triangles.slice(1)),
+      "mesh asset needs at least four triangles",
+    );
+    rejects(
+      () => ingestMeshAsset(ID, vertices, [[0, 2, 4], ...triangles.slice(1)]),
+      "mesh triangle 0 has an out-of-range index",
+    );
+    rejects(
+      () =>
+        ingestMeshAsset(
+          ID,
+          [vertices[0], vertices[1], [2, 0, 0], vertices[3]],
+          triangles,
+        ),
+      "mesh triangle 0 is degenerate",
+    );
+  });
+
+  it("gives a draw on a CDF boundary to the following triangle", () => {
+    const { vertices, triangles } = tetraFixture([0, 0, 0]);
+    const asset = ingestMeshAsset(ID, vertices, triangles);
+    const boundary = asset.triangleCumulativeAreas[0] / asset.totalArea;
+    expect(boundary * asset.totalArea).toBe(asset.triangleCumulativeAreas[0]);
+    const secondCorner = (needle: number): Vec3 => {
+      const draws = [needle, 1, 0];
+      return sampleMeshSurface(asset, () => draws.shift()!);
+    };
+    expect(secondCorner(boundary - 1e-12)).toEqual(vertices[2]);
+    expect(secondCorner(boundary)).toEqual(vertices[1]);
+  });
+
+  const octahedron = (): ReturnType<typeof ingestMeshAsset> => {
+    const vertices: Vec3[] = [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ];
+    return ingestMeshAsset(ID, vertices, [
+      [0, 2, 4],
+      [2, 1, 4],
+      [1, 3, 4],
+      [3, 0, 4],
+      [2, 0, 5],
+      [1, 2, 5],
+      [3, 1, 5],
+      [0, 3, 5],
+    ]);
+  };
+
+  it("does not count a ray through a shared edge twice", () => {
+    // A quarter back along the first sign ray from a point on an edge. Both
+    // triangles of that edge would count the crossing and leave parity even.
+    const p: Vec3 = [
+      0.1875 - 0.25,
+      0.8125 - 0.25 * 0.3713906763541037,
+      -0.25 * 0.127831245441423,
+    ];
+    const asset = octahedron();
+    expect(meshContainsPoint(asset, p)).toBe(true);
+    expect(meshContainsPointExact(asset, p)).toBe(true);
+  });
+
+  it("falls back to the winding number when every sign ray hits an edge", () => {
+    // The one point whose three sign rays all pass through an edge.
+    const d0 = [1, 0.3713906763541037, 0.127831245441423];
+    const d1 = [0.193741, 1, 0.417239];
+    const d2 = [0.293117, 0.173891, 1];
+    const rows = [
+      [1, 1, -(d0[0] + d0[1]) / d0[2]],
+      [-(d1[1] + d1[2]) / d1[0], 1, 1],
+      [1, -(d2[2] + d2[0]) / d2[1], 1],
+    ];
+    const det = (m: number[][]): number =>
+      m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+      m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+      m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const p = [0, 1, 2].map(
+      (column) =>
+        det(rows.map((row) => row.map((v, i) => (i === column ? 1 : v)))) /
+        det(rows),
+    ) as Vec3;
+    expect(Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2])).toBeLessThan(1);
+    const asset = octahedron();
+    expect(meshContainsPoint(asset, p)).toBe(true);
+    expect(meshContainsPointExact(asset, p)).toBe(true);
+  });
+});
