@@ -495,7 +495,7 @@ export class ProgressView {
   /**
    * Reflect whether the supersample slider's requested value had to be
    * reduced to stay under the accumulation memory budget (see the flame
-   * worker's `clampSupersampleToBudget` use in `flame-worker-core.ts`) — a
+   * worker's `clampSupersampleToBudget` use in `flame-backend-selection.ts`) — a
    * runtime, device-dependent fact that
    * isn't part of AppState, so (like {@link setFlameProgress}) this is a
    * targeted setter main.ts calls directly rather than something
@@ -522,7 +522,7 @@ export class ProgressView {
   /**
    * Which accumulation engine is driving the current flame render — reflects
    * the worker's one-time-per-backend `"backend"` event (see
-   * `flame-worker-core.ts`'s `FlameAccumBackend`), so a GPU render (or a
+   * `flame-accum-backend.ts`'s `FlameAccumBackend`), so a GPU render (or a
    * mid-session fallback to CPU) is visible rather than silent. `adapter` is
    * whatever label the GPU backend factory discovered (e.g. a `GPUAdapterInfo`
    * description); omitted for the CPU backend, or a GPU one with no better

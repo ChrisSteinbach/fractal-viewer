@@ -45,7 +45,7 @@
  * cellScale 1.6.
  *
  * TWO POSES, both `composeRotorProjection4(rotor, [0,0,0,0])`: the tiled 4D
- * pivot is frozen at the origin, which is `flame-worker-core.ts`'s
+ * pivot is frozen at the origin, which is `flame-worker-scene.ts`'s
  * `applyPointTilingViewPolicy` precedent, and `invWAmp = 1/radiusForAmplitude`
  * with `radiusForAmplitude` the lattice presentation `outerRadius` or the
  * finite plan's origin radius R — the carrier ball is rotation-invariant, so

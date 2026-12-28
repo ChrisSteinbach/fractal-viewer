@@ -91,6 +91,17 @@ const COMPUTE_RENDERER = [
   "src/app/surface-compute-transport.ts",
 ];
 
+/** The Flame render worker's session and its parts. */
+const FLAME_WORKER = [
+  "src/app/flame-worker-core.ts",
+  "src/app/flame-worker-protocol.ts",
+  "src/app/flame-worker-scene.ts",
+  "src/app/flame-worker-display.ts",
+  "src/app/flame-backend-selection.ts",
+  "src/app/flame-accum-backend.ts",
+  "src/app/flame-accum-budget.ts",
+] as const;
+
 /** The CPU flame: the accumulator, its histogram and the display stages. */
 const FLAME_CPU = [
   "src/fractal/flame.ts",
@@ -304,7 +315,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/solid-session.ts",
       "src/app/surface-scene*",
       "src/app/worker-host.ts",
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
       "src/app/glass-compute.ts",
       "src/app/scene.ts",
     ],
@@ -1006,7 +1017,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/flame-session.ts",
       "src/app/worker-host.ts",
       ...FLAME_CPU,
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
       "src/app/flame-gpu-backend.ts",
     ],
   },
@@ -1020,7 +1031,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/chaos-game*",
       ...FLAME_CPU,
       "src/fractal/point-tiling*",
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
     ],
   },
   {
@@ -1036,7 +1047,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/worker-host.ts",
       "src/app/capture-cost.ts",
       "src/app/export-progress.ts",
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
       "src/app/main.ts",
     ],
   },
@@ -1064,7 +1075,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/motion-export.ts",
       "src/app/four-d-view.ts",
       "src/app/four-d-worker-view.ts",
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
       "src/app/main.ts",
     ],
   },
@@ -1100,7 +1111,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/mp4-mux.ts",
       "src/app/motion-export.ts",
       "src/app/four-d-view.ts",
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
       "src/fractal/flame-look-morph.ts",
       "src/fractal/menger-twist.ts",
       "src/fractal/morph.ts",
@@ -1124,7 +1135,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/flame-session.ts",
       "src/app/worker-host.ts",
       "src/app/flame-gpu-backend.ts",
-      "src/app/flame-worker-core.ts",
+      ...FLAME_WORKER,
     ],
   },
   // ---- Solid / glass family --------------------------------------------------

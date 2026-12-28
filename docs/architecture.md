@@ -1790,7 +1790,7 @@ get the same banner via the replaced-controller path.
 ## GPU accumulation backend
 
 Accumulation itself — not just display — is backend-pluggable: a
-`FlameAccumBackend` seam in `flame-worker-core.ts` lets the flame worker
+`FlameAccumBackend` seam in `flame-accum-backend.ts` lets the flame worker
 session drive either the CPU chaos-game loop (`accumulateFlame`, unchanged)
 or a WebGPU compute-shader backend, chosen per render behind a
 `navigator.gpu` capability check (on phones too, since the on-device

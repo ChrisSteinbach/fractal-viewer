@@ -104,7 +104,7 @@ render.
 ## The fix
 
 - **Typed failure classes** (`FlameGpuSizeError`, `FlameGpuUnavailableError`)
-  defined next to the backend seam in `flame-worker-core.ts`.
+  defined next to the backend seam in `flame-accum-backend.ts`.
 - **Error-scoped creation** (`flame-gpu-backend.ts`): all buffers, pipelines,
   and the warmup dispatch run under `out-of-memory` + `validation` scopes; a
   scoped OOM throws `FlameGpuSizeError` at create time. Added the missing

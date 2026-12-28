@@ -1,7 +1,7 @@
 /**
  * The WebGPU flame-accumulation backend's BROWSER side: plugs
  * `flame-gpu.ts`'s pure packing/planning/conversion layer into the flame
- * worker session's {@link FlameAccumBackend} seam (`flame-worker-core.ts`).
+ * worker session's {@link FlameAccumBackend} seam (`flame-accum-backend.ts`).
  * `flame-worker.ts` wires {@link createGpuFlameBackend} in as that seam's
  * `createGpuBackend` factory, so everything here runs INSIDE the flame
  * worker — `navigator.gpu` below is the `WorkerNavigator`'s, not the main
@@ -35,7 +35,7 @@
  * when the context has no usable WebGPU, `FlameGpuSizeError` when the
  * accumulation size is what failed (device limits, or a scoped
  * out-of-memory at resource creation), plain `Error` otherwise.
- * `flame-worker-core.ts`'s `FlameWorkerSession` (`handleGpuFailure` — the
+ * `flame-backend-selection.ts` (`handleGpuFailure` — the
  * supersample-shrink ladder in front of the `gpuFailed` ratchet) owns all
  * recovery and keys its retry policy off those classes. Diagnostics that
  * aren't part of that control flow (a genuinely lost device, an uncaptured
@@ -228,7 +228,7 @@ interface GpuProgramSpec {
 /**
  * Everything {@link GpuFlameBackend}'s constructor needs, built up by the
  * (long) {@link createBackendForProgram} driver. Mirrors
- * `flame-worker-core.ts`'s `CpuFlameBackend` constructor-argument shape in
+ * `flame-accum-backend.ts`'s `CpuFlameBackend` constructor-argument shape in
  * spirit — a plain bag of "what this backend needs to do its job" — but as
  * an object rather than positional arguments, since there are enough GPU
  * resources here that position would be unreadable.
