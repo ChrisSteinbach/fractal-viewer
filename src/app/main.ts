@@ -61,18 +61,10 @@ import { FocusPicker, type FocusView } from "./focus-picker";
 import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
 import { FOCUS_HINTS } from "./surface-focus-controls";
 import { SurfacePictures } from "./surface-picture";
-import { glassUsesExactSpheres } from "./surface-optics-backend";
 import { drawsBlocksOf } from "./surface-session-facts";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
-import {
-  surfaceEligibilityOf,
-  sphereInversionRenderModeRefusal,
-  sphairahedronRenderModeRefusal,
-  subjectRenderModeRefusal,
-  type SurfaceEligibilityResult,
-} from "./surface-eligibility";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
 import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
@@ -102,6 +94,7 @@ import {
 import type { CloudRequest, CloudResult } from "./cloud-worker-core";
 import { glowExposure } from "./exposure";
 import { createDescribeSession } from "./describe-session";
+import { createRendererEligibility } from "./renderer-eligibility";
 import { shortenUrl } from "./shorten-url";
 import { createScheduleEditor } from "./schedule-editor";
 import { compositionSources } from "./composition-source";
@@ -182,7 +175,7 @@ import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection, type SavedSceneMode } from "./collection";
 import { encodeFlameFile } from "./flame-file";
 import { BALLOON_SWEEP_MS, hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
-import type { Transform, Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/types";
 import { ballFramingBounds, CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
@@ -542,6 +535,28 @@ async function main(): Promise<void> {
   function surfaceActive(): boolean {
     return surfaceSession.active;
   }
+
+  const eligibility = createRendererEligibility({
+    state: () => state,
+    computeAvailable: () => webgpu.available,
+    ui,
+    switchRenderMode: (mode) => switchRenderMode(mode),
+    refreshGlass: () => {
+      refreshGlassEligibility();
+    },
+    refreshFinalSwirlRadius: () => maps.refreshFinalSwirlRadius(),
+    followLegEngine: () => legForecasts.followEngine(),
+    syncBackdrop: () => backdrop.syncSphereInversion(),
+    surfaceActive,
+    surfaceDrawsBlocks: () => drawsBlocksOf(surfaceSession.facts, state),
+    restartSurface: () => controlEffects.restartSurfaceRender(),
+    roundedGlassActive: () => roundedGlassActive(),
+  });
+  const {
+    refreshSurface: refreshSurfaceEligibility,
+    current: currentSurfaceEligibility,
+    surfaceWith: surfaceEligibilityWith,
+  } = eligibility;
 
   function roundedGlassActive(): boolean {
     return state.renderMode === "glass" && !rendererModes.surface.active;
@@ -2044,156 +2059,12 @@ async function main(): Promise<void> {
     // never from updateLabels() alone (see renderXaosSection's own doc).
     ui.renderXaosSection(state.transforms);
     refreshSurfaceEligibility();
-    syncSphereInversionModes();
-    syncSphairahedronModes();
-    syncSubjectSurfaceSession();
-    syncSubjectModeButtons();
+    eligibility.refreshSubjects();
     // A block edit that reached the document through anything but the panel
     // pipeline (an undo/redo step, a loaded link) still reshapes the subject
     // guides — the pipeline's own hook covers only onScalarControl.
     guides.refreshChanged();
     evolutionLab.reconcile();
-  }
-
-  /** A session draws the subject block it was started with (decision 8,
-   * docs/sphere-inversion-gpu.md). So a block that was added, edited or removed,
-   * by hand, by undo, by a timeline leg or an import, starts the session again
-   * and may change its engine, or end it with a reason. Glass has two renderers,
-   * one for the exact spheres alone, and may have to change over. */
-  function syncSubjectSurfaceSession(): void {
-    const glassHasOther = (): boolean =>
-      state.renderMode === "glass" &&
-      roundedGlassActive() === glassUsesExactSpheres(state.sphereInversion);
-    if (glassHasOther()) {
-      queueMicrotask(() => {
-        if (!glassHasOther()) return;
-        switchRenderMode("points");
-        switchRenderMode("glass");
-      });
-    } else if (surfaceActive() && !drawsBlocksOf(surfaceSession.facts, state)) {
-      controlEffects.restartSurfaceRender();
-    }
-  }
-
-  // A sphere-inversion block has no Flame or Sampled Solid representation
-  // (surface-eligibility.ts's sphereInversionRenderModeRefusal): disable both
-  // with the reason on their tooltips, and when a block ARRIVES under a live
-  // Flame/Solid session (undo, a loaded link) leave for Points once this
-  // refresh returns, with the reason as a toast. The generated flame backdrop
-  // draws the preserved transforms, so it rests on its gradient placeholder
-  // while a block is present.
-  function syncSphereInversionModes(): void {
-    // The scene's PRESENCE only — the mode buttons' refusal state is the
-    // composite's (syncSubjectModeButtons), never a per-family write.
-    ui.setSphereInversionScenePresent(state.sphereInversion !== undefined);
-    const refusal = sphereInversionRenderModeRefusal(
-      state.sphereInversion,
-      state.renderMode,
-    );
-    if (refusal !== null) {
-      queueMicrotask(() => {
-        const mode = state.renderMode;
-        if (sphereInversionRenderModeRefusal(state.sphereInversion, mode)) {
-          switchRenderMode("points");
-          ui.flashToast(refusal);
-        }
-      });
-    }
-    backdrop.syncSphereInversion();
-  }
-
-  // The sphairahedron mode refusal, one subject over — the sphere-inversion
-  // sync's shape: the scene's presence rides refresh (the balloon dormancy
-  // note's input; the mode buttons are the composite's), and when a block
-  // ARRIVES under a live Flame/Solid session (undo, a loaded link) leave
-  // for Points once this refresh returns, with the reason as a toast. The
-  // generated flame backdrop draws the preserved transforms, so it rests on
-  // its gradient placeholder while a block is present.
-  function syncSphairahedronModes(): void {
-    ui.setSphairahedronScenePresent(state.sphairahedron !== undefined);
-    const refusal = sphairahedronRenderModeRefusal(
-      state.sphairahedron,
-      state.renderMode,
-    );
-    if (refusal !== null) {
-      queueMicrotask(() => {
-        const mode = state.renderMode;
-        if (sphairahedronRenderModeRefusal(state.sphairahedron, mode)) {
-          switchRenderMode("points");
-          ui.flashToast(refusal);
-        }
-      });
-    }
-  }
-
-  // The shared Flame/Solid buttons' refusal state: the subject families'
-  // COMPOSITE (the door's own chain, so the affordance cannot disagree
-  // with the door), written by ONE setter. Before this, the two families'
-  // setters each wrote the buttons and the last sync won — the sphaira
-  // family's null note re-enabled the buttons an SI refusal had just
-  // disabled (the si gate's toast phase caught it; the sphaira gate
-  // doesn't run that phase, which is how the regression shipped).
-  function syncSubjectModeButtons(): void {
-    ui.setSubjectModeRefusal(
-      subjectRenderModeRefusal(
-        state.sphereInversion,
-        state.sphairahedron,
-        "flame",
-      ),
-    );
-  }
-
-  /**
-   * Keep the Surface mode button's gate tracking the DOCUMENT. The
-   * classification itself — five analyzers, the tracers' uniform caps, and
-   * every user-facing sentence — is `surface-eligibility.ts`'s pure
-   * `deriveSurfaceEligibility`, tested over the shipped presets; this
-   * wrapper contributes exactly the two live inputs the document cannot
-   * answer (the current state and this machine's compute availability) and
-   * the ui call. Rides refreshUi — the chokepoint every whole-system edit,
-   * snapshot load, and undo/redo funnels through — PLUS direct calls from
-   * the drag paths that deliberately skip refreshUi (transform/final
-   * geometry sliders, guide-box drags, and the symmetry effects in
-   * control-spec.ts), so the button enables/disables live as variations, 4D
-   * blocks, scales, weights, or symmetry orders change — mid-drag included,
-   * where a stale-enabled button routed a plainly ineligible system into a
-   * render-failure toast.
-   */
-  function currentSurfaceEligibility(): SurfaceEligibilityResult {
-    return surfaceEligibilityWith(
-      state.transforms,
-      state.finalTransform ?? null,
-    );
-  }
-
-  /** {@link currentSurfaceEligibility} with the two inputs a variation
-   * candidate changes swapped in — the picker's Surface probe asks this so
-   * its badge and the button share one derivation call. */
-  function surfaceEligibilityWith(
-    transforms: Transform[],
-    finalTransform: Transform | null,
-  ): SurfaceEligibilityResult {
-    return surfaceEligibilityOf(
-      { ...state, transforms, finalTransform },
-      { computeAvailable: webgpu.available },
-    );
-  }
-
-  function refreshSurfaceEligibility(): SurfaceEligibilityResult {
-    refreshGlassEligibility();
-    const eligibility = currentSurfaceEligibility();
-    // The route kind rides along for the transform editor's Finish group:
-    // a forward-orbit route shades the whole object with the head
-    // transform's finish, and the panel says so on the rows it would skip.
-    ui.setSurfaceEligibility(
-      eligibility.status,
-      eligibility.note,
-      eligibility.kind,
-      eligibility.recovery ?? null,
-    );
-    maps.refreshFinalSwirlRadius();
-    legForecasts.followEngine();
-    return eligibility;
   }
 
   function pinCurrentCustomMeshes(): void {

@@ -114,6 +114,9 @@ const VARIATION_EDITOR = [
  * what they run, and their closures say so. */
 export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/main.ts",
+  // Parts of the application that main.ts held until they got their own module.
+  "src/app/describe-session.ts",
+  "src/app/renderer-eligibility.ts",
   "src/app/scene.ts",
   "src/app/solid-scene.ts",
   "src/app/solid-placement.ts",
