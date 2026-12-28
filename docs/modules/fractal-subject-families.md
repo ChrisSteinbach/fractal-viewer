@@ -70,6 +70,13 @@ they say more.
   order (absent/null classic byte-identically; optics REFUSED; an edit
   RESTARTS; the finite flip re-orders the scan, so finishes re-map like
   the face colors). Record: docs/sphairahedron-family.md.
+  WHERE IT LIVES: `sphairahedron.ts` is the one import path (the authored
+  form, resolver and analyzer, re-exporting the rest);
+  `sphairahedron-geometry.ts` what a construction is, the inversion and the
+  tile's distance; `-fold.ts` the fold evaluator and membership;
+  `-construction.ts` wall systems, the ball solve and the infinite and
+  finite geometry; `-families.ts` the family table, the open region and
+  `buildSphairahedron`. None of the four imports `sphairahedron.ts`.
 - `escape-de.ts` — escape-time fold render's CPU oracle, and now a HYBRID
   FORMULA CHAIN: the canonical Mandelbox/Juliabox object and its
   hybrids, for exactly the systems the IFS gate refuses (one or more
