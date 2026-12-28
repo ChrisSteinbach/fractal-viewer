@@ -229,6 +229,12 @@ they say more.
 - `tiling-section.ts` paints the space tiling rows and their per-renderer
   disclosure. It owns the point count and the landed tiling results, which
   the balloon rows read through `landedLatticeCloud`.
+- `toast.ts` times the bottom-center toast, holds it while hovered or
+  focused and carries its one optional action.
+- `legend-view.ts` paints what `legend-spec.ts` decides.
+- `transform-list.ts` lists the camera, the maps and the final lens.
+- `ui-handlers.ts` declares everything the panel asks of the application,
+  composed from each section's own handlers.
 - `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
   happens and in which order. It holds the family, the tickets that drop late
   loads, and nothing of the page: `main.ts` hands it the scene on screen, a

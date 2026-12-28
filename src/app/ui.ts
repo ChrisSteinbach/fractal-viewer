@@ -1,40 +1,22 @@
 import { DialogFocus } from "./dialog-focus";
-import {
-  OutputPanel,
-  type ClipExportStatus,
-  type OutputHandlers,
-} from "./output-panel";
-import {
-  TimelineView,
-  type TimelineHandlers,
-  type TimelineLegVerdict,
-} from "./timeline-view";
+import type { UiHandlers } from "./ui-handlers";
+export type { UiHandlers } from "./ui-handlers";
+import { OutputPanel, type ClipExportStatus } from "./output-panel";
+import { TimelineView, type TimelineLegVerdict } from "./timeline-view";
+import { LegendView } from "./legend-view";
+import { Toast, type ToastAction } from "./toast";
+import { TransformList, type EditTarget } from "./transform-list";
 import { TilingSection } from "./tiling-section";
-import { SubjectSections, type SubjectHandlers } from "./subject-sections";
-import {
-  ProgressView,
-  type ProgressHandlers,
-  type SurfaceProgress,
-} from "./progress-view";
+import { SubjectSections } from "./subject-sections";
+import { ProgressView, type SurfaceProgress } from "./progress-view";
 export type { ClipExportStatus } from "./output-panel";
 export type { TimelineLegVerdict } from "./timeline-view";
-import {
-  GalleryPanel,
-  galleryTimestamp,
-  type GalleryHandlers,
-} from "./gallery-panel";
-import {
-  EvolutionPanel,
-  type EvolutionHandlers,
-  type EvolutionWorkspaceView,
-} from "./evolution-panel";
+import { GalleryPanel, galleryTimestamp } from "./gallery-panel";
+import { EvolutionPanel, type EvolutionWorkspaceView } from "./evolution-panel";
 import {
   TransformEditor,
-  type TransformHandlers,
   type FinalSwirlRadiusState,
 } from "./transform-editor";
-import { finishSummary, patternSummary } from "./editor-material-values";
-import { emitterSummary, colorSummary } from "./editor-appearance";
 import { surfaceForwardSlot } from "./surface-slots";
 export type {
   EvolutionBranchOption,
@@ -43,13 +25,11 @@ export type {
 export type { FinalSwirlRadiusState } from "./transform-editor";
 
 import { ColorPanel } from "./color-panel";
-import type { ColorHandlers } from "./color-editor";
 import { ShapeComposerPanel } from "./shape-composer-panel";
 import { editHints, type EditHintId } from "./edit-hints";
 import { FormulaPanel } from "./formula-panel";
 import { glassContext, GlassPanel } from "./glass-panel";
 import { SchedulePanel } from "./schedule-panel";
-import type { ScheduleHandlers } from "./schedule-editor";
 
 import { MAX_TRANSFORMS } from "../fractal/chaos-game";
 import {
@@ -58,26 +38,18 @@ import {
   fourDColorModeUsesGamma,
   fourDColorModeUsesRampPalette,
   fourDColorNeedsAttribute,
-  transformColors,
 } from "../fractal/color";
 import type { PaletteSelection } from "../fractal/palette";
 import { type EditorRangeOptions } from "./editor-range";
-import { variationSummary } from "./variation-fields";
-import { type ShapeSpec } from "../fractal/shapes";
 
-import type { Transform, Vec3 } from "../fractal/types";
-import { to255 } from "../fractal/vec";
+import type { Transform } from "../fractal/types";
 import type { Preset } from "../fractal/presets";
 import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import type { TimelineStep } from "./timeline";
 import { type SampledSolidStatus } from "./solid-render-status";
 import type { AppState, RenderMode } from "./state";
-import {
-  realLightHasLamps,
-  type SurfaceRealLight,
-} from "../fractal/real-light";
-import type { SurfaceLighting } from "../fractal/surface-lighting";
+import { realLightHasLamps } from "../fractal/real-light";
 import type { FocusInView } from "./surface-focus";
 import {
   SurfaceFocusControls,
@@ -93,7 +65,6 @@ import {
   SURFACE_LIGHTING_STARTERS,
   surfaceLightingStarterFromValue,
   surfaceLightingStarterValue,
-  type SurfaceLightingStarterId,
 } from "./surface-lighting-starters";
 import { presetMorphMarkLabel } from "./preset-morph-marks";
 import type {
@@ -106,7 +77,6 @@ import {
   displayedIsNonFlat,
   sceneFloorsDiffer,
 } from "./state";
-import type { XaosHandlers } from "./xaos-editor";
 import { XaosPanel } from "./xaos-panel";
 
 import {
@@ -131,8 +101,7 @@ import {
   type PanelContext,
   type SurfaceSessionKind,
 } from "./panel-applicability";
-import { deriveLegend } from "./legend-spec";
-import type { LegendPaletteControl, LegendSpec } from "./legend-spec";
+import type { LegendPaletteControl } from "./legend-spec";
 import { MOBILE_BREAKPOINT } from "./constants";
 import { type ExportProgressInit } from "./export-progress";
 import {
@@ -152,203 +121,11 @@ import {
   BUNDLED_TRAP_SHAPES,
   bundledShapeEntry,
   bundledShapeOptionLabel,
-  type BundledEmitterKind,
   type BundledShapeDefinition,
 } from "./bundled-shapes";
 
 export type { Preset };
 export type { SurfaceSessionKind } from "./panel-applicability";
-
-/** The current edit target: a transform index, the final transform, or none. */
-type EditTarget = number | "final" | null;
-
-export interface UiHandlers
-  extends
-    SubjectHandlers,
-    OutputHandlers,
-    TimelineHandlers,
-    ProgressHandlers,
-    GalleryHandlers,
-    EvolutionHandlers,
-    XaosHandlers,
-    ScheduleHandlers,
-    ColorHandlers,
-    TransformHandlers {
-  onAdd: () => void;
-  /** Add and select a new transform carrying the chosen built-in shape. */
-  onAddEmitter: (kind: BundledEmitterKind | "custom") => void;
-  onRemove: () => void;
-  /** Step the scene document back one edit burst. */
-  onUndo: () => void;
-  /** Step the scene document forward one edit burst. */
-  onRedo: () => void;
-  onPreset: (preset: Preset) => void;
-  /** Complete authored rig edit; absence restores the legacy light path.
-   * Input is live; commit closes the undo burst and restarts convergence. */
-  onSurfaceLighting?: (
-    lighting: SurfaceLighting | undefined,
-    phase: "input" | "commit",
-  ) => void;
-  /** Real light switched on or off, or one of its sliders moved; absence is
-   * the ordinary light. Phases as {@link onSurfaceLighting}'s. */
-  onSurfaceRealLight?: (
-    realLight: SurfaceRealLight | undefined,
-    phase: "input" | "commit",
-  ) => void;
-  /** The place that Surface's Depth of Field is sharp at moves to a distance
-   * along the view, which settles once the slider is let go, */
-  onSurfaceFocusDistance?: (distance: number) => void;
-  onSurfaceFocusSettled?: () => void;
-  /** goes back to the centre of the shape, */
-  onSurfaceFocusCentre?: () => void;
-  /** or is picked by the next click on the picture, which this waits for or
-   * gives up. */
-  onSurfaceFocusPick?: (on: boolean) => void;
-  /** Opening/closing the authored editor changes Points placement aids only. */
-  onSurfaceLightingGuides?: () => void;
-  /** The Systems section opened or closed: its preset morph marks are
-   * judged only while it is open (`setPresetMorphMarks`). */
-  onPresetSectionToggle?: () => void;
-  /** Replace with a complete saved camera/look composition and enter Surface. */
-  onSurfaceLightingStarter?: (id: SurfaceLightingStarterId) => void;
-  /** "Surprise Me" was clicked: roll a fresh random IFS and load it like a preset. */
-  onSurprise: () => void;
-
-  /** "▶ Drift" was clicked: toggle the ambient drift show — session-only, like
-   * the auto-orbit/tumble motion; main.ts owns the policy. */
-  onDriftToggle: () => void;
-  /**
-   * A table-driven scalar control changed (see control-spec.ts's
-   * SCALAR_CONTROLS): `raw` is the element's `value` string (range/select)
-   * or `checked` flag (checkbox), applied via `applyScalarControl`. Exact
-   * companions submit a semantic number with `source: "number"`; retained
-   * sliders keep submitting their presentation-domain string.
-   * Per-control semantics — which edits restart accumulation, which are
-   * live-reactive, which forward to a render worker — are documented on the
-   * spec entries themselves.
-   *
-   * `phase` distinguishes the live "input" stream (fired on every
-   * tick while a range drags, or once for a select/checkbox's own change)
-   * from a range spec's trailing "commit" — fired once on release for specs
-   * that declare `ValueControlSpec.commit`, alongside (not instead of) the
-   * ordinary input events the drag already sent. Defaults to "input" so
-   * every other call site is unaffected. `source` defaults to the retained
-   * range/select path for the same compatibility reason.
-   */
-  onScalarControl: (
-    spec: ScalarControlSpec,
-    raw: string | boolean | number,
-    phase?: "input" | "commit",
-    source?: "range" | "number",
-  ) => void;
-  onRegenerate: () => void;
-  /** "⤓ Save scene file" was clicked: download the current scene document as
-   * a JSON file — the file counterpart of "🔗 Copy link". */
-  onSaveSceneFile: () => void;
-  /** "⤓ Export .flame" was clicked: download the system's XY shadow as a
-   * flam3/Apophysis .flame file (`flame-file.ts`). */
-  onSaveFlameFile: () => void;
-  /** "★ Save to collection" was clicked: snapshot the current scene into the
-   * saved-scene collection. */
-  onSaveToCollection: () => void;
-
-  /** "🔗 Copy link" was clicked: copy a shareable URL of the current scene. */
-  onCopyLink: () => void;
-  /** "✍️ Describe" was clicked: open the scene-description dialog with a
-   * freshly composed description (main.ts owns the composing). */
-  onDescribeOpen: () => void;
-  /** "🎲 Reroll" was clicked: re-word the description over the same facts. */
-  onDescribeReroll: () => void;
-  /** "⧉ Copy" was clicked: copy the dialog's current text, edits included. */
-  onDescribeCopy: () => void;
-  /** The "Include scene link" checkbox changed — the text recomposes with
-   * or without the link appended. */
-  onDescribeLinkChange: (includeLink: boolean) => void;
-  /** "⬇ Back up collection" was clicked: download the whole saved-scene
-   * collection as a JSON backup file. */
-  onExportCollection: () => void;
-  /** An import file arrived — picked through "⬆ Import file"'s hidden
-   * input, or dropped anywhere on the page (main.ts owns the drop
-   * listeners): a scene file to load, a collection backup to merge, or a
-   * timeline backup to restore. Reading and validating the untrusted bytes
-   * is the app's job (`scene-file.ts`'s `decodeImportFile`), not this
-   * layer's. */
-  onImportFile: (file: File) => void;
-  onSelect: (index: EditTarget) => void;
-
-  /** Commit a valid parameter/part-pose edit to the scene's shape trap. */
-  onShapeTrapShape: (shape: ShapeSpec) => void;
-  /** The lens toggle was flipped: enable a default final transform, or clear it. */
-  onToggleFinalTransform: (checked: boolean) => void;
-
-  onTogglePanel: () => void;
-  onClosePanel: () => void;
-  /**
-   * A render-mode segment was clicked: switch which renderer displays the
-   * attractor — `"points"` returns to the live explorer, `"flame"` freezes
-   * the camera and starts a flame render, `"solid"` starts accumulating the
-   * density volume (camera stays live). Fires for the already-active segment
-   * too; the app treats that as a no-op.
-   */
-  onRenderMode: (mode: RenderMode) => void;
-  /** Switch the live Points editing workspace without changing document,
-   * selection, generated points, or the authored Current camera. */
-  onPointsViewLayout: (layout: PointsViewLayout) => void;
-  /** Switch only the fixed X/Y/Z Points panes between perspective and
-   * parallel projection; Current remains the authored perspective view. */
-  onPointsAxisProjection: (projection: PointsAxisProjection) => void;
-  /** The one browser-owned automatic-view-motion choice was changed. In a
-   * flat view it drives the camera turntable; in a non-flat view it drives
-   * the 4D rotor tumble. */
-  onAutoMotionToggle: (checked: boolean) => void;
-  /** Continuous zoom is Saved-view camera framing. Surface resolves new
-   * analytic detail; sampled renderers retain the stable lens navigation. */
-  onContinuousZoomToggle: (checked: boolean) => void;
-  /** Restore the ordinary lens and auto-fit the active attractor. */
-  onContinuousZoomReset: () => void;
-  /** The surface mode's "Quick previews" checkbox was flipped: `false` =
-   * invalidations never trace the preview tier — the pane holds its last
-   * frame while the view moves and the full render starts on park. A
-   * per-browser viewer pref (like the motion toggles' autoMotion), and
-   * flipping it off mid-grind takes effect immediately. */
-  onSurfacePreviewToggle: (checked: boolean) => void;
-  /** The "Show light markers" checkbox moved: a per-browser viewer pref for
-   * the light guides over Surface and Solid renders. */
-  onLightMarkersToggle: (checked: boolean) => void;
-  /** The "Link opens in …" checkbox under Copy link moved: a per-browser
-   * viewer pref, and the renderer it names is the one on screen. */
-  onLinkRendererToggle: (checked: boolean) => void;
-  /** The 3D orbit-speed slider moved: `value` is the rate multiplier (×). */
-  onAutoOrbitSpeedInput: (value: number) => void;
-  /** The 4D soft w-slice was toggled on or off. */
-  onFourDSliceToggle: (checked: boolean) => void;
-  /** The 4D slice-position slider moved: `value` is the slice center in
-   * signed normalized rotated-w units, [-1, 1]. */
-  onFourDSliceInput: (value: number) => void;
-  /** The slice-position gesture settled. */
-  onFourDSliceCommit: () => void;
-  /** The 4D slice-thickness slider moved: `value` is the slab's
-   * HALF-thickness in the same normalized rotated-w units as
-   * {@link onFourDSliceInput}'s center, [0, 0.5]. Surface-only — the row
-   * is shown exactly in a live 4D surface session (see
-   * `syncViewRows`), whose tracer renders everything within
-   * that much of the slice plane instead of the plane alone. */
-  onFourDSliceThicknessInput: (value: number) => void;
-  /** The slice-relative color option was toggled — recenter the w-ramp
-   * color modes' diverging palette on the slice window. Live FourDView state,
-   * exactly like the slice toggle/position above; a FourDPose snapshot carries
-   * all three as Saved view framing. */
-  onFourDSliceRelColorToggle: (checked: boolean) => void;
-  /** The 4D tumble-speed slider moved: `value` is the rate multiplier (×). */
-  onFourDTumbleSpeedInput: (value: number) => void;
-  /** "▶ Watch it build" was clicked (in the About dialog or the panel):
-   * replay how the chaos game accretes the current cloud, point by point. */
-  onWatchBuild: () => void;
-  /** "Inflate" was clicked: sweep the balloon echo's radius from a
-   * crumpled ball out to its rest size, turning the echo on first if it
-   * wasn't already. */
-  onBalloonInflate: () => void;
-}
 
 /**
  * Whether the primary input is a mouse, so the help box can show mouse verbs
@@ -360,14 +137,6 @@ function usesMouse(): boolean {
     typeof window !== "undefined" &&
     window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches === true
   );
-}
-
-interface TransformButtonOptions {
-  selected: boolean;
-  accent: string;
-  title: string;
-  lines: string[];
-  onClick: () => void;
 }
 
 const SURFACE_FLOOR_BALLOON_REASON =
@@ -403,15 +172,6 @@ function foglessPointsStyleName(state: AppState): string {
   }
 }
 
-/** The list row's scale line: one number while uniform, the full triple
- * once any axis differs — an anisotropic or mirrored scale would
- * otherwise masquerade as a plain uniform contraction. */
-function scaleSummary(scale: Vec3): string {
-  const [x, y, z] = scale;
-  if (x === y && y === z) return x.toFixed(2);
-  return `[${scale.map((v) => v.toFixed(2)).join(", ")}]`;
-}
-
 /**
  * The human-readable name for a palette id, read from the panel `<select>`
  * that picked it — index.html's option labels are the app's single source of
@@ -428,25 +188,6 @@ function paletteDisplayName(
     if (option.value === id) return (option.textContent ?? "").trim() || id;
   }
   return id;
-}
-
-/** How long a plain `flashToast` confirmation stays on screen. */
-const TOAST_DURATION_MS = 1800;
-
-/** The auto-hide countdown for a `flashToast` carrying an
- * {@link ToastAction} — paused while hovered or focused, restarted in
- * full on leave — longer than a plain confirmation's
- * {@link TOAST_DURATION_MS} so there's time to notice the action and
- * react, not just read the message. Also `flashReason`'s: a reason
- * takes that long to read. */
-const TOAST_LONG_DURATION_MS = 6000;
-
-/** An optional call-to-action rendered inside a `flashToast` — e.g.
- * "Undo" after a destructive delete. Clicking it runs `onAction` and hides the
- * toast immediately, without waiting for the auto-hide timer. */
-interface ToastAction {
-  label: string;
-  onAction: () => void;
 }
 
 /**
@@ -473,23 +214,10 @@ export class Ui {
    * extension is in play. */
   private readonly panelTitle: HTMLElement;
   private readonly helpText: HTMLElement;
-  private readonly legend: HTMLElement;
-  private readonly legendBar: HTMLElement;
-  private readonly legendLabels: HTMLElement;
-  private readonly legendLabelLow: HTMLElement;
-  private readonly legendLabelMid: HTMLElement;
-  private readonly legendLabelHigh: HTMLElement;
-  private readonly legendSwatches: HTMLElement;
-  /** While true, {@link updateLegend} shows the by-transform swatch strip
-   * regardless of the state's color mode — the "Watch it build" showcase's
-   * display-only recolor. Set/cleared by main.ts as the showcase
-   * arms/disarms, each followed by an updateLabels sync. */
-  private replayShowcaseLegend = false;
   private readonly menuToggle: HTMLElement;
   private readonly backdrop: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly transformCount: HTMLElement;
-  private readonly transformList: HTMLElement;
   private readonly addBtn: HTMLButtonElement;
   private readonly addEmitterSelect: HTMLSelectElement;
   private readonly removeBtn: HTMLButtonElement;
@@ -548,8 +276,6 @@ export class Ui {
   private readonly importFileInput: HTMLInputElement;
   private readonly collectionCount: HTMLElement;
 
-  private readonly toast: HTMLElement;
-
   // replayCaption is the narration pill build-showcase.ts drives during the replay
   // via setReplayCaption.
   private readonly aboutBtn: HTMLButtonElement;
@@ -564,6 +290,9 @@ export class Ui {
   private readonly output: OutputPanel;
   private readonly timeline: TimelineView;
   private readonly progress: ProgressView;
+  private readonly transforms: TransformList;
+  private readonly legend: LegendView;
+  private readonly toasts: Toast;
   private readonly subjects: SubjectSections;
   private readonly tiling: TilingSection;
   private readonly gallery: GalleryPanel;
@@ -918,20 +647,6 @@ export class Ui {
    * triggers the accordion restore above. */
   private sectionMode: RenderMode = "points";
 
-  /** Pending {@link flashToast} auto-hide, cleared/rearmed on each toast. */
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  // The auto-hide pause (WCAG 2.2.1): while the pointer is over the toast
-  // or focus is inside it (Tab reaches an action toast's Undo), the
-  // countdown holds — the actionable toast is the ONLY recovery path
-  // after a collection/keyframe delete, and 6s is not enough to hear the
-  // announcement, navigate there and press it. Leaving re-arms a full
-  // countdown. Both flags reset on every fresh toast and on hide, so a
-  // boundary event a browser drops (an element hidden under a parked
-  // pointer fires no mouseleave) can never wedge a later toast open.
-  private toastHovered = false;
-  private toastFocused = false;
-
   constructor(doc: Document = document) {
     this.doc = doc;
     // Normalize every static wrapping <label> before retaining row references.
@@ -946,18 +661,10 @@ export class Ui {
     this.helpTitle = this.byId("helpTitle");
     this.panelTitle = this.byId("panelTitle");
     this.helpText = this.byId("helpText");
-    this.legend = this.byId("legend");
-    this.legendBar = this.byId("legendBar");
-    this.legendLabels = this.byId("legendLabels");
-    this.legendLabelLow = this.byId("legendLabelLow");
-    this.legendLabelMid = this.byId("legendLabelMid");
-    this.legendLabelHigh = this.byId("legendLabelHigh");
-    this.legendSwatches = this.byId("legendSwatches");
     this.menuToggle = this.byId("menuToggle");
     this.backdrop = this.byId("backdrop");
     this.panel = this.byId("panel");
     this.transformCount = this.byId("transformCount");
-    this.transformList = this.byId("transformList");
     this.addBtn = this.byId("addBtn");
     this.addEmitterSelect = this.byId("addEmitterSelect");
     this.appendBundledShapeOptions(
@@ -1052,16 +759,6 @@ export class Ui {
     this.importFileInput = this.byId("importFileInput");
     this.collectionCount = this.byId("collectionCount");
 
-    this.toast = this.byId("toast");
-    // Pause-on-hover/focus: the element is permanent, so the four
-    // listeners bind once here rather than per flashToast. mouseenter only
-    // ever fires on an actionable toast — the plain one keeps
-    // `pointer-events: none` (see .toast/.toast-actionable in style.css) —
-    // while focusin covers the keyboard route to the action button.
-    this.toast.addEventListener("mouseenter", () => this.holdToast("hover"));
-    this.toast.addEventListener("mouseleave", () => this.releaseToast("hover"));
-    this.toast.addEventListener("focusin", () => this.holdToast("focus"));
-    this.toast.addEventListener("focusout", () => this.releaseToast("focus"));
     this.aboutBtn = this.byId("aboutBtn");
     this.aboutModal = this.byId("aboutModal");
     this.aboutBackdrop = this.byId("aboutBackdrop");
@@ -1076,6 +773,9 @@ export class Ui {
     this.output = new OutputPanel(this.focus, byId, reason);
     this.timeline = new TimelineView(doc, byId, reason);
     this.progress = new ProgressView(byId);
+    this.transforms = new TransformList(doc, byId("transformList"), this.mouse);
+    this.legend = new LegendView(doc, byId);
+    this.toasts = new Toast(doc, byId("toast"));
     this.subjects = new SubjectSections(byId, {
       setDisabled: (id, disabled) => this.setScalarDisabled(id, disabled),
       select: (id) => this.scalarSelect(id),
@@ -2816,7 +2516,9 @@ export class Ui {
         }
       }
     }
-    this.updateLegend(state, nonFlat);
+    this.legend.update(state, nonFlat, (control, id) =>
+      this.paletteNameFor(control, id),
+    );
     const axisViewHelp = `Axis views: fixed · ${this.pointsAxisProjection}`;
 
     if (state.renderMode === "flame") {
@@ -3341,197 +3043,16 @@ export class Ui {
     this.timeline.setTimelineExportProgress(progress);
   }
 
-  /**
-   * Flash a brief bottom-center confirmation ("Saved to collection", "Link
-   * copied"), auto-hiding after {@link TOAST_DURATION_MS} — or, given an
-   * `action` (e.g. "Undo" after a destructive delete), after the longer
-   * {@link TOAST_LONG_DURATION_MS} instead — unless the pointer or focus
-   * is holding it open: hover/focusin pause the countdown and leaving
-   * restarts it in full. Re-arming (any fresh call, action or not) cancels
-   * the previous hide and rebuilds the toast's content from scratch, so
-   * rapid actions don't leave it stuck or flickering and a stale action
-   * button from a PRIOR toast can never linger into a plain one. Clicking
-   * the action runs `onAction` and hides the toast immediately, ahead of
-   * its own timer.
-   */
   flashToast(message: string, action?: ToastAction): void {
-    this.showToast(
-      message,
-      action ? TOAST_LONG_DURATION_MS : TOAST_DURATION_MS,
-      action,
-    );
+    this.toasts.flashToast(message, action);
   }
 
-  /** {@link flashToast} for a message that has to be read, not just noticed:
-   * why something did not happen, and what to do instead. */
   flashReason(reason: string): void {
-    this.showToast(reason, TOAST_LONG_DURATION_MS);
+    this.toasts.flashReason(reason);
   }
 
-  private showToast(
-    message: string,
-    durationMs: number,
-    action?: ToastAction,
-  ): void {
-    this.toast.replaceChildren(this.doc.createTextNode(message));
-    if (action) this.toast.appendChild(this.buildToastActionButton(action));
-    // An actionable toast opts its whole pill back into pointer events
-    // (style.css's .toast-actionable) so mousing toward Undo pauses the
-    // countdown; a plain toast stays click-through.
-    this.toast.classList.toggle("toast-actionable", action !== undefined);
-    this.toast.classList.remove("hidden");
-    // A fresh toast starts a fresh countdown — but hover is RE-PROBED from
-    // the live hit-test state, never assumed gone: an actionable toast
-    // replacing a hovered actionable toast fires no new mouseenter (the
-    // pointer never crossed the pill's boundary), and a blind reset dropped
-    // the hold and auto-hid the new Undo under the user's own pointer.
-    // Focus IS reset: replaceChildren above destroyed any focused action
-    // button without a focusout, and a stale focus flag would wedge
-    // releaseToast into never re-arming — which is the staleness the old
-    // blind reset existed to prevent. A toast born held arms no timer;
-    // releaseToast starts the full countdown when the pointer leaves.
-    this.toastHovered = this.toast.matches(":hover");
-    this.toastFocused = false;
-    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
-    this.toastTimer = this.toastHovered
-      ? null
-      : setTimeout(() => this.hideToast(), durationMs);
-  }
-
-  /** Hold the toast open: the pointer entered it, or focus landed inside it
-   * — reading or reaching for the action must not race the auto-hide.
-   * Cancels the pending hide; {@link releaseToast} re-arms it. */
-  private holdToast(via: "hover" | "focus"): void {
-    if (via === "hover") this.toastHovered = true;
-    else this.toastFocused = true;
-    if (this.toastTimer !== null) {
-      clearTimeout(this.toastTimer);
-      this.toastTimer = null;
-    }
-  }
-
-  /** The pointer left the toast, or focus did: once NEITHER holds it and it
-   * is still on screen, restart the full countdown ({@link holdToast}'s
-   * other half). The timer-already-armed guard keeps a stray boundary event
-   * from stacking a second timer. */
-  private releaseToast(via: "hover" | "focus"): void {
-    if (via === "hover") this.toastHovered = false;
-    else this.toastFocused = false;
-    if (this.toastHovered || this.toastFocused) return;
-    if (this.toast.classList.contains("hidden")) return;
-    if (this.toastTimer !== null) return;
-    this.toastTimer = setTimeout(
-      () => this.hideToast(),
-      this.toastIsActionable() ? TOAST_LONG_DURATION_MS : TOAST_DURATION_MS,
-    );
-  }
-
-  /** Whether the on-screen toast currently carries an action button — read
-   * straight off the rendered DOM rather than a duplicate field: the button's
-   * presence IS what makes a toast actionable, so it cannot drift from itself
-   * the way a separately-set flag could. The `.toast-actionable` CLASS is not
-   * it — that class exists for style.css's pointer-events opt-in and is its
-   * own derivation of the same fact, one {@link releaseToast} must not
-   * round-trip through. */
-  private toastIsActionable(): boolean {
-    return this.toast.querySelector(".toast-action") !== null;
-  }
-
-  /** The `<button>` inside an action toast (see {@link flashToast}) — a
-   * plain `.toast-action` element styled in style.css, built fresh per
-   * flashToast call so it never outlives the toast that created it. */
-  private buildToastActionButton(action: ToastAction): HTMLButtonElement {
-    const button = this.doc.createElement("button");
-    button.type = "button";
-    button.className = "toast-action";
-    button.textContent = action.label;
-    button.addEventListener("click", () => {
-      this.hideToast();
-      action.onAction();
-    });
-    return button;
-  }
-
-  /** Hide the toast now and cancel any pending auto-hide — shared by the
-   * timer's own trailing edge and the action button's immediate dismiss.
-   * Clears the pause flags too: a hidden toast can fire no leave events, so
-   * flags left set would hold the NEXT toast open forever. */
-  private hideToast(): void {
-    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
-    this.toast.classList.add("hidden");
-    this.toastTimer = null;
-    this.toastHovered = false;
-    this.toastFocused = false;
-  }
-
-  /**
-   * Reflect the color legend: an unobtrusive key for what
-   * the current view's colors mean. WHICH key is `legend-spec.ts`'s
-   * {@link deriveLegend} — a pure derivation off state, where the three
-   * families and their priority order are documented; this method only
-   * gathers the two things state cannot answer and paints the result.
-   *
-   * Takes the caller's already-computed `nonFlat` (see `updateLabels`) rather
-   * than recomputing `systemIsNonFlat` here, so the two never risk reading a
-   * different answer within the same refresh.
-   */
-  private updateLegend(state: AppState, nonFlat: boolean): void {
-    this.paintLegend(
-      deriveLegend({
-        state,
-        nonFlat,
-        replayShowcase: this.replayShowcaseLegend,
-        paletteName: (control: LegendPaletteControl, id) =>
-          paletteDisplayName(this.scalarSelect(control), id),
-      }),
-    );
-  }
-
-  /** Arm/disarm the replay showcase's legend presentation — see
-   * {@link replayShowcaseLegend}. Recorded only; the caller's
-   * updateLabels sync repaints. */
   setReplayShowcaseLegend(on: boolean): void {
-    this.replayShowcaseLegend = on;
-  }
-
-  /**
-   * Paint a {@link LegendSpec} — the whole of the panel's legend behavior
-   * that touches the DOM. Every decision (which family, which gradient,
-   * which labels) was made by {@link deriveLegend}; nothing here reads state.
-   *
-   * The hidden and swatch cases deliberately leave the bar's gradient and
-   * labels alone — only a bar repaints them, and it always writes all three
-   * labels, so no stale "in our 3-space" can outlive the ramp it described.
-   */
-  private paintLegend(spec: LegendSpec): void {
-    if (spec.kind === "hidden") {
-      this.legend.classList.add("hidden");
-      return;
-    }
-    const isBar = spec.kind === "bar";
-    this.legend.classList.remove("hidden");
-    this.legendBar.classList.toggle("hidden", !isBar);
-    this.legendLabels.classList.toggle("hidden", !isBar);
-    this.legendSwatches.classList.toggle("hidden", isBar);
-    if (spec.kind === "bar") {
-      this.legendBar.style.backgroundImage = spec.gradient;
-      this.legendLabelLow.textContent = spec.low;
-      this.legendLabelMid.textContent = spec.mid;
-      this.legendLabelHigh.textContent = spec.high;
-      return;
-    }
-    this.legendSwatches.replaceChildren();
-    for (const item of spec.items) {
-      const span = this.doc.createElement("span");
-      if (item.kind === "label") {
-        span.className = "legend-more";
-        span.textContent = item.text;
-      } else {
-        span.className = "legend-swatch";
-        span.style.backgroundColor = item.color;
-      }
-      this.legendSwatches.appendChild(span);
-    }
+    this.legend.setReplayShowcaseLegend(on);
   }
 
   setFlameProgress(iterationsDone: number, iterationsBudget: number): void {
@@ -3763,81 +3284,15 @@ export class Ui {
     selected: EditTarget,
     finalTransform: Transform | null,
   ): void {
-    this.renderTransformListRows(transforms, selected, finalTransform);
-    this.subjects.applySphereInversionDormancy();
-  }
-
-  private renderTransformListRows(
-    transforms: Transform[],
-    selected: EditTarget,
-    finalTransform: Transform | null,
-  ): void {
-    this.transformList.replaceChildren();
-    this.transformList.appendChild(
-      this.transformButton({
-        selected: selected === null,
-        accent: "#60a5fa",
-        title: "🎥 Camera View",
-        lines: [
-          this.mouse
-            ? "Drag to orbit · scroll to zoom"
-            : "Drag to orbit · pinch to zoom",
-        ],
-        onClick: () => this.handlers?.onSelect(null),
-      }),
-    );
-
     // The list render is the panel's feed of the WHOLE transform set, so
     // it is where the forward-orbit head is read off (a weight edit can move
     // it); the finish disclosure re-applies in case the editor is live.
     this.forwardHead = surfaceForwardSlot(transforms).baseIndex;
     this.transformEditor.applyMaterialDisclosure();
-
-    const palette = transformColors(
-      transforms.length,
-      transforms.map((t) => t.colorIndex),
+    this.transforms.render(transforms, selected, finalTransform, (target) =>
+      this.handlers?.onSelect(target),
     );
-    transforms.forEach((t, i) => {
-      const [r, g, b] = palette[i];
-      const accent = `rgb(${to255(r)}, ${to255(g)}, ${to255(b)})`;
-      this.transformList.appendChild(
-        this.transformButton({
-          selected: selected === i,
-          accent,
-          title: `Transform ${i + 1}`,
-          lines: [
-            `Pos: [${t.position.map((v) => v.toFixed(2)).join(", ")}]`,
-            `Scale: ${scaleSummary(t.scale)}`,
-            ...(t.weight !== undefined && t.weight !== 1
-              ? [`Weight: ${t.weight.toFixed(2)}`]
-              : []),
-            ...emitterSummary(t),
-            ...colorSummary(t),
-            ...finishSummary(t),
-            ...patternSummary(t),
-            ...variationSummary(t),
-          ],
-          onClick: () => this.handlers?.onSelect(i),
-        }),
-      );
-    });
-
-    // The lens is a global effect with no palette slot, so it gets its own
-    // distinct accent and sits apart from the numbered maps.
-    if (finalTransform) {
-      this.transformList.appendChild(
-        this.transformButton({
-          selected: selected === "final",
-          accent: "#c084fc",
-          title: "✦ Final Transform",
-          lines: [
-            "Lens over the whole cloud",
-            ...variationSummary(finalTransform),
-          ],
-          onClick: () => this.handlers?.onSelect("final"),
-        }),
-      );
-    }
+    this.subjects.applySphereInversionDormancy();
   }
 
   /**
@@ -3856,32 +3311,6 @@ export class Ui {
   renderXaosSection(transforms: Transform[]): void {
     this.xaos.render(transforms);
     this.subjects.applySphereInversionDormancy();
-  }
-
-  private transformButton(options: TransformButtonOptions): HTMLButtonElement {
-    const button = this.doc.createElement("button");
-    button.className = options.selected
-      ? "transform-btn selected"
-      : "transform-btn";
-    // The selection state, exposed to assistive tech — the render-mode
-    // switch's aria-pressed pattern. Kept live for free: the list is
-    // rebuilt from scratch on every selection change.
-    button.setAttribute("aria-pressed", String(options.selected));
-    button.style.borderLeftColor = options.accent;
-
-    const name = this.doc.createElement("div");
-    name.className = "name";
-    name.textContent = options.title;
-    button.appendChild(name);
-
-    for (const line of options.lines) {
-      const div = this.doc.createElement("div");
-      div.textContent = line;
-      button.appendChild(div);
-    }
-
-    button.addEventListener("click", options.onClick);
-    return button;
   }
 
   /**
