@@ -542,7 +542,6 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/surface-scene*",
       ...SURFACE_DE_4D,
-      "src/fractal/surface-material-4d.ts",
       ...SURFACE_GL,
       ...COMPUTE_RENDERER,
       "src/app/four-d-view.ts",
