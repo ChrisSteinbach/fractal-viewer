@@ -34,14 +34,25 @@ they say more.
   to every document predating it. `scene.ts`'s Shape select
   (`setBackgroundShape`) and `pushBackground` read it the same way the
   Background select reads `mode`.
-- `state.ts` — `AppState` + pure reducers (pure, tested). Xaos blocks are
-  derived from mutual-1 chi connectivity; the isolated-block gesture writes
-  structure, leak dials summarize uniform cross-weights, and the matrix is
-  the fine editor rather than the construction path. Glass takes the
+- `state.ts` is the public import for the state modules. Internally each
+  reducer imports its dependencies directly. `state-model.ts` owns
+  `AppState` and the renderer vocabulary. `state-params.ts` supplies the
+  same defaults, ranges and detents to reducers, editors and persistence.
+  `state-initial.ts` assembles a fresh scene.
+- `state-composition.ts` edits maps, schedules, symmetry and morphs.
+  `state-subjects.ts` edits optional subject blocks. `state-look.ts` owns
+  color, background and palette changes, including the shared primary
+  ramp and independent balloon ramp. `state-renderers.ts` edits renderer
+  settings.
+- `state-xaos.ts` owns block and matrix edits. Mutual-1 chi connectivity
+  defines blocks. The isolated-block gesture writes structure, leak dials
+  summarize uniform cross-weights and the matrix supports fine edits.
+- `state-view.ts` owns selection, display preferences and the dimension
+  queries used to choose the displayed subject. Glass takes the
   dimension from the scene subject, including native 4D subject blocks
   carried over flat placeholder maps.
 
-  **One scene floor.** Solid, Surface and Glass draw one floor
+- `state-floor.ts` gives Solid, Surface and Glass one scene floor
   (`SceneFloor`): on/off, pattern, tile size, floor light, the Penrose
   details and Backdrop tint. The document keeps the two blocks it always
   carried, Solid's `solid.floor*` and Surface's `groundPlane` +
@@ -61,7 +72,7 @@ they say more.
   with (Solid's cloud sphere, Surface's session ball, Glass's fitted
   extent); the floor sits 1.02 of that radius below its center in all three.
 
-  **A look composed for one shape.** `composedLook` marks a document whose
+- `state-model.ts` defines `composedLook` to mark a document whose
   look belongs to the fractal on screen, as the ready-made scenes' does. The
   next replacement of the system drops that look, and the mark with it
   (`preset-load.ts` below). Nothing else reads it, and no control writes it.

@@ -343,7 +343,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-picture` (+ `-frame`), `render-backend`, `webgpu-access`,
   `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
   `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
-- `docs/modules/app-document-ui.md` — `background`, `state`,
+- `docs/modules/app-document-ui.md` — `background`, `state*`,
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-lab`, `collection`, `timeline`,
   `ramp-editor`, `variation-picker`, `variation-surface-probe`,
