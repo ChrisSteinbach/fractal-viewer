@@ -1010,7 +1010,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/worker-host.ts",
       "src/fractal/chaos-game.ts",
       "src/fractal/flame.ts",
-      "src/fractal/point-tiling.ts",
+      "src/fractal/point-tiling*",
       "src/app/flame-worker-core.ts",
     ],
   },
