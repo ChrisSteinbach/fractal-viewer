@@ -2,7 +2,7 @@
  * Pure CPU reference for the Solid renderer's packed-density isosurface.
  *
  * This deliberately mirrors the simple, unaccelerated primary march in
- * `app/voxel-material.ts`: intersect the source AABB, take a fixed number of
+ * `app/voxel-shader-base.ts`: intersect the source AABB, take a fixed number of
  * phase-shifted samples, accept only density STRICTLY above the threshold,
  * then bisect the last-outside/first-inside interval. It is an oracle for
  * testing faster traversals, not a second rendering path.

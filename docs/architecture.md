@@ -932,8 +932,8 @@ not another accumulation channel. The payload audit and the condition for ever
 reopening that decision are recorded in
 `docs/solid-voxel-payload-decision.md`.
 
-`voxel-material.ts` is the GPU side — a Three.js GLSL3 `ShaderMaterial`
-that raymarches the volume behind a full-screen quad:
+`voxel-material.ts` and `voxel-shader*.ts` are the GPU side — a Three.js GLSL3
+`ShaderMaterial` that raymarches the volume behind a full-screen quad:
 reconstruct each pixel's camera ray, intersect the grid's box, sample one
 dithered **fixed lattice** until packed trilinear density crosses the strict
 `>` threshold, then bisect the last-outside/first-inside bracket five times
@@ -983,7 +983,7 @@ snapshot or tear down the next render.
 Point-space tiling reaches Sampled Solid through that worker, split by
 dimension exactly like the renderers' other tiling consumers. In 3D the plan
 is material-live: `resolveSolidTilingSession` resolves it and
-`voxel-material.ts`'s compile-gated arms fold every density/color query, with
+`voxel-shader-tiling.ts`'s compile-gated arms fold every density/color query, with
 the max-density hierarchy suspended while tiled (a straight ray maps to
 reflected source segments, so node skips are invalid across them) and no
 worker involvement. In 4D the same resolver routes to the WORKER-BAKED arm,

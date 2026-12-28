@@ -619,7 +619,13 @@ they say more.
 - `voxel-worker.ts` / `voxel-worker-core.ts` — solid render worker (transfer
   only). Its non-flat session shares Flame's retained-geometry,
   restart-on-settled-`setFourDView` contract.
-- `voxel-material.ts` — GLSL3 raymarcher `ShaderMaterial` for voxel volume.
+- `voxel-material.ts` — the Solid raymarcher's Three.js side: material,
+  uniforms, volume and hierarchy textures, floor, tiling and balloon setters.
+- `voxel-shader.ts` — the one authority over the Solid program matrix, its
+  refusals and cache. Balloon, hierarchy, tiling and floor/environment are
+  built by their `voxel-shader-*` module out of `voxel-shader-base.ts`'s exact
+  seams; no Three.js. Every program's text is pinned by digest
+  (`voxel-shader-digest.test.ts`): a moved byte is deliberate or a bug.
 - `worker-host.ts` — disconnects queued events before terminating a worker.
   If the initial post fails, the host releases the worker before throwing.
   A departing Flame or Solid worker wakes a parked export, but only the

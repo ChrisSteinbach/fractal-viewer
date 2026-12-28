@@ -1,9 +1,9 @@
 /**
  * Solid balloon acceptance sheet: measurements for the query-space echo in
- * `voxel-material.ts`.
+ * `voxel-shader-balloon.ts`.
  *
  * This is the measurement counterpart of the query-space implementation in
- * `voxel-material.ts`.  It deliberately voxelizes the attractor ONCE, then
+ * `voxel-shader-balloon.ts`.  It deliberately voxelizes the attractor ONCE, then
  * samples those same packed RGBA8 bytes at `p` and at the sphere-inverted
  * query `I(p)`.  A second echo grid would answer a different question and is
  * specifically not built here.
@@ -114,9 +114,9 @@ import {
 import {
   marchStepsForGrid,
   sampleVoxelAlpha,
-  SOLID_BALLOON_ECHO_WEIGHT,
   solidBalloonCenterIsEmpty,
 } from "../src/app/voxel-material";
+import { SOLID_BALLOON_ECHO_WEIGHT } from "../src/app/voxel-shader-balloon";
 import { fourDFramingBounds } from "../src/app/camera-tween";
 
 const CLOUD_SEED = 0x5e17;

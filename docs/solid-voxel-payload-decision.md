@@ -23,7 +23,7 @@ Both dimensional accumulators write the same `VoxelGrid`:
 texture: running RGB in RGB and log-normalized density in alpha. The worker's
 `grid` event transfers exactly that texture plus size, world bounds, and
 progress. `FractalScene.setVoxelGrid` uploads it as one `Data3DTexture`.
-`voxel-material.ts` reads alpha for the primary march, refinement, gradient
+The Solid raymarcher (`voxel-shader*.ts`) reads alpha for the primary march, refinement, gradient
 normal, shadows, ambient occlusion, balloon density, and centre-occupancy
 probe; it reads RGB for the hit albedo.
 
