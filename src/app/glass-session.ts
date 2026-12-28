@@ -38,7 +38,7 @@ import type { Vec3 } from "../fractal/types";
 import type { CameraTween } from "./camera-tween";
 import { type SessionHost } from "./worker-host";
 
-interface GlassFlight {
+export interface GlassFlight {
   ready: Promise<GlassCompute>;
   device?: GlassCompute;
   drawing?: Promise<void>;
