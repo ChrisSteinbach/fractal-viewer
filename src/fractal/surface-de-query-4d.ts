@@ -236,3 +236,18 @@ export function scheduledCondensationHasFutureDepth4(
       condensationHasFutureDepth(de.condensation.depthBand, aDepth))
   );
 }
+
+/** The descent's return value for a running min: the folded terms' min
+ * floored by the depth-0 sphere bound, then un-scaled by the final lens.
+ * {@link estimateDistance4Refined}'s tail and each of its cutoff exits land
+ * here, so an early exit cannot drift from the full result it stands in for.
+ * A private copy of the 3D twin's helper, like `isActive` above. */
+export function descentValue(
+  best: number,
+  sphereBound: number,
+  finalScale: number,
+): number {
+  let d = best;
+  if (sphereBound > d) d = sphereBound;
+  return d * finalScale;
+}

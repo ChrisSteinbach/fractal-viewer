@@ -1,4 +1,5 @@
-import { descend, descendFold } from "./surface-de";
+import { descend } from "./surface-de-descent";
+import { descendFold } from "./surface-de-fold";
 import { deHasFolds, foldBranchCount } from "./surface-de-query";
 import {
   SURFACE_FOLD_BOXFOLD,

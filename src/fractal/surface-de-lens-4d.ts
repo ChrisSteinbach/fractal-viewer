@@ -1,4 +1,6 @@
-import { descend4, descend4Refined, descendFold4 } from "./surface-de-4d";
+import { descend4 } from "./surface-de-descent-4d";
+import { descend4Refined } from "./surface-de-refined-4d";
+import { descendFold4 } from "./surface-de-fold-4d";
 import {
   applyLinear4,
   deHasFolds4,
