@@ -278,6 +278,13 @@ they say more.
   `PRESET_VIEWS` (saved camera + 4D rotor/slice landed with the cloud;
   absent means AUTO-FIT). Side tables rather than a wider `PRESETS` signature
   keep every preset from declaring what it does not carry.
+  WHERE IT LIVES: `presets.ts` is the one import path, holding the ordered
+  `PRESETS` catalog and add-transform and re-exporting the rest. Constructors:
+  `presets-flakes.ts` (gaskets, 3D and 4D), `-fern.ts`, `-compositions.ts`
+  (xaos, schedule, condensation), `-flame.ts`, `-escape.ts`, `-surface.ts`
+  (lenses, finishes, pattern, fold systems) and `-scenes.ts` (the two
+  scene-only factories). Side tables and view types: `presets-tables.ts`,
+  whose import of the catalog is type-only.
 - `project4.ts` — SO(4) rotor→matrix + camera projection, `FourDView`,
   `sliceWeight`, `SLICE_GHOST_FLOOR` (`0.06`). Two centres: the view turns
   about the pivot, while signed w is measured from the raw bounds box's
