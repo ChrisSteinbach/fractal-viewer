@@ -313,10 +313,9 @@ Each is stated in full, with its evidence, in the module entry named.
 ### Module index
 
 - `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game*`,
-  `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph`,
-  `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets*`, `project4`,
-  `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation-catalog`,
-  `variation-preview`, `variations`, `variations4`, `vec`.
+  `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph*`,
+  `mutate-*`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets*`, `project4`,
+  `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation*`, `flam3-variations*`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
   `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
   `glass-core`, `glass-formula`, `point-tiling*`.
