@@ -157,7 +157,18 @@ export class ProgressView {
   private readonly surfaceProgress: HTMLElement;
   private readonly surfaceSkipPreviewBtn: HTMLButtonElement;
 
+  /** Device-level software-rasterizer warning (see
+   * {@link setSoftwareRendererNote}) — sits OUTSIDE every mode-scoped block
+   * below, so it stays visible across a render-mode switch instead of
+   * disappearing with whichever status section owned it. */
+  private readonly softwareRendererNote: HTMLElement;
+  private readonly flameSupersampleNote: HTMLElement;
+  private readonly flameBackendNote: HTMLElement;
+
   constructor(byId: <T extends HTMLElement>(id: string) => T) {
+    this.softwareRendererNote = byId("softwareRendererNote");
+    this.flameSupersampleNote = byId("flameSupersampleNote");
+    this.flameBackendNote = byId("flameBackendNote");
     this.renderProgressAnnouncer = byId("renderProgressAnnouncer");
     this.surfaceProgress = byId("surfaceProgress");
     this.surfaceSkipPreviewBtn = byId("surfaceSkipPreviewBtn");
@@ -479,5 +490,92 @@ export class ProgressView {
     if (toAnnounce.length > 0) {
       this.renderProgressAnnouncer.textContent = toAnnounce.join(". ");
     }
+  }
+
+  /**
+   * Reflect whether the supersample slider's requested value had to be
+   * reduced to stay under the accumulation memory budget (see the flame
+   * worker's `clampSupersampleToBudget` use in `flame-worker-core.ts`) — a
+   * runtime, device-dependent fact that
+   * isn't part of AppState, so (like {@link setFlameProgress}) this is a
+   * targeted setter main.ts calls directly rather than something
+   * `updateLabels` derives from state. Pass `null` when running at the
+   * requested value unclamped, to clear the note.
+   *
+   * TEXT ALONE drives visibility here and in the four sibling status notes:
+   * the element stays rendered — never `.hidden` — because a live region
+   * entering the accessibility tree already populated announces unreliably,
+   * and this note is re-cleared at every render start, so populate-then-unhide
+   * was its only path. style.css's `:empty` rule collapses the cleared state.
+   */
+  setFlameSupersampleNote(effective: number | null, requested?: number): void {
+    if (effective === null) {
+      this.flameSupersampleNote.textContent = "";
+      return;
+    }
+    this.flameSupersampleNote.textContent =
+      requested !== undefined
+        ? `Reduced to ${effective}× (from ${requested}×) to fit available memory.`
+        : `Reduced to ${effective}× to fit available memory.`;
+  }
+
+  /**
+   * Which accumulation engine is driving the current flame render — reflects
+   * the worker's one-time-per-backend `"backend"` event (see
+   * `flame-worker-core.ts`'s `FlameAccumBackend`), so a GPU render (or a
+   * mid-session fallback to CPU) is visible rather than silent. `adapter` is
+   * whatever label the GPU backend factory discovered (e.g. a `GPUAdapterInfo`
+   * description); omitted for the CPU backend, or a GPU one with no better
+   * label to offer. `detail` is a short why-am-I-on-CPU annotation ("GPU
+   * failed", "WebGPU unavailable") shown when the CPU backend is a FALLBACK
+   * rather than the natural choice — the one-word answer that makes a field
+   * report of "it says CPU" diagnosable. `software` is the worker backend
+   * event's own GPUAdapterInfo fallback/SwiftShader tell, escalating this
+   * note's tier: true swaps the note's class from informational
+   * `.flame-note-info` to warning `.flame-note` — software rasterization must
+   * not pass as a normal backend note. The swap runs on every non-null call
+   * (not just the software→hardware transition), so a later hardware backend
+   * note un-escalates cleanly. `null` clears the note, mirroring
+   * {@link setFlameSupersampleNote}'s contract (cleared at the start of every
+   * render, before the fresh worker reports its own) — the tier classes are
+   * left alone on that path, since an empty note shows neither way. Text alone
+   * drives visibility (see {@link setFlameSupersampleNote}): the element stays
+   * rendered so the live region actually announces the restart-time CPU
+   * fallback.
+   */
+  setFlameBackendNote(
+    backend: "gpu" | "cpu" | null,
+    adapter?: string,
+    detail?: string,
+    software = false,
+  ): void {
+    if (backend === null) {
+      this.flameBackendNote.textContent = "";
+      return;
+    }
+    this.flameBackendNote.textContent =
+      backend === "gpu"
+        ? `GPU accumulation${adapter ? ` (${adapter})` : ""}`
+        : `CPU accumulation${detail ? ` — ${detail}` : ""}`;
+    this.flameBackendNote.classList.toggle("flame-note", software);
+    this.flameBackendNote.classList.toggle("flame-note-info", !software);
+  }
+
+  /**
+   * Device-level software-rasterizer warning: unlike the per-mode notes
+   * elsewhere in this file, this one sits OUTSIDE every render mode (see
+   * `softwareRendererNote`'s placement in index.html, ahead of `flameStatus`)
+   * because a silently software-rendered session — the trigger incident was a
+   * browser-blocklisted GPU — is exactly as misleading in Points as it is in
+   * Flame or Surface. Warning-tier `.flame-note` (red, `var(--bad)`) per the
+   * style.css contract: software rasterization standing in for the real GPU is
+   * a "not quite what you asked for" condition, not a routine informational
+   * note. A runtime, device-dependent fact that isn't part of `AppState`, so —
+   * like {@link setFlameBackendNote} — this is a targeted setter main.ts calls
+   * directly rather than something `updateLabels` derives. `null` clears the
+   * note; text alone drives visibility (see {@link setFlameSupersampleNote}).
+   */
+  setSoftwareRendererNote(text: string | null): void {
+    this.softwareRendererNote.textContent = text ?? "";
   }
 }

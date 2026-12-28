@@ -216,6 +216,23 @@ they say more.
   Play, Export clip and Back up buttons. It keeps verdicts and the mark by
   step id so they survive a rebuild. `TimelineEditor` owns the document and
   playback owns the run.
+  The Timeline's leg verdicts are judged elsewhere (`leg-forecasts.ts`) and only
+  shown here: a row's line is keyed by its step id, so it survives the row
+  rebuild every timeline change makes, and the live line under Add
+  keyframe is a polite live region whose text changes only with the
+  verdict, so an edit that leaves the verdict alone announces nothing.
+  A row's picture is its load button (the gallery card's idiom), and the
+  keyframe last loaded into the editor (`setTimelineLoaded`, also kept by
+  step id across rebuilds) is the one row with an outline, `aria-current`
+  and the Replace line. Replace sits on that row because it writes into
+  that row: Add keyframe never turns into Replace, so load, change and Add
+  still files a variation, and a stray click cannot overwrite a keyframe
+  nobody opened. The mark is session state that moves only with the next
+  keyframe load. Edits, other loads, undo and shows leave it, so a scene
+  loaded over the keyframe can still be written into it. Loading takes the
+  gallery load's path: one Undo brings back the scene being edited.
+  Replace leaves the scene document alone and offers its own Undo toast.
+  A Replace click hands keyboard focus to the rebuilt row's Replace.
 - `output-panel.ts` covers what leaves as a file: Save PNG, video and motion
   recording, the clip rates and time notes, the clip-export status card and
   the export progress dialog. Escape on that dialog only ever cancels.
@@ -237,6 +254,29 @@ they say more.
   composed from each section's own handlers.
 - `scene-rows.ts` sets the availability of Fog and Tint, the balloon echo,
   the scene floor and Flame's highlight power across renderers.
+- `renderer-sections.ts` shows each renderer's sections, quality controls,
+  status block and Surface's condensation section, and remembers the open
+  section per render mode. `settle` runs after every section's own gate.
+- `mode-switch.ts` owns the render-mode segmented control: the active segment,
+  refusals in the buttons' titles and Surface's one-press recovery.
+- `view-rows.ts` covers automatic orbit and tumble, continuous zoom, the saved
+  view's scope, the 4D slice with its slab refusals and the four-view layout.
+- `color-rows.ts` picks the flat, 4D, Solid, Surface colour and backdrop rows
+  that apply.
+- `scalar-controls.ts` binds the `control-spec.ts` table: exact numeric
+  companions, listeners, sync from state and availability.
+- `help-box.ts` lists the canvas gestures for the renderer and selection.
+- `panel-dialogs.ts` opens About and Describe; both are pure view.
+- `scene-file-actions.ts` covers the file and collection buttons, Copy link
+  and the renderer its link opens in.
+- `preset-menu.ts` is the "Replace with preset" menu and the Real light scenes
+  in it.
+  `setPresetMorphMarks`
+  relabels the options it is given from their names as the HTML wrote
+  them (whitespace collapsed), so clearing the marks restores every name
+  exactly, and shows the hint the select is described by.
+  `presetSectionOpen` and `presetMenuValues` are what is asked first:
+  marks are judged only while Systems is open.
 - `evolution-lab.ts` — the Evolution Lab, the dialog behind "Evolve": what
   happens and in which order. It holds the family, the tickets that drop late
   loads, and nothing of the page: `main.ts` hands it the scene on screen, a
@@ -471,35 +511,14 @@ they say more.
 - `shape-composer-panel.ts` — shared part controls for a custom emitter or
   Surface trap. Keep incomplete drafts local, synchronize coupled numeric
   bounds and commit only valid shapes on release.
-- `ui.ts` — control panel + transform list (`createElement`). Accordion of
-  `<details name="panel-section">` sections, remembers open section per
-  render mode. Mode content above the accordion (undo row, render progress).
-  The undo row pins to the top of the scrolling panel: sticky in CSS, and
-  `trackUndoRedoPin` sets `.pinned` from the row's position on each panel
-  scroll, the one state CSS cannot see (record: `docs/panel-ia.md`).
-  The Timeline's leg verdicts are judged elsewhere (`leg-forecasts.ts`) and only
-  shown here: a row's line is keyed by its step id, so it survives the row
-  rebuild every timeline change makes, and the live line under Add
-  keyframe is a polite live region whose text changes only with the
-  verdict, so an edit that leaves the verdict alone announces nothing.
-  A row's picture is its load button (the gallery card's idiom), and the
-  keyframe last loaded into the editor (`setTimelineLoaded`, also kept by
-  step id across rebuilds) is the one row with an outline, `aria-current`
-  and the Replace line. Replace sits on that row because it writes into
-  that row: Add keyframe never turns into Replace, so load, change and Add
-  still files a variation, and a stray click cannot overwrite a keyframe
-  nobody opened. The mark is session state that moves only with the next
-  keyframe load. Edits, other loads, undo and shows leave it, so a scene
-  loaded over the keyframe can still be written into it. Loading takes the
-  gallery load's path: one Undo brings back the scene being edited.
-  Replace leaves the scene document alone and offers its own Undo toast.
-  A Replace click hands keyboard focus to the rebuilt row's Replace.
-  So are the preset menu's marks: `setPresetMorphMarks`
-  relabels the options it is given from their names as the HTML wrote
-  them (whitespace collapsed), so clearing the marks restores every name
-  exactly, and shows the hint the select is described by.
-  `presetSectionOpen` and `presetMenuValues` are what is asked first:
-  marks are judged only while Systems is open.
+- `ui.ts` — composes the control panel. It builds each view, binds the app's
+  handlers to it, refreshes them all from the document in `updateLabels` and
+  forwards the public methods. The undo row, the transform editors and the
+  edit hints stay here. The undo row pins to the top of the scrolling panel:
+  sticky in CSS, and `trackUndoRedoPin` sets `.pinned` from the row's position
+  on each panel scroll, the one state CSS cannot see (record:
+  `docs/panel-ia.md`). The accordion of `<details name="panel-section">`
+  sections belongs to `renderer-sections.ts`.
 - `transform-editor.ts` composes one map or final lens form. It remembers
   the open group across selections and owns the trailing change or arrow
   key commit. A discrete edit commits the target that published it, even

@@ -34,7 +34,6 @@ const LIMITS: Record<string, number> = {
   "src/app/surface-eligibility.ts": 1_450,
   "src/app/surface-material-4d.ts": 4_050,
   "src/app/surface-material.ts": 9_800,
-  "src/app/ui.ts": 2_150,
   "src/app/voxel-material.ts": 2_000,
   "src/fractal/chaos-game-4d.ts": 1_250,
   "src/fractal/chaos-game.ts": 1_400,
