@@ -143,7 +143,7 @@
  * from a {@link Room} rather than from the inlined sky lines — so at the
  * shipped constants with `nRefl === n` and no traced colour it reproduces
  * `finishShadeTs` EXACTLY. A test below pins that, so the copy cannot drift
- * (`surface-material.ts`'s duplicated `bulbPow8` and its diffing test are
+ * (`surface-material-glsl-escape.ts`'s duplicated `bulbPow8` and its diffing test are
  * the precedent). That equality is also the shape of the eventual shader
  * change: parameterize the glow constants, take a second normal, and let a
  * traced colour stand in for the environment lookup.

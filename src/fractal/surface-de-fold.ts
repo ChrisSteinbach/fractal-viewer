@@ -178,7 +178,7 @@ export function setFoldFrontierTap(tap: FoldFrontierTap | null): void {
  * (deep-void false hits are 0 for both estimators), and
  * {@link refinedCertValue}'s branch sweep inlined into the frontier's
  * innermost GLSL loop is part of what Mesa's compiler died on (see
- * surface-material.ts's fold notes). Refinement is NOT a bit-level
+ * surface-material-glsl-fold.ts's notes). Refinement is NOT a bit-level
  * no-op here: it carries the disclosed width-bound tail, so the
  * surface-beam harness gates the base row.
  */

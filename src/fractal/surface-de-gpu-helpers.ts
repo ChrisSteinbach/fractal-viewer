@@ -54,8 +54,7 @@ fn bulbPow8(y: vec3f, r2: f32) -> vec3f {
 /**
  * Generate the WGSL source for one kernel configuration. The descent body
  * is `descendFold`'s refine=false path term for term (surface-de.ts) in
- * the GLSL mirror's f32 formulation (surface-material.ts `#if
- * SURFACE_FOLDS`): same enumeration order, same prunes, same unsorted
+ * the GLSL mirror's f32 formulation (surface-material-glsl-fold.ts): same enumeration order, same prunes, same unsorted
  * frontier with tracked-worst rescan, same early exits — so the CPU
  * estimator, the GLSL tracer and this kernel stay in lockstep term for
  * term, and any disagreement the bench finds is a bug, not a design gap.

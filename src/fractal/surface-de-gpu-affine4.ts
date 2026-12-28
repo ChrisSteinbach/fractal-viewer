@@ -16,7 +16,7 @@ export function buildAffine4(context: KernelContext): KernelCore {
 
   // The AFFINE4 core: estimateDistance4Refined
   // (surface-de-4d.ts) behind the view lift — the 4D GLSL tracer's
-  // estimator (surface-material-4d.ts's plain surfaceDE overload, the
+  // estimator (surface-material-4d-glsl-descent.ts's plain surfaceDE overload, the
   // f32 formulation this port follows line for line) in WGSL. Section
   // for section it is the AFFINE ladder above one dimension up, at the
   // oracle's FIXED width 4 (`wide` true, `extra` 2 — its width

@@ -364,7 +364,7 @@ discreteness for a 4D cell is NOT claimed.
 The render child ships the family's own tracers: WGSL cores `core: "sphaira"`
 / `"sphaira4"` in `surface-de-gpu.ts` (structurally the Menger carve cores one
 family over) and the `SURFACE_SPHAIRA` GLSL fallback arm in
-`surface-material.ts`. The kernel mirrors `estimateSphairahedronDistance`
+`surface-material-glsl-sphaira.ts`. The kernel mirrors `estimateSphairahedronDistance`
 statement for statement — the pass-restart face scan over the construction's
 tables, `tileSDF(folded)/|λ| · 0.2` — with the measured fudge applied inside
 the estimate (the march step scale packs 1; the fudge IS the damping, exactly

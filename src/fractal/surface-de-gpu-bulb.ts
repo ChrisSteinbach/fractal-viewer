@@ -84,7 +84,7 @@ ${pattern ? `  info.source4 = vec4f(p, 0.0);` : ""}
   // The BULB core: bulb-de.ts's estimateBulbDistance — the
   // forward triplex-power orbit with the Boettcher log estimate,
   // DE = 0.5 * |y| * ln|y| / dr — in the SURFACE_BULB GLSL arm's f32
-  // formulation (surface-material.ts, the variant this core replaces on
+  // formulation (surface-material-glsl-bulb.ts, the variant this core replaces on
   // the compute route). Structurally the escape core: no descent, no
   // frontier, no prunes, so cutoff is accepted for signature parity and
   // ignored (every return IS the cutoff-0 result, trivially the cutoff

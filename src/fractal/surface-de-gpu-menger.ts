@@ -65,7 +65,7 @@ ${pattern ? `  info.source4 = vec4f(p, 0.0);` : ""}
 
   // The MENGER cores: menger-de.ts / menger-de-4d.ts's carve chain —
   // the twisted mod-Menger sponge's single-chain estimator, the
-  // SURFACE_MENGER GLSL arm's f32 formulation (surface-material.ts, the
+  // SURFACE_MENGER GLSL arm's f32 formulation (surface-material-glsl-menger.ts, the
   // fallback this core replaces on the compute route). Structurally the
   // bulb core: no descent, no frontier, no orbit, so cutoff is accepted
   // for signature parity and ignored (every return IS the cutoff-0

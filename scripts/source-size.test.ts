@@ -20,8 +20,8 @@ import ts from "typescript";
  */
 const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
-  "src/app/surface-material-4d-fragment.ts": 2_950,
-  "src/app/surface-material-fragment.ts": 5_900,
+  "src/app/surface-material-4d-fragment.ts": 1_200,
+  "src/app/surface-material-fragment.ts": 1_450,
 };
 /** How far a file may fall below its limit before the limit has to follow. */
 const ROOM = 300;

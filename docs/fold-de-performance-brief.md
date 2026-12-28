@@ -14,7 +14,7 @@ not on this list, and anything that looks like it does should be rejected rather
 than fudged. Follow the existing oracle discipline: change
 `src/fractal/surface-de.ts` first, re-run `scripts/surface-beam.harness.ts`
 (violations, void false hits, DE/D tightness, inverse applications), and only
-then mirror into the GLSL in `src/app/surface-material.ts`.
+then mirror into the GLSL in `src/app/surface-material-glsl-fold.ts`.
 
 ---
 
@@ -43,7 +43,7 @@ presets. Roughly 4x more march steps, multiplying factor A.
 
 ### Factor C — GPU occupancy (suspected silent killer)
 
-`src/app/surface-material.ts`, the `#if SURFACE_FOLDS` variant of `surfaceDE`,
+`src/app/surface-material-glsl-fold.ts`, the `#if SURFACE_FOLDS` variant of `surfaceDE`,
 declares ten **dynamically indexed** private arrays at `FOLD_W = 12`:
 
 ```
@@ -116,7 +116,7 @@ proves that piece is `>= best`, so not folding them cannot change the result.
 branch. Expect 27 to collapse to ~2–5 in practice.
 
 **Where.** `descendFold` in `src/fractal/surface-de.ts` (~line 1880 onward), then
-the `#if SURFACE_FOLDS` body in `src/app/surface-material.ts` (~line 390 onward).
+the `#if SURFACE_FOLDS` body in `src/app/surface-material-glsl-fold.ts`.
 Note the GLSL currently precomputes `pre0/pre1/pre2`, `dUp`, `dDn` before the
 branch loop — the sort fits naturally there.
 

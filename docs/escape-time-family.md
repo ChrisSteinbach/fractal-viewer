@@ -207,8 +207,8 @@ evidence. Neither probe is wired into `analyzeEscapeSystem` or
 
 `estimateEscapeDistance` iterates the maps FORWARD with ONE shared scalar
 running derivative (Buddhi/Rrrola `DE = |v|/dr` — the field's standard
-heuristic, not a certified bound), mirrored by `surface-material.ts`'s
-`SURFACE_ESCAPE` variant and `surface-de-gpu.ts`'s
+heuristic, not a certified bound), mirrored by `surface-material-glsl-escape.ts`'s
+`SURFACE_ESCAPE` arm and `surface-de-gpu.ts`'s
 `core:"escape"` kernel. `ESCAPE_STEP_SCALE` is the one marcher-damping
 definition both the GLSL variant and the WGSL packer import, and it stays 0.35
 at EVERY chain length, MEASURED rather than assumed: the chain work predicted
