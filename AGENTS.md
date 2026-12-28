@@ -316,8 +316,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph*`,
   `mutate-*`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets*`, `project4`,
   `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation*`, `flam3-variations*`, `vec`.
-- `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
-  `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
+- `docs/modules/fractal-flame-solid.md` — `flame`, `flame-*`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
   `glass-core`, `glass-formula`, `point-tiling*`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
@@ -346,7 +345,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist*`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
   `ramp-editor`, `toast`, `legend-view`, `output-panel`, `progress-view`, `help-box`, `scalar-controls`, `mode-switch`, `preset-menu`, `panel-dialogs`, `*-section*`, `*-rows`, `variation-*`, `editor-*`, `transform-*`,
-  `scene-file*`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file`, `ui*`, `control-spec*`,
+  `scene-file*`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file*`, `ui*`, `control-spec*`,
   `range-number-control`, `legend-spec`, `describe*`/`shorten-url`,
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,
   `focus-picker`, `canvas-pick`, `color-*`,
@@ -358,7 +357,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `main`, `state-probes`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
-  `flame-backdrop-generator`, `flame-gpu-backend`, `flame-perf`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
+  `flame-*`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
   `voxel-material`, `render-session`, `renderer-*`, `scalar-edit`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-notes`,
   `isolation-handoff`, `register-sw`, `sw/sw`.
