@@ -925,7 +925,7 @@ export interface AppState {
    * flag Surface and both kinds of Glass read; every floor edit writes it
    * together with Solid's `floorEnabled`. For Surface: an
    * infinite floor beneath the session ball, catching the fractal's
-   * penumbra shadow — see `scene.ts`'s `setSurfaceGroundPlane` and
+   * penumbra shadow — see `surface-scene.ts`'s `setSurfaceGroundPlane` and
    * `surface-material.ts`'s `SurfaceGroundPlaneSpec`/WGSL `PLANE` arm.
    * Surface-mode only, render-side — unlike {@link balloonEcho} this has no
    * explorer-echo presence in the points render. In an eligible IFS session,

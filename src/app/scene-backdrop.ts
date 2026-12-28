@@ -1,4 +1,5 @@
 /** Live gradient, morph hold and generated backdrop for every render mode. */
+import type { SurfaceCalls } from "./surface-scene";
 import type { FourDView } from "./four-d-view";
 import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
 import {
@@ -32,8 +33,7 @@ export interface SceneBackdropDeps extends WorkerSnapshot {
     | "setBackground"
     | "setFlameBackdropImage"
     | "setFloorPaletteAlbedo"
-    | "surfaceRealLight"
-  >;
+  > & { readonly surface: SurfaceCalls<"surfaceRealLight"> };
   fourDView: Pick<FourDView, "matrix" | "sliceOn">;
   morphTween: Pick<MorphTween, "active">;
   state: AppState;
@@ -293,7 +293,8 @@ export function createSceneBackdrop(app: SceneBackdropDeps) {
       app.state.renderMode === "glass" ||
       app.state.renderMode === "flame" ||
       (app.state.renderMode === "surface" &&
-        (app.state.surface.lighting !== undefined || scene.surfaceRealLight)) ||
+        (app.state.surface.lighting !== undefined ||
+          scene.surface.surfaceRealLight)) ||
       (app.state.renderMode === "solid" && app.viewIs4D)
     );
   }

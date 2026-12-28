@@ -115,7 +115,7 @@ function authorFloorPentagrid<F extends keyof FloorPentagrid>(
 const sceneFloorEffect: ControlEffect = (state, fx, previous) => {
   fx.scene.setSolidParams(state.solid);
   if (state.renderMode === "surface" || state.renderMode === "glass") {
-    fx.scene.setSurfaceParams(state.surface);
+    fx.scene.surface.setSurfaceParams(state.surface);
   }
   if (state.groundPlane !== previous.groundPlane) fx.restartSurfaceRender();
   if (

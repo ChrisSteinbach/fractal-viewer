@@ -121,24 +121,27 @@ function setUp(over: Partial<SurfaceComputeFramesDeps> = {}) {
   const settle = new SurfaceSettle(onEmpty);
   const facts = noSurfaceSession();
   const scene = {
-    surfaceExposed: false,
-    surfaceComputeFrameSpec: (tier: "preview" | "full") => request(tier, view),
-    presentSurfaceComputeFrame: vi.fn(
-      (
-        _pixels: Uint8Array,
-        _width: number,
-        _height: number,
-        _layers: Uint8Array | undefined,
-        spec: SurfaceComputeFrameSpec | null,
-      ) => {
-        const [, , of] = spec?.camPos ?? [];
-        const tier = spec?.maxDepth === PREVIEW_DEPTH ? "preview" : "full";
-        shown.push(`${tier} of view ${String(of)}`);
-      },
-    ),
-    /** The size of the next preview, or null where there is no smaller. */
-    sampleSurfaceComputeCost: vi.fn((): number | null => null),
-    captureSurfaceComputeFrame: vi.fn(),
+    surface: {
+      surfaceExposed: false,
+      surfaceComputeFrameSpec: (tier: "preview" | "full") =>
+        request(tier, view),
+      presentSurfaceComputeFrame: vi.fn(
+        (
+          _pixels: Uint8Array,
+          _width: number,
+          _height: number,
+          _layers: Uint8Array | undefined,
+          spec: SurfaceComputeFrameSpec | null,
+        ) => {
+          const [, , of] = spec?.camPos ?? [];
+          const tier = spec?.maxDepth === PREVIEW_DEPTH ? "preview" : "full";
+          shown.push(`${tier} of view ${String(of)}`);
+        },
+      ),
+      /** The size of the next preview, or null where there is no smaller. */
+      sampleSurfaceComputeCost: vi.fn((): number | null => null),
+      captureSurfaceComputeFrame: vi.fn(),
+    },
   };
   const app = {
     settle,
@@ -194,7 +197,7 @@ describe("previews while the view moves", () => {
 
   it("draws a smaller one again when the first did not fit its time", async () => {
     const { scene, asked } = await cutShort(2);
-    expect(scene.sampleSurfaceComputeCost).toHaveBeenCalledTimes(1);
+    expect(scene.surface.sampleSurfaceComputeCost).toHaveBeenCalledTimes(1);
     expect(asked[1].options.budgetMs).toBe(asked[0].options.budgetMs);
   });
 
@@ -209,7 +212,7 @@ describe("previews while the view moves", () => {
   it("keeps the unlimited one's minutes out of the next preview's size", async () => {
     const { asked, scene } = await cutShort(null);
     await asked[1].answer({ wallMs: 60_000 });
-    expect(scene.sampleSurfaceComputeCost).toHaveBeenCalledTimes(1);
+    expect(scene.surface.sampleSurfaceComputeCost).toHaveBeenCalledTimes(1);
   });
 
   it("calls the unlimited one off when the view moves", async () => {
@@ -240,7 +243,7 @@ describe("previews while the view moves", () => {
     frames.begin(renderer);
     move();
     await asked[0].answer(tail("budget"));
-    expect(scene.sampleSurfaceComputeCost).not.toHaveBeenCalled();
+    expect(scene.surface.sampleSurfaceComputeCost).not.toHaveBeenCalled();
     expect(asked[1].options.budgetMs).toBeUndefined();
   });
 
@@ -252,10 +255,9 @@ describe("previews while the view moves", () => {
     move();
     expect(asked[0].options.endTail?.()).toBe(true);
     await asked[0].answer(tail("yielded"));
-    expect(scene.sampleSurfaceComputeCost).toHaveBeenCalledExactlyOnceWith(
-      expect.any(Number),
-      false,
-    );
+    expect(
+      scene.surface.sampleSurfaceComputeCost,
+    ).toHaveBeenCalledExactlyOnceWith(expect.any(Number), false);
   });
 
   it("judges a faded scene on one of its frames", async () => {
@@ -266,7 +268,7 @@ describe("previews while the view moves", () => {
     move();
     now.mockReturnValue(1300);
     await asked[0].answer({ opacityStates: 3 });
-    expect(scene.sampleSurfaceComputeCost).toHaveBeenCalledWith(
+    expect(scene.surface.sampleSurfaceComputeCost).toHaveBeenCalledWith(
       100,
       false,
       undefined,
@@ -333,7 +335,7 @@ describe("previews while the view moves", () => {
   /** A first preview that did not fit, where the next smaller size is this. */
   async function cutShort(smaller: number | null) {
     const all = setUp();
-    all.scene.sampleSurfaceComputeCost.mockReturnValue(smaller);
+    all.scene.surface.sampleSurfaceComputeCost.mockReturnValue(smaller);
     const { renderer, asked } = fakeRenderer();
     all.frames.begin(renderer);
     all.move();
@@ -401,7 +403,7 @@ describe("the finished picture", () => {
   it("goes on without WebGPU when showing it breaks down", async () => {
     const { frames, scene, app } = setUp();
     const { renderer, asked } = fakeRenderer();
-    scene.presentSurfaceComputeFrame.mockImplementation(() => {
+    scene.surface.presentSurfaceComputeFrame.mockImplementation(() => {
       throw new Error("no");
     });
     frames.begin(renderer);
@@ -414,7 +416,7 @@ describe("the finished picture", () => {
   it("leaves a lost graphics card to the session, which hears of it itself", async () => {
     const { frames, scene, app } = setUp();
     const { renderer, asked, lose } = fakeRenderer();
-    scene.presentSurfaceComputeFrame.mockImplementation(() => {
+    scene.surface.presentSurfaceComputeFrame.mockImplementation(() => {
       throw new Error("no");
     });
     frames.begin(renderer);
@@ -467,7 +469,7 @@ describe("a saved PNG", () => {
     } as unknown as ExportRun & { cancelled: boolean; reports: number[] };
   };
   type Trace = Parameters<
-    SurfaceComputeFramesDeps["scene"]["captureSurfaceComputeFrame"]
+    SurfaceComputeFramesDeps["scene"]["surface"]["captureSurfaceComputeFrame"]
   >[1];
   const spec = request("full", 0);
 
@@ -475,7 +477,7 @@ describe("a saved PNG", () => {
     const { frames, scene } = setUp();
     const { renderer, asked } = fakeRenderer();
     const export_ = run();
-    scene.captureSurfaceComputeFrame.mockImplementation(
+    scene.surface.captureSurfaceComputeFrame.mockImplementation(
       async (_scale: number, trace: Trace) => {
         await trace(spec, { index: 1, count: 2, lightOnly: false });
         return null;
@@ -494,7 +496,7 @@ describe("a saved PNG", () => {
     const { frames, scene } = setUp();
     const { renderer, asked } = fakeRenderer();
     const export_ = run();
-    scene.captureSurfaceComputeFrame.mockImplementation(
+    scene.surface.captureSurfaceComputeFrame.mockImplementation(
       async (_scale: number, trace: Trace): Promise<ExportImage | null> => {
         await trace(spec, { index: 0, count: 2, lightOnly: false });
         export_.cancelled = true;

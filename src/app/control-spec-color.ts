@@ -125,8 +125,10 @@ export type ColorEffects = Pick<
 > & {
   scene: Pick<
     ControlSceneEffects,
-    "setBalloonPalette" | "setSurfaceColorLUT" | "setFogTint" | "setBalloonTint"
-  >;
+    "setBalloonPalette" | "setFogTint" | "setBalloonTint"
+  > & {
+    surface: Pick<ControlSceneEffects["surface"], "setSurfaceColorLUT">;
+  };
 };
 
 type PointsColorEffect = "flat" | "fourD" | "both" | "none";
@@ -162,7 +164,7 @@ export function applyRenderColorInputEffects(
       state.surface.colorSource === "radius")
   ) {
     const lut = surfaceColorLUT(state);
-    if (lut) fx.scene.setSurfaceColorLUT(lut);
+    if (lut) fx.scene.surface.setSurfaceColorLUT(lut);
   }
   if (options.trackAutoBackground === true) fx.trackAutoBackground();
 }
@@ -185,7 +187,7 @@ export function applyPrimaryCustomPaletteEffects(
     state.surface.paletteId === CUSTOM_PALETTE_ID
   ) {
     const lut = surfaceColorLUT(state);
-    if (lut) fx.scene.setSurfaceColorLUT(lut);
+    if (lut) fx.scene.surface.setSurfaceColorLUT(lut);
   }
 
   if (state.rampPaletteId === CUSTOM_PALETTE_ID) {

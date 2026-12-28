@@ -49,6 +49,12 @@ function specById(id: string): ScalarControlSpec {
   return spec;
 }
 
+/** Every scene spy, the Surface renderer's among them. */
+function sceneSpies(fx: ControlEffects) {
+  const { surface, ...own } = fx.scene;
+  return [...Object.values(own), ...Object.values(surface)];
+}
+
 /** A ControlEffects whose every capability is a spy; `shared` sets what
  * presentSharedFlameFrame reports (false = not a shared-memory session). */
 function mockEffects(shared = false): ControlEffects {
@@ -60,17 +66,19 @@ function mockEffects(shared = false): ControlEffects {
       setGuidesVisible: vi.fn(),
       setFourDDepthFade: vi.fn(),
       setSolidParams: vi.fn(),
-      setSurfaceParams: vi.fn(),
-      setSurfaceDepthOfField: vi.fn(),
-      setSurfaceShapeTrap: vi.fn(),
-      setSurfaceColorLUT: vi.fn(),
       setBalloonEchoEnabled: vi.fn(),
       setBalloonEchoRadius: vi.fn(),
-      setSurfaceBalloonRadius: vi.fn(),
       setBalloonTint: vi.fn(),
       setBalloonPalette: vi.fn(),
       setFogDensity: vi.fn(),
       setFogTint: vi.fn(),
+      surface: {
+        setSurfaceParams: vi.fn(),
+        setSurfaceDepthOfField: vi.fn(),
+        setSurfaceShapeTrap: vi.fn(),
+        setSurfaceColorLUT: vi.fn(),
+        setSurfaceBalloonRadius: vi.fn(),
+      },
     },
     postFlame: vi.fn(),
     postVoxel: vi.fn(),
@@ -162,7 +170,9 @@ describe("applyScalarControl: parsing/mapping", () => {
     expect(state.shapeTrap).toEqual({ shape: STAR_PRISM_SHAPE });
     const fx = mockEffects();
     spec.effect?.(state, fx, initialState(true));
-    expect(fx.scene.setSurfaceShapeTrap).toHaveBeenCalledWith(state.shapeTrap);
+    expect(fx.scene.surface.setSurfaceShapeTrap).toHaveBeenCalledWith(
+      state.shapeTrap,
+    );
     expect(fx.restartSurfaceRender).toHaveBeenCalledTimes(1);
   });
 
@@ -256,7 +266,9 @@ describe("applyScalarControl: parsing/mapping", () => {
 
     spec.effect?.(state, fx, trapped);
 
-    expect(fx.scene.setSurfaceShapeTrap).toHaveBeenCalledWith(state.shapeTrap);
+    expect(fx.scene.surface.setSurfaceShapeTrap).toHaveBeenCalledWith(
+      state.shapeTrap,
+    );
     expect(fx.refreshSurfaceEligibility).toHaveBeenCalledTimes(1);
     expect(fx.restartSurfaceRender).toHaveBeenCalledTimes(1);
   });
@@ -979,7 +991,9 @@ describe("effects", () => {
       spec.effect?.(state, fx, previous);
 
       expect(fx.scene.setBalloonEchoRadius).toHaveBeenCalledWith(0.9);
-      expect(fx.scene.setSurfaceBalloonRadius).toHaveBeenCalledWith(0.9);
+      expect(fx.scene.surface.setSurfaceBalloonRadius).toHaveBeenCalledWith(
+        0.9,
+      );
       expect(fx.restartFlameRender).toHaveBeenCalledTimes(1);
       expect(fx.cancelBalloonSweep).toHaveBeenCalledTimes(1);
     });
@@ -1040,7 +1054,9 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceBalloonRadius).toHaveBeenCalledWith(0.9);
+      expect(fx.scene.surface.setSurfaceBalloonRadius).toHaveBeenCalledWith(
+        0.9,
+      );
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
       expect(fx.cancelBalloonSweep).toHaveBeenCalledTimes(1);
     });
@@ -1110,7 +1126,9 @@ describe("effects", () => {
 
       expect(state.surface.floorTileScale).toBe(1.2);
       expect(state.solid.floorTileScale).toBe(1.2);
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
       expect(fx.scene.setSolidParams).toHaveBeenCalledWith(state.solid);
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
     });
@@ -1125,7 +1143,9 @@ describe("effects", () => {
 
       expect(state.surface.floorPentagrid).toEqual({ palette: "moss" });
       expect(state.solid.floorPentagrid).toEqual({ palette: "moss" });
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
     });
 
@@ -1189,7 +1209,7 @@ describe("effects", () => {
         expect(spec.view).toBeUndefined();
         spec.effect?.(state, fx, previous);
 
-        expect(fx.scene.setSurfaceColorLUT).toHaveBeenCalledWith(
+        expect(fx.scene.surface.setSurfaceColorLUT).toHaveBeenCalledWith(
           surfaceColorLUT(state),
         );
         expect(fx.recolor).toHaveBeenCalledOnce();
@@ -1272,7 +1292,7 @@ describe("effects", () => {
       // endpoint), so this control must route through applyBackground alone
       // — a direct scene.* call here would desync the tween (see
       // ControlEffects.applyBackground's doc in control-spec.ts).
-      for (const sceneMethod of Object.values(fx.scene)) {
+      for (const sceneMethod of sceneSpies(fx)) {
         expect(sceneMethod).not.toHaveBeenCalled();
       }
     });
@@ -1286,7 +1306,7 @@ describe("effects", () => {
       spec.effect?.(state, fx, previous);
 
       expect(fx.applyBackground).toHaveBeenCalledTimes(1);
-      for (const sceneMethod of Object.values(fx.scene)) {
+      for (const sceneMethod of sceneSpies(fx)) {
         expect(sceneMethod).not.toHaveBeenCalled();
       }
     });
@@ -1301,7 +1321,7 @@ describe("effects", () => {
 
       expect(fx.trackAutoBackground).toHaveBeenCalledTimes(1);
       expect(fx.applyBackground).not.toHaveBeenCalled();
-      for (const sceneMethod of Object.values(fx.scene)) {
+      for (const sceneMethod of sceneSpies(fx)) {
         expect(sceneMethod).not.toHaveBeenCalled();
       }
     });
@@ -1889,7 +1909,7 @@ describe("effects", () => {
 
       expect(fx.scene.setSolidParams).toHaveBeenCalledWith(state.solid);
       expect(state.surface).toBe(previous.surface);
-      expect(fx.scene.setSurfaceParams).not.toHaveBeenCalled();
+      expect(fx.scene.surface.setSurfaceParams).not.toHaveBeenCalled();
       expect(fx.postVoxel).not.toHaveBeenCalled();
       expect(fx.restartSolidRender).not.toHaveBeenCalled();
     });
@@ -1931,7 +1951,7 @@ describe("effects", () => {
       expect(fx.scene.setSolidParams).toHaveBeenCalledWith(state.solid);
       expect(fx.postVoxel).not.toHaveBeenCalled();
       expect(fx.restartSolidRender).not.toHaveBeenCalled();
-      expect(fx.scene.setSurfaceParams).not.toHaveBeenCalled();
+      expect(fx.scene.surface.setSurfaceParams).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1956,7 +1976,7 @@ describe("effects", () => {
         expect(fx.postVoxel).not.toHaveBeenCalled();
         expect(fx.restartSolidRender).not.toHaveBeenCalled();
         // Surface rereads its params at entry; no session is drawing them.
-        expect(fx.scene.setSurfaceParams).not.toHaveBeenCalled();
+        expect(fx.scene.surface.setSurfaceParams).not.toHaveBeenCalled();
       },
     );
 
@@ -2129,10 +2149,10 @@ describe("effects", () => {
       spec.effect?.(state, fx, previous);
 
       expect(state.surface.depthOfField).toBe(true);
-      expect(fx.scene.setSurfaceDepthOfField).toHaveBeenCalledExactlyOnceWith(
-        true,
-      );
-      expect(fx.scene.setSurfaceParams).not.toHaveBeenCalled();
+      expect(
+        fx.scene.surface.setSurfaceDepthOfField,
+      ).toHaveBeenCalledExactlyOnceWith(true);
+      expect(fx.scene.surface.setSurfaceParams).not.toHaveBeenCalled();
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
     });
 
@@ -2157,7 +2177,7 @@ describe("effects", () => {
 
       const fx = mockEffects();
       spec.effect?.(strong, fx, real);
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledExactlyOnceWith(
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledExactlyOnceWith(
         strong.surface,
       );
       expect(fx.restartSurfaceRender).not.toHaveBeenCalled();
@@ -2223,7 +2243,9 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
       expect(state.solid).toBe(previous.solid);
       expect(fx.scene.setSolidParams).not.toHaveBeenCalled();
     });
@@ -2236,7 +2258,9 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
     });
 
     it("surfaceAmbientSlider effect forwards the settled surface params to the scene", () => {
@@ -2247,7 +2271,9 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
     });
 
     it("surfaceEnvLightSlider effect forwards the settled surface params to the scene", () => {
@@ -2258,7 +2284,9 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
     });
 
     it("surfaceColorSpeedSlider effect forwards the settled surface params to the scene", () => {
@@ -2269,7 +2297,9 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
     });
 
     it("surfaceColorSource effect pushes the settled params and the new LUT", () => {
@@ -2280,8 +2310,10 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
-      expect(fx.scene.setSurfaceColorLUT).toHaveBeenCalledWith(
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
+      expect(fx.scene.surface.setSurfaceColorLUT).toHaveBeenCalledWith(
         surfaceColorLUT(state),
       );
     });
@@ -2300,8 +2332,10 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
-      expect(fx.scene.setSurfaceColorLUT).not.toHaveBeenCalled();
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
+      expect(fx.scene.surface.setSurfaceColorLUT).not.toHaveBeenCalled();
     });
 
     it("surfacePalette effect pushes the settled params and the new LUT", () => {
@@ -2318,8 +2352,10 @@ describe("effects", () => {
 
       spec.effect?.(state, fx, previous);
 
-      expect(fx.scene.setSurfaceParams).toHaveBeenCalledWith(state.surface);
-      expect(fx.scene.setSurfaceColorLUT).toHaveBeenCalledWith(
+      expect(fx.scene.surface.setSurfaceParams).toHaveBeenCalledWith(
+        state.surface,
+      );
+      expect(fx.scene.surface.setSurfaceColorLUT).toHaveBeenCalledWith(
         surfaceColorLUT(state),
       );
     });

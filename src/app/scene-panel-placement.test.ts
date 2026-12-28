@@ -21,7 +21,6 @@ function bareScene(fields: Record<string, unknown>): FractalScene {
     viewportHeight: HEIGHT,
     rightInsetPx: 0,
     renderNeeded: false,
-    paintVeil: () => undefined,
   };
   for (const [name, value] of Object.entries({ ...defaults, ...fields })) {
     Reflect.set(
@@ -238,9 +237,9 @@ describe("saving a finished Surface beside an open panel", () => {
         bgBottom: [0, 0, 0],
       }),
     });
-    scene.presentSurfaceComputeFrame(picture(10), 4, 2);
+    scene.surface.presentSurfaceComputeFrame(picture(10), 4, 2);
 
-    await scene.captureSurfaceComputeFrame(1, () =>
+    await scene.surface.captureSurfaceComputeFrame(1, () =>
       Promise.resolve({ pixels: picture(200) }),
     );
 
@@ -263,14 +262,14 @@ describe("saving a finished Surface beside an open panel", () => {
         throw new Error("upload failed");
       },
     });
-    scene.presentSurfaceComputeFrame(picture(10), 4, 2);
+    scene.surface.presentSurfaceComputeFrame(picture(10), 4, 2);
     await expect(
-      scene.captureSurfaceComputeFrame(1, () =>
+      scene.surface.captureSurfaceComputeFrame(1, () =>
         Promise.resolve({ pixels: picture(200) }),
       ),
     ).rejects.toThrow("upload failed");
     canvas.shows = null;
-    expect(scene.representSurfaceComputeFrame()).toBe(true);
+    expect(scene.surface.representSurfaceComputeFrame()).toBe(true);
     expect(levelOf(canvas.shows)).toBe(10);
   });
 
@@ -291,7 +290,7 @@ describe("saving a finished Surface beside an open panel", () => {
       drainStripsAsync: () => Promise.resolve(outcome),
       finishSurfaceFullFrame: () => undefined,
     });
-    made.scene.presentSettledSurface();
+    made.scene.surface.presentSettledSurface();
     return { ...made, live, census };
   }
 
@@ -300,26 +299,26 @@ describe("saving a finished Surface beside an open panel", () => {
     Reflect.set(scene["surface"], "beginSurfaceFullFrame", () => {
       throw new Error("allocation failed");
     });
-    await expect(scene.captureSurfaceFrame()).rejects.toThrow(
+    await expect(scene.surface.captureSurfaceFrame()).rejects.toThrow(
       "allocation failed",
     );
-    expect(scene.surfaceRayCensus).toBe(census);
-    scene.presentSettledSurface();
+    expect(scene.surface.surfaceRayCensus).toBe(census);
+    scene.surface.presentSettledSurface();
     expect(canvas.shows).toBe(live.texture);
-    expect(scene.surfaceCaptureBusy).toBe(false);
+    expect(scene.surface.surfaceCaptureBusy).toBe(false);
   });
 
   it("puts the live WebGL picture back without a trace", async () => {
     const { scene, canvas, live, census } = webglScene("done");
 
-    await scene.captureSurfaceFrame();
+    await scene.surface.captureSurfaceFrame();
 
     expect(canvas.saved).not.toBe(live.texture);
     expect(canvas.shows).toBe(live.texture);
     expect(scene.needsRender).toBe(false);
     // Still the finished picture for a thumbnail or a recording.
-    expect(scene.surfaceRayCensus).toBe(census);
-    scene.presentSettledSurface();
+    expect(scene.surface.surfaceRayCensus).toBe(census);
+    scene.surface.presentSettledSurface();
     expect(canvas.shows).toBe(live.texture);
   });
 
@@ -327,12 +326,12 @@ describe("saving a finished Surface beside an open panel", () => {
     const { scene, canvas, live, census } = webglScene("cancelled");
     canvas.shows = null;
 
-    expect(await scene.captureSurfaceFrame()).toBeNull();
+    expect(await scene.surface.captureSurfaceFrame()).toBeNull();
 
     // Nothing was painted, so nothing has to be repainted.
     expect(canvas.shows).toBeNull();
-    expect(scene.surfaceRayCensus).toBe(census);
-    scene.presentSettledSurface();
+    expect(scene.surface.surfaceRayCensus).toBe(census);
+    scene.surface.presentSettledSurface();
     expect(canvas.shows).toBe(live.texture);
   });
 });

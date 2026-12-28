@@ -1,5 +1,6 @@
 /** Live orbit and 4D view. A single browser preference controls both kinds
  * of motion. Poses, gesture endpoints and entry support have separate lives. */
+import type { SurfaceCalls } from "./surface-scene";
 import { toTransform4 } from "../fractal/affine4";
 import { resolvePalette } from "../fractal/palette";
 import type { Vec4 } from "../fractal/types";
@@ -28,10 +29,9 @@ type Handlers = Pick<
 >;
 export interface LiveViewDeps {
   state(): AppState;
-  scene: Pick<
-    FractalScene,
-    "fourDWSupport" | "setSurface4View" | "setFourDSlice" | "setRot4"
-  >;
+  scene: Pick<FractalScene, "fourDWSupport" | "setFourDSlice" | "setRot4"> & {
+    readonly surface: SurfaceCalls<"setSurface4View">;
+  };
   ui: Pick<
     Ui,
     | "setAutoMotionToggle"
@@ -85,7 +85,7 @@ export function createLiveView(app: LiveViewDeps) {
 
   /** The same for a session that starts, whose tracer no capture has yet. */
   function placeSurfaceSlice(): void {
-    scene.setSurface4View(
+    scene.surface.setSurface4View(
       fourDView.matrix(),
       // A block's leg can install a system larger than the cloud the slice
       // fraction is read against; the tracer takes the saved plane itself.

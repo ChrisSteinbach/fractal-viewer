@@ -5,6 +5,7 @@ import { PointsSceneViews } from "./points-scene-views";
 import type { PointsSceneMaterials } from "./points-scene-materials";
 import * as THREE from "three";
 import { PictureScene } from "./picture-scene";
+import { SceneVeil } from "./picture-scene-veil";
 import { FractalScene } from "./scene";
 export function sceneWithSurface() {
   const scene = Object.create(FractalScene.prototype) as FractalScene;
@@ -22,6 +23,12 @@ export function installSolid(scene: FractalScene) {
   Reflect.set(picture, "backdropSource", null);
   Reflect.set(picture, "_backdropImage", null);
   Reflect.set(scene, "picture", picture);
+  // No dip runs in these tests, so the veil never reaches the renderer.
+  Reflect.set(
+    scene,
+    "veil",
+    new SceneVeil({} as THREE.WebGLRenderer, new THREE.Texture(), () => {}),
+  );
   if (!scene["scene"]) Reflect.set(scene, "scene", new THREE.Scene());
   Reflect.set(
     scene,

@@ -8,8 +8,8 @@
  * The engine is named because a page that quietly drew on the processor once
  * passed for the graphics card a whole day.
  */
+import type { SurfaceScene } from "./surface-scene";
 import { formatRenderPercent } from "./export-progress";
-import type { FractalScene } from "./scene";
 
 export interface SurfaceProgressRow {
   label: string;
@@ -83,7 +83,7 @@ export function glassComputeProgress(
 /** The row of a session on WebGL. `why` it is not on WebGPU comes before the
  * pass that it is on. */
 export function surfaceWebglRow(
-  progress: ReturnType<FractalScene["surfaceRenderProgress"]>,
+  progress: ReturnType<SurfaceScene["surfaceRenderProgress"]>,
   why: string | null,
 ): SurfaceProgressRow | null {
   if (progress === null) return null;

@@ -4,6 +4,8 @@
  * realtime loop runs both back to back; a timeline clip and the offline
  * export call them at virtual times of their own.
  */
+import type { SurfaceCalls } from "./surface-scene";
+import type { SceneVeil } from "./picture-scene-veil";
 import type { CameraTween } from "./camera-tween";
 import { glowExposure } from "./exposure";
 import type { FourDTween, FourDView } from "./four-d-view";
@@ -35,14 +37,15 @@ export interface FrameLoopDeps {
     | "renderSolid"
     | "renderFlame"
     | "needsRender"
-    | "surfaceCompositeNeeded"
-    | "presentSurfaceComposite"
-    | "finishVeilFrame"
     | "setRot4"
     | "setGlowExposure"
     | "camera"
     | "renderer"
-  >;
+  > & {
+    readonly surface: SurfaceCalls<
+      "surfaceCompositeNeeded" | "presentSurfaceComposite"
+    >;
+  } & { veil: Pick<SceneVeil, "finishFrame"> };
   ui: Pick<Ui, "setSurfaceFocusInView" | "mutationsOpen">;
   orbit: OrbitCamera;
   points: Pick<
@@ -194,7 +197,7 @@ export function createFrameLoop(deps: FrameLoopDeps) {
       deps.backdrop.followView();
     }
     // A dip's opaque veil changes every frame even when nothing traced.
-    scene.finishVeilFrame();
+    scene.veil.finishFrame();
   }
 
   function tickRenderModes(now: number, force: boolean): void {
@@ -311,8 +314,8 @@ export function createFrameLoop(deps: FrameLoopDeps) {
     // image exists. Repaint that cached trace before the tier scheduler:
     // renderNeeded remains reserved for camera/DE/material changes, so this
     // cannot arm a preview or throw away a settled frame.
-    if (!surfaceFrames.captureHeld && scene.surfaceCompositeNeeded) {
-      scene.presentSurfaceComposite();
+    if (!surfaceFrames.captureHeld && scene.surface.surfaceCompositeNeeded) {
+      scene.surface.presentSurfaceComposite();
     }
     if (deps.surfaceSession.canDraw) {
       surfaceFrames.tick(now, force);

@@ -97,7 +97,7 @@
  *            reports `taken * rays / (samples * rays)`. So it is RESOLVED
  *            RAYS over rays x 8 — fine-grained inside pass 0, then a
  *            12.5-point STEP as each later pass completes.
- *   webgl    `scene.surfaceRenderProgress()` returns
+ *   webgl    `scene.surface.surfaceRenderProgress()` returns
  *            `(sampleIndex + stripJobCoverage(job)) / samples` — TRACED
  *            PIXELS over pixels x 8, fine-grained inside EVERY pass.
  *

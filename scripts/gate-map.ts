@@ -141,6 +141,7 @@ export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/describe-session.ts",
   "src/app/export-handlers.ts",
   "src/app/flame-balloon-snapshot.ts",
+  "src/app/picture-scene-veil.ts",
   "src/app/surface-diagnostics.ts",
   "src/app/subject-edits.ts",
   "src/app/view-handlers.ts",
@@ -1102,6 +1103,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/output-panel.ts",
       "src/app/timeline-view.ts",
+      "src/app/picture-scene-veil.ts",
       "src/app/progress-view.ts",
       "src/app/block-views.ts",
       "src/app/clip-notes.ts",

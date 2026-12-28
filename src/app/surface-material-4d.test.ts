@@ -1830,7 +1830,7 @@ describe("setSurfaceView4", () => {
     );
   });
 
-  it("uploads w0 and sliceHalfW verbatim — the normalized-slider-to-world wSupport conversion is scene.ts's setSurface4View, upstream of this packer", () => {
+  it("uploads w0 and sliceHalfW verbatim — the normalized-slider-to-world wSupport conversion is surface-scene.ts's setSurface4View, upstream of this packer", () => {
     const material = createSurfaceMaterial4();
     setSurfaceView4(material, IDENTITY4, 0.62, 0.17);
     expect(material.uniforms.uW0.value).toBe(0.62);

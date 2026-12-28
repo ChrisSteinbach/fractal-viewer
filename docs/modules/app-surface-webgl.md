@@ -339,7 +339,7 @@ they say more.
   is uniform data on both tracers (`uMapCount` over arrays sized to
   `SURFACE_MAX_MAPS` and `SURFACE4_MAX_MAPS`), so it retargets in place,
   writing what an install writes, pinned both ways in 3D and 4D; the set
-  path's legs rely on it. `scene.surfaceRetargetMismatch` asks the same
+  path's legs rely on it. `scene.surface.surfaceRetargetMismatch` asks the same
   question as a retarget, touching nothing. The SYSTEM's part of each
   predicate is its own function, so a program can be compared between two
   frames that no material holds: `surfaceSystemWants` and

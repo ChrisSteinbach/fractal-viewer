@@ -34,70 +34,74 @@ function setUp(over: Partial<SurfaceFramesDeps> = {}) {
     get needsRender() {
       return gl.changed;
     },
-    get surfacePreviewActive() {
-      return gl.preview > 0;
+    veil: {
+      get opaque() {
+        return gl.veiled;
+      },
     },
-    get surfaceSettleActive() {
-      return gl.finished > 0;
-    },
-    get surfaceCoveredFraction() {
-      return gl.covered;
-    },
-    get veilOpaque() {
-      return gl.veiled;
-    },
-    surfaceExposed: false,
-    surfaceRealLight: false,
     invalidate: () => {
       gl.changed = true;
     },
     clearRenderNeeded: () => {
       gl.changed = false;
     },
-    renderSurface: (tier: "preview" | "full") => {
-      did.push(tier);
-      gl.changed = false;
-      if (tier === "preview") gl.preview = gl.steps;
+    surface: {
+      get surfacePreviewActive() {
+        return gl.preview > 0;
+      },
+      get surfaceSettleActive() {
+        return gl.finished > 0;
+      },
+      get surfaceCoveredFraction() {
+        return gl.covered;
+      },
+      surfaceExposed: false,
+      surfaceRealLight: false,
+      renderSurface: (tier: "preview" | "full") => {
+        did.push(tier);
+        gl.changed = false;
+        if (tier === "preview") gl.preview = gl.steps;
+      },
+      stepSurfacePreview: () => {
+        did.push("preview goes on");
+        gl.preview--;
+      },
+      abandonSurfacePreview: () => {
+        gl.preview = 0;
+      },
+      beginSurfaceSettle: (from: "preview" | "hold") => {
+        did.push(`finished, over the ${from}`);
+        gl.finished = 1;
+      },
+      stepSurfaceSettle: () => --gl.finished === 0,
+      abandonSurfaceSettle: () => {
+        gl.finished = 0;
+      },
+      takeSurfaceSettleContextLost: () => gl.lost,
+      presentSettledSurface: note("finished again"),
+      presentSurfaceComposite: () => {
+        did.push("last one again");
+        return true;
+      },
+      representSurfaceComputeFrame: note("last one again"),
+      surfaceRenderProgress: () => null,
+      captureSurfaceFrame: vi.fn(() => Promise.resolve(null)),
+      surfacePlaceAt: vi.fn((): Promise<Vec3 | null> =>
+        Promise.resolve([1, 2, 3]),
+      ),
+      setSurfaceParams: note("new light"),
+      surfaceComputeFrameSpec: (tier: "preview" | "full") => {
+        did.push(tier);
+        return {
+          width: 200,
+          height: 100,
+          tier,
+        } as unknown as SurfaceComputeFrameSpec;
+      },
+      presentSurfaceComputeFrame: () => {},
+      sampleSurfaceComputeCost: () => null,
+      captureSurfaceComputeFrame: vi.fn(),
     },
-    stepSurfacePreview: () => {
-      did.push("preview goes on");
-      gl.preview--;
-    },
-    abandonSurfacePreview: () => {
-      gl.preview = 0;
-    },
-    beginSurfaceSettle: (from: "preview" | "hold") => {
-      did.push(`finished, over the ${from}`);
-      gl.finished = 1;
-    },
-    stepSurfaceSettle: () => --gl.finished === 0,
-    abandonSurfaceSettle: () => {
-      gl.finished = 0;
-    },
-    takeSurfaceSettleContextLost: () => gl.lost,
-    presentSettledSurface: note("finished again"),
-    presentSurfaceComposite: () => {
-      did.push("last one again");
-      return true;
-    },
-    representSurfaceComputeFrame: note("last one again"),
-    surfaceRenderProgress: () => null,
-    captureSurfaceFrame: vi.fn(() => Promise.resolve(null)),
-    surfacePlaceAt: vi.fn((): Promise<Vec3 | null> =>
-      Promise.resolve([1, 2, 3]),
-    ),
-    setSurfaceParams: note("new light"),
-    surfaceComputeFrameSpec: (tier: "preview" | "full") => {
-      did.push(tier);
-      return {
-        width: 200,
-        height: 100,
-        tier,
-      } as unknown as SurfaceComputeFrameSpec;
-    },
-    presentSurfaceComputeFrame: () => {},
-    sampleSurfaceComputeCost: () => null,
-    captureSurfaceComputeFrame: vi.fn(),
   };
   const ui = {
     flashToast: vi.fn(),
@@ -281,7 +285,7 @@ describe("a session on WebGL", () => {
 
   it("does not start a finished picture over that is being drawn", async () => {
     const { frames, move, tick, rest, scene, did } = setUp();
-    scene.stepSurfaceSettle = () => false;
+    scene.surface.stepSurfaceSettle = () => false;
     move();
     tick();
     frames.skipPreview();
@@ -352,7 +356,7 @@ describe("a session on WebGPU", () => {
     "publishes the first reusable frame after the blit with previews %s",
     async (previews) => {
       const { frames, gpu, tick, scene, rest } = begin();
-      const blit = vi.spyOn(scene, "presentSurfaceComputeFrame");
+      const blit = vi.spyOn(scene.surface, "presentSurfaceComputeFrame");
       const presented = vi.fn();
       frames.previews = previews;
       frames.drawFirst(presented);
@@ -465,12 +469,12 @@ describe("a saved PNG", () => {
   it("stands in for the screen's picture where it shows the same view", async () => {
     const image = {} as never;
     const same = setUp();
-    same.scene.captureSurfaceFrame.mockResolvedValue(image);
+    same.scene.surface.captureSurfaceFrame.mockResolvedValue(image);
     await same.frames.savePng(1, run);
     expect(same.gl.changed).toBe(false);
 
     const beside = setUp({ viewMovedAside: () => true });
-    beside.scene.captureSurfaceFrame.mockResolvedValue(image);
+    beside.scene.surface.captureSurfaceFrame.mockResolvedValue(image);
     await beside.frames.savePng(1, run);
     expect(beside.gl.changed).toBe(true);
   });
@@ -480,7 +484,7 @@ describe("the place under a click", () => {
   it("asks the engine that draws, and draws on where it stopped", async () => {
     const { frames, scene, gl } = setUp();
     expect(await frames.placeAt(0.5, 1)).toEqual([1, 2, 3]);
-    expect(scene.surfacePlaceAt).toHaveBeenCalledWith([0, 1]);
+    expect(scene.surface.surfacePlaceAt).toHaveBeenCalledWith([0, 1]);
     expect(gl.changed).toBe(true);
   });
 
@@ -503,7 +507,7 @@ describe("the place under a click", () => {
     const { frames, scene } = setUp();
     frames.captureHeld = true;
     expect(await frames.placeAt(0.5, 0.5)).toBeUndefined();
-    expect(scene.surfacePlaceAt).not.toHaveBeenCalled();
+    expect(scene.surface.surfacePlaceAt).not.toHaveBeenCalled();
   });
 });
 

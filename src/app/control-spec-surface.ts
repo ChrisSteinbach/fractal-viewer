@@ -93,7 +93,8 @@ export const SURFACE_CONTROLS: readonly ScalarControlSpec[] = [
     id: "surfaceDepthOfFieldCheckbox",
     read: (s) => s.surface.depthOfField,
     apply: (s, checked) => setSurfaceDepthOfField(s, checked),
-    effect: (s, fx) => fx.scene.setSurfaceDepthOfField(s.surface.depthOfField),
+    effect: (s, fx) =>
+      fx.scene.surface.setSurfaceDepthOfField(s.surface.depthOfField),
   },
   {
     // The lens of real light, shown only there: ordinary light has one
@@ -229,9 +230,9 @@ export const SURFACE_CONTROLS: readonly ScalarControlSpec[] = [
     read: (s) => s.surface.colorSource,
     apply: (s, raw) => setSurfaceColorSource(s, raw as SurfaceColorSource),
     effect: (s, fx) => {
-      fx.scene.setSurfaceParams(s.surface);
+      fx.scene.surface.setSurfaceParams(s.surface);
       const lut = surfaceColorLUT(s);
-      if (lut) fx.scene.setSurfaceColorLUT(lut);
+      if (lut) fx.scene.surface.setSurfaceColorLUT(lut);
     },
   },
   {
@@ -243,9 +244,9 @@ export const SURFACE_CONTROLS: readonly ScalarControlSpec[] = [
     read: (s) => s.surface.paletteId,
     apply: (s, raw) => setSurfacePaletteId(s, raw as PaletteSelection),
     effect: (s, fx) => {
-      fx.scene.setSurfaceParams(s.surface);
+      fx.scene.surface.setSurfaceParams(s.surface);
       const lut = surfaceColorLUT(s);
-      if (lut) fx.scene.setSurfaceColorLUT(lut);
+      if (lut) fx.scene.surface.setSurfaceColorLUT(lut);
       fx.trackAutoBackground();
     },
   },

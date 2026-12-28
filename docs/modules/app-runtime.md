@@ -20,6 +20,8 @@ they say more.
   the price. Camera movement keeps it.
 - `scene-image.ts` snapshots a canvas as PNG, reports its dimensions and
   registers canvas repaints on graphics restoration.
+- `picture-scene-veil.ts` — the timeline dip's veil and its held frame
+  (tested). Callers reach it as `scene.veil`.
 - `picture-scene.ts` owns the backdrop texture, gradient or generated source,
   placement cache, Flame and Glass canvas, GPU textures and thumbnails.
   The live host supplies projection and renderer, and centers captures.
@@ -33,12 +35,16 @@ they say more.
   `points-scene-materials.ts` creates the shared geometry, shaders, bloom and
   EDL resources. `points-scene-views.ts` keeps axis cameras and computes the
   same panes for drawing and picking. An export uses the current camera alone.
-- `scene.ts` coordinates the Three.js renderer, camera and export projection. The private `SurfaceScene` owns the tracer, strip jobs, retained
-  pictures and capture state for both dimensions. See `app-surface-webgl.md`.
-  Three.js stays in this file, `solid-scene.ts`, `picture-scene.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
+- `scene.ts` coordinates the Three.js renderer, camera and export projection.
+  `scene.surface` (`SurfaceScene`) owns the tracer, strip jobs, retained
+  pictures and capture state for both dimensions; callers speak to it
+  directly, and a narrowed dependency names those calls with `SurfaceCalls`.
+  `scene.ts` adds no method that only passes a call on to it. See
+  `app-surface-webgl.md`.
+  Three.js stays in this file, `solid-scene.ts`, `picture-scene*.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts`, and `surface-material-4d.ts`.
   Captures:
-  `captureFrame`/`captureSolidFrame`/`captureSurfaceFrame` render at export
+  `captureFrame`/`captureSolidFrame`/`surface.captureSurfaceFrame` render at export
   scale (clamped to device limits + 8192px); flame accumulates at export size so
   `captureFlameFrame` reads native. Renders on demand via `needsRender` flag.
   `setRightInset` aims the projection clear of the desktop panel, FOR THE

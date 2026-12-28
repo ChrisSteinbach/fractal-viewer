@@ -508,7 +508,7 @@ they say more.
   random timelines the same.
   ENTERING. The launch prices the set path's program once (one between-sample,
   through the compute renderer's `systemMismatch` or
-  `scene.surfaceRetargetMismatch`, the tracers' variant predicate). A fold
+  `scene.surface.surfaceRetargetMismatch`, the tracers' variant predicate). A fold
   appearing changes it, and that leg ENTERS: the session starts anew ONCE on the
   path's departure end (`surfaceBlockLegEntryEnd`: the departure's maps carrying
   the fold at its neutral walls, so the departure's set drawn by the path's

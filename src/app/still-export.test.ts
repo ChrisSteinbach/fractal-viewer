@@ -15,12 +15,14 @@ function setup(mode: RenderMode = "surface") {
   const begin = vi.fn(() => run);
   const scene = {
     exportSize: vi.fn(() => size),
-    predictSurfaceCaptureMs: () => 20,
     predictSolidCaptureMs: () => null,
     captureSolidFrame: vi.fn(async () => image),
     flameRenderSize: () => size,
     captureFlameFrame: vi.fn(async () => image),
     captureFrame: vi.fn(async () => image),
+    surface: {
+      predictSurfaceCaptureMs: () => 20,
+    },
   };
   const frames = {
     captureHeld: false,

@@ -71,9 +71,11 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
     ...writeDown("", app as unknown as SurfaceSessionDeps),
     ...app,
     scene: writeDown("scene ", {
-      surfaceRealLight: false,
-      compileSurfaceMaterial: () => Promise.resolve(),
-      probeSurfaceProgram: () => programLinks,
+      surface: writeDown("scene ", {
+        surfaceRealLight: false,
+        compileSurfaceMaterial: () => Promise.resolve(),
+        probeSurfaceProgram: () => programLinks,
+      }),
     }) as unknown as SurfaceSessionDeps["scene"],
     ui: writeDown("ui ", {
       glass: { setProgress: () => {} },

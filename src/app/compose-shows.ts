@@ -312,7 +312,7 @@ export function composeShows(deps: ShowsDeps) {
     fourDTween,
     flame: flameMotion,
     surface: surfaceMotion,
-    veil: { holdStill: holdVeilStill, show: (veil) => scene.setVeil(veil) },
+    veil: { holdStill: holdVeilStill, show: (veil) => scene.veil.set(veil) },
     onStart: () => {
       drift.stop({ notify: true });
       ui.setTimelineActive(true);
@@ -429,7 +429,7 @@ export function composeShows(deps: ShowsDeps) {
   function holdVeilStill(): boolean {
     let drawn = false;
     if (surfaceActive()) {
-      drawn = scene.presentSurfaceComposite();
+      drawn = scene.surface.presentSurfaceComposite();
     } else if (
       state().renderMode === "flame" &&
       deps.flame().flameSession.hasFirstFrame
@@ -437,7 +437,7 @@ export function composeShows(deps: ShowsDeps) {
       scene.renderFlame();
       drawn = true;
     }
-    return drawn && scene.captureVeilStill();
+    return drawn && scene.veil.captureStill();
   }
 
   /** The user does something that a show would undo with its next leg. */

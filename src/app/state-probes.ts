@@ -5,6 +5,7 @@
  * with the rest of the URL, so a script that asked for one keeps it.
  */
 
+import type { SurfaceScene } from "./surface-scene";
 import { glassCoreZoom } from "../fractal/glass-core";
 import type { ResolvedLatticePresentation } from "../fractal/lattice-march";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
@@ -118,7 +119,7 @@ interface SurfaceStateProbe {
   /** Block session entries over the page's life. */
   motionBlockEntries: number;
   /** The veil a dipping leg lays over the canvas, or null. */
-  veil: FractalScene["veilShown"];
+  veil: FractalScene["veil"]["shown"];
   /** How much of the session's picture is in real light, 0 to 1. */
   realLight: number;
   /** The floors Solid and Surface are handed right now (scene.ts's
@@ -135,7 +136,7 @@ interface SurfaceStateProbe {
    * flight, waiting for that preview to finish. */
   settlePending: boolean;
   /** The installed empty-space grid, or null while marching without one. */
-  grid: FractalScene["surfaceGridInfo"] | null;
+  grid: SurfaceScene["surfaceGridInfo"] | null;
   /** A preview frame (compute) or preview strip job (WebGL) is in flight. */
   previewActive: boolean;
   /** The full-quality frame (compute) or settle strip job (WebGL) is in
@@ -147,7 +148,7 @@ interface SurfaceStateProbe {
   /** `?stripdiag` adds host-only pump/cap/fence observations, including the
    * outer scheduler gates that can leave rAF live without pumping a job. */
   strips?:
-    | (NonNullable<ReturnType<FractalScene["surfaceStripDiagnostics"]>> & {
+    | (NonNullable<ReturnType<SurfaceScene["surfaceStripDiagnostics"]>> & {
         scheduler: {
           offlineExport: boolean;
           captureFlight: boolean;
@@ -271,10 +272,10 @@ function surfaceState(
       ? null
       : compute !== null
         ? deps.surfaceFrames.settle.census
-        : deps.scene.surfaceRayCensus;
+        : deps.scene.surface.surfaceRayCensus;
   const strips =
     stripDiagnostics && inSurface && compute === null
-      ? deps.scene.surfaceStripDiagnostics()
+      ? deps.scene.surface.surfaceStripDiagnostics()
       : null;
   return {
     mode: deps.state().renderMode,
@@ -327,17 +328,17 @@ function surfaceState(
             roll: deps.orbit.roll,
           },
           sliceW: deps.surfaceSession.facts.is4D
-            ? deps.scene.surfaceSliceW
+            ? deps.scene.surface.surfaceSliceW
             : null,
         }
       );
     })(),
     motionBlockSwaps: deps.surfaceMotion.swaps,
-    realLight: inSurface ? deps.scene.surfaceRealLightShown : 0,
+    realLight: inSurface ? deps.scene.surface.surfaceRealLightShown : 0,
     motionBlockEntries: deps.surfaceMotion.entries,
     // The veil a dipping leg lays over the canvas (leg-dip.ts), as the
     // next paint draws it, or null.
-    veil: deps.scene.veilShown,
+    veil: deps.scene.veil.shown,
     floors: (() => {
       const floors = deps.scene.presentationFloors();
       return {
@@ -352,15 +353,15 @@ function surfaceState(
     // boot-to-boot determinism investigation reads, and the worker's
     // pilot may deliver a resolution the request only named as a
     // ceiling. Null while none is installed (gridless marching).
-    grid: inSurface ? deps.scene.surfaceGridInfo : null,
+    grid: inSurface ? deps.scene.surface.surfaceGridInfo : null,
     previewActive:
       compute !== null
         ? deps.surfaceFrames.compute.previewActive
-        : deps.scene.surfacePreviewActive,
+        : deps.scene.surface.surfacePreviewActive,
     settleActive:
       compute !== null
         ? deps.surfaceFrames.compute.finishInFlight
-        : deps.scene.surfaceSettleActive,
+        : deps.scene.surface.surfaceSettleActive,
     latticePresentation: inSurface
       ? deps.surfaceSession.facts.latticePresentation === null
         ? null

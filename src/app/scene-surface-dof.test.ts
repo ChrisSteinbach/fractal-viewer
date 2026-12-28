@@ -73,10 +73,10 @@ describe("FractalScene Surface depth-of-field presentation", () => {
       metadataInSourceAlpha: false,
     });
 
-    scene.setSurfaceDepthOfField(true);
+    scene.surface.setSurfaceDepthOfField(true);
 
     expect(Reflect.get(scene["surface"], "surfaceDepthOfField")).toBe(true);
-    expect(scene.surfaceCompositeNeeded).toBe(true);
+    expect(scene.surface.surfaceCompositeNeeded).toBe(true);
     expect(scene.needsRender).toBe(false);
   });
 
@@ -88,10 +88,10 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     scene["surface"].display.forget();
     Reflect.set(scene, "renderNeeded", false);
 
-    scene.setSurfaceDepthOfField(true);
-    scene.setSurfaceDepthOfField(true);
+    scene.surface.setSurfaceDepthOfField(true);
+    scene.surface.setSurfaceDepthOfField(true);
 
-    expect(scene.surfaceCompositeNeeded).toBe(false);
+    expect(scene.surface.surfaceCompositeNeeded).toBe(false);
     expect(scene.needsRender).toBe(false);
   });
 
@@ -162,7 +162,7 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     Reflect.set(scene["surface"], "surfaceComputeParams", { realLight: {} });
     Reflect.set(scene["surface"], "surfaceRealLightShare", 1);
 
-    scene.setSurfaceDepthOfField(true);
+    scene.surface.setSurfaceDepthOfField(true);
 
     expect(scene.needsRender).toBe(true);
   });
@@ -184,7 +184,7 @@ describe("FractalScene Surface depth-of-field presentation", () => {
     scene["surface"].display.present(presentation);
     scene["surface"].display.requestRepaint();
 
-    expect(scene.presentSurfaceComposite()).toBe(true);
+    expect(scene.surface.presentSurfaceComposite()).toBe(true);
     expect(blit).toHaveBeenCalledWith(
       presentation.color,
       null,
@@ -194,7 +194,7 @@ describe("FractalScene Surface depth-of-field presentation", () => {
       undefined,
       false,
     );
-    expect(scene.surfaceCompositeNeeded).toBe(false);
+    expect(scene.surface.surfaceCompositeNeeded).toBe(false);
     expect(scene.needsRender).toBe(false);
   });
 

@@ -11,9 +11,11 @@ function setup() {
       setBackground: vi.fn(),
       setFlameBackdropImage: vi.fn(),
       setFloorPaletteAlbedo: vi.fn(),
-      surfaceRealLight: false,
       flameProjectionMatrix: vi.fn(() => [1, 2]),
       flameBackdropRenderSize: () => ({ width: 64, height: 32 }),
+      surface: {
+        surfaceRealLight: false,
+      },
     },
     fourDView: new FourDView(),
     morphTween: { active: false },

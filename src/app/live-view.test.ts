@@ -20,9 +20,11 @@ function setup() {
     orbit: new OrbitCamera([1, 2, 3]),
     scene: {
       fourDWSupport: vi.fn(() => 4),
-      setSurface4View: vi.fn(),
       setFourDSlice: vi.fn(),
       setRot4: vi.fn(),
+      surface: {
+        setSurface4View: vi.fn(),
+      },
     },
     ui: {
       setAutoMotionToggle: vi.fn(),
@@ -102,11 +104,11 @@ describe("live orbit and 4D view", () => {
     view.handlers.onFourDSliceThicknessInput(0.2);
     app.captureHeld.mockReturnValue(true);
     view.pushSurface4View();
-    expect(app.scene.setSurface4View).not.toHaveBeenCalled();
+    expect(app.scene.surface.setSurface4View).not.toHaveBeenCalled();
     app.captureHeld.mockReturnValue(false);
     app.slabAvailable.mockReturnValue(false);
     view.pushSurface4View();
-    expect(app.scene.setSurface4View.mock.calls[0][2]).toBe(0);
+    expect(app.scene.surface.setSurface4View.mock.calls[0][2]).toBe(0);
   });
   it("the entry snapshot and the settled view use the same normalized slice and rotor", () => {
     const { view } = setup();

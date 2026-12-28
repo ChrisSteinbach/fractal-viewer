@@ -119,9 +119,9 @@ export const GLASS_CONTROLS: readonly ScalarControlSpec[] = [
     read: (s) => s.surface.paletteId,
     apply: (s, raw) => setSurfacePaletteId(s, raw as PaletteSelection),
     effect: (s, fx) => {
-      fx.scene.setSurfaceParams(s.surface);
+      fx.scene.surface.setSurfaceParams(s.surface);
       const lut = surfaceColorLUT(s);
-      if (lut) fx.scene.setSurfaceColorLUT(lut);
+      if (lut) fx.scene.surface.setSurfaceColorLUT(lut);
       fx.trackAutoBackground();
     },
   },

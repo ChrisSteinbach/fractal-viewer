@@ -125,16 +125,18 @@ function setUp(
     session,
     compute: compute as never,
     grid: writeDown("grid ") as never,
-    scene: writeDown(
-      "scene ",
-      Object.assign(tracer, {
-        surfaceRetargetMismatch: () => against.path,
-        retargetSurfaceSystem: step,
-        retargetSurfaceSystem4: step,
-        retargetEscapeSystem: step,
-        retargetSurfaceComputeSystem: () => null,
-      }),
-    ) as never,
+    scene: writeDown("scene ", {
+      surface: writeDown(
+        "scene ",
+        Object.assign(tracer, {
+          surfaceRetargetMismatch: () => against.path,
+          retargetSurfaceSystem: step,
+          retargetSurfaceSystem4: step,
+          retargetEscapeSystem: step,
+          retargetSurfaceComputeSystem: () => null,
+        }),
+      ),
+    }) as never,
     player: writeDown("player ") as never,
     everyFrame: () => everyFrame,
     adopt: (next, ms) => {

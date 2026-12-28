@@ -52,11 +52,10 @@ function refusalOf(doc: AppState, over: Partial<SurfaceOrder> = {}) {
 /** What the scene is asked for. */
 function installed(plan: SurfacePlan): string[] {
   const calls: string[] = [];
-  plan.install(
-    new Proxy({} as SurfaceInstaller, {
-      get: (_, name) => () => void calls.push(String(name)),
-    }),
-  );
+  const surface = new Proxy({} as SurfaceInstaller["surface"], {
+    get: (_, name) => () => void calls.push(String(name)),
+  });
+  plan.install({ surface });
   return calls;
 }
 

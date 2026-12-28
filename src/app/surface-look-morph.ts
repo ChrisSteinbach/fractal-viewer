@@ -60,7 +60,7 @@
  *   keyframe's own look rather than a re-derived copy of it.
  *
  * One module serves both dimensions. Both GLSL tracers and the compute
- * renderer read the one SurfaceParams document (`scene.setSurfaceParams`
+ * renderer read the one SurfaceParams document (`scene.surface.setSurfaceParams`
  * packs both materials and snapshots it for the compute frame spec), the one
  * color LUT, and the one fog and balloon pair, so the 4D twin has nothing to
  * restate. Every field here is live on both engines: uniforms on WebGL,
@@ -90,18 +90,18 @@ import type { AppState, SurfaceParams } from "./state";
 /** The non-geometry half of a Surface render that a block leg blends, in the
  * vocabulary of the scene setters that install it. */
 export interface SurfaceLook {
-  /** `scene.setSurfaceParams`'s document: the light, the color source and
+  /** `scene.surface.setSurfaceParams`'s document: the light, the color source and
    * speed, the environment light, the floor, depth of field, the rig. */
   surface: SurfaceParams;
-  /** `scene.setSurfaceExposure`'s camera exposure; null is the classic
+  /** `scene.surface.setSurfaceExposure`'s camera exposure; null is the classic
    * picture. It wins over the rig's own field, which a blend cannot carry. */
   exposure: SurfaceExposure | null;
-  /** `scene.setSurfaceRealLightShare`'s pair: how much of the picture is in
+  /** `scene.surface.setSurfaceRealLightShare`'s pair: how much of the picture is in
    * real light, 0 to 1, */
   realLight: number;
   /** and how much of its own blur the rest of it has, 0 or 1. */
   ordinaryBlur: number;
-  /** `scene.setSurfaceColorLUT`'s 256×3 ramp ({@link surfaceColorLUT});
+  /** `scene.surface.setSurfaceColorLUT`'s 256×3 ramp ({@link surfaceColorLUT});
    * null for the per-map `"transform"` source, which samples no ramp. */
   colorLUT: Float32Array | null;
   /** `scene.setFogDensity`. */
@@ -109,7 +109,7 @@ export interface SurfaceLook {
   /** `scene.setFogTint`'s pair, the tint as sRGB in [0, 1]. */
   fogTint: Vec3;
   fogTintStrength: number;
-  /** `scene.setSurfaceBalloonRadius`'s multiplier. */
+  /** `scene.surface.setSurfaceBalloonRadius`'s multiplier. */
   balloonRadius: number;
   /** `scene.setBalloonTint`'s pair, the tint as sRGB in [0, 1]. */
   balloonTint: Vec3;

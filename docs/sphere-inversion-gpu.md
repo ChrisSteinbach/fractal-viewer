@@ -655,7 +655,7 @@ the table says `false`, and throws if the table is flipped without an
 installed arm. The explorer's camera framing is KEPT: the Points cloud is an
 exact boundary sample of the same set, and fitting the enclosing ball (the
 forward families' move) opened the oct6 pearls at a quarter of the pane.
-`scene.ts`'s `enterSurfaceComputeSphereInversionSession` records the origin
+`surface-scene.ts`'s `enterSurfaceComputeSphereInversionSession` records the origin
 ball (the full radius in 4D), the ground-plane choice, no balloon, no trap and
 the construction depth as the preview clamp.
 

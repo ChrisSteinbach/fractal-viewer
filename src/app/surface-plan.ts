@@ -12,6 +12,7 @@
  * place are built by the leg's own builder (`surface-block-frame.ts`), so a
  * session draws the same whether it is entered or swapped into.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import {
   chamberContentFit,
   poseTilingForContent,
@@ -49,7 +50,6 @@ import type { Vec3 } from "../fractal/types";
 import { GLASS_WEBGPU_REASON } from "./glass-view";
 import type { SurfaceSessionKind } from "./panel-applicability";
 import { surfaceWebglDetail, type SurfaceComputeBlock } from "./render-backend";
-import type { FractalScene } from "./scene";
 import { morphSystemOf, setSurfaceRealLight, type AppState } from "./state";
 import {
   buildSurfaceBlockFrame,
@@ -117,24 +117,25 @@ export type SurfaceFraming =
   | { readonly cell: ResolvedLatticeTiling; readonly fourD: boolean };
 
 /** The scene's ways into a session, one for each kind and engine. */
-export type SurfaceInstaller = Pick<
-  FractalScene,
-  | "enterSurfaceCompute4Session"
-  | "enterSurfaceComputeBulbSession"
-  | "enterSurfaceComputeEscape4Session"
-  | "enterSurfaceComputeEscapeSession"
-  | "enterSurfaceComputeMengerSession"
-  | "enterSurfaceComputeSession"
-  | "enterSurfaceComputeSphairahedronSession"
-  | "enterSurfaceComputeSphereInversionSession"
-  | "setBulbSystem"
-  | "setEscapeSystem"
-  | "setMengerSystem"
-  | "setSphairahedronSystem"
-  | "setSphereInversionSystem"
-  | "setSurfaceSystem"
-  | "setSurfaceSystem4"
->;
+export type SurfaceInstaller = {
+  readonly surface: SurfaceCalls<
+    | "enterSurfaceCompute4Session"
+    | "enterSurfaceComputeBulbSession"
+    | "enterSurfaceComputeEscape4Session"
+    | "enterSurfaceComputeEscapeSession"
+    | "enterSurfaceComputeMengerSession"
+    | "enterSurfaceComputeSession"
+    | "enterSurfaceComputeSphairahedronSession"
+    | "enterSurfaceComputeSphereInversionSession"
+    | "setBulbSystem"
+    | "setEscapeSystem"
+    | "setMengerSystem"
+    | "setSphairahedronSystem"
+    | "setSphereInversionSystem"
+    | "setSurfaceSystem"
+    | "setSurfaceSystem4"
+  >;
+};
 
 export interface SurfacePlan {
   /** What holds until the session ends. */
@@ -401,27 +402,32 @@ function enterCompute(
   const { boundingRadius } = built.de;
   switch (built.kind) {
     case "ifs":
-      scene.enterSurfaceComputeSession(built.de, balloon, groundPlane, tiling);
+      scene.surface.enterSurfaceComputeSession(
+        built.de,
+        balloon,
+        groundPlane,
+        tiling,
+      );
       return;
     case "ifs4":
-      scene.enterSurfaceCompute4Session(built.de, balloon, groundPlane);
+      scene.surface.enterSurfaceCompute4Session(built.de, balloon, groundPlane);
       return;
     case "escape":
-      scene.enterSurfaceComputeEscapeSession(
+      scene.surface.enterSurfaceComputeEscapeSession(
         groundPlane,
         boundingRadius,
         shapeTrap,
       );
       return;
     case "escape4":
-      scene.enterSurfaceComputeEscape4Session(
+      scene.surface.enterSurfaceComputeEscape4Session(
         groundPlane,
         boundingRadius,
         shapeTrap,
       );
       return;
     case "bulb":
-      scene.enterSurfaceComputeBulbSession(
+      scene.surface.enterSurfaceComputeBulbSession(
         groundPlane,
         boundingRadius,
         shapeTrap,
@@ -429,7 +435,7 @@ function enterCompute(
       return;
     case "menger":
     case "menger4":
-      scene.enterSurfaceComputeMengerSession(
+      scene.surface.enterSurfaceComputeMengerSession(
         built.kind === "menger4",
         groundPlane,
         boundingRadius,
@@ -448,21 +454,21 @@ function installWebgl(
 ): void {
   switch (built.kind) {
     case "ifs":
-      scene.setSurfaceSystem(built.de, colors, traps, tiling);
+      scene.surface.setSurfaceSystem(built.de, colors, traps, tiling);
       return;
     case "ifs4":
       // Its tracer knows no folds and would draw another object.
       if (foldShaped4(built.de)) throw webgpuOnly("a fold in 4D");
-      scene.setSurfaceSystem4(built.de, colors, traps, tiling);
+      scene.surface.setSurfaceSystem4(built.de, colors, traps, tiling);
       return;
     case "escape":
-      scene.setEscapeSystem(built.de, colors[0], shapeTrap, tiling);
+      scene.surface.setEscapeSystem(built.de, colors[0], shapeTrap, tiling);
       return;
     case "bulb":
-      scene.setBulbSystem(built.de, colors[0], shapeTrap, tiling);
+      scene.surface.setBulbSystem(built.de, colors[0], shapeTrap, tiling);
       return;
     case "menger":
-      scene.setMengerSystem(built.de, colors[0]);
+      scene.surface.setMengerSystem(built.de, colors[0]);
       return;
     case "escape4":
     case "menger4":
@@ -536,14 +542,14 @@ function planSphereInversion(
       : null,
     install: (scene) => {
       if (means.compute) {
-        scene.enterSurfaceComputeSphereInversionSession(
+        scene.surface.enterSurfaceComputeSphereInversionSession(
           fourD,
           doc.groundPlane,
           de.boundingRadius,
           de.depth,
         );
       } else if (fourD) throw webgpuOnly("sphereInversion4");
-      else scene.setSphereInversionSystem(de, colors);
+      else scene.surface.setSphereInversionSystem(de, colors);
     },
     grid: null,
   };
@@ -591,7 +597,7 @@ function planSphairahedron(order: SurfaceOrder): SurfacePlan | SurfaceRefusal {
     compute: means.compute ? { target, colors, traps: trapIndices } : null,
     install: (scene) => {
       if (means.compute) {
-        scene.enterSurfaceComputeSphairahedronSession(
+        scene.surface.enterSurfaceComputeSphairahedronSession(
           fourD,
           groundPlane,
           boundCenter,
@@ -600,7 +606,7 @@ function planSphairahedron(order: SurfaceOrder): SurfacePlan | SurfaceRefusal {
         );
       } else if (target.kind === "sphairahedron4") {
         throw webgpuOnly(target.kind);
-      } else scene.setSphairahedronSystem(target.de, colors);
+      } else scene.surface.setSphairahedronSystem(target.de, colors);
     },
     grid: null,
   };

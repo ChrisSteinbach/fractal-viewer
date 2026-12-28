@@ -205,7 +205,7 @@ const QUERY_SEED = 0xb0a7;
 /**
  * The one thickness sweep, in the units the panel's own knob uses: fractions
  * of `wSupport`, whose slider runs 0..0.5 (`index.html`'s
- * `fourDSliceThicknessSlider`, `scene.ts`'s `setSurface4View`). `1.0` is
+ * `fourDSliceThicknessSlider`, `surface-scene.ts`'s `setSurface4View`). `1.0` is
  * deliberately PAST the maximum, as the control that says what the app is
  * being kept away from.
  *
@@ -404,7 +404,7 @@ interface Frame {
   target: Vec3;
   radius: number;
   /** `wSupport` at the identity rotor — the cloud's `w` half-extent, which
-   * is exactly what `scene.ts`'s `setSurface4View` multiplies the 0..0.5
+   * is exactly what `surface-scene.ts`'s `setSurface4View` multiplies the 0..0.5
    * slice-thickness slider by. */
   wSupport: number;
   eye: Vec3;

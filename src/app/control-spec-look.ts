@@ -399,7 +399,7 @@ export const BALLOON_CONTROLS: readonly ScalarControlSpec[] = [
     apply: (s, raw) => setBalloonRadius(s, Number(raw)),
     effect: (s, fx) => {
       fx.scene.setBalloonEchoRadius(s.balloonRadius);
-      fx.scene.setSurfaceBalloonRadius(s.balloonRadius);
+      fx.scene.surface.setSurfaceBalloonRadius(s.balloonRadius);
       fx.cancelBalloonSweep();
       if (s.renderMode === "flame") fx.restartFlameRender();
     },

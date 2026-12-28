@@ -100,7 +100,7 @@ describe("presetFourDPose", () => {
       w0: 0.1545,
     };
     const pose = presetFourDPose(fourD, bounds, CENTRED);
-    // scene.ts's setSurface4View: w0 = sliceCenter · wSupport(rotor, half).
+    // surface-scene.ts's setSurface4View: w0 = sliceCenter · wSupport(rotor, half).
     const half = [1.2, 1.2, 1, 0.8] as [number, number, number, number];
     const world = pose.sliceCenter * wSupport(rotorMatrix(pose.pair), half);
     expect(world).toBeCloseTo(0.1545, 12);

@@ -1746,7 +1746,7 @@ export function surfaceComputeJointArenaBytes(
 /**
  * Nearest-neighbor resample of the previous frame's pixels into a new
  * raster — the compute path's analogue of the strip settle's
- * preview-seeded target (scene.ts beginSurfaceSettle): unresolved rays
+ * preview-seeded target (surface-scene.ts beginSurfaceSettle): unresolved rays
  * show the last known image instead of bare backdrop, so a settle's
  * progressive presents never look WORSE than the preview they follow.
  * Pure so the row mapping (row 0 = bottom on both sides) is unit-tested.

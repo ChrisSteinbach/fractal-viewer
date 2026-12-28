@@ -22,7 +22,9 @@ function harness(patch: Partial<AppState> = {}) {
     stopShows: () => calls.push("stop shows"),
     beginEdit: () => calls.push("checkpoint"),
     pinCustomMeshes: () => {},
-    scene: { setSurfaceShapeTrap: () => calls.push("push trap") },
+    scene: {
+      surface: { setSurfaceShapeTrap: () => calls.push("push trap") },
+    },
     restartSurface: () => calls.push("restart"),
   });
   return { handlers, calls, state: () => state };

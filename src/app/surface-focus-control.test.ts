@@ -20,9 +20,11 @@ function harness(
     },
     scene: {
       canvas: document.createElement("canvas"),
-      setSurfaceParams: () => calls.push("surface params"),
-      surfaceFocusInView: null,
-      surfaceFocusMovedTo: (distance) => [distance, 0, 0],
+      surface: {
+        setSurfaceParams: () => calls.push("surface params"),
+        surfaceFocusInView: null,
+        surfaceFocusMovedTo: (distance) => [distance, 0, 0],
+      },
     },
     ui: {
       updateLabels: () => {},
