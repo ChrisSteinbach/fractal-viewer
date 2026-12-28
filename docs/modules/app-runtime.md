@@ -344,6 +344,10 @@ they say more.
   which edit develops, relights or starts a session over.
 - `surface-focus-control.ts` — Depth of Field's sharp plane as the app moves
   it (tested): which picture has one, the undoable edit, picking a place.
+- `compose-shows.ts` — wiring only: builds the drift, timeline playback and
+  its motion blocks and clips, the motion clip, leg forecasts, thumbnails and
+  timeline editor, in dependency order. What main.ts declares later arrives as
+  a function, so nothing is read before it exists.
 - `state-probes.ts` — the diagnostics a verification script reads
   (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the

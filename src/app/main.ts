@@ -21,11 +21,7 @@ import { symmetryIsNonFlat } from "../fractal/affine4";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AppClock } from "./app-clock";
-import { BlockViews } from "./block-views";
-import { DriftPlayback } from "./drift-playback";
-import { FlameMotionBlock } from "./flame-motion-block";
 import { RenderProgress } from "./render-progress";
-import { TimelinePlayback } from "./timeline-playback";
 import { FourDTween, FourDView } from "./four-d-view";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
@@ -39,14 +35,6 @@ import { SurfaceFrames } from "./surface-frames";
 import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
 import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
-import { SurfaceLegFrames } from "./surface-leg-verdict";
-import { SurfaceLegVerdictClient } from "./surface-leg-verdict-client";
-import {
-  judgeSurfaceLegVerdict,
-  type SurfaceLegVerdictRequest,
-  type SurfaceLegVerdictResult,
-} from "./surface-leg-verdict-worker-core";
-import { LegForecasts } from "./leg-forecasts";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
@@ -56,7 +44,6 @@ import type { FlameBalloonEcho } from "../fractal/flame";
 import { PendingLoadHints } from "./load-hints";
 import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
-import { SurfaceMotionBlock } from "./surface-motion-block";
 import { SurfaceSession } from "./surface-session";
 import {
   createRendererModes,
@@ -77,6 +64,7 @@ import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
 import { createFrameLoop } from "./frame-loop";
+import { composeShows } from "./compose-shows";
 import { createScalarEdit } from "./scalar-edit";
 import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
 import { createSurfaceFocusControl } from "./surface-focus-control";
@@ -116,19 +104,15 @@ import {
 import { createExportProgress } from "./export-progress";
 import { createStillExport, nextPaint } from "./still-export";
 import { createExportWait } from "./export-wait";
-import { sampledSolidStatusText } from "./solid-render-status";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { ViewPose } from "./history";
 import { OpenedLink } from "./opened-link";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
 
-import { ClipNotes } from "./clip-notes";
 import { downloadBlob } from "./download";
 import { ClipMaker } from "./offline-export";
-import { fixedClipRate, MotionClip } from "./motion-export";
 import { PanelInset } from "./panel-inset";
-import { TimelineClip } from "./timeline-clip";
-import { createOfflineEncoder, offlineExportSupported } from "./video-encode";
+import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
 import {
   initialState,
@@ -143,7 +127,6 @@ import {
 import type { AppState, RenderMode } from "./state";
 import type { ControlEffects } from "./control-spec";
 import {
-  decodeScene,
   encodeScene,
   fromSnapshot,
   loadScene,
@@ -152,15 +135,12 @@ import {
 } from "./persist";
 import type { SceneSnapshot } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
-import { SceneCollection, type SavedSceneMode } from "./collection";
+import { SceneCollection } from "./collection";
 import { encodeFlameFile } from "./flame-file";
 import { hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
 import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
-import { surfaceMotionKeyframe, TimelineStore } from "./timeline";
-import { createTimelineEditor } from "./timeline-editor";
-import { TimelinePlayer } from "./timeline-player";
-import { createThumbnails } from "./thumbnail-patch";
+import { surfaceMotionKeyframe } from "./timeline";
 
 function showError(message: string): void {
   const loading = document.getElementById("loading");
@@ -955,7 +935,7 @@ async function main(): Promise<void> {
     },
     wide: () => window.innerWidth > MOBILE_BREAKPOINT,
     points: () => switchRenderMode("points"),
-    stopShows,
+    stopShows: (opts) => stopShows(opts),
     snapMorph,
     prefersReducedMotion,
     refreshGuides: () => guides.refresh(),
@@ -992,365 +972,78 @@ async function main(): Promise<void> {
     settleFlameBackdropView,
   } = backdrop;
   // The shows that go on by themselves: Drift, and the collection's.
-  const drift = new DriftPlayback({
-    reducedMotion: prefersReducedMotion,
-    collection,
-    holdMeshes: (encoded) => preflightEncodedScenes(encoded),
-    rendering: () =>
-      state.renderMode !== "points" &&
-      !renderProgress.finished(state.renderMode),
-    roll: (ms) => navigation.roll(ms),
-    load: (scene, ms, mode) => {
-      editSession.beginEdit("replace");
-      applyDecodedSnapshot({
-        snap: scene,
-        refit: true,
-        arrival: "morph",
-        morphMs: ms,
-      });
-      // After the load, which clears the one before's.
-      if (mode) loadHints.armMode(mode);
-    },
-    onStart: (source) => {
-      timelinePlayback.stop({ notify: true });
-      if (source === "random") switchRenderMode("points");
-      else ui.closeGallery();
-      ui.setDriftActive(true);
-      closePanelForShow();
-    },
-    onStopped: (notify) => {
-      ui.setDriftActive(false);
-      if (notify) ui.flashToast("Drift stopped");
-    },
-  });
-
-  /** A show has the stage: the panel makes room, and the picture glides back
-   * to the middle. */
-  function closePanelForShow(): void {
-    state = setPanelOpen(state, false);
-    ui.updateLabels(state);
-  }
-
-  /** The renderer `mode` has drawn `done` of `budget`. */
-  function noteRenderProgress(
-    mode: SavedSceneMode,
-    done: number,
-    budget: number,
-  ): void {
-    renderProgress.report(mode, done, budget);
-    if (done >= budget) {
-      drift.pictureFinished();
-      // One that has just been left can still have its last word on the way.
-      if (state.renderMode === mode) timelinePlayback.pictureFinished(mode);
-    }
-    renderProgress.changed();
-  }
-
-  /** The renderer has gone, or cannot be, and a show or an export may wait for
-   * its picture: they go on without it. */
-  function goOnWithoutPicture(): void {
-    timelinePlayer.resume();
-    drift.pictureFinished();
-    renderProgress.changed();
-  }
-
-  // ── The timeline ─────────────────────────────────────────────────────
-  const timeline = new TimelineStore();
-  const timelinePlayer = new TimelinePlayer(nowMs);
-
-  // Continuous motion: a run of keyframes that morph in their renderer.
-  const blockViews = new BlockViews({
-    orbit,
-    fourDView,
-    scene,
-    cameraTween,
-    fourDTween,
-    onZoom: syncContinuousZoomUi,
-    onFourDArrived: syncFourDSliceUi,
-  });
-
-  /** A leg inside a block begins: the document is the arrival's at once. */
-  function adoptBlockArrival(next: AppState, ms: number): void {
-    editSession.beginEdit("replace");
-    state = next;
-    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
-    dropStaleSelection();
-    startBackgroundMorph(ms);
-  }
-
-  const flameMotion = new FlameMotionBlock({
-    doc: () => state,
-    now: nowMs,
-    session: {
-      seed: () => flame.seed,
-      is4D: () => flame.nonFlat,
-      post: (command) => flameSession.post(command),
-      view4: fourDWorkerView,
-    },
-    cloudIs4D: () => points.fourD,
-    scene,
-    views: blockViews,
-    everyFrame: () => timelineClip.drives,
-    adopt: adoptBlockArrival,
-    refreshUi,
-    onEnd: () => timelinePlayback.endMotion(),
-  });
-  const surfaceMotion: SurfaceMotionBlock = new SurfaceMotionBlock({
-    doc: () => state,
-    now: nowMs,
-    webgpu,
-    session: surfaceSession,
-    compute: surfaceFrames.compute,
-    grid: surfaceGrid,
-    scene,
-    player: timelinePlayer,
-    everyFrame: () => timelineClip.drives,
-    adopt: adoptBlockArrival,
-    refreshUi,
-    views: blockViews,
-    pushSlice: pushSurface4View,
-    enter: (keepCamera) => {
-      syncSurfaceSettleSamples();
-      surfaceSession.enter({ keepCamera });
-    },
-    onEnd: () => timelinePlayback.endMotion(),
-    onRestart: (index) => timelinePlayback.restartMotion(index),
-  });
-
-  const timelinePlayback: TimelinePlayback = new TimelinePlayback({
+  const {
+    drift,
     timeline,
-    player: timelinePlayer,
-    now: nowMs,
-    reducedMotion: prefersReducedMotion,
-    doc: () => state,
-    exporting: () => timelineClip.busy,
-    holdMeshes: (encoded) => preflightEncodedScenes(encoded),
-    load: (scene, { fit, ms, seed }) => {
-      editSession.beginEdit("replace");
-      applyDecodedSnapshot({
-        snap: scene,
-        refit: fit,
-        arrival: "morph",
-        morphMs: ms,
-        morphSeed: seed,
-      });
-    },
-    hints: loadHints,
-    surfaceOpening: () => surfaceSession.opening,
-    cameraTween,
-    fourDTween,
-    flame: flameMotion,
-    surface: surfaceMotion,
-    veil: { holdStill: holdVeilStill, show: (veil) => scene.setVeil(veil) },
-    onStart: () => {
-      drift.stop({ notify: true });
-      ui.setTimelineActive(true);
-      closePanelForShow();
-    },
-    onFinished: () => {
-      ui.setTimelineActive(false);
-      timelineClip.showFinished();
-    },
-    onStopped: (notify) => {
-      ui.setTimelineActive(false);
-      if (notify) ui.flashToast("Timeline stopped");
-      timelineClip.showStopped();
-    },
-  });
-
-  const timelineClip: TimelineClip = new TimelineClip({
-    clips,
-    playback: timelinePlayback,
-    player: timelinePlayer,
-    timeline,
-    recorder,
-    renderProgress,
-    flame: flameMotion,
-    ui,
-    canEncode: offlineExportSupported,
-    mode: () => state.renderMode,
-    surfaceOpening: () => surfaceSession.opening,
-    move: (now) => frames.logic(now),
-    cloudLanded: () => generation.settle(),
-    applyCamera: () => scene.applyCamera(orbit),
-    settle: async (now) => {
-      await followFlameBackdropFrame();
-      // The grid comes from a worker in real time. With it a frame does not
-      // depend on how fast this computer is.
-      if (surfaceActive()) await surfaceGrid.settle();
-      if (roundedGlassActive()) await settleGlass(now);
-    },
-    draw: async (now) => {
-      // Before Surface's compute frame, which reads what was applied last: the
-      // camera that this frame moved, and the turn of a 4D leg. (The frame's
-      // render turns it as well, by the same clock, to the same place.)
-      scene.applyCamera(orbit);
-      if (surfaceActive() && surfaceSession.facts.is4D && fourDTween.active) {
-        advanceFourDPose(0);
-        pushSurface4View();
-      }
-      if (surfaceActive() && surfaceFrames.compute.renderer)
-        await surfaceFrames.compute.drawClipFrame();
-      // The last thing: the canvas holds its picture for this task only.
-      frames.render(now, true);
-    },
-    solidStatus: () => sampledSolidStatusText(solid.status),
-  });
-
-  const motionClip: MotionClip = new MotionClip({
-    clips,
-    renderProgress,
-    ui,
-    canEncode: offlineExportSupported,
-    fixedRate: fixedClipRate(
-      new URLSearchParams(window.location.search).get("motionfps"),
-    ),
-    mode: () => state.renderMode,
-    fourD: renderIs4D,
-    scale: () => state.exportScale,
-    timelineBusy: () => timelineClip.busy || timelinePlayer.active,
-    takeView: () => {
-      stopShows({ notify: true });
-      openedLink.letGo();
-    },
-    holdSurface: (held) => {
-      surfaceFrames.captureHeld = held;
-      // The view has moved without a picture on screen of where it is now.
-      if (!held) scene.invalidate();
-    },
-    grabbed: () => gestures.gestureActive(),
-    circle: circleCamera,
-    tumble: (seconds) => fourDView.step(seconds),
-    applyCamera: () => scene.applyCamera(orbit),
-    view: (kind) =>
-      kind === "tumble" ? fourDWorkerView() : scene.flameProjectionMatrix(),
-    sendView: (kind) => {
-      if (kind === "tumble") commitFourDWorkerView();
-      else
-        flameSession.post({
-          type: "setProjection",
-          projection: scene.flameProjectionMatrix(),
-        });
-    },
-    placeSlice: () => placeSurfaceSlice(),
-    settle: followFlameBackdropFrame,
-    surfaceDrawn: () => surfaceSession.canDraw,
-    drawSurface: () => surfaceFrames.drawClipFrame(),
-    paint: (now) => frames.render(now, true),
-  });
-
-  const clipNotes = new ClipNotes({
-    canvas: scene.canvas,
-    timeline,
-    timelineClip,
-    motionClip,
-    motion: () => (renderIs4D() ? "tumble" : "orbit"),
-    scale: () => state.exportScale,
-    realLight: () => {
-      const refusal = realLightRefusal();
-      return refusal !== "webgpu" && refusal !== "failed";
-    },
-    show: (motion, timelineNote) => ui.setClipNotes(motion, timelineNote),
-  });
-
-  /** Draw the picture on screen once more and keep it, for a leg to fade out.
-   * False if there is none yet. */
-  function holdVeilStill(): boolean {
-    let drawn = false;
-    if (surfaceActive()) {
-      drawn = scene.presentSurfaceComposite();
-    } else if (state.renderMode === "flame" && flameSession.hasFirstFrame) {
-      scene.renderFlame();
-      drawn = true;
-    }
-    return drawn && scene.captureVeilStill();
-  }
-
-  /** The user does something that a show would undo with its next leg. */
-  function stopShows(opts?: { notify?: boolean }): void {
-    drift.stop(opts);
-    timelinePlayback.stop(opts);
-  }
-
-  /** Whether what the renderer on screen draws is 4D. */
-  function renderIs4D(): boolean {
-    if (surfaceActive()) return surfaceSession.facts.is4D;
-    if (state.renderMode === "solid") return solid.nonFlat;
-    return flame.nonFlat;
-  }
-
-  /** For legs that are judged on this page. */
-  const inlineLegFrames = new SurfaceLegFrames(32);
-  const legForecasts = new LegForecasts({
-    verdicts: new SurfaceLegVerdictClient({
-      createWorker: (onResult, onError) => {
-        if (typeof Worker === "undefined") return null;
-        const worker = new Worker(
-          new URL("./surface-leg-verdict-worker.ts", import.meta.url),
-          { type: "module" },
-        );
-        return createWorkerHost<
-          SurfaceLegVerdictRequest,
-          SurfaceLegVerdictResult
-        >(worker, onResult, onError, onError);
-      },
-      judgeInline: (request) =>
-        judgeSurfaceLegVerdict(request, inlineLegFrames),
-      // An imported mesh's assets live in this page's registry only.
-      needsPage: (encoded) => {
-        const snap = decodeScene(encoded);
-        return snap !== null && sceneHasCustomMeshes(snap);
-      },
-      onError: (error) => {
-        console.warn(
-          "Surface leg verdict worker failed; judging legs on the page.",
-          error,
-        );
-      },
-    }),
-    steps: () => timeline.all(),
-    doc: () => state,
-    encoded: () => encodeScene(currentDocument()),
-    webgpu,
-    computeForced: surfaceQuery.computeForced,
-    busy: () => timelinePlayer.active || timelineClip.busy,
-    panel: ui,
-  });
-
-  const thumbnails = createThumbnails({
-    mode: () => state.renderMode,
-    hasFirstFrame: (mode) =>
-      (mode === "flame"
-        ? flameSession
-        : mode === "solid"
-          ? solidSession
-          : roundedGlassActive()
-            ? glassSession
-            : surfaceSession
-      ).hasFirstFrame,
-    surfaceActive,
-    encoded: () => encodeScene(currentDocument()),
-    capture: (mode) => scene.captureThumbnail(mode),
-    collection,
-    timeline,
-    refreshGallery: () => ui.renderGallery(collection.all()),
-    refreshTimeline: () => timelineEditor.refresh(),
-  });
-  const timelineEditor = createTimelineEditor({
-    timeline,
+    blockViews,
+    flameMotion,
+    surfaceMotion,
     timelinePlayback,
     timelineClip,
     motionClip,
-    ui,
     clipNotes,
     legForecasts,
     thumbnails,
-    encoded: () => encodeScene(currentDocument()),
-    mode: () => state.renderMode,
-    solidStatus: () => solid.status,
+    timelineEditor,
+    noteRenderProgress,
+    goOnWithoutPicture,
     stopShows,
+  } = composeShows({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    reducedMotion: prefersReducedMotion,
+    nowMs,
+    scene,
+    ui,
+    orbit,
+    webgpu,
+    computeForced: surfaceQuery.computeForced,
+    points,
+    collection,
+    renderProgress,
+    recorder,
+    clips,
+    loadHints,
+    openedLink,
+    generation,
+    fourDView,
+    fourDTween,
+    cameraTween,
+    surfaceSession,
+    surfaceFrames,
+    surfaceGrid,
+    surfaceActive,
+    roundedGlassActive,
+    syncSurfaceSettleSamples,
+    syncContinuousZoomUi,
+    syncFourDSliceUi,
+    circleCamera,
+    pushSurface4View,
+    placeSurfaceSlice,
+    advanceFourDPose,
+    fourDWorkerView,
+    commitFourDWorkerView,
+    startBackgroundMorph,
+    followFlameBackdropFrame,
+    realLightRefusal,
+    dropStaleSelection,
+    refreshUi,
+    currentDocument,
+    // Declared further down, and asked for only once everything is built.
+    flame: () => flame,
+    solid: () => solid,
+    glassSession: () => glassSession,
+    settleGlass: (now) => settleGlass(now),
+    switchRenderMode: (mode) => switchRenderMode(mode),
+    roll: (ms) => navigation.roll(ms),
+    beginEdit: (kind) => editSession.beginEdit(kind),
+    applyDecodedSnapshot: (options) => applyDecodedSnapshot(options),
     loadEncodedScene: (encoded) => loadEncodedScene(encoded),
-    armMode: (mode) => loadHints.armMode(mode),
+    preflightEncodedScenes: (encoded) => preflightEncodedScenes(encoded),
+    gestureActive: () => gestures.gestureActive(),
+    frames: () => frames,
   });
 
   // Grabbing the camera mid-glide should feel like a normal orbit, not a
