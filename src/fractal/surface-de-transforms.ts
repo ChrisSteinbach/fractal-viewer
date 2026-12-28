@@ -60,7 +60,7 @@ export function pureFoldVariation(t: Transform): Variation | null {
 
 /** The named clause for a variation list the fold-branch sweep cannot
  * decompose: when the list carries an exact flam3 warp, name it —
- * `surface-eligibility.ts`'s qsquare-hint precedent, so the ordinary
+ * `surface-eligibility-forward.ts`'s qsquare-hint precedent, so the ordinary
  * "uses variations" refusal says WHICH warp it has no inverse descent for
  * instead of leaving the reader to guess. Returned rather than pushed so
  * the caller appends it to ITS OWN reasons array; `null` when nothing

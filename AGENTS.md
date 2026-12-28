@@ -334,7 +334,7 @@ Each is stated in full, with its evidence, in the module entry named.
   (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute*`,
   `surface-frames`, `-settle`, `-progress`, `-session` (+ `-facts`), `-plan`,
-  `-door`, `-query`, `-slots`, `-eligibility`, `-block-leg`, `-block-frame`,
+  `-door`, `-query`, `-slots`, `-eligibility*`, `-block-leg`, `-block-frame`,
   `-look-morph`, `-motion-block`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,
   `surface-leg-verdict` (+ `-client`, `-worker`, `-worker-core`),
   `surface-picture` (+ `-frame`), `render-backend`, `webgpu-access`,

@@ -22,7 +22,6 @@ const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
   "src/app/real-light-copy.ts": 1_300,
   "src/app/surface-compute.ts": 4_750,
-  "src/app/surface-eligibility.ts": 1_450,
   "src/app/surface-material-4d.ts": 4_050,
   "src/app/surface-material.ts": 9_800,
   "src/fractal/real-light-gpu.ts": 1_700,

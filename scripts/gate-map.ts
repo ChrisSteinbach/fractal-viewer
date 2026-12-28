@@ -498,7 +498,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/presets*",
       ...COMPUTE_RENDERER,
-      "src/app/surface-eligibility.ts",
+      "src/app/surface-eligibility*",
     ],
   },
   // ---- The fast tier's other gates ----------------------------------------
@@ -814,7 +814,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/real-light-compute.ts",
       "src/app/rotor4.ts",
       ...COMPUTE_RENDERER,
-      "src/app/surface-eligibility.ts",
+      "src/app/surface-eligibility*",
       "src/app/surface-lighting-starters.ts",
       ...PANEL_VIEWS,
       "src/fractal/presets*",

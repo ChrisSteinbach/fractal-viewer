@@ -29,7 +29,7 @@ export function isParametricVariationType(
  * gates' named-refusal helper. Each Surface/escape/bulb analyzer keeps its
  * own private whitelist of estimable warps, so a parametric one is refused
  * by default; this helper lets each refusal NAME what it refuses
- * (`surface-eligibility.ts`'s qsquare-hint precedent) instead of the
+ * (`surface-eligibility-forward.ts`'s qsquare-hint precedent) instead of the
  * generic "uses variations" that leaves the reader guessing which warp.
  * "Active" is `composeVariations`' filter (finite, nonzero weight), the
  * same criterion the analyzers already apply.

@@ -262,7 +262,7 @@ function linkVariation4(t: Transform): Variation | null {
 
 /** The named clause appended beside the generic link refusal when the map
  * carries an exact flam3 warp — 3D's `exactFlam3LinkRefusal` one dimension
- * up, `surface-eligibility.ts`'s qsquare-hint precedent. */
+ * up, `surface-eligibility-forward.ts`'s qsquare-hint precedent. */
 function exactFlam3Link4Refusal(label: string, t: Transform): string | null {
   const types = activeExactFlam3VariationTypes(t.variations);
   if (types.length === 0) return null;
