@@ -184,6 +184,10 @@ they say more.
 - `balloon-inflate.ts` — the balloon's "Inflate" sweep on absolute time
   (tested): session-only motion that bypasses the control pipeline, so it
   cuts no undo checkpoint and cannot cancel itself. Flame lands at rest.
+- `frame-loop.ts` — one animation frame (tested): the logic phase that
+  advances every tween and show, then the render phase that paints whichever
+  renderer is up. Offline export calls the two at virtual times; a timeline
+  clip takes the loop over while it is made.
 - `cloud-arrival.ts` — what a generated cloud owes when it lands (tested): the
   upload, a fresh or saved view on a change of dimension, the framing, the
   renderer a load asked for and the flame backdrop.
@@ -434,7 +438,7 @@ they say more.
   of the last request (camera, canvas size, 4D rotor and slice) must equal
   the live view, whatever moved it. Moving, it redraws at the motion cadence;
   held still for 150ms, it requests the final view at once. Every render mode
-  runs it (`tickRender`). Points, 3D Solid and unlit Surface only repaint a
+  runs it (`frame-loop.ts`). Points, 3D Solid and unlit Surface only repaint a
   new image, so they follow a move; Glass and a lit Surface trace the image
   and would restart on each one, and Flame and 4D Solid bake their pose, so
   those four redraw only at rest (`flameBackdropRestOnly`). Every Save PNG

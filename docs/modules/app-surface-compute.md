@@ -493,7 +493,7 @@ they say more.
   leg (`surfaceBlockLegSystem`) as `surface-block-frame.ts` builds it, through
   `setSystem` on compute and `scene.retargetSurface*` on WebGL, and with it the
   look (`surfaceLookMorph`) and the floor/balloon ball
-  (`surfaceLegPlacementBall`): in an export for every frame (in `tickLogic`, so
+  (`surfaceLegPlacementBall`): in an export for every frame (in the frame loop's logic phase, so
   before the frame's force frame), live at the pace below. A union-kind leg
   that adds or retires a map, or folds at one end only, draws the SET PATH
   (`surfaceBlockLegPath`): an arriving map grows out of a duplicate, each

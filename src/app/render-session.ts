@@ -10,7 +10,7 @@
  * The two controllers were near-twins — the solid one's comment literally said
  * it "mirrors the flame session above exactly". Both share: the enter/exit
  * ordering; a defensive "double-entry" terminate guarding against a leaked
- * worker; the first-frame gate (main.ts's animate() keeps showing the
+ * worker; the first-frame gate (frame-loop.ts keeps showing the
  * frozen/live explorer until the session's first image/grid lands, avoiding a
  * flash of the render canvas's blank-or-stale contents during the worker
  * startup gap); and the error->exit fallback. They differ only in their
@@ -121,7 +121,7 @@ export class RenderSession<C> {
 
   /**
    * True once the CURRENT render generation's first frame — a flame image / a
-   * solid grid — has arrived. main.ts's animate() reads this to keep drawing
+   * solid grid — has arrived. frame-loop.ts reads this to keep drawing
    * the frozen (flame) or live (solid) explorer during a worker startup/rebuild
    * gap instead of flashing the render canvas's blank-or-stale contents. Reset
    * to false by every {@link enter}/{@link exit} and by an explicit

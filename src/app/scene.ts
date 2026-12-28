@@ -116,7 +116,7 @@ export class FractalScene {
    * every mutating method — the per-frame setters (applyCamera, setRot4,
    * setGlowExposure, setDrawCount, setReplayCursor) compare first, so a frame
    * where nothing moved marks nothing — and cleared by the render methods.
-   * main.ts's animate loop skips rendering while this is false, dropping GPU
+   * the frame loop skips rendering while this is false, dropping GPU
    * work to zero for a static scene.
    */
   private renderNeeded = true;

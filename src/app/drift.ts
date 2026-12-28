@@ -7,7 +7,7 @@
  * caller calls {@link DriftShow.stop}.
  *
  * Shaped one level up from `build-replay.ts`'s `BuildReplay` and
- * `morph-tween.ts`'s `MorphTween`: main.ts's animate loop is expected to
+ * `morph-tween.ts`'s `MorphTween`: the frame loop is expected to
  * poll {@link DriftShow.frame} once per animation frame, and when it returns
  * true, roll a fresh random system (`../fractal/random-system`'s
  * `randomSystem`) and hand the current-vs-fresh pair to a `MorphTween`,
@@ -138,7 +138,7 @@ export class DriftShow {
   }
 
   /** Whether the show is active but held — awaiting {@link resumeAfter}
-   * rather than a clock deadline. main.ts's animate loop reads this to
+   * rather than a clock deadline. the frame loop reads this to
    * self-heal a show left holding after its render exited (Back / error). */
   get holding(): boolean {
     return this.nextLegAtMs === Infinity;
