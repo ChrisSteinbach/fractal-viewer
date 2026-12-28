@@ -23,7 +23,8 @@
  * STRONG BLUR IS WORKED OUT IN COARSE CELLS and blended in between, so a large
  * blur costs no more than a small one.
  */
-import { REAL_LIGHT_PICTURE_WGSL, REAL_LIGHT_TILE } from "./real-light-gpu";
+import { REAL_LIGHT_PICTURE_WGSL } from "./real-light-gpu-shape";
+import { REAL_LIGHT_TILE } from "./real-light-gpu";
 
 /** Less blur than this, in pixels, is sharp. */
 export const REAL_LIGHT_LENS_SHARP = 1;

@@ -19,7 +19,6 @@ import {
   type RealLightGrid,
 } from "../fractal/real-light";
 import {
-  floorUnder,
   REAL_LIGHT_COPY_JOBS,
   type CopyPlan,
   type RealLightCopies,
@@ -28,6 +27,7 @@ import {
   type RealLightView,
   type ShapeCopy,
 } from "./real-light-copy";
+import { floorUnder } from "./real-light-floor";
 import type { Vec3 } from "../fractal/types";
 import type { RealLightJobs } from "./real-light-jobs";
 import {
@@ -234,7 +234,7 @@ export class RealLightMotion {
     let finer: number | null = 0;
     if (copy.levels.length > 0 && !(plan && seen)) {
       seen ??= mayNeedFiner(copy.levels[0], view.eye, pixelAngle)
-        ? await copies.survey(group0, pipelines, view, copy, true)
+        ? await copies.rays.survey(group0, pipelines, view, copy, true)
         : [];
       if (!seen) return null;
       const wanted = this.planFiner(copy, seen, pixelAngle);
@@ -252,8 +252,8 @@ export class RealLightMotion {
       copy.floorKey === floor.key &&
       copy.levels.length > 0;
     const placed = await (later
-      ? copies.sendFloorRays(group0, pipelines, view, copy, true)
-      : copies.placeFloor(group0, pipelines, view, copy, true));
+      ? copies.rays.sendFloorRays(group0, pipelines, view, copy, true)
+      : copies.floors.placeFloor(group0, pipelines, view, copy, true));
     if (!placed) return null;
     const paths = this.paths.size;
     const done = turned ? COPY_SHARE : 0;
@@ -275,7 +275,7 @@ export class RealLightMotion {
     const whole = performance.now() - started;
     const copyMs = jobs.spent(REAL_LIGHT_COPY_JOBS);
     this.asks.took(jobs.spent(["view"]), whole);
-    copies.learnRound();
+    copies.rays.learnRound();
     // Only a picture that lights every cell shows what the light costs.
     if (turned && before) this.paths.took(jobs.spent(["fill"]), whole);
     if (copy.levels.length === 0) return frame;

@@ -9,14 +9,14 @@ read it from cells of space that keep it ("Moving pictures" below).
 | Part                                                   | Where                                                          |
 | ------------------------------------------------------ | -------------------------------------------------------------- |
 | The recipe: every constant, the sun, sky and exposure  | `src/fractal/real-light.ts`                                    |
-| The shaders and their packers                          | `src/fractal/real-light-gpu.ts`                                |
+| The shaders and their packers                          | `src/fractal/real-light-gpu.ts` and `-gpu-*.ts`                |
 | The plain CPU version they are held to                 | `src/fractal/real-light-reference.ts`                          |
 | Cells that keep their light, and their CPU version     | `real-light-cells.ts`, `real-light-cells-reference.ts` there   |
 | Mist, and its CPU version                              | `real-light-mist.ts`, `real-light-mist-reference.ts` there     |
 | Focus blur, and its CPU version                        | `real-light-lens.ts`, `real-light-lens-reference.ts` there     |
 | What draws a picture: finished, moving, or of a clip   | `src/app/real-light-compute.ts`                                |
 | What a moving picture can afford, and its cells        | `real-light-motion.ts`, `real-light-lit.ts`                    |
-| What makes the copy and traces camera rays             | `real-light-copy.ts`, `real-light-levels.ts`                   |
+| What makes the copy and traces camera rays             | `real-light-copy.ts`, `-levels.ts`, `-rays.ts`, `-floor.ts`    |
 | What blurs what is out of focus                        | `real-light-blur.ts`                                           |
 | What runs it all in short jobs                         | `real-light-jobs.ts`, `job-pacer.ts`, `gpu-wait.ts`            |
 | Distances, colors, normals and floor tiles it asks for | `src/fractal/surface-de-gpu.ts`, the `realLight` entry library |

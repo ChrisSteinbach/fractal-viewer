@@ -15,217 +15,65 @@
  * distances and carries on in the next job, so that no job runs long.
  */
 import {
-  REAL_LIGHT_MARGIN_CELLS,
   REAL_LIGHT_SCAN_CELLS,
   REAL_LIGHT_MAX_LEVELS,
   REAL_LIGHT_SOLID_CELLS,
-  realLightBlur,
   realLightFloodSteps,
   realLightGrid,
-  type RealLightBlur,
-  type RealLightGrid,
-  type RealLightLens,
-  type RealLightRig,
 } from "../fractal/real-light";
+import type { RealLightGrid } from "../fractal/real-light";
 import {
   packRealLightFrame,
   packRealLightMake,
   REAL_LIGHT_BEHIND,
   REAL_LIGHT_BINDING as B,
   REAL_LIGHT_BLOCK,
-  REAL_LIGHT_FLOOD_WGSL,
-  REAL_LIGHT_FLOOR_RAYS,
   REAL_LIGHT_FRAME_BYTES,
   REAL_LIGHT_JOB_BYTES,
-  REAL_LIGHT_JOB_FRESH,
   REAL_LIGHT_PROBE_TILES,
-  REAL_LIGHT_SHAPE_PASSES_WGSL,
-  REAL_LIGHT_TALLY as TALLY,
   REAL_LIGHT_TILE,
-  REAL_LIGHT_JOB_MOVING,
-  REAL_LIGHT_LARGE_ASKS,
-  REAL_LIGHT_VIEW_QUERIES,
   realLightRowWords,
-  type RealLightPlacedLevel,
 } from "../fractal/real-light-gpu";
+import { REAL_LIGHT_FLOOD_WGSL } from "../fractal/real-light-gpu-flood";
+import { REAL_LIGHT_SHAPE_PASSES_WGSL } from "../fractal/real-light-gpu-shape";
+import type { RealLightPlacedLevel } from "../fractal/real-light-gpu";
 import { SURFACE_GPU_BLOCKS_BINDING } from "../fractal/surface-de-gpu";
-import type { Vec3 } from "../fractal/types";
 import { gpuDone } from "./gpu-wait";
-import { JOB_TARGET_MS } from "./job-pacer";
 import type { RealLightJobs } from "./real-light-jobs";
 import {
   keepLevels,
   planLevels,
-  pointsSeen,
   sameGrid,
   scannedBox,
-  type SeenPoint,
 } from "./real-light-levels";
+import type { SeenPoint } from "./real-light-levels";
+import type {
+  RealLightShape,
+  RealLightView,
+  RealLightPass,
+  ShapePipelines,
+  FloodPipelines,
+  RealLightCopyPipelines,
+  ShapeCopy,
+  CopyPlan,
+} from "./real-light-view";
+import { SURVEY_PASS, floorHeight } from "./real-light-view";
+import { RealLightRays } from "./real-light-rays";
+import { RealLightFloors } from "./real-light-floor";
 
-/** When every job of a round takes longer than this, it is not their size that
- * makes them long but single rays, which ask for too much at once. */
-const JOB_LONG_MS = 50;
-/** The most exact distances one ray can ask for: its march, then the closing
- * of the gap in front of its hit. */
-const CLOSING_QUERIES = 12;
-const ALL_QUERIES = REAL_LIGHT_VIEW_QUERIES + CLOSING_QUERIES;
-/** The rays that find the floor under a turning shape take up to this many
- * rounds without asking in between which are done: the answer takes longer
- * than skipping those. */
-const BLIND_ROUNDS = 3;
-/** A round of a moving view's camera rays is to take between this and that, in
- * ms. */
-const ROUND_SHORT_MS = 8;
-const ROUND_LONG_MS = 20;
-/** Another shape may cost this many times as much a ray as the last. */
-const STRANGE = 16;
-/** Camera rays across the picture that find where finer copies belong. */
-const PROBE_COLUMNS = 48;
-/** In a moving view each of them asks the shape this often before the copy
- * decides where it lands. */
-const PROBE_ASKS = 16;
-/** A tile of them may cost this many times what one of a picture's does. */
-const PROBE_OVER = 4;
-/** A cell of the copy looks small while it is at most this many pixels wide. */
-const SMALL_PIXELS = 8;
-
-/** One scene's shape, as the session that owns the device describes it. */
-export interface RealLightShape {
-  /** The distance library, `surfaceDeKernelWgsl` with `realLight`. */
-  code: string;
-  /** Group 0 beside the two uniforms this module keeps itself. */
-  maps: GPUBuffer;
-  /** The shape as a tree of boxes (`packBlocks`), all zero if it is none. */
-  blocks: ArrayBuffer;
-  shadeMaps: GPUBuffer;
-  lut: GPUTexture;
-  sampler: GPUSampler;
-  balloonLut: GPUTexture | null;
-  mesh: GPUTexture | null;
-  /** The scene's generated Backdrop image, or null. */
-  backdrop: GPUTexture | null;
-  /** `Params` for the picture, and for a copy whose cells have this side:
-   * the same shape, descended no deeper than such cells can show. */
-  params: ArrayBuffer;
-  copyParams: (cell: number) => ArrayBuffer;
-  /** `ShadeParams`. */
-  shade: ArrayBuffer;
-  /** Radius of the shape itself. */
-  radius: number;
-  /** The estimate leaps near the surface, as every escape-time one does. It
-   * is also cheap enough to be asked where light rays set out. */
-  leaps: boolean;
-  /** Searches that make up one distance: many for a thick 4D slice through
-   * folds, one for every other shape. A job asks for as few as one. */
-  pieces: number;
-  /** Names everything the copy depends on: the shape, its slice and its
-   * colors. A picture whose key repeats keeps the copy. */
-  key: string;
-  /** The same for a shape that is only turned, cut or colored another way, or
-   * a step on in a morph. Pictures of such shapes cost about the same. */
-  kin: string;
-  /** Cells along a copy's longest side; a check makes do with fewer. */
-  cells?: number;
-}
-
-/** What the camera looks at, and what lights it. */
-export interface RealLightView {
-  width: number;
-  height: number;
-  /** A band of a large picture: where it starts, and the whole one's size. */
-  imageOffset: readonly [number, number];
-  imageExtent: readonly [number, number];
-  invProjView: ArrayLike<number>;
-  eye: Vec3;
-  /** World size of a pixel at distance 1. */
-  pixelAngle: number;
-  rig: RealLightRig;
-  /** One of {@link REAL_LIGHT_BEHIND}. */
-  behind: number;
-  floor: RealLightFloor | null;
-  radius: number;
-  /** What share of the light mist takes out of each unit of the way; without it
-   * the air is clear. */
-  mist?: number;
-  /** Without one everything is sharp. */
-  lens?: RealLightLens | null;
-}
-/** What the lens does to a picture from so many camera positions. */
-export function blurOf(
-  { lens, pixelAngle, imageExtent }: RealLightView,
-  views: number,
-): RealLightBlur | null {
-  const picture = { height: imageExtent[1], pixelAngle };
-  return lens ? realLightBlur(lens, picture, views) : null;
-}
-export interface RealLightFloor {
-  fadeStart: number;
-  fadeEnd: number;
-  center: readonly [number, number];
-  glow: number;
-  /** Changes whenever the floor's look does. */
-  key: string;
-  /** With faded maps a picture is the mean of several shapes, and they share a
-   * floor ({@link sharedFloor}). The first has everything the others have. */
-  shapes?: {
-    /** Changes whenever its height may. */
-    key: string;
-    /** How much each counts, and the call that makes it the one to trace. */
-    of: readonly { weight: number; choose: () => void }[];
-  };
-  /** Ordinary light has its floor lower. On the way from there to real light
-   * it lies at this height and has come up by this share. */
-  rising?: { from: number; share: number };
-}
-
-/** One camera position of a picture. */
-export interface RealLightPass {
-  index: number;
-  /** The number of the camera position, if it has several passes. */
-  view?: number;
-  /** Where in the pixel it aims, and how much it counts. */
-  jitter: readonly [number, number];
-  weight: number;
-  paths: number;
-  blur?: RealLightBlur | null;
-}
-
-interface ShapePipelines {
-  scan: GPUComputePipeline;
-  bake: GPUComputePipeline;
-  march: GPUComputePipeline;
-  probes: GPUComputePipeline;
-  resolve: GPUComputePipeline;
-  floorRays: GPUComputePipeline;
-  floorMean: GPUComputePipeline;
-}
-interface FloodPipelines {
-  flood: GPUComputePipeline;
-  pack: GPUComputePipeline;
-}
-export type RealLightCopyPipelines = ShapePipelines & FloodPipelines;
-
-/** The copies of one shape, coarsest first, and the floor it stands on. */
-export interface ShapeCopy {
-  key: string;
-  /** Made for a moving view, too coarse for a finished picture. */
-  rough: boolean;
-  /** What the first level took to make, in ms. */
-  madeMs: number;
-  levels: RealLightPlacedLevel[];
-  floorY: number | null;
-  floorKey: string | null;
-  floorColor: Vec3;
-}
+export { blurOf, floorHeight } from "./real-light-view";
+export type {
+  CopyPlan,
+  RealLightCopyPipelines,
+  RealLightFloor,
+  RealLightPass,
+  RealLightShape,
+  RealLightView,
+  ShapeCopy,
+} from "./real-light-view";
 
 /** The kinds of job that make a copy. */
 export const REAL_LIGHT_COPY_JOBS = ["scan", "bake", "flood", "pack"] as const;
-
-/** A copy to be: where, and on which floor. */
-export interface CopyPlan {
-  grids: readonly RealLightGrid[];
-  floorY: number | null;
-}
 
 /** Whose size the jobs that ask about a level's cells go by. The finer the
  * level, the more a cell costs, and the last piece of a shape looks up the
@@ -237,28 +85,6 @@ const bakeCost = (level: number, piece: boolean): string =>
  * does, or one of the scan. MEASURED over all presets: at most 13.7 and 1.5. */
 const BAKE_OVER = 16;
 
-/** One kind of rays that go on until all are done. */
-interface Rays {
-  /** Whose size their jobs go by. */
-  cost: string;
-  /** Searches a ray may make in one job. It makes them one after another, so
-   * however few rays a job has, they set its length. */
-  queries: number;
-}
-
-/** Rays that look around and draw nothing. */
-const SURVEY_PASS: RealLightPass = {
-  index: 0,
-  jitter: [0.5, 0.5],
-  weight: 1,
-  paths: 0,
-};
-const FLOOR_NAMES = {
-  frame: "floor frame",
-  pixels: "floor pixels",
-  light: "floor light",
-  side: "floor side",
-};
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** For the passes that look at no picture. */
 const NOWHERE: RealLightView = {
@@ -285,46 +111,10 @@ const NOWHERE: RealLightView = {
   radius: 1,
 };
 
-/** Where a view has its floor under this copy's shape. */
-export function floorHeight(
-  floor: RealLightFloor | null,
-  { floorY }: Pick<ShapeCopy, "floorY">,
-): number | null {
-  if (!floor || floorY === null) return null;
-  const { from, share } = floor.rising ?? { from: 0, share: 1 };
-  return from * (1 - share) + floorY * share;
-}
-
-/** The floor stays under a piece that is at least this much there. */
-const FLOOR_SHARE = 0.25;
-
-/** The one floor of several shapes that a picture is the mean of: under them
- * all. As a map fades out of sight it comes up past its piece, to be where the
- * others stand once that is gone. */
-export function sharedFloor(
-  floors: readonly { weight: number; y: number }[],
-): number {
-  let left = FLOOR_SHARE;
-  let sum = 0;
-  for (const { weight, y } of [...floors].sort((a, b) => a.y - b.y)) {
-    const share = Math.min(weight, left);
-    sum += share * y;
-    left -= share;
-  }
-  return sum / (FLOOR_SHARE - left);
-}
-
-/** The height of the floor, after {@link RealLightCopies.sendFloorRays}. */
-export function floorUnder(level: RealLightGrid, tally: Uint32Array): number {
-  const bits = tally.slice(TALLY.floor, TALLY.floor + 1);
-  const shortest =
-    bits[0] === 0xffffffff
-      ? REAL_LIGHT_MARGIN_CELLS * level.h
-      : new Float32Array(bits.buffer)[0];
-  return level.lo[1] + 0.5 * level.h + shortest;
-}
-
 export class RealLightCopies {
+  /** Its camera rays, and its floor. */
+  readonly rays: RealLightRays;
+  readonly floors: RealLightFloors;
   /** The scene's copy, or null when there is none worth keeping. */
   copy: ShapeCopy | null = null;
   /** The levels of the copy, stacked along z. */
@@ -343,18 +133,6 @@ export class RealLightCopies {
   private readonly sampler: GPUSampler;
   private readonly shapes = new Map<string, Promise<ShapePipelines>>();
   private making: Promise<FloodPipelines> | null = null;
-  private readonly atRest: Rays = { cost: "march", queries: 1 };
-  /** The rays that find the floor under a turning shape. */
-  private readonly floor: Rays = { cost: "floor march", queries: 1 };
-  /** The last floor under several shapes, by {@link RealLightFloor.shapes}. */
-  private shared: { key: string; y: number } | null = null;
-  /** Searches a camera ray of a moving view may make in one round, or null to
-   * begin with as many as at rest, */
-  private round: number | null = null;
-  /** and the most that any ray of the last picture could make. */
-  private searches = 1;
-  /** Searches for one exact distance. */
-  private pieces = 1;
   /** The distance library and the shape of the last picture. */
   private last: Pick<RealLightShape, "code" | "kin"> | null = null;
 
@@ -362,6 +140,8 @@ export class RealLightCopies {
     private readonly jobs: RealLightJobs,
     options: { balloon: boolean; mesh: boolean },
   ) {
+    this.rays = new RealLightRays(jobs, this);
+    this.floors = new RealLightFloors(jobs, this, this.rays);
     const { device } = jobs;
     const buffer = (
       binding: number,
@@ -497,14 +277,9 @@ export class RealLightCopies {
     const { last } = this;
     const { code, kin } = shape;
     this.last = { code, kin };
-    this.pieces = shape.pieces;
+    this.rays.pieces = shape.pieces;
     if (last?.code === code && last.kin === kin) return true;
-    const strange = last?.code === code ? STRANGE : Infinity;
-    const fewer = (queries: number): number =>
-      Math.max(1, Math.ceil(queries / strange));
-    for (const rays of [this.atRest, this.floor])
-      rays.queries = fewer(rays.queries);
-    this.round = null;
+    this.rays.unfamiliar(last?.code === code);
     if (last?.code === code) return false;
     for (const cost of [
       "scan",
@@ -1077,325 +852,6 @@ export class RealLightCopies {
     });
   }
 
-  // --- camera rays -------------------------------------------------------
-
-  /** What each pixel sees: its camera ray to the end, then the color and the
-   * normal there. In a moving view the copy finishes the rays that have asked
-   * the shape itself so many times. */
-  async look(
-    pipelines: RealLightCopyPipelines,
-    group0: GPUBindGroup,
-    group1: GPUBindGroup,
-    { width, height, pixelAngle }: RealLightView,
-    asks?: number,
-  ): Promise<boolean> {
-    const { jobs } = this;
-    const across = Math.ceil(width / REAL_LIGHT_TILE);
-    const tiles = across * Math.ceil(height / REAL_LIGHT_TILE);
-    const rays = (count: number): void => {
-      jobs.submit(pipelines.march, group0, group1, count);
-    };
-    const seen = await (asks === undefined
-      ? this.march("view", tiles, across, rays)
-      : this.glance("view", tiles, across, rays, asks, {
-          large: REAL_LIGHT_LARGE_ASKS,
-          small: SMALL_PIXELS * pixelAngle,
-        }));
-    if (!seen) return false;
-    const flags = asks === undefined ? 0 : REAL_LIGHT_JOB_MOVING;
-    return jobs.paced("resolve", tiles, (first, count) => {
-      for (let done = 0; done < count; done += REAL_LIGHT_PROBE_TILES) {
-        const some = Math.min(count - done, REAL_LIGHT_PROBE_TILES);
-        jobs.setJob({ first: first + done, total: tiles, across, flags });
-        jobs.submit(pipelines.probes, group0, group1, some, 4);
-        jobs.submit(pipelines.resolve, group0, group1, some);
-      }
-    });
-  }
-
-  /** Trace the camera rays of a moving view: in rounds over the whole picture,
-   * without asking in between which rays are done.
-   *
-   * A round takes as long as the longest searches of any one ray. So a scene
-   * whose single searches are slow is quickest with few of them in a round:
-   * MEASURED at 480x300 (RX 7900 XTX), Hyper-KIFS takes 93 ms with one, 126
-   * with two and over 300 with eight. Light scenes take the same with any. */
-  private async glance(
-    kind: "view" | "probe",
-    tiles: number,
-    across: number,
-    submit: (count: number) => void,
-    piece: number,
-    /** Cells above some size at distance 1 are too large to decide so soon. */
-    cells = { large: 0, small: 1e30 },
-  ): Promise<boolean> {
-    const { jobs } = this;
-    const asks = Math.max(piece, cells.large);
-    const searches = this.pieces * (asks + CLOSING_QUERIES);
-    const [stamp] = new Uint32Array(new Float32Array([cells.small]).buffer);
-    this.searches = searches;
-    this.round ??= this.atRest.queries;
-    const steps = Math.min(this.round, searches);
-    for (let done = 0; done < searches; done += steps) {
-      const starts = done === 0;
-      const flags = REAL_LIGHT_JOB_MOVING | (starts ? REAL_LIGHT_JOB_FRESH : 0);
-      const job = { total: tiles, across, steps, flags, piece, stamp };
-      const going = await jobs.paced(
-        kind,
-        tiles,
-        (first, count) => {
-          jobs.setJob({ first, ...job });
-          submit(count);
-        },
-        starts ? kind : `${kind} on`,
-      );
-      if (!going) return false;
-    }
-    return true;
-  }
-
-  /** Choose the size of the next picture's rounds by how long the last one's
-   * took. */
-  learnRound(): void {
-    const { jobs, round, searches } = this;
-    if (round === null) return;
-    const longest = jobs.longestOf("view");
-    let next = round;
-    if (longest > ROUND_LONG_MS) next = Math.ceil(round / 2);
-    else if (longest < ROUND_SHORT_MS && round < searches) next *= 2;
-    if (next === round) return;
-    this.round = next;
-    for (const cost of ["view", "view on", "probe", "probe on"])
-      jobs.pacer.goOn(cost, round, next);
-  }
-
-  /** Trace one set of rays to the end, however many jobs that takes. */
-  private async march(
-    kind: string,
-    tiles: number,
-    across: number,
-    submit: (count: number) => void,
-    rays = this.atRest,
-  ): Promise<boolean> {
-    const { jobs } = this;
-    const searches = ALL_QUERIES * this.pieces;
-    const costs = [rays.cost, `${rays.cost} on`];
-    const run = (
-      steps: number,
-      flags: number,
-      cost: string,
-    ): Promise<boolean> =>
-      jobs.paced(
-        kind,
-        tiles,
-        (first, count) => {
-          jobs.setJob({ first, total: tiles, across, steps, flags });
-          submit(count);
-        },
-        cost,
-      );
-    if (rays === this.floor) {
-      const alone = jobs.pacer.expects(rays.cost, 1) ?? 0;
-      if (alone > JOB_LONG_MS)
-        rays.queries = Math.ceil((rays.queries * JOB_TARGET_MS) / alone);
-      const { queries } = rays;
-      if (queries * BLIND_ROUNDS >= searches) {
-        for (let done = 0; done < searches; done += queries) {
-          const steps = Math.min(queries, searches - done);
-          const going = await (done === 0
-            ? run(steps, REAL_LIGHT_JOB_FRESH, costs[0])
-            : run(steps, 0, costs[1]));
-          if (!going) return false;
-        }
-        return true;
-      }
-    }
-    let flags = REAL_LIGHT_JOB_FRESH;
-    let steps = rays.queries;
-    for (let round = 0; round < searches; round++) {
-      jobs.setTally(TALLY.active, new Uint32Array(1));
-      const cost = round === 0 ? costs[0] : costs[1];
-      const asked = steps;
-      await jobs.finishJobs();
-      jobs.longest = 0;
-      jobs.shortest = Infinity;
-      if (!(await run(asked, flags, cost))) return false;
-      await jobs.finishJobs();
-      flags = 0;
-      // More distances a job while twice or four times as many still fit, fewer
-      // when single rays make the jobs long. Full jobs of few steps are quicker
-      // than small ones of many, which leave the GPU half empty.
-      const room = JOB_TARGET_MS / jobs.longest;
-      const more = room >= 4 ? 4 : room >= 2 ? 2 : 1;
-      const fit = jobs.shortest > JOB_LONG_MS ? room : more;
-      steps = Math.min(searches, Math.max(1, Math.floor(asked * fit)));
-      jobs.pacer.goOn(cost, asked, steps, costs[1]);
-      jobs.settled.add(costs[1]);
-      if (round === 0) {
-        rays.queries = steps;
-        jobs.pacer.goOn(cost, asked, steps);
-      }
-      if (asked >= searches) return true;
-      const tally = await jobs.readTally();
-      if (!jobs.alive()) return false;
-      if (tally[TALLY.active] === 0) return true;
-      jobs.report(1 - tally[TALLY.active] / (tiles * REAL_LIGHT_TILE ** 2));
-    }
-    return true;
-  }
-
-  /** Send rays up from under the shape. The shortest one ends up in the tally,
-   * for {@link floorUnder}. */
-  async sendFloorRays(
-    group0: GPUBindGroup,
-    pipelines: RealLightCopyPipelines,
-    view: RealLightView,
-    copy: ShapeCopy,
-    moving = false,
-  ): Promise<boolean> {
-    const { jobs } = this;
-    this.floorBuffers();
-    this.frameUniform(
-      "floor frame",
-      { ...view, floor: null },
-      copy,
-      SURVEY_PASS,
-    );
-    const group1 = this.viewGroup(FLOOR_NAMES);
-    const across = REAL_LIGHT_FLOOR_RAYS / REAL_LIGHT_TILE;
-    const rays = (count: number): void => {
-      jobs.submit(pipelines.floorRays, group0, group1, count);
-    };
-    const { floor, atRest } = this;
-    const sent = moving ? floor : atRest;
-    return this.march("floor rays", across ** 2, across, rays, sent);
-  }
-
-  private floorBuffers(): void {
-    this.jobs.buffer("floor pixels", REAL_LIGHT_FLOOR_RAYS ** 2 * 16);
-    this.jobs.buffer("floor light", 16);
-    this.jobs.buffer("floor side", 16);
-  }
-
-  /** The height of the floor under the shape, or under all those that share
-   * it. The copy is of the first of them, so no ray misses anything. */
-  private async findFloor(
-    group0: GPUBindGroup,
-    pipelines: RealLightCopyPipelines,
-    view: RealLightView,
-    copy: ShapeCopy,
-    moving: boolean,
-  ): Promise<number | null> {
-    const { jobs } = this;
-    const one = { weight: 1, choose: () => undefined };
-    const floors: { weight: number; y: number }[] = [];
-    // The first shape comes last, for the picture goes on with it.
-    for (const { weight, choose } of [
-      ...(view.floor?.shapes?.of ?? [one]),
-    ].reverse()) {
-      // The next scene's maps may be where this one's were.
-      if (!jobs.alive()) return null;
-      choose();
-      jobs.setTally(TALLY.floor, new Uint32Array([0xffffffff]));
-      if (!(await this.sendFloorRays(group0, pipelines, view, copy, moving)))
-        return null;
-      const tally = await jobs.readTally();
-      floors.push({ weight, y: floorUnder(copy.levels[0], tally) });
-    }
-    return sharedFloor(floors);
-  }
-
-  /** Where the shape touches its floor, and the floor's mean color. */
-  async placeFloor(
-    group0: GPUBindGroup,
-    pipelines: RealLightCopyPipelines,
-    view: RealLightView,
-    copy: ShapeCopy,
-    moving = false,
-  ): Promise<boolean> {
-    const { floor } = view;
-    if (!floor || copy.levels.length === 0) return true;
-    const { jobs, shared } = this;
-    const { shapes } = floor;
-    if (shapes || copy.floorY === null) {
-      const y =
-        shapes && shared?.key === shapes.key
-          ? shared.y
-          : await this.findFloor(group0, pipelines, view, copy, moving);
-      if (y === null) return false;
-      copy.floorY = y;
-      this.shared = shapes ? { key: shapes.key, y } : null;
-    }
-    if (copy.floorKey !== floor.key) {
-      jobs.setTally(TALLY.floorColor, new Uint32Array(4));
-      this.floorBuffers();
-      this.frameUniform("floor frame", view, copy, SURVEY_PASS);
-      jobs.setJob({ first: 0 });
-      jobs.submit(pipelines.floorMean, group0, this.viewGroup(FLOOR_NAMES), 64);
-      const tally = await jobs.readTally();
-      const count = Math.max(1, tally[TALLY.floorColor + 3]) * 4096;
-      copy.floorColor = [0, 1, 2].map(
-        (c) => tally[TALLY.floorColor + c] / count,
-      ) as Vec3;
-      copy.floorKey = floor.key;
-    }
-    return jobs.alive();
-  }
-
-  /** What is in view, by camera rays across the whole picture, or null when
-   * told to stop. A `moving` view makes do with a glance. */
-  async survey(
-    group0: GPUBindGroup,
-    pipelines: RealLightCopyPipelines,
-    view: RealLightView,
-    copy: ShapeCopy,
-    moving = false,
-  ): Promise<SeenPoint[] | null> {
-    const { jobs } = this;
-    const [w, h] = view.imageExtent;
-    const columns = Math.min(PROBE_COLUMNS, w);
-    const rows = Math.max(1, Math.min(h, Math.round((columns * h) / w)));
-    const across = Math.ceil(columns / REAL_LIGHT_TILE);
-    const tiles = across * Math.ceil(rows / REAL_LIGHT_TILE);
-    jobs.buffer("probe pixels", columns * rows * 16);
-    jobs.buffer("floor light", 16);
-    jobs.buffer("floor side", 16);
-    this.frameUniform(
-      "probe frame",
-      {
-        ...view,
-        width: columns,
-        height: rows,
-        imageOffset: [0, 0],
-        imageExtent: [columns, rows],
-        floor: null,
-      },
-      // At rest a view sees the same whatever the last one has left.
-      moving ? copy : { ...copy, levels: copy.levels.slice(0, 1) },
-      SURVEY_PASS,
-    );
-    jobs.buffer("tally", TALLY.slots * 4);
-    const group1 = this.viewGroup({
-      frame: "probe frame",
-      pixels: "probe pixels",
-      light: "floor light",
-      side: "floor side",
-    });
-    const rays = (count: number): void => {
-      jobs.submit(pipelines.march, group0, group1, count);
-    };
-    // Its rays are few and far apart. How long they take says nothing about
-    // those of a picture, but the other way round it does.
-    for (const on of ["", " on"])
-      jobs.pacer.like(`probe${on}`, `view${on}`, PROBE_OVER);
-    const found = await (moving
-      ? this.glance("probe", tiles, across, rays, PROBE_ASKS)
-      : this.march("probe", tiles, across, rays));
-    if (!found) return null;
-    const ends = await jobs.read("probe pixels", columns * rows * 16);
-    return jobs.alive() ? pointsSeen(ends, columns, rows, view) : null;
-  }
-
   /** Finer copies for a close-up, by what is in view. While cells there are too
    * coarse for the picture, the middle of those places gets a finer copy,
    * inside the last one. A picture of a `clip` keeps those of the last one that
@@ -1410,7 +866,7 @@ export class RealLightCopies {
   ): Promise<SeenPoint[] | null> {
     const { levels } = copy;
     if (levels.length === 0) return [];
-    const seen = await this.survey(group0, pipelines, view, copy);
+    const seen = await this.rays.survey(group0, pipelines, view, copy);
     if (!seen) return null;
     const wanted = clip
       ? keepLevels(levels, seen, view.pixelAngle, shape.cells).slice(1)

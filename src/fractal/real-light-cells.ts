@@ -38,12 +38,14 @@ import {
 } from "./real-light";
 import {
   REAL_LIGHT_BINDING,
-  REAL_LIGHT_FAR_RAYS_WGSL,
   REAL_LIGHT_TALLY,
   REAL_LIGHT_TILE,
+} from "./real-light-gpu";
+import {
+  REAL_LIGHT_FAR_RAYS_WGSL,
   realLightCopyRaysWgsl,
   realLightWgsl,
-} from "./real-light-gpu";
+} from "./real-light-gpu-paths";
 import { REAL_LIGHT_MIST_WGSL, realLightAirCellsWgsl } from "./real-light-mist";
 
 /** More binding numbers in group 1, after {@link REAL_LIGHT_BINDING}. */

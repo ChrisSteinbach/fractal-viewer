@@ -1,8 +1,5 @@
-import {
-  floorHeight,
-  sharedFloor,
-  type RealLightFloor,
-} from "./real-light-copy";
+import { sharedFloor } from "./real-light-floor";
+import { floorHeight, type RealLightFloor } from "./real-light-view";
 
 describe("the floor of a faded shape", () => {
   // A foot at -1 that is faded, and a body at 0.

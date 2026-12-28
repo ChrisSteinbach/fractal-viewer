@@ -323,7 +323,7 @@ Each is stated in full, with its evidence, in the module entry named.
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
   `real-light` (+ `-reference`, `-cells-`, `-mist-`, `-lens-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (+ `-*` WGSL cores,
-  packers and frozen layouts), `real-light-gpu`, `real-light-cells`,
+  packers and frozen layouts), `real-light-gpu*`, `real-light-cells`,
   `real-light-mist`, `real-light-lens`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron*`, `escape-de`, `escape-de-4d`,
@@ -338,8 +338,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `-look-morph`, `-motion-block`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,
   `surface-leg-verdict` (+ `-client`, `-worker`, `-worker-core`),
   `surface-picture` (+ `-frame`), `render-backend`, `webgpu-access`,
-  `real-light-compute`, `real-light-copy`, `-levels`, `-lit`, `-motion`,
-  `-blur`, `-jobs`, `job-pacer`, `gpu-wait`.
+  `real-light-*`, `job-pacer`, `gpu-wait`.
 - `docs/modules/app-document-ui.md` — `background`, `state*`,
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist*`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,

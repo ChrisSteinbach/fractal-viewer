@@ -26,7 +26,8 @@ import {
   REAL_LIGHT_MIST_AHEAD,
   REAL_LIGHT_MIST_LAMP,
 } from "./real-light";
-import { REAL_LIGHT_EXACT_PATHS_WGSL, REAL_LIGHT_TILE } from "./real-light-gpu";
+import { REAL_LIGHT_EXACT_PATHS_WGSL } from "./real-light-gpu-paths";
+import { REAL_LIGHT_TILE } from "./real-light-gpu";
 
 /** Places on the ray of a pixel in a moving view, and for each camera position
  * of a clip's picture. */

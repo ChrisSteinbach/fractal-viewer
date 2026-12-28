@@ -135,11 +135,13 @@ describe("the finer copies of a view that moves", () => {
         madeMs: 10,
       } as unknown as ShapeCopy | null,
       shapeGroup: () => ({}),
-      placeFloor: () => Promise.resolve(true),
-      learnRound: () => undefined,
-      survey: (_: unknown, __: unknown, { eye }: RealLightView) => {
-        looks.push(eye[2]);
-        return Promise.resolve(from(world.places, eye[2]));
+      floors: { placeFloor: () => Promise.resolve(true) },
+      rays: {
+        learnRound: () => undefined,
+        survey: (_: unknown, __: unknown, { eye }: RealLightView) => {
+          looks.push(eye[2]);
+          return Promise.resolve(from(world.places, eye[2]));
+        },
       },
       finer: (
         _: unknown,
