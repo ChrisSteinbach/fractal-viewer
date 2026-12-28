@@ -297,7 +297,8 @@ they say more.
   A CHILD IS JUDGED BY THE PICTURE IT GETS, below), `evolution-identity.ts` (when
   two scenes are the same one, and when they look the same),
   `evolution-surface-constraint.ts`, `evolution-generation.ts` (which number a
-  child gets), `evolution-lineage.ts` (the family tree and its limits),
+  child gets), `evolution-tile-pass.ts` (one generation pass: a try per frame
+  until it goes stale), `evolution-lineage.ts` (the family tree and its limits),
   `evolution-provenance.ts` (how each scene was made), `evolution-workspace.ts`
   (the selection), `evolution-history.ts` (exact scenes for Undo),
   `evolution-comparison.ts` and `evolution-collection-parent.ts` (A and B),

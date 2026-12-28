@@ -9,9 +9,12 @@
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
 import type { ImmutableSceneSnapshot } from "./evolution-candidate";
 import type {
-  EvolutionComparisonEndpoint,
   EvolutionComparisonSession,
   EvolutionComparisonSlot,
+} from "./evolution-comparison";
+import {
+  sameEvolutionEndpoint,
+  type EvolutionComparisonEndpoint,
 } from "./evolution-comparison";
 import {
   CROSSOVER_ALGORITHM_VERSION,
@@ -26,6 +29,7 @@ import {
 } from "./evolution-crossover-candidate";
 import { reserveEvolutionCrossoverOrdinal } from "./evolution-generation";
 import type {
+  AddLineageNodeResult,
   EvolutionLineage,
   LineageCrossoverParentInput,
 } from "./evolution-lineage";
@@ -255,4 +259,77 @@ function obstacleOf(rejection: EvolutionCrossoverCandidateRejection): string {
     case "surface-incompatible":
       return "Surface could draw none of the children";
   }
+}
+
+/** Whether the pair the breeding was planned for is still pinned. */
+export function stillPinned(
+  comparison: Parameters<typeof pinnedParents>[0],
+  { primarySlot, primary, secondary }: EvolutionBreeding,
+): boolean {
+  const parents = pinnedParents(comparison);
+  if (!parents) return false;
+  const [a, b] =
+    primarySlot === "A" ? [primary, secondary] : [secondary, primary];
+  return (
+    sameEvolutionEndpoint(parents[0], a) && sameEvolutionEndpoint(parents[1], b)
+  );
+}
+
+/** Keep the child of the pair. Says what became of it, and gives its id when
+ * it was kept. `keep` adds it to the family and holds its custom shapes. */
+export function keepBred(
+  lineage: EvolutionLineage,
+  plan: EvolutionBreeding,
+  bred: EvolutionCrossoverCandidateResult,
+  keep: (
+    child: Extract<
+      EvolutionCrossoverCandidateResult,
+      { accepted: true }
+    >["candidate"],
+    add: (input: {
+      encodedScene: string;
+      snapshot: SceneSnapshot;
+      resourceIds: readonly CustomMeshAssetId[];
+    }) => AddLineageNodeResult,
+  ) => AddLineageNodeResult,
+): { status: string; childId: string | null } {
+  const { primarySlot, primary, secondary, nodeSeed } = plan;
+  if (!bred.accepted) {
+    return { status: breedingFailure(bred), childId: null };
+  }
+  const { candidate } = bred;
+  let added: AddLineageNodeResult;
+  try {
+    added = keep(candidate, (input) =>
+      lineage.addCrossover(
+        lineageParents(plan),
+        {
+          ...input,
+          seed: nodeSeed,
+          profile: {
+            algorithm: CROSSOVER_ALGORITHM_VERSION,
+            ...candidate.profile,
+          },
+        },
+        primary.kind === "external" && secondary.kind === "external"
+          ? { navigationAnchorId: lineage.currentId! }
+          : {},
+      ),
+    );
+  } catch (error) {
+    const why =
+      error instanceof Error ? error.message : "invalid lineage state";
+    return { status: `Breed was not retained: ${why}.`, childId: null };
+  }
+  if (!added.added) {
+    return {
+      status: `Breed was not retained: lineage ${added.reason.replaceAll("-", " ")} reached.`,
+      childId: null,
+    };
+  }
+  const other = primarySlot === "A" ? "B" : "A";
+  return {
+    status: `Created ${added.node.id} from ordered ${primarySlot}/${other} parents.`,
+    childId: added.node.id,
+  };
 }
