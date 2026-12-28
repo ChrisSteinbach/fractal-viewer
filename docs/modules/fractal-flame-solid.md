@@ -302,6 +302,12 @@ they say more.
   0.41, skipping the lens 0.33; both failed.
 - `voxel.ts` — solid render: `accumulateVoxels` → 3D density grid →
   `voxelTextureData` (RGBA8 volume). `buildColorModeLUT` reuses `color.ts`.
+- `point-tiling.ts` (+ `-plan.ts`) — plot-time space tiling for the forward
+  renderers: canonical membership, the explicit u32 cursors and the image
+  visits, RNG-free and allocation-free per image; 3D and 4D in one module.
+  `-plan.ts` holds the resource limits, the finite groups' matrices and
+  stabilizer cosets and the lattice cells and CDFs, and never reads a source
+  point; import through `point-tiling.ts`. Record: `docs/tiling-contract.md`.
 - `voxel-4d.ts` — 4D twin; slices with `0` floor (not flame's `0.06`).
 - `glass.ts` — the rounded skin, one definition for 3D and 4D and the oracle
   for `glass-gpu.ts`. `docs/rounded-glass.md` has the method and figures.
