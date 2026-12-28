@@ -473,6 +473,14 @@ they say more.
   whole — see `docs/flame-interop.md`). Export writes XY
   shadow with kaleidoscope baked into explicit xforms. Xaos rows parse and
   export in raw xform order, reindex around dropped maps, and omit at unity.
+  The file is the public door and the mapping's header. Behind it:
+  `flame-file-vocabulary.ts` is the one owner of the attribute names both
+  directions use (a new variation parameter is added there),
+  `flame-file-coefs.ts` the 2D affine reading and its decomposition,
+  `flame-file-framing.ts` the camera, brightness and export framing,
+  `flame-file-xml.ts` how a value is written and read, and
+  `flame-file-import.ts` / `flame-file-export.ts` the two directions. Import
+  accepts more spellings than export writes, on purpose.
   The genome's `size`/`center`/`scale`/`zoom`/`rotate` import as the
   document's `camera` pose (seen from −z, rolled — flam3's image is a mirror
   of a front view); export writes back the camera shown when it is such a

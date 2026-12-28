@@ -2,7 +2,8 @@
 
 How Fractal Explorer's scene vocabulary maps onto the flam3/Apophysis `.flame` XML
 format, and exactly where the mapping is lossy. Implemented by
-`src/app/flame-file.ts` (`decodeFlameFile` / `encodeFlameFile`), reachable
+`src/app/flame-file.ts` (`decodeFlameFile` / `encodeFlameFile`, with the
+codec's parts in the `flame-file-*.ts` modules beside it), reachable
 through the same panel buttons and drag-drop as the JSON scene files.
 
 ## Why the mapping is mostly exact
@@ -516,7 +517,8 @@ That form, built into our projection matrix, reproduced flam3-render's
 framing of electricsheep.247.26977 pixel for pixel (2026-11-30), and it is
 the camera `scripts/flame-brightness.harness.ts` calibrates κ on.
 
-THE MAPPING (`flam3CameraPose` / `flam3CameraFromPose`, `flame-file.ts`).
+THE MAPPING (`flam3CameraPose` / `flam3CameraFromPose`,
+`flame-file-framing.ts`).
 The `diag(1, −1)` makes flam3's image a mirror of a front view, and no proper
 camera mirrors. A camera looking from BEHIND the plane (orbit `theta = π`,
 `phi = π/2`) sees `diag(−1, 1)·(p − c)`, and
@@ -585,7 +587,7 @@ WORLD-UNIT area of its frame (`area = W·H/ppu²`, `ppu = scale·2^zoom`); ours
 normalizes on the mean deposited density of the frame on screen, which since
 the camera import IS flam3's frame (the one the calibration below was
 measured on). So κ falls with the genome's frame area. The importer uses `κ = FLAM3_BRIGHTNESS_AREA_GAIN / area`
-(`flame-file.ts`), falling back to `FLAM3_BRIGHTNESS_KAPPA_FALLBACK` when
+(`flame-file-framing.ts`), falling back to `FLAM3_BRIGHTNESS_KAPPA_FALLBACK` when
 `size` or `scale` is missing or unusable (e.g. `scale="nan"`).
 
 CALIBRATION (2026-11-30, `scripts/flame-brightness.harness.ts`, flam3-render

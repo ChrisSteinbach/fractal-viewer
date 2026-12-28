@@ -105,7 +105,7 @@ export function symmetry(value: unknown, path: string): void {
  * coerced into (or truncated toward) the 8-stop editor vocabulary, and a
  * stops payload never grows into a ramp — with the ramp's own
  * [2, {@link MAX_RAMP_ENTRIES}] domain mirroring the parser cap
- * (`flame-file.ts`) and the portable codec's validator (`persist.ts`).
+ * (`flame-file-import.ts`) and the portable codec's validator (`persist.ts`).
  */
 export function customPalette(value: unknown, path: string): void {
   if (isRampPaletteShape(value)) {

@@ -67,7 +67,7 @@ export interface CameraPose {
    * {@link cameraUpVector} for the sign). Absent means 0 — the world-Y-up
    * view every document before it was written with. Only an imported flam3
    * genome authors one today (its `rotate`, which no yaw/pitch can express —
-   * see `flame-file.ts`'s `flam3CameraPose`); no gesture changes it. */
+   * see `flame-file-framing.ts`'s `flam3CameraPose`); no gesture changes it. */
   roll?: number;
 }
 

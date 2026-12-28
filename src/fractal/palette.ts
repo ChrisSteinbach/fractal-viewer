@@ -43,7 +43,7 @@
  * **Ramp palettes**: {@link RampPalette} carries a gradient at its FULL
  * resolution — the AUTHORED form of Custom (the panel's ramp editor seeds
  * 256 entries and edits them by operations, see `palette-ramp.ts`) and the
- * shape a `.flame` import lands in (`flame-file.ts`'s `parseFlamePalette`),
+ * shape a `.flame` import lands in (`flame-file-import.ts`'s `parseFlamePalette`),
  * where flam3/Apophysis gradients arrive as 256 entries with narrow bright
  * bands, hard hue jumps and dark gaps that no handful of stops can hold.
  * {@link CustomPalette} (2–8 stops) is now the LEGACY payload: documents
@@ -226,7 +226,7 @@ export const MAX_CUSTOM_PALETTE_STOPS = 8;
  * Most entries a {@link RampPalette} may carry — the shared cap for the
  * `.flame` parser (which truncates rather than warn; a palette is cosmetic)
  * and the persistence validator (which drops a payload past it). 4096
- * matches `flame-file.ts`'s existing `<color index>` ceiling; a 256-entry
+ * matches `flame-file-import.ts`'s existing `<color index>` ceiling; a 256-entry
  * flam3/Apophysis gradient sits far below it.
  */
 export const MAX_RAMP_ENTRIES = 4096;

@@ -252,7 +252,7 @@ export type VariationType = (typeof VARIATION_TYPES)[number];
  * A list carries AT MOST ONE ENTRY PER TYPE — every producer treats it as a
  * type -> weight map: the editor's add-dropdown hides types the transform
  * already carries, `random-system.ts`/`mutate-system.ts` never roll or swap
- * onto a type already there, `flame-file.ts` reads one weight per (unique)
+ * onto a type already there, `flame-file-import.ts` reads one weight per (unique)
  * XML attribute name, `morph.ts` folds a union by type, and `persist.ts`
  * caps untrusted input at {@link VARIATION_TYPES}`.length`. That
  * makes the type vocabulary itself the bound on a blend's length. The GPU
