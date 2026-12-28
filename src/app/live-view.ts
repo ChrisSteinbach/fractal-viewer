@@ -78,7 +78,7 @@ export function createLiveView(app: LiveViewDeps) {
   }
 
   /** Push the live 4D view to the Surface slice tracer, unless a capture
-   * owns its uniforms (tickRender's 4D surface branch says why). */
+   * owns its uniforms (frame-loop.ts's 4D surface branch says why). */
   function pushSurface4View(): void {
     if (!app.captureHeld()) placeSurfaceSlice();
   }

@@ -7,7 +7,7 @@
  * in author order and then done.
  *
  * Shaped like `DriftShow` / `build-replay.ts`'s `BuildReplay` /
- * `morph-tween.ts`'s `MorphTween` one level up: main.ts's animate loop polls
+ * `morph-tween.ts`'s `MorphTween` one level up: the frame loop polls
  * {@link TimelinePlayer.frame} once per animation frame while {@link
  * TimelinePlayer.active}. This module knows nothing about scenes, morphs,
  * cameras, or recording — it never touches `timeline.ts`, `MorphTween`, or

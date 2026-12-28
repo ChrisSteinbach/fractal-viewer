@@ -79,7 +79,7 @@ export const POINTS_CONTROLS: readonly ScalarControlSpec[] = [
     // The glow-brightness slider — a manual multiplier on top of the glow
     // render's per-frame auto-exposure. Only shown while `renderStyle ===
     // "glow"` (see ui.ts's glowBrightnessRow gating). No effect needed:
-    // main.ts's animate() reads state.glowBrightness as a multiplier
+    // frame-loop.ts reads state.glowBrightness as a multiplier
     // every frame.
     kind: "range",
     id: "glowBrightnessSlider",

@@ -376,7 +376,7 @@ export const BALLOON_CONTROLS: readonly ScalarControlSpec[] = [
     // point buffer through the shader is a uniform write, not a
     // regenerate, so every drag tick can push it — each tick coalesces
     // into the drag's one undo checkpoint exactly like pointSizeSlider's
-    // own live effect. The Inflate sweep (onBalloonInflate/tickLogic)
+    // own live effect. The Inflate sweep (balloon-inflate.ts)
     // moves this same field every frame via its own direct reducer + scene
     // calls, bypassing this table entirely — the sweep itself is never an
     // undoable/saved edit, only wherever it settles rides the next

@@ -56,7 +56,7 @@ export function createSceneBackdrop(app: SceneBackdropDeps) {
   } = app;
   // The backdrop's own replace-load crossfade — the fourth motion
   // beside the system morph, camera glide and 4D rotor glide, armed by
-  // applyDecodedSnapshot's morph path and polled in tickLogic. Display-only,
+  // applyDecodedSnapshot's morph path and polled in the frame loop. Display-only,
   // like the morph above: the document becomes the target immediately; only
   // the scene's live backdrop interpolates.
   const backgroundTween = new BackgroundTween();
@@ -130,7 +130,7 @@ export function createSceneBackdrop(app: SceneBackdropDeps) {
    * value-guarded so an edit to an INACTIVE render's palette (or one that
    * resolves to the same stops) touches nothing. While a replace-load
    * crossfade is in flight the tween owns the display — its final sample
-   * re-enters here (tickLogic), so a render-mode switch landing mid-fade
+   * re-enters here (the frame loop's logic phase), so a render-mode switch landing mid-fade
    * still settles on the right derivation.
    */
   function trackAutoBackground(): void {

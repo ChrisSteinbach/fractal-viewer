@@ -118,6 +118,7 @@ export const APP_SPINE_MODULES: readonly string[] = [
   "src/app/balloon-inflate.ts",
   "src/app/cloud-arrival.ts",
   "src/app/describe-session.ts",
+  "src/app/frame-loop.ts",
   "src/app/renderer-eligibility.ts",
   "src/app/scene.ts",
   "src/app/solid-scene.ts",

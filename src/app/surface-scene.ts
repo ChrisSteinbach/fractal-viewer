@@ -362,7 +362,7 @@ export class SurfaceScene {
    * itself once instead of per frame. */
   surfaceComputeFitNoted = false;
   /** Background edits are presentation work while Surface owns the canvas.
-   * They never set renderNeeded (the trace dirty bit); tickRender consumes
+   * They never set renderNeeded (the trace dirty bit); the frame loop consumes
    * this latch through presentSurfaceComposite. */
   surfaceDisplayActive = false;
   surfaceLightingBoundRadius = 1;
