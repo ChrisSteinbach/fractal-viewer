@@ -348,6 +348,8 @@ they say more.
   its motion blocks and clips, the motion clip, leg forecasts, thumbnails and
   timeline editor, in dependency order. What main.ts declares later arrives as
   a function, so nothing is read before it exists.
+- `export-handlers.ts`, `view-handlers.ts`, `subject-edits.ts` — the panel's
+  output, view and subject-block buttons, apart from main.ts (tested).
 - `state-probes.ts` — the diagnostics a verification script reads
   (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the
