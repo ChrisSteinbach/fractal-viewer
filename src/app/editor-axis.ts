@@ -1,4 +1,5 @@
 /** Shared affine editor inputs and angular precision. */
+import type { EditHintId } from "./edit-hints";
 
 import type { AxisControl, EditorRangeOptions } from "./editor-range";
 
@@ -76,6 +77,8 @@ interface MirrorToggleSpec {
 }
 
 interface AxisHost {
+  explain(container: HTMLElement, summary: string, body: string): void;
+  hint(id: EditHintId, final?: boolean): HTMLElement;
   group(title: string): HTMLElement;
   pair(options: EditorRangeOptions): AxisControl["numeric"];
   input(): void;
