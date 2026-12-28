@@ -25,7 +25,6 @@ const LIMITS: Record<string, number> = {
   "src/app/glass-compute.ts": 1_100,
   "src/app/main.ts": 1_800,
   "src/app/real-light-copy.ts": 1_300,
-  "src/app/scene.ts": 1_350,
   "src/app/surface-compute.ts": 4_750,
   "src/app/surface-eligibility.ts": 1_450,
   "src/app/surface-material-4d.ts": 4_050,

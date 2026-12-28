@@ -2,6 +2,7 @@
  * The panel's lighting edits for Surface: the authored rig, Real light, the
  * ready-made starters, the light markers and the preview tier.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
@@ -24,14 +25,11 @@ import type { ViewerPrefs } from "./viewer-prefs";
 export interface SurfaceLightingDeps {
   state: () => AppState;
   replace: (next: AppState) => void;
-  scene: Pick<
-    FractalScene,
-    | "setSurfaceExposure"
-    | "setSurfaceParams"
-    | "surfaceRealLight"
-    | "camera"
-    | "invalidate"
-  >;
+  scene: Pick<FractalScene, "camera" | "invalidate"> & {
+    readonly surface: SurfaceCalls<
+      "setSurfaceExposure" | "setSurfaceParams" | "surfaceRealLight"
+    >;
+  };
   ui: Pick<Ui, "updateLabels">;
   surfaceActive: () => boolean;
   surfaceSession: Pick<SurfaceSession, "enter" | "facts">;
@@ -54,9 +52,12 @@ export function createSurfaceLightingHandlers(deps: SurfaceLightingDeps) {
 
   /** The exposure alone changed: the picture on screen is developed again. */
   function develop(): void {
-    scene.setSurfaceExposure(
+    scene.surface.setSurfaceExposure(
       resolveSurfaceExposure(
-        surfaceExposureStops(deps.state().surface, scene.surfaceRealLight),
+        surfaceExposureStops(
+          deps.state().surface,
+          scene.surface.surfaceRealLight,
+        ),
       ),
     );
   }
@@ -97,7 +98,7 @@ export function createSurfaceLightingHandlers(deps: SurfaceLightingDeps) {
           : deps.surfaceSession.facts.computeForRealLight;
         if (before && realLight && before.mist !== realLight.mist) {
           // Like the sun's sliders: quick pictures first.
-          scene.setSurfaceParams(deps.state().surface);
+          scene.surface.setSurfaceParams(deps.state().surface);
         } else if (before && realLight) {
           develop();
         } else if (engineMoves) deps.surfaceSession.enter();

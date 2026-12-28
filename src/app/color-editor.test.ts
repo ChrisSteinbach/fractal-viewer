@@ -20,9 +20,11 @@ function setup(patch: Partial<AppState> = {}, surfaceActive = false) {
     applyBackground: vi.fn(),
     scene: {
       setBalloonPalette: vi.fn(),
-      setSurfaceColorLUT: vi.fn(),
       setFogTint: vi.fn(),
       setBalloonTint: vi.fn(),
+      surface: {
+        setSurfaceColorLUT: vi.fn(),
+      },
     },
   };
   const app = {

@@ -1,4 +1,5 @@
 /** One still at a time, from the renderer the user chose, in 3D or 4D. */
+import type { SurfaceCalls } from "./surface-scene";
 import type { FractalScene, ExportImage } from "./scene";
 import type { Ui } from "./ui";
 import type { AppState } from "./state";
@@ -65,13 +66,12 @@ interface StillDeps {
   scene: Pick<
     FractalScene,
     | "exportSize"
-    | "predictSurfaceCaptureMs"
     | "predictSolidCaptureMs"
     | "captureSolidFrame"
     | "flameRenderSize"
     | "captureFlameFrame"
     | "captureFrame"
-  >;
+  > & { readonly surface: SurfaceCalls<"predictSurfaceCaptureMs"> };
   ui: Pick<Ui, "flashToast" | "setSavePngBusy">;
   surfaceSession: Pick<SurfaceSession, "mode" | "canDraw">;
   surfaceFrames: Pick<SurfaceFrames, "captureHeld" | "savePng"> & {
@@ -154,7 +154,7 @@ export function createStillExport(app: StillDeps) {
         // measured prediction and uses it.
         predictedMs: surfaceFrames.compute.renderer
           ? null
-          : scene.predictSurfaceCaptureMs(scale),
+          : scene.surface.predictSurfaceCaptureMs(scale),
         cancellable: true,
         holdsSurfaceTracer: true,
         onCancel: () => {

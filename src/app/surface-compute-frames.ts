@@ -12,8 +12,9 @@
  * into pieces that the card can take, and the time limit below only decides
  * when to stop, never how much is sent at once.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import type { ExportRun } from "./export-progress";
-import type { ExportImage, FractalScene } from "./scene";
+import type { ExportImage } from "./scene";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameOptions,
@@ -78,14 +79,15 @@ function finishedLine(frame: SurfaceComputeFrame): string {
 }
 
 export interface SurfaceComputeFramesDeps {
-  readonly scene: Pick<
-    FractalScene,
-    | "captureSurfaceComputeFrame"
-    | "presentSurfaceComputeFrame"
-    | "sampleSurfaceComputeCost"
-    | "surfaceComputeFrameSpec"
-    | "surfaceExposed"
-  >;
+  readonly scene: {
+    readonly surface: SurfaceCalls<
+      | "captureSurfaceComputeFrame"
+      | "presentSurfaceComputeFrame"
+      | "sampleSurfaceComputeCost"
+      | "surfaceComputeFrameSpec"
+      | "surfaceExposed"
+    >;
+  };
   readonly settle: SurfaceSettle;
   /** What the running session decided at its start. */
   readonly facts: () => SurfaceSessionFacts;
@@ -249,13 +251,13 @@ export class SurfaceComputeFrames {
         lastDue = false;
         if (this.current !== renderer) return;
         renderer.cancel();
-        const spec = scene.surfaceComputeFrameSpec("preview");
+        const spec = scene.surface.surfaceComputeFrameSpec("preview");
         const revision = renderer.targetRevision;
         const start = performance.now();
         this.completing = last;
         const frame = await renderer.renderFrame(spec, {
           motion: "live",
-          lightOnly: scene.surfaceExposed,
+          lightOnly: scene.surface.surfaceExposed,
           ...(last
             ? this.lastPreview(renderer, spec)
             : this.quickPreview(spec, start)),
@@ -304,7 +306,7 @@ export class SurfaceComputeFrames {
     spec: SurfaceComputeFrameSpec,
     { pixels, width, height, layers, light }: SurfaceComputeFrame,
   ): void {
-    this.app.scene.presentSurfaceComputeFrame(
+    this.app.scene.surface.presentSurfaceComputeFrame(
       pixels,
       width,
       height,
@@ -350,7 +352,7 @@ export class SurfaceComputeFrames {
       onHeldProgress: tell,
       onProgress: (pixels, layers, done, total, light) => {
         if (this.current !== renderer || !this.app.active()) return;
-        this.app.scene.presentSurfaceComputeFrame(
+        this.app.scene.surface.presentSurfaceComputeFrame(
           pixels,
           spec.width,
           spec.height,
@@ -381,9 +383,9 @@ export class SurfaceComputeFrames {
     // Called off for a newer view, its time up to there is that size's own.
     // Cut by the limit it says nothing, and at rest it runs again as it is.
     const tail = frame.truncated ? frame.transport?.tailCut : undefined;
-    if (tail === "yielded") scene.sampleSurfaceComputeCost(ms, false);
+    if (tail === "yielded") scene.surface.sampleSurfaceComputeCost(ms, false);
     if (tail !== undefined) return tail === "budget" && !this.previewDue;
-    const smaller = scene.sampleSurfaceComputeCost(
+    const smaller = scene.surface.sampleSurfaceComputeCost(
       ms,
       frame.truncated,
       frame.realLight?.fixedMs,
@@ -414,13 +416,13 @@ export class SurfaceComputeFrames {
     };
     try {
       renderer.cancel();
-      const spec = scene.surfaceComputeFrameSpec("full");
+      const spec = scene.surface.surfaceComputeFrameSpec("full");
       const frame = await renderer.renderFrame(spec, {
         // Worth more than one sample a pixel, for it is what a view at rest
         // shows in the end, and the speckle of the escape-time objects is
         // smaller than a pixel. The first pass is what one sample would be.
         samples: passes,
-        lightOnly: scene.surfaceExposed,
+        lightOnly: scene.surface.surfaceExposed,
         // Tens of seconds, for a folded scene: the picture grows on screen, the
         // rays that are done over the backdrop of the others.
         onHeldProgress: (done, total) => {
@@ -428,7 +430,7 @@ export class SurfaceComputeFrames {
         },
         onProgress: (pixels, layers, done, total, light) => {
           if (this.current !== renderer || !this.app.active()) return;
-          scene.presentSurfaceComputeFrame(
+          scene.surface.presentSurfaceComputeFrame(
             pixels,
             spec.width,
             spec.height,
@@ -490,7 +492,7 @@ export class SurfaceComputeFrames {
     const { scene } = this.app;
     const renderer = this.current;
     if (!renderer) return;
-    const spec = scene.surfaceComputeFrameSpec("full");
+    const spec = scene.surface.surfaceComputeFrameSpec("full");
     const facts = this.app.facts();
     const key = surfaceComputeForceFrameKey(
       spec,
@@ -502,7 +504,7 @@ export class SurfaceComputeFrames {
     renderer.cancel();
     const frame = await renderer.renderFrame(spec, {
       motion: "clip",
-      lightOnly: scene.surfaceExposed,
+      lightOnly: scene.surface.surfaceExposed,
     });
     if (!frame || this.current !== renderer) return;
     this.present(spec, frame);
@@ -516,7 +518,7 @@ export class SurfaceComputeFrames {
     scale: number,
     run: ExportRun,
   ): Promise<ExportImage | null> {
-    return this.app.scene.captureSurfaceComputeFrame(
+    return this.app.scene.surface.captureSurfaceComputeFrame(
       scale,
       async (spec, band) => {
         // Cancel calls off the band being drawn. This is for the next one.

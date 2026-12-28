@@ -397,7 +397,7 @@ async function main(): Promise<void> {
       surfaceSamplesOverride,
     );
   const syncSurfaceSettleSamples = (): void => {
-    scene.setSurfaceSettleSamples(effectiveSurfaceSettleSamples());
+    scene.surface.setSurfaceSettleSamples(effectiveSurfaceSettleSamples());
   };
   syncSurfaceSettleSamples();
   ui.setSurfaceSamplesOverride(surfaceSamplesOverride);
@@ -1113,7 +1113,9 @@ async function main(): Promise<void> {
     if (!webgpu.available) return "webgpu";
     if (!surfaceActive()) return null;
     if (surfaceSession.facts.realLightFailed) return "failed";
-    return scene.surfaceSessionMaterials?.optics === true ? "glass" : null;
+    return scene.surface.surfaceSessionMaterials?.optics === true
+      ? "glass"
+      : null;
   }
 
   // ONE warning element, two possible facts — the boot-time WebGL
@@ -1402,7 +1404,7 @@ async function main(): Promise<void> {
     scene.setSolidParams(state.solid);
     scene.setBalloonEchoEnabled(state.balloonEcho);
     scene.setBalloonEchoRadius(state.balloonRadius);
-    scene.setSurfaceBalloonRadius(state.balloonRadius);
+    scene.surface.setSurfaceBalloonRadius(state.balloonRadius);
     if (state.balloonEcho) balloonSnapshots.syncPalette();
     scene.setBalloonTint(
       hexToRgb01(state.balloonTint),
@@ -1742,7 +1744,7 @@ async function main(): Promise<void> {
     restartFlameTilingRender: flame.restartFlameTilingRender,
     setSurfaceLatticeScale: (cellScale) => {
       surfaceFrames.compute.renderer?.setLatticeScale(cellScale);
-      scene.setSurfaceLatticeScale(cellScale);
+      scene.surface.setSurfaceLatticeScale(cellScale);
     },
     restartSurfaceRender: () => {
       if (surfaceActive()) {

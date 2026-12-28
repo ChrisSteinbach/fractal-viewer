@@ -110,7 +110,7 @@ export interface FourDPose {
    * The WORLD rotated-w hyperplane this pose names, when it knows it, as a
    * signed distance from {@link sliceAnchor}: `sliceCenter` multiplied by the
    * landed cloud's own w-support at the moment the pose was captured
-   * (`scene.ts`'s `setSurface4View` does that multiplication every frame).
+   * (`surface-scene.ts`'s `setSurface4View` does that multiplication every frame).
    *
    * `sliceCenter` alone cannot reproduce a framing: it is a FRACTION of the
    * landed cloud's 4D half-extents, and the cloud is a seeded sample whose
@@ -150,7 +150,7 @@ export interface FourDPose {
 /** The normalized slice centre a WORLD rotated-w plane sits at for a cloud
  * with this w-support, clamped to the slider's own [-1, 1] domain. The ONE
  * definition of that conversion, shared by the live view, the presets' landed
- * view (`preset-view.ts`) and their tests — `scene.ts`'s `setSurface4View`
+ * view (`preset-view.ts`) and their tests — `surface-scene.ts`'s `setSurface4View`
  * performs the inverse, and the two must not drift. */
 export function normalizedSliceCenter(world: number, support: number): number {
   return Math.max(-1, Math.min(1, world / support));

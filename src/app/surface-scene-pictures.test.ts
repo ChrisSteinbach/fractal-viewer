@@ -125,11 +125,11 @@ it("retires a settle if the context dies between its last strip and presentation
   Reflect.set(owner, "retireStripJob", retire);
   const fold = vi.fn();
   Reflect.set(owner, "foldSurfaceSample", fold);
-  expect(scene.stepSurfaceSettle()).toBe(true);
-  expect(scene.surfaceSettleActive).toBe(false);
-  expect(scene.takeSurfaceSettleContextLost()).toBe(true);
-  expect(scene.takeSurfaceSettleContextLost()).toBe(false);
+  expect(scene.surface.stepSurfaceSettle()).toBe(true);
+  expect(scene.surface.surfaceSettleActive).toBe(false);
+  expect(scene.surface.takeSurfaceSettleContextLost()).toBe(true);
+  expect(scene.surface.takeSurfaceSettleContextLost()).toBe(false);
   expect(retire).toHaveBeenCalledOnce();
   expect(fold).not.toHaveBeenCalled();
-  expect(scene.surfaceRayCensus).toBeNull();
+  expect(scene.surface.surfaceRayCensus).toBeNull();
 });

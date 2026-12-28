@@ -124,14 +124,14 @@ describe("FractalScene 3D Surface retarget", () => {
 
   it("places the system exactly as an install of it does", () => {
     const installed = bareScene();
-    installed.scene.setSurfaceSystem(from, colors, traps);
-    installed.scene.setSurfaceSystem(to, colors, traps);
+    installed.scene.surface.setSurfaceSystem(from, colors, traps);
+    installed.scene.surface.setSurfaceSystem(to, colors, traps);
     const retargeted = bareScene();
-    retargeted.scene.setSurfaceSystem(from, colors, traps);
+    retargeted.scene.surface.setSurfaceSystem(from, colors, traps);
 
-    expect(retargeted.scene.retargetSurfaceSystem(to, colors, traps)).toBe(
-      null,
-    );
+    expect(
+      retargeted.scene.surface.retargetSurfaceSystem(to, colors, traps),
+    ).toBe(null);
 
     expect(placement(retargeted.scene)).toEqual(placement(installed.scene));
     expect(placement(retargeted.scene)).not.toEqual(
@@ -141,7 +141,7 @@ describe("FractalScene 3D Surface retarget", () => {
 
   it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
     const { scene, governor, evidence, flush } = bareScene();
-    scene.setSurfaceSystem(from, colors, traps);
+    scene.surface.setSurfaceSystem(from, colors, traps);
     scene["surface"].costs.observePreview(0.02);
     scene["surface"].costs.observeFull(0.5, 1);
     Reflect.set(scene, "renderNeeded", false);
@@ -149,7 +149,7 @@ describe("FractalScene 3D Surface retarget", () => {
     evidence.reset.mockClear();
     flush.mockClear();
 
-    scene.retargetSurfaceSystem(to, colors, traps);
+    scene.surface.retargetSurfaceSystem(to, colors, traps);
 
     expect(governor.reset).not.toHaveBeenCalled();
     expect(evidence.reset).not.toHaveBeenCalled();
@@ -163,20 +163,22 @@ describe("FractalScene 3D Surface retarget", () => {
   it("refuses a program flip, the compute route and an inactive tracer, changing nothing", () => {
     const folds = buildSurfaceDE(mandelboxKifs());
     const { scene, material, material4 } = bareScene();
-    scene.setSurfaceSystem(from, colors, traps);
+    scene.surface.setSurfaceSystem(from, colors, traps);
     Reflect.set(scene, "renderNeeded", false);
     const before = placement(scene);
     const version = material.version;
     const foldColors = colorsFor(folds.maps.length);
 
-    expect(scene.retargetSurfaceSystem(folds, foldColors, [])).toMatch(
+    expect(scene.surface.retargetSurfaceSystem(folds, foldColors, [])).toMatch(
       /descent core/,
     );
     Reflect.set(scene["surface"], "surfaceComputeActive", true);
-    expect(scene.retargetSurfaceSystem(to, colors, traps)).toMatch(/compute/);
+    expect(scene.surface.retargetSurfaceSystem(to, colors, traps)).toMatch(
+      /compute/,
+    );
     Reflect.set(scene["surface"], "surfaceComputeActive", false);
     Reflect.set(scene["surface"], "activeSurfaceMaterial", material4);
-    expect(scene.retargetSurfaceSystem(to, colors, traps)).toMatch(
+    expect(scene.surface.retargetSurfaceSystem(to, colors, traps)).toMatch(
       /not installed on this tracer/,
     );
 
@@ -187,55 +189,55 @@ describe("FractalScene 3D Surface retarget", () => {
 
   it("drops the grid and refuses a build requested before the retarget", () => {
     const { scene } = bareScene();
-    scene.setSurfaceSystem(from, colors, traps);
-    const entryTicket = scene.surfaceGridTicket;
-    expect(scene.setSurfaceGrid(tinyGrid(), entryTicket)).toBe(true);
-    expect(scene.surfaceGridInfo).not.toBeNull();
+    scene.surface.setSurfaceSystem(from, colors, traps);
+    const entryTicket = scene.surface.surfaceGridTicket;
+    expect(scene.surface.setSurfaceGrid(tinyGrid(), entryTicket)).toBe(true);
+    expect(scene.surface.surfaceGridInfo).not.toBeNull();
 
-    scene.retargetSurfaceSystem(to, colors, traps);
+    scene.surface.retargetSurfaceSystem(to, colors, traps);
 
-    expect(scene.surfaceGridInfo).toBeNull();
+    expect(scene.surface.surfaceGridInfo).toBeNull();
     // A build requested for the entry system lands after the retarget.
-    expect(scene.setSurfaceGrid(tinyGrid(), entryTicket)).toBe(false);
-    expect(scene.surfaceGridInfo).toBeNull();
+    expect(scene.surface.setSurfaceGrid(tinyGrid(), entryTicket)).toBe(false);
+    expect(scene.surface.surfaceGridInfo).toBeNull();
   });
 
   it("installs a grid requested for the retargeted system when the block ends", () => {
     const { scene } = bareScene();
-    scene.setSurfaceSystem(from, colors, traps);
-    scene.retargetSurfaceSystem(to, colors, traps);
+    scene.surface.setSurfaceSystem(from, colors, traps);
+    scene.surface.retargetSurfaceSystem(to, colors, traps);
 
     // The block-end request reads the ticket after the last retarget.
-    const blockEndTicket = scene.surfaceGridTicket;
+    const blockEndTicket = scene.surface.surfaceGridTicket;
 
-    expect(scene.setSurfaceGrid(tinyGrid(), blockEndTicket)).toBe(true);
-    expect(scene.surfaceGridInfo).not.toBeNull();
+    expect(scene.surface.setSurfaceGrid(tinyGrid(), blockEndTicket)).toBe(true);
+    expect(scene.surface.surfaceGridInfo).not.toBeNull();
   });
 
   it("refuses a block-end grid once another retarget has replaced its system", () => {
     const { scene } = bareScene();
-    scene.setSurfaceSystem(from, colors, traps);
-    scene.retargetSurfaceSystem(to, colors, traps);
-    const staleTicket = scene.surfaceGridTicket;
+    scene.surface.setSurfaceSystem(from, colors, traps);
+    scene.surface.retargetSurfaceSystem(to, colors, traps);
+    const staleTicket = scene.surface.surfaceGridTicket;
 
-    scene.retargetSurfaceSystem(from, colors, traps);
+    scene.surface.retargetSurfaceSystem(from, colors, traps);
 
-    expect(scene.setSurfaceGrid(tinyGrid(), staleTicket)).toBe(false);
-    expect(scene.surfaceGridInfo).toBeNull();
+    expect(scene.surface.setSurfaceGrid(tinyGrid(), staleTicket)).toBe(false);
+    expect(scene.surface.surfaceGridInfo).toBeNull();
   });
 
   it("refuses a block-end grid once a fresh install has replaced its system", () => {
     const { scene } = bareScene();
-    scene.setSurfaceSystem(from, colors, traps);
-    scene.retargetSurfaceSystem(to, colors, traps);
-    const staleTicket = scene.surfaceGridTicket;
+    scene.surface.setSurfaceSystem(from, colors, traps);
+    scene.surface.retargetSurfaceSystem(to, colors, traps);
+    const staleTicket = scene.surface.surfaceGridTicket;
 
-    scene.setSurfaceSystem(to, colors, traps);
+    scene.surface.setSurfaceSystem(to, colors, traps);
 
-    expect(scene.setSurfaceGrid(tinyGrid(), staleTicket)).toBe(false);
-    expect(scene.setSurfaceGrid(tinyGrid(), scene.surfaceGridTicket)).toBe(
-      true,
-    );
+    expect(scene.surface.setSurfaceGrid(tinyGrid(), staleTicket)).toBe(false);
+    expect(
+      scene.surface.setSurfaceGrid(tinyGrid(), scene.surface.surfaceGridTicket),
+    ).toBe(true);
   });
 });
 
@@ -247,7 +249,7 @@ function bareSceneWith(
   traps: number[],
 ): FractalScene {
   const { scene } = bareScene();
-  scene.setSurfaceSystem(de, colors, traps);
+  scene.surface.setSurfaceSystem(de, colors, traps);
   return scene;
 }
 
@@ -258,17 +260,17 @@ describe("FractalScene 4D Surface retarget", () => {
     const colors = colorsFor(Math.max(from.maps.length, to.maps.length));
     const traps = colors.map(() => 0);
     const installed = bareScene();
-    installed.scene.setSurfaceSystem4(from, colors, traps);
-    installed.scene.setSurfaceSystem4(to, colors, traps);
+    installed.scene.surface.setSurfaceSystem4(from, colors, traps);
+    installed.scene.surface.setSurfaceSystem4(to, colors, traps);
     const retargeted = bareScene();
-    retargeted.scene.setSurfaceSystem4(from, colors, traps);
+    retargeted.scene.surface.setSurfaceSystem4(from, colors, traps);
     retargeted.governor.reset.mockClear();
     retargeted.evidence.reset.mockClear();
     retargeted.flush.mockClear();
 
-    expect(retargeted.scene.retargetSurfaceSystem4(to, colors, traps)).toBe(
-      null,
-    );
+    expect(
+      retargeted.scene.surface.retargetSurfaceSystem4(to, colors, traps),
+    ).toBe(null);
 
     expect(placement(retargeted.scene)).toEqual(placement(installed.scene));
     expect(retargeted.governor.reset).not.toHaveBeenCalled();
@@ -276,7 +278,7 @@ describe("FractalScene 4D Surface retarget", () => {
     expect(retargeted.flush).not.toHaveBeenCalled();
     // The 3D retarget is refused while the 4D tracer is on screen.
     expect(
-      retargeted.scene.retargetSurfaceSystem(
+      retargeted.scene.surface.retargetSurfaceSystem(
         buildSurfaceDE(defaultTransforms()),
         colors,
         traps,
@@ -310,14 +312,14 @@ describe("FractalScene forward-orbit Surface retarget", () => {
     const to = buildEscapeDE([mandelbox([0.1, -0.2, 0.6], 1.2)]);
     const moved: ShapeTrap = { ...trap, position: [0, 0, 0.1] };
     const installed = bareScene();
-    installed.scene.setEscapeSystem(from, [1, 0, 0], trap);
-    installed.scene.setEscapeSystem(to, [0, 1, 0], moved);
+    installed.scene.surface.setEscapeSystem(from, [1, 0, 0], trap);
+    installed.scene.surface.setEscapeSystem(to, [0, 1, 0], moved);
     const retargeted = bareScene();
-    retargeted.scene.setEscapeSystem(from, [1, 0, 0], trap);
+    retargeted.scene.surface.setEscapeSystem(from, [1, 0, 0], trap);
     retargeted.governor.reset.mockClear();
 
     expect(
-      retargeted.scene.retargetEscapeSystem(to, [0, 1, 0], moved),
+      retargeted.scene.surface.retargetEscapeSystem(to, [0, 1, 0], moved),
     ).toBeNull();
 
     expect(placement(retargeted.scene)).toEqual(placement(installed.scene));
@@ -327,7 +329,7 @@ describe("FractalScene forward-orbit Surface retarget", () => {
     expect(retargeted.governor.reset).not.toHaveBeenCalled();
     // A Mandelbulb is another arm of the same material: refused.
     expect(
-      retargeted.scene.retargetBulbSystem(
+      retargeted.scene.surface.retargetBulbSystem(
         buildBulbDE([
           {
             id: 0,
@@ -347,13 +349,15 @@ describe("FractalScene forward-orbit Surface retarget", () => {
     const from = buildMengerDE(carve({ levels: 3 }));
     const to = buildMengerDE(carve({ levels: 3, rotation: [0.4, 0, 0] }));
     const installed = bareScene();
-    installed.scene.setMengerSystem(to, [0, 1, 0]);
+    installed.scene.surface.setMengerSystem(to, [0, 1, 0]);
     const retargeted = bareScene();
-    retargeted.scene.setMengerSystem(from, [1, 0, 0]);
+    retargeted.scene.surface.setMengerSystem(from, [1, 0, 0]);
     retargeted.governor.reset.mockClear();
     retargeted.flush.mockClear();
 
-    expect(retargeted.scene.retargetMengerSystem(to, [0, 1, 0])).toBeNull();
+    expect(
+      retargeted.scene.surface.retargetMengerSystem(to, [0, 1, 0]),
+    ).toBeNull();
 
     expect(placement(retargeted.scene)).toEqual(placement(installed.scene));
     expect(retargeted.governor.reset).not.toHaveBeenCalled();
@@ -372,7 +376,7 @@ describe("FractalScene Surface installs after a 4D session", () => {
       (scene) => {
         const de = buildSurfaceDE(defaultTransforms());
         const colors = colorsFor(de.maps.length);
-        scene.setSurfaceSystem(
+        scene.surface.setSurfaceSystem(
           de,
           colors,
           colors.map(() => 0),
@@ -382,7 +386,7 @@ describe("FractalScene Surface installs after a 4D session", () => {
     [
       "escape",
       (scene) => {
-        scene.setEscapeSystem(
+        scene.surface.setEscapeSystem(
           buildEscapeDE([
             {
               id: 0,
@@ -399,7 +403,7 @@ describe("FractalScene Surface installs after a 4D session", () => {
     [
       "bulb",
       (scene) => {
-        scene.setBulbSystem(
+        scene.surface.setBulbSystem(
           buildBulbDE([
             {
               id: 0,
@@ -422,7 +426,7 @@ describe("FractalScene Surface installs after a 4D session", () => {
           depth: 5,
         });
         if (!r.ok) throw new Error(r.reasons.join("; "));
-        scene.setSphereInversionSystem(
+        scene.surface.setSphereInversionSystem(
           buildSphereInversionDE(r.construction),
           colorsFor(sphereInversionGenerationSlots(5)),
         );
@@ -433,7 +437,7 @@ describe("FractalScene Surface installs after a 4D session", () => {
       (scene) => {
         const r = resolveMengerTwist({});
         if (!r.ok) throw new Error(r.reasons.join("; "));
-        scene.setMengerSystem(buildMengerDE(r.construction), [1, 1, 1]);
+        scene.surface.setMengerSystem(buildMengerDE(r.construction), [1, 1, 1]);
       },
     ],
     [
@@ -441,7 +445,7 @@ describe("FractalScene Surface installs after a 4D session", () => {
       (scene) => {
         const r = resolveSphairahedron({ family: "tetra333" });
         if (!r.ok) throw new Error(r.reasons.join("; "));
-        scene.setSphairahedronSystem(
+        scene.surface.setSphairahedronSystem(
           buildSphairahedronDE(r.construction),
           colorsFor(4),
         );
@@ -479,13 +483,16 @@ describe("FractalScene compute Surface retarget", () => {
 
   it("places a 3D IFS system exactly as a compute entry of it does", () => {
     const entered = bareScene();
-    entered.scene.enterSurfaceComputeSession(to, true, false);
+    entered.scene.surface.enterSurfaceComputeSession(to, true, false);
     const retargeted = bareScene();
-    retargeted.scene.enterSurfaceComputeSession(from, true, false);
+    retargeted.scene.surface.enterSurfaceComputeSession(from, true, false);
     const before = placement(retargeted.scene);
 
     expect(
-      retargeted.scene.retargetSurfaceComputeSystem({ kind: "ifs", de: to }),
+      retargeted.scene.surface.retargetSurfaceComputeSystem({
+        kind: "ifs",
+        de: to,
+      }),
     ).toBeNull();
 
     expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
@@ -494,14 +501,14 @@ describe("FractalScene compute Surface retarget", () => {
 
   it("keeps the governor, strip evidence, fence backlog and preview cost", () => {
     const { scene, governor, evidence, flush } = bareScene();
-    scene.enterSurfaceComputeSession(from, false, true);
+    scene.surface.enterSurfaceComputeSession(from, false, true);
     scene["surface"].costs.observePreview(0.02);
     Reflect.set(scene, "renderNeeded", false);
     governor.reset.mockClear();
     evidence.reset.mockClear();
     flush.mockClear();
 
-    scene.retargetSurfaceComputeSystem({ kind: "ifs", de: to });
+    scene.surface.retargetSurfaceComputeSystem({ kind: "ifs", de: to });
 
     expect(governor.reset).not.toHaveBeenCalled();
     expect(evidence.reset).not.toHaveBeenCalled();
@@ -512,19 +519,19 @@ describe("FractalScene compute Surface retarget", () => {
 
   it("keeps a floorless 4D session's floor ball absent", () => {
     const entered = bareScene();
-    entered.scene.enterSurfaceCompute4Session(
+    entered.scene.surface.enterSurfaceCompute4Session(
       buildSurfaceDE4(shifted(pentatope(), 0.1)),
       false,
       false,
     );
     const retargeted = bareScene();
-    retargeted.scene.enterSurfaceCompute4Session(
+    retargeted.scene.surface.enterSurfaceCompute4Session(
       buildSurfaceDE4(pentatope()),
       false,
       false,
     );
 
-    retargeted.scene.retargetSurfaceComputeSystem({
+    retargeted.scene.surface.retargetSurfaceComputeSystem({
       kind: "ifs4",
       de: buildSurfaceDE4(shifted(pentatope(), 0.1)),
     });
@@ -538,11 +545,14 @@ describe("FractalScene compute Surface retarget", () => {
   it("places a forward orbit on its marching ball and never balloons it", () => {
     const de = buildBulbDE(mandelbulbClassic());
     const entered = bareScene();
-    entered.scene.enterSurfaceComputeBulbSession(true, de.boundingRadius);
+    entered.scene.surface.enterSurfaceComputeBulbSession(
+      true,
+      de.boundingRadius,
+    );
     const retargeted = bareScene();
-    retargeted.scene.enterSurfaceComputeBulbSession(true, 0.5);
+    retargeted.scene.surface.enterSurfaceComputeBulbSession(true, 0.5);
 
-    retargeted.scene.retargetSurfaceComputeSystem({ kind: "bulb", de });
+    retargeted.scene.surface.retargetSurfaceComputeSystem({ kind: "bulb", de });
 
     expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
     expect(
@@ -564,17 +574,22 @@ describe("FractalScene compute Surface retarget", () => {
         ? buildMengerDE4(construction)
         : buildMengerDE(construction);
       const entered = bareScene();
-      entered.scene.enterSurfaceComputeMengerSession(
+      entered.scene.surface.enterSurfaceComputeMengerSession(
         fourD,
         true,
         de.boundingRadius,
         de.maxDepth,
       );
       const retargeted = bareScene();
-      retargeted.scene.enterSurfaceComputeMengerSession(fourD, true, 0.5, 1);
+      retargeted.scene.surface.enterSurfaceComputeMengerSession(
+        fourD,
+        true,
+        0.5,
+        1,
+      );
 
       expect(
-        retargeted.scene.retargetSurfaceComputeSystem({ kind, de }),
+        retargeted.scene.surface.retargetSurfaceComputeSystem({ kind, de }),
       ).toBeNull();
 
       expect(placement(retargeted.scene)).toEqual(placement(entered.scene));
@@ -583,17 +598,21 @@ describe("FractalScene compute Surface retarget", () => {
 
   it("refuses off the compute route and across dimensions, changing nothing", () => {
     const webgl = bareScene();
-    webgl.scene.setSurfaceSystem(from, colorsFor(4), [0, 0.25, 0.5, 0.75]);
+    webgl.scene.surface.setSurfaceSystem(
+      from,
+      colorsFor(4),
+      [0, 0.25, 0.5, 0.75],
+    );
     const webglBefore = placement(webgl.scene);
     const compute = bareScene();
-    compute.scene.enterSurfaceComputeSession(from, false, false);
+    compute.scene.surface.enterSurfaceComputeSession(from, false, false);
     const computeBefore = placement(compute.scene);
 
     expect(
-      webgl.scene.retargetSurfaceComputeSystem({ kind: "ifs", de: to }),
+      webgl.scene.surface.retargetSurfaceComputeSystem({ kind: "ifs", de: to }),
     ).toMatch(/not on the compute renderer/);
     expect(
-      compute.scene.retargetSurfaceComputeSystem({
+      compute.scene.surface.retargetSurfaceComputeSystem({
         kind: "ifs4",
         de: buildSurfaceDE4(pentatope()),
       }),
@@ -607,14 +626,14 @@ describe("FractalScene compute Surface retarget", () => {
 describe("FractalScene Surface leg placement", () => {
   it("drops the floor under the leg's ball, not the installed system's", () => {
     const { scene, material } = bareScene();
-    scene.setSurfaceSystem(
+    scene.surface.setSurfaceSystem(
       buildSurfaceDE(defaultTransforms()),
       colorsFor(4),
       [0, 0.25, 0.5, 0.75],
     );
     const ball = { center: [0.1, 0.2, 0.3] as Vec3, radius: 2.5 };
 
-    scene.setSurfaceLegPlacement(ball);
+    scene.surface.setSurfaceLegPlacement(ball);
 
     expect(Reflect.get(scene["surface"], "surfaceFocusBall")).toEqual(ball);
     expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toEqual(ball);
@@ -628,9 +647,9 @@ describe("FractalScene Surface leg placement", () => {
 
   it("gives no ball to a session that carries none", () => {
     const { scene } = bareScene();
-    scene.enterSurfaceComputeEscapeSession(false, 2);
+    scene.surface.enterSurfaceComputeEscapeSession(false, 2);
 
-    scene.setSurfaceLegPlacement({ center: [0, 0, 0], radius: 3 });
+    scene.surface.setSurfaceLegPlacement({ center: [0, 0, 0], radius: 3 });
 
     expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toBeNull();
     expect(Reflect.get(scene["surface"], "surfaceGroundBall")).toBeNull();

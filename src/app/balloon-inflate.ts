@@ -15,6 +15,7 @@
  * of a heavy lens system (p95 215 steps at R = 0.35 rho) can settle with
  * softer creases, and the bounded strip pump keeps that safe.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import { BALLOON_SWEEP_MS } from "./constants";
 import {
   DEFAULT_BALLOON_RADIUS,
@@ -32,8 +33,8 @@ export interface BalloonInflateDeps {
   reducedMotion: () => boolean;
   scene: Pick<
     FractalScene,
-    "setBalloonEchoEnabled" | "setBalloonEchoRadius" | "setSurfaceBalloonRadius"
-  >;
+    "setBalloonEchoEnabled" | "setBalloonEchoRadius"
+  > & { readonly surface: SurfaceCalls<"setSurfaceBalloonRadius"> };
   updateLabels: (state: AppState) => void;
   syncPalette: () => void;
   surfaceActive: () => boolean;
@@ -52,7 +53,7 @@ export function createBalloonInflate(deps: BalloonInflateDeps) {
 
   function pushRadius(): void {
     scene.setBalloonEchoRadius(deps.state().balloonRadius);
-    scene.setSurfaceBalloonRadius(deps.state().balloonRadius);
+    scene.surface.setSurfaceBalloonRadius(deps.state().balloonRadius);
     deps.updateLabels(deps.state());
   }
 

@@ -26,7 +26,7 @@ import {
  * scene's stored block — uniforms on the GLSL arm, the next frame spec on
  * compute — with no recompile (the shared Balloon radius's cheap path). */
 const shapeTrapLiveEffect: ControlEffect = (state, fx) => {
-  fx.scene.setSurfaceShapeTrap(state.shapeTrap ?? null);
+  fx.scene.surface.setSurfaceShapeTrap(state.shapeTrap ?? null);
 };
 
 /** Patch one component of the trap's position through the block's one
@@ -263,7 +263,7 @@ export const SURFACE_SHAPE_CONTROLS: readonly ScalarControlSpec[] = [
       return setShapeTrap(s, shape ? { ...s.shapeTrap, shape } : null);
     },
     effect: (s, fx) => {
-      fx.scene.setSurfaceShapeTrap(s.shapeTrap ?? null);
+      fx.scene.surface.setSurfaceShapeTrap(s.shapeTrap ?? null);
       fx.restartSurfaceRender();
     },
   },
@@ -279,7 +279,7 @@ export const SURFACE_SHAPE_CONTROLS: readonly ScalarControlSpec[] = [
     apply: (s, checked) =>
       s.shapeTrap ? setShapeTrap(s, { ...s.shapeTrap, geometry: checked }) : s,
     effect: (s, fx) => {
-      fx.scene.setSurfaceShapeTrap(s.shapeTrap ?? null);
+      fx.scene.surface.setSurfaceShapeTrap(s.shapeTrap ?? null);
       fx.refreshSurfaceEligibility();
       fx.restartSurfaceRender();
     },
@@ -315,7 +315,7 @@ export const SURFACE_SHAPE_CONTROLS: readonly ScalarControlSpec[] = [
             });
     },
     effect: (s, fx) => {
-      fx.scene.setSurfaceShapeTrap(s.shapeTrap ?? null);
+      fx.scene.surface.setSurfaceShapeTrap(s.shapeTrap ?? null);
       fx.restartSurfaceRender();
     },
   },
@@ -353,7 +353,7 @@ export const SURFACE_SHAPE_CONTROLS: readonly ScalarControlSpec[] = [
           })
         : s,
     effect: (s, fx) => {
-      fx.scene.setSurfaceShapeTrap(s.shapeTrap ?? null);
+      fx.scene.surface.setSurfaceShapeTrap(s.shapeTrap ?? null);
       fx.restartSurfaceRender();
     },
   },
@@ -391,7 +391,7 @@ export const SURFACE_SHAPE_CONTROLS: readonly ScalarControlSpec[] = [
           })
         : s,
     effect: (s, fx) => {
-      fx.scene.setSurfaceShapeTrap(s.shapeTrap ?? null);
+      fx.scene.surface.setSurfaceShapeTrap(s.shapeTrap ?? null);
       fx.restartSurfaceRender();
     },
   },
@@ -487,7 +487,7 @@ export const SURFACE_SHAPE_CONTROLS: readonly ScalarControlSpec[] = [
     read: (s) => (s.shapeTrap?.mode === "threshold" ? "threshold" : "min"),
     apply: (s, raw) => updateShapeTrap(s, { mode: raw as ShapeTrapMode }),
     effect: (s, fx) => {
-      fx.scene.setSurfaceShapeTrap(s.shapeTrap ?? null);
+      fx.scene.surface.setSurfaceShapeTrap(s.shapeTrap ?? null);
       fx.restartSurfaceRender();
     },
   },

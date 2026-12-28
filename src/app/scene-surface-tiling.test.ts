@@ -75,13 +75,13 @@ describe("FractalScene Space tiling lifecycle", () => {
       Reflect.set(scene["surface"], "flushStripBacklog", vi.fn());
       const finite = resolveTiling({ group: dimension === 3 ? "a3" : "a4" })!;
       if (dimension === 3)
-        scene.enterSurfaceComputeSession(de, true, false, finite);
-      else scene.enterSurfaceCompute4Session(de4, true, false);
+        scene.surface.enterSurfaceComputeSession(de, true, false, finite);
+      else scene.surface.enterSurfaceCompute4Session(de4, true, false);
 
       // Main applies stored Balloon intent after choosing the compute target;
       // a radius drag follows the same dormant-material path.
-      expect(() => scene.setSurfaceBalloon(true, 0.9)).not.toThrow();
-      expect(() => scene.setSurfaceBalloonRadius(1.2)).not.toThrow();
+      expect(() => scene.surface.setSurfaceBalloon(true, 0.9)).not.toThrow();
+      expect(() => scene.surface.setSurfaceBalloonRadius(1.2)).not.toThrow();
       expect(installed.fragmentShader).toBe(source);
       expect(installed.version).toBe(version);
       const liveSpec = Reflect.get(
@@ -97,14 +97,14 @@ describe("FractalScene Space tiling lifecycle", () => {
       // the same stored intent, so its actual material must compile Balloon.
       Reflect.set(scene["surface"], "surfaceComputeActive", false);
       if (dimension === 3) {
-        scene.setSurfaceSystem(
+        scene.surface.setSurfaceSystem(
           de,
           de.maps.map(() => [0.2, 0.4, 0.6]),
           de.maps.map(() => 0),
           finite,
         );
       } else {
-        scene.setSurfaceSystem4(
+        scene.surface.setSurfaceSystem4(
           de4,
           de4.maps.map(() => [0.2, 0.4, 0.6]),
           de4.maps.map(() => 0),
@@ -172,7 +172,7 @@ describe("FractalScene Space tiling lifecycle", () => {
     });
 
     expect(() =>
-      scene.setSurfaceSystem(
+      scene.surface.setSurfaceSystem(
         de,
         de.maps.map(() => [0.2, 0.4, 0.6]),
         de.maps.map(() => 0),
@@ -193,7 +193,7 @@ describe("FractalScene Space tiling lifecycle", () => {
       originBall,
     );
     expect(originBall.radius).toBeGreaterThan(de.boundingRadius);
-    scene.enterSurfaceComputeSession(de, true, false, tiling);
+    scene.surface.enterSurfaceComputeSession(de, true, false, tiling);
     expect(Reflect.get(scene["surface"], "surfaceBalloonBall")).toEqual(
       originBall,
     );

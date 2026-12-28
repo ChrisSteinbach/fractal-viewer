@@ -56,16 +56,6 @@ export interface ControlSceneEffects {
   setGuidesVisible(showGuides: boolean): void;
   setFourDDepthFade(on: boolean): void;
   setSolidParams(params: SolidParams): void;
-  /** The surface tracer's live uniforms — lighting + color-source
-   * dispatch, all read every frame; see {@link SurfaceParams}. */
-  setSurfaceParams(params: SurfaceParams): void;
-  /** Toggle Surface's retained-frame depth-of-field presentation without
-   * invalidating or restarting the expensive trace. */
-  setSurfaceDepthOfField(on: boolean): void;
-  /** The surface tracer's 256x3 color LUT for the palette/height/radius
-   * colorSources (see `surfaceColorLUT` in `control-spec-color.ts`) — uploaded once per change,
-   * unlike `setSurfaceParams`' every-frame uniforms. */
-  setSurfaceColorLUT(lut: Float32Array): void;
   /** Toggle the balloon echo — see `scene.ts`'s
    * `setBalloonEchoEnabled`. */
   setBalloonEchoEnabled(on: boolean): void;
@@ -74,17 +64,6 @@ export interface ControlSceneEffects {
    * (`main.ts`'s `onBalloonInflate`), so it must stay cheap when the value
    * hasn't actually changed (the scene method's own equality guard). */
   setBalloonEchoRadius(rMult: number): void;
-  /** Set the SURFACE balloon's normalized radius — see `scene.ts`'s
-   * `setSurfaceBalloonRadius`, whose uniform-only cheap path makes it
-   * safe per drag tick. The on/off TOGGLE has no scene effect here on
-   * purpose: it is applied by the surface session re-enter
-   * (`restartSurfaceRender`), which re-derives routing + grid + variant +
-   * uniforms from state in one sweep. */
-  setSurfaceBalloonRadius(rMult: number): void;
-  /** Store the document's shape-trap block — the trap sliders' live
-   * cheap path (uniforms / next frame spec, no recompile); see
-   * `scene.ts`'s `setSurfaceShapeTrap`. */
-  setSurfaceShapeTrap(trap: ShapeTrap | null): void;
   /** Set the balloon tint — `tint` an rgb01 tuple, `strength` its 0..1
    * blend weight; see `scene.ts`'s `setBalloonTint`. ONE method for the
    * Points, Solid, and Surface scene renderers; the one shared editor reaches
@@ -106,6 +85,30 @@ export interface ControlSceneEffects {
    * render's voxel raymarcher, then re-derives the points explorer's fog
    * color — the same push-to-both pattern as `setFogDensity`. */
   setFogTint(tint: [number, number, number], strength: number): void;
+  /** The Surface renderer's own half. */
+  surface: {
+    /** The surface tracer's live uniforms — lighting + color-source
+     * dispatch, all read every frame; see {@link SurfaceParams}. */
+    setSurfaceParams(params: SurfaceParams): void;
+    /** Toggle Surface's retained-frame depth-of-field presentation without
+     * invalidating or restarting the expensive trace. */
+    setSurfaceDepthOfField(on: boolean): void;
+    /** The surface tracer's 256x3 color LUT for the palette/height/radius
+     * colorSources (see `surfaceColorLUT` in `control-spec-color.ts`) — uploaded once per change,
+     * unlike `setSurfaceParams`' every-frame uniforms. */
+    setSurfaceColorLUT(lut: Float32Array): void;
+    /** Set the SURFACE balloon's normalized radius — see `scene.ts`'s
+     * `setSurfaceBalloonRadius`, whose uniform-only cheap path makes it
+     * safe per drag tick. The on/off TOGGLE has no scene effect here on
+     * purpose: it is applied by the surface session re-enter
+     * (`restartSurfaceRender`), which re-derives routing + grid + variant +
+     * uniforms from state in one sweep. */
+    setSurfaceBalloonRadius(rMult: number): void;
+    /** Store the document's shape-trap block — the trap sliders' live
+     * cheap path (uniforms / next frame spec, no recompile); see
+     * `surface-scene.ts`'s `setSurfaceShapeTrap`. */
+    setSurfaceShapeTrap(trap: ShapeTrap | null): void;
+  };
 }
 
 /**
@@ -433,5 +436,5 @@ export function numericControl(
 
 /** Surface lighting and the color speed shared with Glass update live. */
 export const surfaceParamsEffect: ControlEffect = (state, fx) => {
-  fx.scene.setSurfaceParams(state.surface);
+  fx.scene.surface.setSurfaceParams(state.surface);
 };

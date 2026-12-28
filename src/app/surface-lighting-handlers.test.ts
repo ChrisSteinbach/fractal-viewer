@@ -17,11 +17,13 @@ function harness(options: { surface?: boolean; compute?: boolean } = {}) {
       state = next;
     },
     scene: {
-      setSurfaceExposure: note("develop"),
-      setSurfaceParams: note("quick pictures"),
-      surfaceRealLight: false,
       camera: { aspect: 2 } as never,
       invalidate: note("invalidate"),
+      surface: {
+        setSurfaceExposure: note("develop"),
+        setSurfaceParams: note("quick pictures"),
+        surfaceRealLight: false,
+      },
     },
     ui: { updateLabels: () => {} },
     surfaceActive: () => options.surface ?? true,

@@ -18,6 +18,7 @@
  * step on the way, the session starts anew on the arrival, which the document
  * holds since the leg began, and the motion starts again there.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import {
   canonicalJson,
   type MorphSystem,
@@ -82,26 +83,26 @@ export interface SurfaceMotionBlockDeps {
   readonly grid: Pick<SurfaceGridRequests, "cancel" | "request">;
   readonly scene: Pick<
     FractalScene,
-    | "retargetBulbSystem"
-    | "retargetEscapeSystem"
-    | "retargetMengerSystem"
-    | "retargetSurfaceComputeSystem"
-    | "retargetSurfaceSystem"
-    | "retargetSurfaceSystem4"
-    | "setBalloonPalette"
-    | "setBalloonTint"
-    | "setFogDensity"
-    | "setFogTint"
-    | "setSurfaceBalloonRadius"
-    | "setSurfaceColorLUT"
-    | "setSurfaceExposure"
-    | "setSurfaceLegPlacement"
-    | "setSurfaceMaterials"
-    | "setSurfaceParams"
-    | "setSurfaceRealLightShare"
-    | "surfaceRetargetMismatch"
-    | "surfaceSessionMaterials"
-  >;
+    "setBalloonPalette" | "setBalloonTint" | "setFogDensity" | "setFogTint"
+  > & {
+    readonly surface: SurfaceCalls<
+      | "retargetBulbSystem"
+      | "retargetEscapeSystem"
+      | "retargetMengerSystem"
+      | "retargetSurfaceComputeSystem"
+      | "retargetSurfaceSystem"
+      | "retargetSurfaceSystem4"
+      | "setSurfaceBalloonRadius"
+      | "setSurfaceColorLUT"
+      | "setSurfaceExposure"
+      | "setSurfaceLegPlacement"
+      | "setSurfaceMaterials"
+      | "setSurfaceParams"
+      | "setSurfaceRealLightShare"
+      | "surfaceRetargetMismatch"
+      | "surfaceSessionMaterials"
+    >;
+  };
   readonly player: Pick<TimelinePlayer, "hold" | "resume">;
   /** Every frame is waited for, as in an export, so each gets its own step. */
   readonly everyFrame: () => boolean;
@@ -310,7 +311,7 @@ export class SurfaceMotionBlock {
       session,
       endFrame: (on, end) =>
         this.ends.end(on, morphSystemOf(end === "departure" ? from : next)),
-      liveMaterials: () => app.scene.surfaceSessionMaterials,
+      liveMaterials: () => app.scene.surface.surfaceSessionMaterials,
       pathProgram: (on, _departure, path) =>
         this.pathProgram(on, from, next, path),
     });
@@ -347,7 +348,7 @@ export class SurfaceMotionBlock {
         surfaceBlockComputeSystem(session, frame),
       );
     } else if (built.kind === "ifs" || built.kind === "ifs4") {
-      mismatch = scene.surfaceRetargetMismatch(built);
+      mismatch = scene.surface.surfaceRetargetMismatch(built);
     }
     return mismatch === null ? null : { program: mismatch };
   }
@@ -538,14 +539,17 @@ export class SurfaceMotionBlock {
     const { built, materials } = frame;
     const { renderer } = compute;
     const refused =
-      surfaceBlockMaterialsRefusal(scene.surfaceSessionMaterials, materials) ??
+      surfaceBlockMaterialsRefusal(
+        scene.surface.surfaceSessionMaterials,
+        materials,
+      ) ??
       (renderer !== null
         ? (renderer.setSystem(surfaceBlockComputeSystem(session, frame)) ??
-          scene.retargetSurfaceComputeSystem(built))
+          scene.surface.retargetSurfaceComputeSystem(built))
         : retargetWebgl(scene, session, frame));
     if (refused !== null) return refused;
-    scene.setSurfaceMaterials(materials);
-    scene.setSurfaceLegPlacement(
+    scene.surface.setSurfaceMaterials(materials);
+    scene.surface.setSurfaceLegPlacement(
       surfaceLegPlacementBall(leg.fromBall, leg.toBall, frame.ball, t),
     );
     this.showLook(leg.look(t));
@@ -557,17 +561,17 @@ export class SurfaceMotionBlock {
 
   private showLook(look: SurfaceLook): void {
     const { doc, scene } = this.app;
-    scene.setSurfaceParams(look.surface);
+    scene.surface.setSurfaceParams(look.surface);
     // After the lights, whose own field cannot say that a curve is half there.
-    scene.setSurfaceExposure(look.exposure);
-    scene.setSurfaceRealLightShare(look.realLight, look.ordinaryBlur);
+    scene.surface.setSurfaceExposure(look.exposure);
+    scene.surface.setSurfaceRealLightShare(look.realLight, look.ordinaryBlur);
     if (look.colorLUT !== null && look.colorLUT !== this.ramp) {
       this.ramp = look.colorLUT;
-      scene.setSurfaceColorLUT(look.colorLUT);
+      scene.surface.setSurfaceColorLUT(look.colorLUT);
     }
     scene.setFogDensity(look.fogDensity);
     scene.setFogTint(look.fogTint, look.fogTintStrength);
-    scene.setSurfaceBalloonRadius(look.balloonRadius);
+    scene.surface.setSurfaceBalloonRadius(look.balloonRadius);
     scene.setBalloonTint(look.balloonTint, look.balloonTintStrength);
     if (doc().balloonEcho && look.balloonLUT !== this.balloonRamp) {
       this.balloonRamp = look.balloonLUT;
@@ -615,15 +619,19 @@ function retargetWebgl(
 ): string | null {
   switch (built.kind) {
     case "ifs":
-      return scene.retargetSurfaceSystem(built.de, colors, trapIndices);
+      return scene.surface.retargetSurfaceSystem(built.de, colors, trapIndices);
     case "ifs4":
-      return scene.retargetSurfaceSystem4(built.de, colors, trapIndices);
+      return scene.surface.retargetSurfaceSystem4(
+        built.de,
+        colors,
+        trapIndices,
+      );
     case "escape":
-      return scene.retargetEscapeSystem(built.de, colors[0], shapeTrap);
+      return scene.surface.retargetEscapeSystem(built.de, colors[0], shapeTrap);
     case "bulb":
-      return scene.retargetBulbSystem(built.de, colors[0], shapeTrap);
+      return scene.surface.retargetBulbSystem(built.de, colors[0], shapeTrap);
     case "menger":
-      return scene.retargetMengerSystem(built.de, colors[0]);
+      return scene.surface.retargetMengerSystem(built.de, colors[0]);
     case "escape4":
       return "the 4D escape chain has no WebGL tracer";
     case "menger4":

@@ -12,7 +12,7 @@ describe("FractalScene surfaceGridInfo", () => {
     Reflect.set(scene["surface"], "surfaceGridTexture", null);
     Reflect.set(scene["surface"], "surfaceGridResolution", null);
     Reflect.set(scene["surface"], "surfaceGridHalfExtent", null);
-    expect(scene.surfaceGridInfo).toBeNull();
+    expect(scene.surface.surfaceGridInfo).toBeNull();
   });
 
   it("reports the built resolution, half extent and the live enable flag", () => {
@@ -24,7 +24,7 @@ describe("FractalScene surfaceGridInfo", () => {
       uniforms: { uGridEnabled: { value: 1 } },
     });
 
-    expect(scene.surfaceGridInfo).toEqual({
+    expect(scene.surface.surfaceGridInfo).toEqual({
       resolution: 48,
       halfExtent: 1.03,
       enabled: true,
@@ -36,7 +36,7 @@ describe("FractalScene surfaceGridInfo", () => {
     Reflect.set(scene["surface"], "surfaceMaterial", {
       uniforms: { uGridEnabled: { value: 0 } },
     });
-    expect(scene.surfaceGridInfo).toEqual({
+    expect(scene.surface.surfaceGridInfo).toEqual({
       resolution: 48,
       halfExtent: 1.03,
       enabled: false,

@@ -38,7 +38,9 @@ function setup() {
     attractorFramingBounds: () => bounds,
     scene: {
       invalidate: vi.fn(),
-      setSurfaceZoomMagnification: (m) => adaptiveSurfaceDetail(8, m, null),
+      surface: {
+        setSurfaceZoomMagnification: (m) => adaptiveSurfaceDetail(8, m, null),
+      },
     },
     ui: { flashToast: vi.fn(), setContinuousZoom: vi.fn() },
   });

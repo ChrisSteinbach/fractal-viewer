@@ -1,5 +1,6 @@
 /** Camera fit and tracking use the displayed cloud. Saved poses and a hand
  * on the camera take precedence over a late automatic fit. */
+import type { SurfaceCalls } from "./surface-scene";
 import type { Bounds } from "../fractal/types";
 import {
   DEFAULT_CAMERA_FOV,
@@ -18,7 +19,9 @@ interface CameraDeps {
   cameraTween: CameraTween;
   aspect(): number;
   ui: Pick<Ui, "setContinuousZoom" | "flashToast">;
-  scene: Pick<FractalScene, "invalidate" | "setSurfaceZoomMagnification">;
+  scene: Pick<FractalScene, "invalidate"> & {
+    readonly surface: SurfaceCalls<"setSurfaceZoomMagnification">;
+  };
   surfaceActive(): boolean;
   mode(): RenderMode;
   attractorFramingBounds: () => Bounds | null;
@@ -88,7 +91,8 @@ export function createLiveCamera(app: CameraDeps) {
    * that optical magnification created new geometry. */
   function syncContinuousZoomUi(announceLimit = false): void {
     const magnification = orbit.infiniteZoom ? orbit.deepMagnification : 1;
-    const surfaceDetail = scene.setSurfaceZoomMagnification(magnification);
+    const surfaceDetail =
+      scene.surface.setSurfaceZoomMagnification(magnification);
     const zoom = `Zoom ${formatZoomMagnification(magnification)}×`;
     let status = zoom;
     if (app.surfaceActive()) {

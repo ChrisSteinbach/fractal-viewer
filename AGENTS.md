@@ -256,7 +256,7 @@ math is unit-tested without a browser:
 - **`src/fractal/`** — Dependency-free core. No Three.js, no DOM.
 - **`src/app/`** — tested modules, wired to Three.js + DOM. Vite root
   (`root: "src/app"`).
-  Three.js is confined to `scene.ts`, `solid-scene.ts`, `picture-scene.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
+  Three.js is confined to `scene.ts`, `solid-scene.ts`, `picture-scene*.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
   `voxel-material.ts`, `surface-material.ts` and `surface-material-4d.ts`.
 
 Core algorithm: the chaos game on an IFS — repeatedly apply a randomly chosen
@@ -350,7 +350,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,
   `focus-picker`, `canvas-pick`, `color-*`,
   `surface-lighting-*`, `glass-panel`, `formula-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-*`, `xaos-*`, `edit-hints`, `panel-applicability`.
-- `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene`, `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
+- `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene` (+ `-veil`), `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-camera`, `live-view`, `points-generation`, `points-cloud`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-*`, `compose-*`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,

@@ -72,6 +72,13 @@ export interface SurfaceHost {
   ): BackgroundShapeSpec;
   renderSurfaceLightGuides(camera: THREE.Camera, cssHeight: number): void;
 }
+/** Named Surface calls as a narrowed dependency sees them. The methods are
+ * written against the whole renderer as `this`; a dependency naming a few of
+ * them calls them on the real one, so its type leaves `this` out. */
+export type SurfaceCalls<K extends keyof SurfaceScene> = {
+  [P in K]: OmitThisParameter<SurfaceScene[P]>;
+};
+
 export class SurfaceScene {
   // The live surface session's unified per-slot materials, or null for a
   // classic+none document — SESSION state set beside the system itself (planSurface

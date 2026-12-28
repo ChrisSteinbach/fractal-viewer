@@ -26,7 +26,9 @@ function harness(options: { mode?: RenderMode; reducedMotion?: boolean } = {}) {
     scene: {
       setBalloonEchoEnabled: () => {},
       setBalloonEchoRadius: () => {},
-      setSurfaceBalloonRadius: (r) => calls.push(`radius ${r}`),
+      surface: {
+        setSurfaceBalloonRadius: (r) => calls.push(`radius ${r}`),
+      },
     },
     updateLabels: () => {},
     syncPalette: () => {},

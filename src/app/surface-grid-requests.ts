@@ -11,6 +11,7 @@
  * or changes a session asks anew or cancels here, and the scene's own ticket
  * turns away a grid whose system has been swapped since.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import { buildBalloon } from "../fractal/balloon-de";
 import type {
   SerializedMeshSdfBake,
@@ -30,10 +31,11 @@ import {
 import type { SurfaceGridOverride } from "./surface-grid-pin";
 
 export interface SurfaceGridRequestsDeps {
-  readonly scene: Pick<
-    FractalScene,
-    "surfaceGridTicket" | "setSurfaceGrid" | "surfaceCaptureBusy" | "invalidate"
-  >;
+  readonly scene: Pick<FractalScene, "invalidate"> & {
+    readonly surface: SurfaceCalls<
+      "surfaceGridTicket" | "setSurfaceGrid" | "surfaceCaptureBusy"
+    >;
+  };
   readonly createWorker: SurfaceGridClientDeps["createWorker"];
   /** The scene's imported meshes, as the worker takes them. */
   readonly meshes: () => {
@@ -108,7 +110,7 @@ export class SurfaceGridRequests {
     }
     this.parked = null;
     const { assets, bakes } = this.app.meshes();
-    this.ticket = this.app.scene.surfaceGridTicket;
+    this.ticket = this.app.scene.surface.surfaceGridTicket;
     this.client.request(
       de,
       resolution ?? undefined,
@@ -133,7 +135,7 @@ export class SurfaceGridRequests {
    * grid came would not match those before it. So it waits for the first
    * frame that draws again. */
   private arrived(grid: SurfaceGrid): void {
-    if (this.app.scene.surfaceCaptureBusy) this.parked = grid;
+    if (this.app.scene.surface.surfaceCaptureBusy) this.parked = grid;
     else this.install(grid);
   }
 
@@ -147,7 +149,7 @@ export class SurfaceGridRequests {
   /** Draw again with it: quick pictures first, then the finished one. A grid
    * for a system that has been swapped since is turned away by the scene. */
   private install(grid: SurfaceGrid): void {
-    if (this.app.scene.setSurfaceGrid(grid, this.ticket))
+    if (this.app.scene.surface.setSurfaceGrid(grid, this.ticket))
       this.app.scene.invalidate();
   }
 

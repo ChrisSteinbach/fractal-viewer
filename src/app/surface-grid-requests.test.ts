@@ -19,14 +19,17 @@ function setUp(over: Partial<SurfaceGridRequestsDeps> = {}) {
   let deliver: (id: number) => void = () => {};
   const installed: SurfaceGrid[] = [];
   const scene = {
-    surfaceGridTicket: 1,
-    surfaceCaptureBusy: false,
-    setSurfaceGrid: (grid: SurfaceGrid | null, ticket?: number) => {
-      if (grid === null || ticket !== scene.surfaceGridTicket) return false;
-      installed.push(grid);
-      return true;
-    },
     invalidate: vi.fn(),
+    surface: {
+      surfaceGridTicket: 1,
+      surfaceCaptureBusy: false,
+      setSurfaceGrid: (grid: SurfaceGrid | null, ticket?: number) => {
+        if (grid === null || ticket !== scene.surface.surfaceGridTicket)
+          return false;
+        installed.push(grid);
+        return true;
+      },
+    },
   };
   const grid = new SurfaceGridRequests({
     scene,
@@ -69,10 +72,10 @@ describe("the empty-space grid of a session on WebGL", () => {
   it("waits while a picture is being saved", () => {
     const { grid, installed, scene, deliver } = setUp();
     grid.request(system(), PLAIN);
-    scene.surfaceCaptureBusy = true;
+    scene.surface.surfaceCaptureBusy = true;
     deliver();
     expect(installed).toHaveLength(0);
-    scene.surfaceCaptureBusy = false;
+    scene.surface.surfaceCaptureBusy = false;
     grid.release();
     grid.release();
     expect(installed).toHaveLength(1);
@@ -81,13 +84,13 @@ describe("the empty-space grid of a session on WebGL", () => {
   it("is forgotten with its session, even one that waited", () => {
     const { grid, installed, scene, deliver } = setUp();
     grid.request(system(), PLAIN);
-    scene.surfaceCaptureBusy = true;
+    scene.surface.surfaceCaptureBusy = true;
     deliver();
     grid.cancel();
     grid.release();
     grid.request(system(), PLAIN);
     grid.cancel();
-    scene.surfaceCaptureBusy = false;
+    scene.surface.surfaceCaptureBusy = false;
     deliver();
     expect(installed).toHaveLength(0);
   });
@@ -95,7 +98,7 @@ describe("the empty-space grid of a session on WebGL", () => {
   it("changes nothing once the tracer holds another system", () => {
     const { grid, scene, deliver } = setUp();
     grid.request(system(), PLAIN);
-    scene.surfaceGridTicket++;
+    scene.surface.surfaceGridTicket++;
     deliver();
     expect(scene.invalidate).not.toHaveBeenCalled();
   });

@@ -5,12 +5,12 @@ import {
 import { PointsScene, type PointsHost } from "./points-scene";
 import { PointsSceneViews, type ViewHost } from "./points-scene-views";
 import { GuideScene } from "./guide-scene";
+import { SceneVeil } from "./picture-scene-veil";
 import { PictureScene, type PictureHost } from "./picture-scene";
 import { SolidScene } from "./solid-scene";
 import { SurfaceScene } from "./surface-scene";
 import { exportImageFrom, type ExportImage } from "./scene-image";
 import * as THREE from "three";
-import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { buildBalloonFromBall } from "../fractal/balloon-de";
 import type { Balloon } from "../fractal/balloon-de";
 import { clamp } from "../fractal/vec";
@@ -21,7 +21,6 @@ export type { ClassicLightGuideSpec } from "./guide-scene";
 export { SURFACE_CAPTURE_PREDICT_CEILING_MS } from "./surface-scene-job";
 
 import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
-import type { LegDipVeil } from "./leg-dip";
 import { contextAntialias } from "./constants";
 import { SurfaceCaptureCostError } from "./capture-cost";
 import type { BackgroundGradient, BackgroundShape } from "./background";
@@ -77,18 +76,8 @@ export class FractalScene {
 
   private readonly guides: GuideScene;
   private readonly picture: PictureScene;
-  // The timeline dip's veil (leg-dip.ts): while a leg that cannot morph
-  // plays, every canvas paint ends by laying the backdrop, with the
-  // departure's held frame mixed over it, across the whole canvas. Null
-  // while no dip runs. The quads share the backdrop texture and the held
-  // frame; both blend, so one draw path serves the opaque and the
-  // translucent phases.
-  private veil: LegDipVeil | null = null;
-  private veilStill: THREE.FramebufferTexture | null = null;
-  private readonly veilBackdropQuad: FullScreenQuad;
-  private readonly veilStillQuad: FullScreenQuad;
-  /** A paint laid the veil since the last {@link finishVeilFrame}. */
-  private veilPainted = false;
+  /** The timeline dip's veil over every canvas paint. */
+  readonly veil: SceneVeil;
 
   /** The canvas, which Glass shares, came back empty and needs its picture once
    * more. A copy kept for that would cost as much memory as the largest export. */
@@ -138,7 +127,8 @@ export class FractalScene {
    */
   private resolutionScale = 1;
 
-  private readonly surface: SurfaceScene;
+  /** The Surface renderer. Callers speak to it directly. */
+  readonly surface: SurfaceScene;
   constructor(container: HTMLElement) {
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -149,22 +139,6 @@ export class FractalScene {
     this.scene = new THREE.Scene();
     this.picture = new PictureScene(FractalScene.pictureHost(this));
     this.scene.background = this.picture.backdropTexture;
-    this.veilBackdropQuad = new FullScreenQuad(
-      new THREE.MeshBasicMaterial({
-        map: this.picture.backdropTexture,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    );
-    this.veilStillQuad = new FullScreenQuad(
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    );
-
     this.camera = new THREE.PerspectiveCamera(
       DEFAULT_CAMERA_FOV,
       width / height,
@@ -185,6 +159,9 @@ export class FractalScene {
     });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(this.basePixelRatio());
+    this.veil = new SceneVeil(this.renderer, this.picture.backdropTexture, () =>
+      this.repaintOverlay(),
+    );
     // Colors are authored as verbatim sRGB (ColorManagement is off), so the
     // output must pass through unconverted. Without this the post-processing
     // (glow) path re-applies an sRGB encode and lifts the blacks to grey.
@@ -650,7 +627,7 @@ export class FractalScene {
 
   render(): void {
     this.points.renderExplorer();
-    this.paintVeil();
+    this.veil.paint();
   }
 
   /**
@@ -911,113 +888,6 @@ export class FractalScene {
   renderGlass(): void {
     this.picture.renderGlass();
   }
-  /**
-   * Lay the timeline dip's veil ({@link LegDipVeil}, leg-dip.ts) over every
-   * canvas paint from now on, or lift it (`null`, which also frees the held
-   * frame). Takes effect on the next paint.
-   */
-  setVeil(veil: LegDipVeil | null): void {
-    const was = this.veil;
-    this.veil = veil;
-    // A translucent veil shows the frame under it, so each new mix needs
-    // that frame presented again; an opaque one is laid on its own
-    // ({@link finishVeilFrame}). Lifting it repaints what it covered.
-    if ((veil !== null && veil.alpha < 1) || (veil === null && was !== null)) {
-      this.repaintOverlay();
-    }
-    if (veil === null) {
-      this.veilStill?.dispose();
-      this.veilStill = null;
-      (this.veilStillQuad.material as THREE.MeshBasicMaterial).map = null;
-    }
-  }
-
-  /** The dip's veil the next paint lays, or null (the gate's probe). */
-  get veilShown(): LegDipVeil | null {
-    return this.veil === null ? null : { ...this.veil };
-  }
-
-  /** Whether a dip's veil hides the whole canvas: nothing under it shows. */
-  get veilOpaque(): boolean {
-    return this.veil !== null && this.veil.alpha >= 1;
-  }
-
-  /**
-   * Hold what the canvas shows now as the dip's still. The caller has just
-   * re-presented the departure's frame in this same task
-   * ({@link presentSurfaceComposite}, {@link renderFlame}): the renderer
-   * runs without `preserveDrawingBuffer`, so only a paint made in this task
-   * is still there to copy. False when the copy could not be sized.
-   */
-  captureVeilStill(): boolean {
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const width = Math.floor(size.x);
-    const height = Math.floor(size.y);
-    if (width < 1 || height < 1) return false;
-    const material = this.veilStillQuad.material as THREE.MeshBasicMaterial;
-    let still = this.veilStill;
-    if (
-      still === null ||
-      still.image.width !== width ||
-      still.image.height !== height
-    ) {
-      still?.dispose();
-      still = new THREE.FramebufferTexture(width, height);
-      // A buffer the resolution governor resizes mid-dip stretches the
-      // still; linear keeps that smooth.
-      still.minFilter = THREE.LinearFilter;
-      still.magFilter = THREE.LinearFilter;
-      this.veilStill = still;
-      material.map = still;
-      material.needsUpdate = true;
-    }
-    this.renderer.setRenderTarget(null);
-    this.renderer.copyFramebufferToTexture(still);
-    return true;
-  }
-
-  /**
-   * The end of a frame's paints. A frame that painted nothing leaves the
-   * canvas as it was, so an OPAQUE veil (fading out, or waiting) is laid
-   * here on its own: the frame shows its new mix whatever is underneath.
-   * A translucent veil (fading in) needs the frame under it repainted, so
-   * it waits for the next paint rather than darkening a cleared buffer.
-   */
-  finishVeilFrame(): void {
-    const veil = this.veil;
-    if (veil && !this.veilPainted && veil.alpha >= 1) {
-      this.paintVeil();
-    }
-    this.veilPainted = false;
-  }
-
-  /** Lay the veil over what the canvas holds now. Every canvas paint ends
-   * here, so a frame presented by any engine, at any time, carries it. */
-  private paintVeil(): void {
-    const veil = this.veil;
-    // Falsy, not null: a scene some tests assemble without the constructor
-    // has no veil field at all.
-    if (!veil) return;
-    const renderer = this.renderer;
-    renderer.setRenderTarget(null);
-    const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    try {
-      (this.veilBackdropQuad.material as THREE.MeshBasicMaterial).opacity =
-        veil.alpha;
-      this.veilBackdropQuad.render(renderer);
-      // The still only ever mixes in while the veil is opaque (leg-dip.ts).
-      if (veil.still > 0 && this.veilStill !== null) {
-        (this.veilStillQuad.material as THREE.MeshBasicMaterial).opacity =
-          veil.still * veil.alpha;
-        this.veilStillQuad.render(renderer);
-      }
-    } finally {
-      renderer.autoClear = autoClear;
-    }
-    this.veilPainted = true;
-  }
-
   captureFlameFrame(): Promise<ExportImage | null> {
     return this.withCenteredProjection(
       () => this.picture.captureFlameFrame(),
@@ -1284,7 +1154,7 @@ export class FractalScene {
         scene.surface.backgroundChanged();
         scene.points.applyFogColor();
       },
-      paintVeil: () => scene.paintVeil(),
+      paintVeil: () => scene.veil.paint(),
       invalidate: () => scene.invalidate(),
       imageLost: () => scene.onFlameImageLost?.(),
     };
@@ -1316,7 +1186,7 @@ export class FractalScene {
             scene.camera,
             scene.viewportHeight,
           );
-          scene.paintVeil();
+          scene.veil.paint();
         },
         capture: (scale, draw) =>
           scene.withPixelRatio(scene.exportPixelRatio(scale), () =>
@@ -1393,7 +1263,7 @@ export class FractalScene {
       set renderNeeded(value) {
         scene.renderNeeded = value;
       },
-      paintVeil: (...args) => scene.paintVeil(...args),
+      paintVeil: () => scene.veil.paint(),
       withCenteredProjection: (...args) =>
         scene.withCenteredProjection(...args),
       withPixelRatio: (...args) => scene.withPixelRatio(...args),
@@ -1404,340 +1274,5 @@ export class FractalScene {
       renderSurfaceLightGuides: (...args) =>
         scene.guides.renderSurfaceLightGuides(...args),
     });
-  }
-
-  // The scene API used by the app and renderer controllers.
-  setSurfaceZoomMagnification(
-    ...args: Parameters<SurfaceScene["setSurfaceZoomMagnification"]>
-  ) {
-    return this.surface.setSurfaceZoomMagnification(...args);
-  }
-  setSurfaceDisplayActive(
-    ...args: Parameters<SurfaceScene["setSurfaceDisplayActive"]>
-  ) {
-    return this.surface.setSurfaceDisplayActive(...args);
-  }
-  get surfaceCompositeNeeded() {
-    return this.surface.surfaceCompositeNeeded;
-  }
-  presentSurfaceComposite(
-    ...args: Parameters<SurfaceScene["presentSurfaceComposite"]>
-  ) {
-    return this.surface.presentSurfaceComposite(...args);
-  }
-  setSurfaceSystem(...args: Parameters<SurfaceScene["setSurfaceSystem"]>) {
-    return this.surface.setSurfaceSystem(...args);
-  }
-  retargetSurfaceSystem(
-    ...args: Parameters<SurfaceScene["retargetSurfaceSystem"]>
-  ) {
-    return this.surface.retargetSurfaceSystem(...args);
-  }
-  retargetSurfaceSystem4(
-    ...args: Parameters<SurfaceScene["retargetSurfaceSystem4"]>
-  ) {
-    return this.surface.retargetSurfaceSystem4(...args);
-  }
-  retargetEscapeSystem(
-    ...args: Parameters<SurfaceScene["retargetEscapeSystem"]>
-  ) {
-    return this.surface.retargetEscapeSystem(...args);
-  }
-  retargetBulbSystem(...args: Parameters<SurfaceScene["retargetBulbSystem"]>) {
-    return this.surface.retargetBulbSystem(...args);
-  }
-  retargetMengerSystem(
-    ...args: Parameters<SurfaceScene["retargetMengerSystem"]>
-  ) {
-    return this.surface.retargetMengerSystem(...args);
-  }
-  surfaceRetargetMismatch(
-    ...args: Parameters<SurfaceScene["surfaceRetargetMismatch"]>
-  ) {
-    return this.surface.surfaceRetargetMismatch(...args);
-  }
-  setSurfaceMaterials(
-    ...args: Parameters<SurfaceScene["setSurfaceMaterials"]>
-  ) {
-    return this.surface.setSurfaceMaterials(...args);
-  }
-  setEscapeSystem(...args: Parameters<SurfaceScene["setEscapeSystem"]>) {
-    return this.surface.setEscapeSystem(...args);
-  }
-  setSphereInversionSystem(
-    ...args: Parameters<SurfaceScene["setSphereInversionSystem"]>
-  ) {
-    return this.surface.setSphereInversionSystem(...args);
-  }
-  setBulbSystem(...args: Parameters<SurfaceScene["setBulbSystem"]>) {
-    return this.surface.setBulbSystem(...args);
-  }
-  setMengerSystem(...args: Parameters<SurfaceScene["setMengerSystem"]>) {
-    return this.surface.setMengerSystem(...args);
-  }
-  setSphairahedronSystem(
-    ...args: Parameters<SurfaceScene["setSphairahedronSystem"]>
-  ) {
-    return this.surface.setSphairahedronSystem(...args);
-  }
-  setSurfaceBalloon(...args: Parameters<SurfaceScene["setSurfaceBalloon"]>) {
-    return this.surface.setSurfaceBalloon(...args);
-  }
-  setSurfaceBalloonRadius(
-    ...args: Parameters<SurfaceScene["setSurfaceBalloonRadius"]>
-  ) {
-    return this.surface.setSurfaceBalloonRadius(...args);
-  }
-  setSurfaceShapeTrap(
-    ...args: Parameters<SurfaceScene["setSurfaceShapeTrap"]>
-  ) {
-    return this.surface.setSurfaceShapeTrap(...args);
-  }
-  setSurfaceLatticeScale(
-    ...args: Parameters<SurfaceScene["setSurfaceLatticeScale"]>
-  ) {
-    return this.surface.setSurfaceLatticeScale(...args);
-  }
-  setSurfaceGroundPlane(
-    ...args: Parameters<SurfaceScene["setSurfaceGroundPlane"]>
-  ) {
-    return this.surface.setSurfaceGroundPlane(...args);
-  }
-  setSurfaceGrid(...args: Parameters<SurfaceScene["setSurfaceGrid"]>) {
-    return this.surface.setSurfaceGrid(...args);
-  }
-  get surfaceGridTicket() {
-    return this.surface.surfaceGridTicket;
-  }
-  get surfaceGridInfo() {
-    return this.surface.surfaceGridInfo;
-  }
-  setSurfaceSystem4(...args: Parameters<SurfaceScene["setSurfaceSystem4"]>) {
-    return this.surface.setSurfaceSystem4(...args);
-  }
-  setSurface4View(...args: Parameters<SurfaceScene["setSurface4View"]>) {
-    return this.surface.setSurface4View(...args);
-  }
-  get surfaceSliceW() {
-    return this.surface.surfaceSliceW;
-  }
-  setSurfaceParams(...args: Parameters<SurfaceScene["setSurfaceParams"]>) {
-    return this.surface.setSurfaceParams(...args);
-  }
-  get surfaceRealLight() {
-    return this.surface.surfaceRealLight;
-  }
-  setSurfaceRealLightShare(
-    ...args: Parameters<SurfaceScene["setSurfaceRealLightShare"]>
-  ) {
-    return this.surface.setSurfaceRealLightShare(...args);
-  }
-  get surfaceRealLightShown() {
-    return this.surface.surfaceRealLightShown;
-  }
-  failSurfaceRealLight(
-    ...args: Parameters<SurfaceScene["failSurfaceRealLight"]>
-  ) {
-    return this.surface.failSurfaceRealLight(...args);
-  }
-  setSurfaceDepthOfField(
-    ...args: Parameters<SurfaceScene["setSurfaceDepthOfField"]>
-  ) {
-    return this.surface.setSurfaceDepthOfField(...args);
-  }
-  setSurfaceExposure(...args: Parameters<SurfaceScene["setSurfaceExposure"]>) {
-    return this.surface.setSurfaceExposure(...args);
-  }
-  get surfaceExposed() {
-    return this.surface.surfaceExposed;
-  }
-  setSurfaceSettleSamples(
-    ...args: Parameters<SurfaceScene["setSurfaceSettleSamples"]>
-  ) {
-    return this.surface.setSurfaceSettleSamples(...args);
-  }
-  setSurfaceColorLUT(...args: Parameters<SurfaceScene["setSurfaceColorLUT"]>) {
-    return this.surface.setSurfaceColorLUT(...args);
-  }
-  enterSurfaceComputeSession(
-    ...args: Parameters<SurfaceScene["enterSurfaceComputeSession"]>
-  ) {
-    return this.surface.enterSurfaceComputeSession(...args);
-  }
-  enterSurfaceComputeEscapeSession(
-    ...args: Parameters<SurfaceScene["enterSurfaceComputeEscapeSession"]>
-  ) {
-    return this.surface.enterSurfaceComputeEscapeSession(...args);
-  }
-  enterSurfaceComputeBulbSession(
-    ...args: Parameters<SurfaceScene["enterSurfaceComputeBulbSession"]>
-  ) {
-    return this.surface.enterSurfaceComputeBulbSession(...args);
-  }
-  enterSurfaceCompute4Session(
-    ...args: Parameters<SurfaceScene["enterSurfaceCompute4Session"]>
-  ) {
-    return this.surface.enterSurfaceCompute4Session(...args);
-  }
-  enterSurfaceComputeEscape4Session(
-    ...args: Parameters<SurfaceScene["enterSurfaceComputeEscape4Session"]>
-  ) {
-    return this.surface.enterSurfaceComputeEscape4Session(...args);
-  }
-  retargetSurfaceComputeSystem(
-    ...args: Parameters<SurfaceScene["retargetSurfaceComputeSystem"]>
-  ) {
-    return this.surface.retargetSurfaceComputeSystem(...args);
-  }
-  setSurfaceLegPlacement(
-    ...args: Parameters<SurfaceScene["setSurfaceLegPlacement"]>
-  ) {
-    return this.surface.setSurfaceLegPlacement(...args);
-  }
-  get surfaceSessionMaterials() {
-    return this.surface.surfaceSessionMaterials;
-  }
-  enterSurfaceComputeSphereInversionSession(
-    ...args: Parameters<
-      SurfaceScene["enterSurfaceComputeSphereInversionSession"]
-    >
-  ) {
-    return this.surface.enterSurfaceComputeSphereInversionSession(...args);
-  }
-  enterSurfaceComputeMengerSession(
-    ...args: Parameters<SurfaceScene["enterSurfaceComputeMengerSession"]>
-  ) {
-    return this.surface.enterSurfaceComputeMengerSession(...args);
-  }
-  enterSurfaceComputeSphairahedronSession(
-    ...args: Parameters<SurfaceScene["enterSurfaceComputeSphairahedronSession"]>
-  ) {
-    return this.surface.enterSurfaceComputeSphairahedronSession(...args);
-  }
-  setSurfaceComputeRayCap(
-    ...args: Parameters<SurfaceScene["setSurfaceComputeRayCap"]>
-  ) {
-    return this.surface.setSurfaceComputeRayCap(...args);
-  }
-  exitSurfaceComputeSession(
-    ...args: Parameters<SurfaceScene["exitSurfaceComputeSession"]>
-  ) {
-    return this.surface.exitSurfaceComputeSession(...args);
-  }
-  get surfaceComputeSessionActive() {
-    return this.surface.surfaceComputeSessionActive;
-  }
-  surfaceComputeFrameSpec(
-    ...args: Parameters<SurfaceScene["surfaceComputeFrameSpec"]>
-  ) {
-    return this.surface.surfaceComputeFrameSpec(...args);
-  }
-  get surfaceFocusInView() {
-    return this.surface.surfaceFocusInView;
-  }
-  surfaceFocusMovedTo(
-    ...args: Parameters<SurfaceScene["surfaceFocusMovedTo"]>
-  ) {
-    return this.surface.surfaceFocusMovedTo(...args);
-  }
-  surfacePlaceAt(...args: Parameters<SurfaceScene["surfacePlaceAt"]>) {
-    return this.surface.surfacePlaceAt(...args);
-  }
-  presentSurfaceComputeFrame(
-    ...args: Parameters<SurfaceScene["presentSurfaceComputeFrame"]>
-  ) {
-    return this.surface.presentSurfaceComputeFrame(...args);
-  }
-  representSurfaceComputeFrame(
-    ...args: Parameters<SurfaceScene["representSurfaceComputeFrame"]>
-  ) {
-    return this.surface.representSurfaceComputeFrame(...args);
-  }
-  sampleSurfaceComputeCost(
-    ...args: Parameters<SurfaceScene["sampleSurfaceComputeCost"]>
-  ) {
-    return this.surface.sampleSurfaceComputeCost(...args);
-  }
-  captureSurfaceComputeFrame(
-    ...args: Parameters<SurfaceScene["captureSurfaceComputeFrame"]>
-  ) {
-    return this.surface.captureSurfaceComputeFrame(...args);
-  }
-  renderSurface(...args: Parameters<SurfaceScene["renderSurface"]>) {
-    return this.surface.renderSurface(...args);
-  }
-  stepSurfacePreview(...args: Parameters<SurfaceScene["stepSurfacePreview"]>) {
-    return this.surface.stepSurfacePreview(...args);
-  }
-  abandonSurfacePreview(
-    ...args: Parameters<SurfaceScene["abandonSurfacePreview"]>
-  ) {
-    return this.surface.abandonSurfacePreview(...args);
-  }
-  get surfacePreviewActive() {
-    return this.surface.surfacePreviewActive;
-  }
-  surfaceRenderProgress(
-    ...args: Parameters<SurfaceScene["surfaceRenderProgress"]>
-  ) {
-    return this.surface.surfaceRenderProgress(...args);
-  }
-  surfaceStripDiagnostics(
-    ...args: Parameters<SurfaceScene["surfaceStripDiagnostics"]>
-  ) {
-    return this.surface.surfaceStripDiagnostics(...args);
-  }
-  compileSurfaceMaterial(
-    ...args: Parameters<SurfaceScene["compileSurfaceMaterial"]>
-  ) {
-    return this.surface.compileSurfaceMaterial(...args);
-  }
-  probeSurfaceProgram(
-    ...args: Parameters<SurfaceScene["probeSurfaceProgram"]>
-  ) {
-    return this.surface.probeSurfaceProgram(...args);
-  }
-  get surfaceRayCensus() {
-    return this.surface.surfaceRayCensus;
-  }
-  takeSurfaceSettleContextLost(
-    ...args: Parameters<SurfaceScene["takeSurfaceSettleContextLost"]>
-  ) {
-    return this.surface.takeSurfaceSettleContextLost(...args);
-  }
-  get surfaceCoveredFraction() {
-    return this.surface.surfaceCoveredFraction;
-  }
-  beginSurfaceSettle(...args: Parameters<SurfaceScene["beginSurfaceSettle"]>) {
-    return this.surface.beginSurfaceSettle(...args);
-  }
-  stepSurfaceSettle(...args: Parameters<SurfaceScene["stepSurfaceSettle"]>) {
-    return this.surface.stepSurfaceSettle(...args);
-  }
-  abandonSurfaceSettle(
-    ...args: Parameters<SurfaceScene["abandonSurfaceSettle"]>
-  ) {
-    return this.surface.abandonSurfaceSettle(...args);
-  }
-  get surfaceSettleActive() {
-    return this.surface.surfaceSettleActive;
-  }
-  presentSettledSurface(
-    ...args: Parameters<SurfaceScene["presentSettledSurface"]>
-  ) {
-    return this.surface.presentSettledSurface(...args);
-  }
-  captureSurfaceFrame(
-    ...args: Parameters<SurfaceScene["captureSurfaceFrame"]>
-  ) {
-    return this.surface.captureSurfaceFrame(...args);
-  }
-  predictSurfaceCaptureMs(
-    ...args: Parameters<SurfaceScene["predictSurfaceCaptureMs"]>
-  ) {
-    return this.surface.predictSurfaceCaptureMs(...args);
-  }
-  get surfaceCaptureBusy() {
-    return this.surface.surfaceCaptureBusy;
   }
 }

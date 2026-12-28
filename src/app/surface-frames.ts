@@ -9,6 +9,8 @@
  * clock here (render-tier.ts), and both give way to whatever has the tracer to
  * itself: a saved PNG, a clip, or the look-up of a place that was clicked.
  */
+import type { SurfaceCalls } from "./surface-scene";
+import type { SceneVeil } from "./picture-scene-veil";
 import type { Vec3 } from "../fractal/types";
 import type { ExportRun } from "./export-progress";
 import type { GlassPanel } from "./glass-panel";
@@ -32,31 +34,28 @@ export interface SurfaceFramesDeps extends Omit<
   "scene" | "settle" | "held" | "onPresented"
 > {
   readonly scene: SurfaceComputeFramesDeps["scene"] &
-    Pick<
-      FractalScene,
-      | "abandonSurfacePreview"
-      | "abandonSurfaceSettle"
-      | "beginSurfaceSettle"
-      | "captureSurfaceFrame"
-      | "clearRenderNeeded"
-      | "invalidate"
-      | "needsRender"
-      | "presentSettledSurface"
-      | "presentSurfaceComposite"
-      | "renderSurface"
-      | "representSurfaceComputeFrame"
-      | "setSurfaceParams"
-      | "stepSurfacePreview"
-      | "stepSurfaceSettle"
-      | "surfaceCoveredFraction"
-      | "surfacePlaceAt"
-      | "surfacePreviewActive"
-      | "surfaceRealLight"
-      | "surfaceRenderProgress"
-      | "surfaceSettleActive"
-      | "takeSurfaceSettleContextLost"
-      | "veilOpaque"
-    >;
+    Pick<FractalScene, "clearRenderNeeded" | "invalidate" | "needsRender"> & {
+      readonly surface: SurfaceCalls<
+        | "abandonSurfacePreview"
+        | "abandonSurfaceSettle"
+        | "beginSurfaceSettle"
+        | "captureSurfaceFrame"
+        | "presentSettledSurface"
+        | "presentSurfaceComposite"
+        | "renderSurface"
+        | "representSurfaceComputeFrame"
+        | "setSurfaceParams"
+        | "stepSurfacePreview"
+        | "stepSurfaceSettle"
+        | "surfaceCoveredFraction"
+        | "surfacePlaceAt"
+        | "surfacePreviewActive"
+        | "surfaceRealLight"
+        | "surfaceRenderProgress"
+        | "surfaceSettleActive"
+        | "takeSurfaceSettleContextLost"
+      >;
+    } & { readonly veil: Pick<SceneVeil, "opaque"> };
   readonly ui: Pick<Ui, "flashToast" | "setSurfaceProgress"> & {
     readonly glass: Pick<GlassPanel, "setProgress">;
   };
@@ -163,7 +162,7 @@ export class SurfaceFrames {
     // that gone the price came from the last preview, and one of 57x38 pixels,
     // nearly all waiting, had a frame of 0.1 s refused as "~3 min of GPU time".
     this.settle.clear();
-    this.app.scene.renderSurface("full");
+    this.app.scene.surface.renderSurface("full");
     this.presented();
   }
 
@@ -173,7 +172,7 @@ export class SurfaceFrames {
     if (force) {
       // `drawClipFrame` has drawn it by now. Painting it once more puts the
       // paint and the encoding into one task.
-      scene.representSurfaceComputeFrame();
+      scene.surface.representSurfaceComputeFrame();
       return;
     }
     const tier = this.clock.frame(now, scene.needsRender);
@@ -195,7 +194,7 @@ export class SurfaceFrames {
       !compute.previewInFlight &&
       !compute.finishInFlight
     ) {
-      scene.representSurfaceComputeFrame();
+      scene.surface.representSurfaceComputeFrame();
     }
   }
 
@@ -207,15 +206,15 @@ export class SurfaceFrames {
     if (
       this.app.fadingIn() &&
       !scene.needsRender &&
-      scene.presentSurfaceComposite()
+      scene.surface.presentSurfaceComposite()
     ) {
       return;
     }
-    scene.abandonSurfaceSettle();
+    scene.surface.abandonSurfaceSettle();
     this.settle.clear();
     // Under a veil that hides the whole picture there is none to draw.
-    if (!scene.veilOpaque) {
-      scene.renderSurface("full");
+    if (!scene.veil.opaque) {
+      scene.surface.renderSurface("full");
       this.presented();
     }
   }
@@ -228,54 +227,55 @@ export class SurfaceFrames {
       scene.needsRender || this.webglPreviewDue,
     );
     if (tier === "preview") {
-      scene.abandonSurfaceSettle();
+      scene.surface.abandonSurfaceSettle();
       settle.clear();
       if (!this.previews) {
         // The change is noted, so that the clock can come to rest.
         this.webglPreviewDue = false;
         scene.clearRenderNeeded();
-      } else if (scene.surfacePreviewActive) {
+      } else if (scene.surface.surfacePreviewActive) {
         // A preview can span frames of the page, and starting the next one
         // throws it away. When every move did that, a drag on a slow renderer
         // painted nothing for as long as it lasted (SwiftShader, a move every
         // 100 ms: the canvas unchanged for 6 s). So finish this one. It keeps
         // the view it began with, and the change stays noted: the next preview
         // starts from the newest view, as on WebGPU.
-        scene.stepSurfacePreview();
+        scene.surface.stepSurfacePreview();
       } else {
         this.webglPreviewDue = false;
-        scene.renderSurface("preview");
+        scene.surface.renderSurface("preview");
       }
     } else {
       // A preview still on its way goes first: it is the quickest whole picture
       // of this view, and what the finished one starts from.
       if (tier === "full") settle.due = true;
-      if (scene.surfacePreviewActive) scene.stepSurfacePreview();
+      if (scene.surface.surfacePreviewActive)
+        scene.surface.stepSurfacePreview();
     }
     if (
       settle.due &&
-      !scene.surfacePreviewActive &&
+      !scene.surface.surfacePreviewActive &&
       // Skipping a preview starts the finished picture at once, and the clock's
       // own word that it is time comes later. It must not start it again.
-      !scene.surfaceSettleActive
+      !scene.surface.surfaceSettleActive
     ) {
       settle.due = false;
       // Without previews there is none of this view to start from, so the last
       // finished picture stays below.
-      scene.beginSurfaceSettle(this.previews ? "preview" : "hold");
+      scene.surface.beginSurfaceSettle(this.previews ? "preview" : "hold");
     }
     this.tellProgress();
-    if (scene.surfaceSettleActive) {
-      if (scene.stepSurfaceSettle()) this.landWebgl();
-    } else if (this.app.recording() && !scene.surfacePreviewActive) {
-      if (settle.done) scene.presentSettledSurface();
-      else if (this.previews) scene.renderSurface("preview");
+    if (scene.surface.surfaceSettleActive) {
+      if (scene.surface.stepSurfaceSettle()) this.landWebgl();
+    } else if (this.app.recording() && !scene.surface.surfacePreviewActive) {
+      if (settle.done) scene.surface.presentSettledSurface();
+      else if (this.previews) scene.surface.renderSurface("preview");
     }
   }
 
   private landWebgl(): void {
     const { scene } = this.app;
-    if (scene.takeSurfaceSettleContextLost()) {
+    if (scene.surface.takeSurfaceSettleContextLost()) {
       // Nothing was drawn, and a dark pane would read as an empty scene.
       console.warn("Surface render: the WebGL context was lost mid-frame.");
       this.app.showError(
@@ -286,7 +286,7 @@ export class SurfaceFrames {
       // without a synchronous trace that interrupts the strip pump.
       this.presented();
     }
-    this.settle.land(scene.surfaceCoveredFraction);
+    this.settle.land(scene.surface.surfaceCoveredFraction);
   }
 
   private tellProgress(): void {
@@ -295,7 +295,7 @@ export class SurfaceFrames {
     if (renderer === null) {
       ui.setSurfaceProgress(
         surfaceWebglRow(
-          scene.surfaceRenderProgress(),
+          scene.surface.surfaceRenderProgress(),
           this.app.facts().webglDetail,
         ),
       );
@@ -306,7 +306,7 @@ export class SurfaceFrames {
       ui.setSurfaceProgress(
         surfaceComputeRow(progress, {
           software: renderer.software,
-          realLight: scene.surfaceRealLight,
+          realLight: scene.surface.surfaceRealLight,
         }),
       );
     }
@@ -326,8 +326,8 @@ export class SurfaceFrames {
       if (!this.compute.previewActive) return;
       this.compute.dropPreview();
     } else {
-      if (!scene.surfacePreviewActive) return;
-      scene.abandonSurfacePreview();
+      if (!scene.surface.surfacePreviewActive) return;
+      scene.surface.abandonSurfacePreview();
     }
     this.settle.due = true;
   }
@@ -338,9 +338,9 @@ export class SurfaceFrames {
     this.compute.cancel();
     this.compute.forgetClipFrame();
     this.settle.clear();
-    scene.abandonSurfaceSettle();
-    scene.abandonSurfacePreview();
-    scene.setSurfaceParams(params);
+    scene.surface.abandonSurfaceSettle();
+    scene.surface.abandonSurfacePreview();
+    scene.surface.setSurfaceParams(params);
     scene.invalidate();
   }
 
@@ -352,7 +352,7 @@ export class SurfaceFrames {
     const { renderer } = this.compute;
     const image = await (renderer
       ? this.compute.savePng(renderer, scale, run)
-      : scene.captureSurfaceFrame(scale, {
+      : scene.surface.captureSurfaceFrame(scale, {
           onProgress: (fraction) => {
             run.report(fraction);
           },
@@ -380,13 +380,16 @@ export class SurfaceFrames {
     this.lookingUp = true;
     try {
       if (renderer) {
-        const spec = scene.surfaceComputeFrameSpec("full");
+        const spec = scene.surface.surfaceComputeFrameSpec("full");
         place = await renderer.placeAt(spec, [
           Math.min(Math.floor(across * spec.width), spec.width - 1),
           Math.min(Math.floor(up * spec.height), spec.height - 1),
         ]);
       } else {
-        place = await scene.surfacePlaceAt([2 * across - 1, 2 * up - 1]);
+        place = await scene.surface.surfacePlaceAt([
+          2 * across - 1,
+          2 * up - 1,
+        ]);
       }
     } finally {
       this.lookingUp = false;

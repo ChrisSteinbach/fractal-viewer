@@ -2,9 +2,9 @@
  * The panel's edits of the subject blocks: the sphairahedron's inversion
  * sphere and face finishes, and the shape trap's shape.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
-import type { FractalScene } from "./scene";
 import { setShapeTrap, setSphairahedron } from "./state";
 import type { AppState } from "./state";
 import type { Ui } from "./ui";
@@ -20,7 +20,7 @@ export interface SubjectEditsDeps {
   stopShows: () => void;
   beginEdit: () => void;
   pinCustomMeshes: () => void;
-  scene: Pick<FractalScene, "setSurfaceShapeTrap">;
+  scene: { readonly surface: SurfaceCalls<"setSurfaceShapeTrap"> };
   restartSurface: () => void;
 }
 
@@ -79,7 +79,7 @@ export function createSubjectEdits(deps: SubjectEditsDeps) {
       deps.replace(setShapeTrap(deps.state(), { ...trap, shape }));
       deps.pinCustomMeshes();
       ui.updateLabels(deps.state());
-      deps.scene.setSurfaceShapeTrap(deps.state().shapeTrap ?? null);
+      deps.scene.surface.setSurfaceShapeTrap(deps.state().shapeTrap ?? null);
       deps.restartSurface();
     },
   } satisfies Partial<UiHandlers>;

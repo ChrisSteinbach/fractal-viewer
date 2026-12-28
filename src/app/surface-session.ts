@@ -12,6 +12,7 @@
  * back. The Glass button's exact spheres are such a session too, with rows of
  * their own in the panel.
  */
+import type { SurfaceCalls } from "./surface-scene";
 import { latticeCameraFitBounds } from "../fractal/lattice-march";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { Bounds } from "../fractal/types";
@@ -51,26 +52,25 @@ import type { WebgpuAccess } from "./webgpu-access";
 
 export interface SurfaceSessionDeps {
   readonly scene: SurfaceInstaller &
-    Pick<
-      FractalScene,
-      | "abandonSurfacePreview"
-      | "abandonSurfaceSettle"
-      | "compileSurfaceMaterial"
-      | "exitSurfaceComputeSession"
-      | "failSurfaceRealLight"
-      | "invalidate"
-      | "probeSurfaceProgram"
-      | "setGuidesVisible"
-      | "setSurfaceBalloon"
-      | "setSurfaceColorLUT"
-      | "setSurfaceComputeRayCap"
-      | "setSurfaceDisplayActive"
-      | "setSurfaceGroundPlane"
-      | "setSurfaceMaterials"
-      | "setSurfaceParams"
-      | "setSurfaceSettleSamples"
-      | "surfaceRealLight"
-    >;
+    Pick<FractalScene, "invalidate" | "setGuidesVisible"> & {
+      readonly surface: SurfaceCalls<
+        | "abandonSurfacePreview"
+        | "abandonSurfaceSettle"
+        | "compileSurfaceMaterial"
+        | "exitSurfaceComputeSession"
+        | "failSurfaceRealLight"
+        | "probeSurfaceProgram"
+        | "setSurfaceBalloon"
+        | "setSurfaceColorLUT"
+        | "setSurfaceComputeRayCap"
+        | "setSurfaceDisplayActive"
+        | "setSurfaceGroundPlane"
+        | "setSurfaceMaterials"
+        | "setSurfaceParams"
+        | "setSurfaceSettleSamples"
+        | "surfaceRealLight"
+      >;
+    };
   readonly ui: Pick<
     Ui,
     | "flashReason"
@@ -285,7 +285,8 @@ export class SurfaceSession {
       ui.setFourDSlabAvailable(plan.facts.slabAvailable, plan.slabReason);
     // The scene may still hold the last session's balloon, and its installers
     // refuse a tiled system beside one.
-    if (doc.tiling && !glass) scene.setSurfaceBalloon(false, doc.balloonRadius);
+    if (doc.tiling && !glass)
+      scene.surface.setSurfaceBalloon(false, doc.balloonRadius);
     plan.install(scene);
     if (plan.facts.is4D) app.placeSlice();
     if (plan.facts.forwardRadius !== null) app.refreshLightGuides();
@@ -298,14 +299,14 @@ export class SurfaceSession {
     } else grid.cancel();
     const balloon = doc.balloonEcho && !glass;
     if (balloon) app.refreshBalloonPalette();
-    scene.setSurfaceBalloon(balloon, doc.balloonRadius);
-    scene.setSurfaceMaterials(plan.materials);
+    scene.surface.setSurfaceBalloon(balloon, doc.balloonRadius);
+    scene.surface.setSurfaceMaterials(plan.materials);
     // The scene leaves the floor out itself where a balloon takes its place.
-    scene.setSurfaceGroundPlane(doc.groundPlane);
-    scene.setSurfaceSettleSamples(app.samples());
-    scene.setSurfaceParams(doc.surface);
+    scene.surface.setSurfaceGroundPlane(doc.groundPlane);
+    scene.surface.setSurfaceSettleSamples(app.samples());
+    scene.surface.setSurfaceParams(doc.surface);
     const ramp = surfaceColorLUT(doc);
-    if (ramp) scene.setSurfaceColorLUT(ramp);
+    if (ramp) scene.surface.setSurfaceColorLUT(ramp);
   }
 
   private aimCamera(framing: SurfaceFraming | null): void {
@@ -366,7 +367,9 @@ export class SurfaceSession {
     const mine = (): boolean => app.frames.compute.renderer === renderer;
     // What one frame may ask of this device: the view stays below it, and a
     // saved picture is drawn in tiles that do.
-    scene.setSurfaceComputeRayCap(app.query.maxRays ?? renderer.maxFrameRays);
+    scene.surface.setSurfaceComputeRayCap(
+      app.query.maxRays ?? renderer.maxFrameRays,
+    );
     console.info(
       `Surface render: WebGPU compute tracer active${
         renderer.adapterLabel ? ` (${renderer.adapterLabel})` : ""
@@ -376,10 +379,11 @@ export class SurfaceSession {
     renderer.onRealLightFailed = () => {
       if (!mine()) return;
       this.facts.realLightFailed = true;
-      scene.failSurfaceRealLight();
+      scene.surface.failSurfaceRealLight();
       app.refreshUi();
     };
-    if (scene.surfaceRealLight) renderer.prepareRealLight(app.sliceIsThick());
+    if (scene.surface.surfaceRealLight)
+      renderer.prepareRealLight(app.sliceIsThick());
     renderer.onLost = () => {
       if (!mine()) return;
       console.warn(
@@ -394,11 +398,11 @@ export class SurfaceSession {
   private async awaitProgram(): Promise<void> {
     const { app, serial } = this;
     try {
-      await app.scene.compileSurfaceMaterial();
+      await app.scene.surface.compileSurfaceMaterial();
       if (!this.live(serial)) return;
       // Done is not good: a driver whose compiler crashed says so only when the
       // program is used.
-      if (!app.scene.probeSurfaceProgram())
+      if (!app.scene.surface.probeSurfaceProgram())
         throw new Error("surface tracer program failed to link");
       this.ready();
     } catch (error) {
@@ -434,14 +438,14 @@ export class SurfaceSession {
     this.drawable = false;
     app.frames.compute.end();
     this.facts.realLightFailed = false;
-    app.scene.exitSurfaceComputeSession();
+    app.scene.surface.exitSurfaceComputeSession();
     app.onRendererChanged();
   }
 
   private activate(): void {
     const { scene, frames, onEntered } = this.app;
     frames.reset();
-    scene.setSurfaceDisplayActive(true);
+    scene.surface.setSurfaceDisplayActive(true);
     // The guides are only hidden here. Taking them down links their materials
     // anew, and a driver that links one program after another would put that
     // behind the tracer's. They go when the tracer is ready.
@@ -452,11 +456,11 @@ export class SurfaceSession {
   private deactivate(): void {
     const { scene, ui, grid, onLeft } = this.app;
     const { active, mode } = this;
-    scene.setSurfaceDisplayActive(false);
+    scene.surface.setSurfaceDisplayActive(false);
     // Nothing steps these outside a session, and the next one must not go on
     // with them.
-    scene.abandonSurfaceSettle();
-    scene.abandonSurfacePreview();
+    scene.surface.abandonSurfaceSettle();
+    scene.surface.abandonSurfacePreview();
     ui.setSurfaceProgress(null);
     if (mode === "glass") ui.glass.setProgress("");
     grid.cancel();

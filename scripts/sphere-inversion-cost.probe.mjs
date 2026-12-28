@@ -35,7 +35,7 @@
  * the trace's own string building is the one observer cost, disclosed here.
  *
  * 4D SLICES ARE AUTHORED IN WORLD w. The slice slider is normalized
- * rotated-w (`scene.ts`'s `setSurface4View`: `w0 = sliceCenter * wSupport(
+ * rotated-w (`surface-scene.ts`'s `setSurface4View`: `w0 = sliceCenter * wSupport(
  * rotor, cloud half-extents)`), so the probe reads the Points cloud's
  * half-extents off the cloud worker's own result message, computes the
  * support for the cell's rotor, and sets the slider to `w0 / support` before

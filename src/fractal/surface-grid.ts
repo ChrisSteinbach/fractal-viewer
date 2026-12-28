@@ -41,7 +41,7 @@ import type { Vec3 } from "./types";
  * `?surfacegridres=N` pins the build's resolution `explicit`, so the
  * worker skips the pilot and builds exactly that grid. The built grid's
  * `{resolution, halfExtent, enabled}` rides the `?surfacestate` probe
- * (`scene.ts`'s `surfaceGridInfo`) so a run's report records which grid
+ * (`surface-scene.ts`'s `surfaceGridInfo`) so a run's report records which grid
  * was actually traced. The pilot's flip window is narrow on a quiet
  * machine — a serial A/B at every regime measured byte-identical
  * cross-boot on the RX 7900 XTX — but the levers stay, because a

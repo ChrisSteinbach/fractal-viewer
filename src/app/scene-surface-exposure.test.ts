@@ -28,7 +28,6 @@ function surfaceScene() {
     currentSurfaceBackground: () => ({}),
     setSurfaceBlitBackground: () => null,
     renderSurfaceLightGuides: () => undefined,
-    paintVeil: () => undefined,
     surfaceDisplayActive: true,
     surfaceExposure: null,
     renderNeeded: false,
@@ -50,7 +49,7 @@ describe("FractalScene camera exposure", () => {
   it("recolors a finished lit picture without tracing it again", () => {
     const { scene, drawn } = surfaceScene();
     const frame = light();
-    scene.presentSurfaceComputeFrame(
+    scene.surface.presentSurfaceComputeFrame(
       encodeSurfaceComputeHdr(frame),
       1,
       1,
@@ -59,19 +58,19 @@ describe("FractalScene camera exposure", () => {
       { light: frame },
     );
 
-    scene.setSurfaceExposure(BRIGHTER);
+    scene.surface.setSurfaceExposure(BRIGHTER);
 
     expect(scene.needsRender).toBe(false);
-    expect(scene.surfaceCompositeNeeded).toBe(true);
-    scene.presentSurfaceComposite();
+    expect(scene.surface.surfaceCompositeNeeded).toBe(true);
+    scene.surface.presentSurfaceComposite();
     expect(drawn.at(-1)).toEqual({ source: 1, data: frame, gain: 2 });
   });
 
   it("asks for nothing when the exposure did not move", () => {
     const { scene } = surfaceScene();
     const frame = light();
-    scene.setSurfaceExposure(BRIGHTER);
-    scene.presentSurfaceComputeFrame(
+    scene.surface.setSurfaceExposure(BRIGHTER);
+    scene.surface.presentSurfaceComputeFrame(
       new Uint8Array(0),
       1,
       1,
@@ -81,18 +80,18 @@ describe("FractalScene camera exposure", () => {
     );
     scene.clearRenderNeeded();
 
-    scene.setSurfaceExposure(resolveSurfaceExposure(1));
+    scene.surface.setSurfaceExposure(resolveSurfaceExposure(1));
 
-    expect(scene.surfaceCompositeNeeded).toBe(false);
+    expect(scene.surface.surfaceCompositeNeeded).toBe(false);
     expect(scene.needsRender).toBe(false);
   });
 
   it("traces again when the picture on screen has no light behind it", () => {
     const { scene } = surfaceScene();
     // A Save PNG larger than the pane leaves finished bytes alone.
-    scene.presentSurfaceComputeFrame(new Uint8Array(4), 1, 1);
+    scene.surface.presentSurfaceComputeFrame(new Uint8Array(4), 1, 1);
 
-    scene.setSurfaceExposure(BRIGHTER);
+    scene.surface.setSurfaceExposure(BRIGHTER);
 
     expect(scene.needsRender).toBe(true);
   });
@@ -100,8 +99,8 @@ describe("FractalScene camera exposure", () => {
   it("returns to the classic bytes a light-only frame left out", () => {
     const { scene, drawn } = surfaceScene();
     const frame = light();
-    scene.setSurfaceExposure(BRIGHTER);
-    scene.presentSurfaceComputeFrame(
+    scene.surface.setSurfaceExposure(BRIGHTER);
+    scene.surface.presentSurfaceComputeFrame(
       new Uint8Array(0),
       1,
       1,
@@ -110,8 +109,8 @@ describe("FractalScene camera exposure", () => {
       { light: frame },
     );
 
-    scene.setSurfaceExposure(null);
-    scene.presentSurfaceComposite();
+    scene.surface.setSurfaceExposure(null);
+    scene.surface.presentSurfaceComposite();
 
     expect(drawn.at(-1)?.source).toBe(0);
     const rgb = (data: unknown) => [...(data as Uint8Array)].slice(0, 3);
@@ -122,9 +121,9 @@ describe("FractalScene camera exposure", () => {
 
   it("hands the GPU only light a half float can hold", () => {
     const { scene, drawn } = surfaceScene();
-    scene.setSurfaceExposure(BRIGHTER);
+    scene.surface.setSurfaceExposure(BRIGHTER);
 
-    scene.presentSurfaceComputeFrame(
+    scene.surface.presentSurfaceComputeFrame(
       new Uint8Array(0),
       1,
       1,
@@ -143,9 +142,9 @@ describe("FractalScene camera exposure", () => {
   it("shows an unlit picture's own bytes whatever the exposure", () => {
     const { scene, drawn } = surfaceScene();
     const bytes = new Uint8Array([10, 20, 30, 255]);
-    scene.setSurfaceExposure(BRIGHTER);
+    scene.surface.setSurfaceExposure(BRIGHTER);
 
-    scene.presentSurfaceComputeFrame(bytes, 1, 1);
+    scene.surface.presentSurfaceComputeFrame(bytes, 1, 1);
 
     expect(drawn).toEqual([{ source: 0, data: bytes, gain: 2 }]);
   });
