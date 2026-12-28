@@ -2,8 +2,6 @@ import {
   encodeSurfaceComputeHdr,
   setSurfaceComputeSchedulePins,
   surfaceComputeLightingVisibility,
-  foldSurfaceComputeLayerSample,
-  encodeSurfaceComputeLayerMean,
   initialShadeHitCost,
   marchChunkFor,
   nextLightingRayCap,
@@ -11,7 +9,6 @@ import {
   nextShadeHitCost,
   nextStepsPerPass,
   SURFACE_COMPUTE_COVER_HIT_CEILING_MS,
-  resampleSurfacePixels,
   shadeHitBatchSize,
   shadeBandHitCap,
   SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS,
@@ -58,9 +55,11 @@ import {
   surfaceComputeTargetMeshIds,
   surfaceComputeMaxDispatchRays,
   surfaceComputeProgressDone,
-  realLightPasses,
-  subPixelSample,
 } from "./surface-compute";
+import type { SurfaceComputeFrameResources } from "./surface-compute-frame-buffers";
+import { buildSurfaceComputeSession } from "./surface-compute-setup";
+import type { SurfaceComputeSystem } from "./surface-compute-system";
+import type { SurfaceComputeTables } from "./surface-compute-tables";
 import type {
   SurfaceComputeFrameSpec,
   SurfaceComputeAnyTarget,
@@ -148,7 +147,6 @@ import {
   transportLogDataBytes,
 } from "../fractal/finite-transport-work";
 import { sphereInversionShadeSlots } from "./surface-slots";
-import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 
 describe("the two engines' full-tier hit floor (mirror pin)", () => {
   it("is ONE number: surface-de-gpu.ts's SURFACE_GPU_HIT_FLOOR is surface-material.ts's SURFACE_FULL_HIT_FLOOR", () => {
@@ -464,98 +462,6 @@ describe("surface compute composite layer storage", () => {
     // states 16 + active 4 + color/staging 8 + layer/staging 8 +
     // status/staging 8.
     expect(SURFACE_COMPUTE_RAY_BYTES).toBe(44);
-  });
-
-  it("averages coefficient lanes but keeps the nearest covered signed CoC", () => {
-    const accum = new Float32Array(2 * 3);
-    const frontmost = new Uint8Array([255, 255]);
-    foldSurfaceComputeLayerSample(
-      accum,
-      frontmost,
-      new Uint8Array([
-        0,
-        0,
-        255,
-        255, // uncovered: its sentinel cannot win
-        255,
-        64,
-        32,
-        210,
-      ]),
-    );
-    foldSurfaceComputeLayerSample(
-      accum,
-      frontmost,
-      new Uint8Array([
-        255,
-        128,
-        16,
-        80, // nearer covered sample wins
-        255,
-        192,
-        64,
-        230, // farther covered sample loses
-      ]),
-    );
-
-    expect(
-      Array.from(encodeSurfaceComputeLayerMean(accum, 2, frontmost)),
-    ).toEqual([128, 64, 136, 80, 255, 128, 48, 210]);
-  });
-
-  it("keeps the far sentinel when every supersample is uncovered", () => {
-    const accum = new Float32Array(3);
-    const frontmost = new Uint8Array([255]);
-    foldSurfaceComputeLayerSample(
-      accum,
-      frontmost,
-      new Uint8Array([0, 0, 255, 12]),
-    );
-    foldSurfaceComputeLayerSample(
-      accum,
-      frontmost,
-      new Uint8Array([0, 0, 255, 200]),
-    );
-    expect(
-      Array.from(encodeSurfaceComputeLayerMean(accum, 2, frontmost)),
-    ).toEqual([0, 0, 255, 255]);
-  });
-});
-
-describe("the light paths of a finished picture in real light", () => {
-  const paths = (views: number, least: number, lens: boolean): number => {
-    const { passesPerView, paths } = realLightPasses(views, least, lens);
-    return views * passesPerView * paths;
-  };
-
-  it("are no more with a lens, but start from more places on it", () => {
-    for (const samples of [4, 16])
-      expect(paths(2 * samples, 16, true)).toBe(paths(samples, 16, false));
-  });
-
-  it("are as many as ever where a lens takes more places than samples ask for", () => {
-    expect(paths(8, 16, true)).toBeGreaterThanOrEqual(paths(1, 16, false));
-  });
-});
-
-describe("resampleSurfacePixels", () => {
-  it("nearest-samples pixel centers with row 0 staying the bottom row", () => {
-    // 1x2 source: bottom row red, top row green. Upscaled to 1x4, the
-    // bottom two rows must stay red and the top two green — no flip.
-    const src = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]);
-    const out = resampleSurfacePixels(src, 1, 2, 1, 4);
-    expect(Array.from(out.slice(0, 4))).toEqual([255, 0, 0, 255]);
-    expect(Array.from(out.slice(4, 8))).toEqual([255, 0, 0, 255]);
-    expect(Array.from(out.slice(8, 12))).toEqual([0, 255, 0, 255]);
-    expect(Array.from(out.slice(12, 16))).toEqual([0, 255, 0, 255]);
-  });
-
-  it("downsamples by picking the covering source texel", () => {
-    // 4x1 source, distinct reds; 2x1 output samples centers at x=1 and 3.
-    const src = new Uint8Array([10, 20, 30, 40].flatMap((r) => [r, 0, 0, 255]));
-    const out = resampleSurfacePixels(src, 4, 1, 2, 1);
-    expect(out[0]).toBe(20);
-    expect(out[4]).toBe(40);
   });
 });
 
@@ -1562,67 +1468,6 @@ describe("surfaceComputeProgressDone", () => {
   });
 });
 
-describe("subPixelSample", () => {
-  it("puts pass 0 at the pixel CENTRE exactly — the claim that a supersampled frame's first pass is the pre-supersampling one", () => {
-    // Not "close to" 0.5: every ray derivation used to spell the centre as a
-    // literal 0.5, so anything else here makes pass 0 a different image and
-    // the whole bit-identity argument false.
-    expect(subPixelSample(0)).toEqual([0.5, 0.5]);
-  });
-
-  it("treats a negative index as pass 0 rather than walking off the sequence", () => {
-    expect(subPixelSample(-1)).toEqual([0.5, 0.5]);
-  });
-
-  it("keeps every later pass strictly inside the pixel", () => {
-    for (let s = 1; s < 64; s++) {
-      const [x, y] = subPixelSample(s);
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x).toBeLessThan(1);
-      expect(y).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThan(1);
-    }
-  });
-
-  it("is the same eight offsets on every device — the shipped sequence, by value", () => {
-    // "Seedless and device-independent" is a claim about WHICH numbers come
-    // out, so the numbers are written down: pass 0 the exact pixel centre,
-    // passes 1-7 the R2 low-discrepancy sequence `(0.5 + phi2^-1 * s) % 1`,
-    // `(0.5 + phi2^-2 * s) % 1`. Every step is an IEEE
-    // multiply/add/remainder on doubles, so these are exact on any engine —
-    // and the WebGL strip arm imports this same function, which is what
-    // makes "8 samples" one picture across the two engines. Comparing the
-    // call to itself asserted none of that.
-    expect(Array.from({ length: 8 }, (_, s) => subPixelSample(s))).toEqual([
-      [0.5, 0.5],
-      [0.2548776662466927, 0.06984029099805289],
-      [0.009755332493385449, 0.639680581996106],
-      [0.764632998740078, 0.2095208729941591],
-      [0.5195106649867709, 0.779361163992212],
-      [0.27438833123346384, 0.3492014549902649],
-      [0.029265997480155903, 0.9190417459883182],
-      [0.7841436637268488, 0.48888203698637156],
-    ]);
-  });
-
-  it("stratifies the eight passes the settle actually traces: eight distinct 4x4 cells, all four quadrants", () => {
-    // The point of a low-discrepancy sequence over a jittered grid is that
-    // stopping after ANY number of passes leaves an evenly covered pixel, and
-    // the shipped count is where that has to hold. Measured: the first eight
-    // offsets occupy eight distinct sixteenths AND all four quarters. (Not
-    // asserted at sixteen, where the sequence does collide once — 15 cells,
-    // not 16. Pinning the shipped count is the honest claim.)
-    const cell = (n: number, s: number): string => {
-      const [x, y] = subPixelSample(s);
-      return `${Math.floor(x * n)},${Math.floor(y * n)}`;
-    };
-    const sixteenths = new Set(Array.from({ length: 8 }, (_, s) => cell(4, s)));
-    const quarters = new Set(Array.from({ length: 8 }, (_, s) => cell(2, s)));
-    expect(sixteenths.size).toBe(8);
-    expect(quarters.size).toBe(4);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Deferred-teardown harness
 //
@@ -1676,6 +1521,17 @@ globalThis.GPUTextureUsage = {
   TRANSIENT_ATTACHMENT: 0x20,
 };
 
+/** The renderer's private resource owners, for the tests that stand in for
+ * one of them or read what it holds. */
+const framesOf = (
+  renderer: SurfaceComputeRenderer,
+): SurfaceComputeFrameResources =>
+  Reflect.get(renderer, "frames") as SurfaceComputeFrameResources;
+const systemOf = (renderer: SurfaceComputeRenderer): SurfaceComputeSystem =>
+  Reflect.get(renderer, "system") as SurfaceComputeSystem;
+const tablesOf = (renderer: SurfaceComputeRenderer): SurfaceComputeTables =>
+  Reflect.get(renderer, "tables") as SurfaceComputeTables;
+
 interface PaletteResourceHarness {
   renderer: SurfaceComputeRenderer;
   layoutDescriptors: GPUBindGroupLayoutDescriptor[];
@@ -1690,7 +1546,7 @@ interface PaletteResourceHarness {
   balloonTexture: GPUTexture | null;
 }
 
-/** Drive the real buildOnDevice resource/layout branch over an inert device.
+/** Drive the real session setup over an inert device.
  * Shader generation and all packers remain production code; only WebGPU
  * allocation/compilation outcomes are supplied by the fake. */
 async function createPaletteResourceHarness(
@@ -1798,31 +1654,14 @@ async function createPaletteResourceHarness(
     de,
     balloon,
   };
-  const build = Reflect.get(SurfaceComputeRenderer, "buildOnDevice") as (
-    device: GPUDevice,
-    target: SurfaceComputeAnyTarget,
-    colors: [number, number, number][],
-    trapIndices: number[],
-    shadeDeWidth: number,
-    adapterStatus: { label: string | undefined; software: boolean },
-    materials: SurfaceMaterialSlots | null,
-    lighting: boolean,
-    opticsBackend?: "sphereInversion",
-    maxPaths?: number,
-    siChunkPaths?: number,
-    siExactNormal?: boolean,
-    transportLogOff?: boolean,
-  ) => Promise<SurfaceComputeRenderer>;
   const siOptics = opticsOpts?.backend === "sphereInversion";
-  const renderer = await build.call(
-    SurfaceComputeRenderer,
-    device,
+  const session = await buildSurfaceComputeSession(device, {
     target,
-    slots.colors,
-    slots.trapIndices,
-    1,
-    { label: undefined, software: false },
-    opticsOpts
+    colors: slots.colors,
+    trapIndices: slots.trapIndices,
+    shadeDeWidth: 1,
+    adapterStatus: { label: undefined, software: false },
+    materials: opticsOpts
       ? sphereInversionShadeSlots(
           1,
           { materials: [{ optics: { model: "dielectric" } }] },
@@ -1831,12 +1670,14 @@ async function createPaletteResourceHarness(
         ).materials
       : null,
     lighting,
-    opticsOpts?.backend,
-    opticsOpts?.maxPaths,
-    siOptics ? opticsOpts.chunkPaths : undefined,
-    undefined,
-    opticsOpts?.transportLogOff === true,
-  );
+    opticsBackend: opticsOpts?.backend,
+    transportMaxPaths: opticsOpts?.maxPaths,
+    sphereInversionTransportChunkPaths: siOptics
+      ? opticsOpts.chunkPaths
+      : undefined,
+    transportLogOff: opticsOpts?.transportLogOff === true,
+  });
+  const renderer = new SurfaceComputeRenderer(session);
   return {
     renderer,
     layoutDescriptors,
@@ -1860,14 +1701,18 @@ async function captureParamsWrite(
   spec: SurfaceComputeFrameSpec,
 ): Promise<ArrayBuffer> {
   const opaqueBuffer = (): GPUBuffer => ({}) as GPUBuffer;
-  Reflect.set(harness.renderer, "allocateFrameBuffers", async () => ({
+  Reflect.set(framesOf(harness.renderer), "allocate", async () => ({
     rays: spec.width * spec.height,
     states: opaqueBuffer(),
     active: opaqueBuffer(),
     color: opaqueBuffer(),
     layer: opaqueBuffer(),
   }));
-  Reflect.set(harness.renderer, "uploadedLutVersion", spec.lutVersion);
+  Reflect.set(
+    tablesOf(harness.renderer),
+    "uploadedLutVersion",
+    spec.lutVersion,
+  );
   harness.bufferWrites.mockClear();
 
   const stop = new Error("params upload observed");
@@ -2539,8 +2384,12 @@ async function runPaletteFramePrelude(
 ): Promise<{ flags: number; textureCalls: unknown[][] }> {
   // Stop immediately after the shade uniform write. This observes LUT
   // upload + flag packing without mocking the march loop or readbacks.
-  Reflect.set(harness.renderer, "allocateFrameBuffers", async () => ({}));
-  Reflect.set(harness.renderer, "uploadedLutVersion", spec.lutVersion);
+  Reflect.set(framesOf(harness.renderer), "allocate", async () => ({}));
+  Reflect.set(
+    tablesOf(harness.renderer),
+    "uploadedLutVersion",
+    spec.lutVersion,
+  );
   harness.textureWrites.mockClear();
   harness.bufferWrites.mockClear();
   const stop = new Error("shade prelude observed");
@@ -2584,10 +2433,7 @@ describe("SurfaceComputeRenderer balloon palette resources", () => {
         Array.from(shadeLayout.entries).some((entry) => entry.binding === 10),
       ).toBe(expectsBinding10);
 
-      const ensure = Reflect.get(harness.renderer, "ensureFrameBuffers") as (
-        rays: number,
-      ) => unknown;
-      ensure.call(harness.renderer, 1);
+      framesOf(harness.renderer).ensure(1);
       const shadeBindGroup = harness.bindGroups[1];
       expect(
         Array.from(shadeBindGroup.entries).some(
@@ -2911,7 +2757,7 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
     harness: PaletteResourceHarness,
     field: "mapsBuf" | "shadeMapsBuf",
   ): number[][] {
-    const buffer = Reflect.get(harness.renderer, field) as GPUBuffer;
+    const buffer = systemOf(harness.renderer)[field];
     return harness.bufferWrites.mock.calls
       .filter((call) => call[0] === buffer)
       .map((call) => {
@@ -3139,16 +2985,9 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
       const spec = specFor(c.dimension);
       // Frame buffers first, so the session holds bind groups over the
       // map buffers the swap replaces.
-      (
-        Reflect.get(live.renderer, "ensureFrameBuffers") as (
-          rays: number,
-        ) => unknown
-      ).call(live.renderer, 16);
-      const oldMaps = Reflect.get(live.renderer, "mapsBuf") as GPUBuffer;
-      const oldShadeMaps = Reflect.get(
-        live.renderer,
-        "shadeMapsBuf",
-      ) as GPUBuffer;
+      framesOf(live.renderer).ensure(16);
+      const oldMaps = systemOf(live.renderer).mapsBuf;
+      const oldShadeMaps = systemOf(live.renderer).shadeMapsBuf;
       const groupsBefore = live.bindGroups.length;
       const descriptorsBefore = live.bufferDescriptors.length;
       live.bufferWrites.mockClear();
@@ -3163,8 +3002,8 @@ describe("SurfaceComputeRenderer in-place system swap", () => {
         c.label,
       ).toBeNull();
 
-      const maps = Reflect.get(live.renderer, "mapsBuf") as GPUBuffer;
-      const shadeMaps = Reflect.get(live.renderer, "shadeMapsBuf") as GPUBuffer;
+      const maps = systemOf(live.renderer).mapsBuf;
+      const shadeMaps = systemOf(live.renderer).shadeMapsBuf;
       expect(maps, c.label).not.toBe(oldMaps);
       expect(shadeMaps, c.label).not.toBe(oldShadeMaps);
       expect(oldMaps.destroy, c.label).toHaveBeenCalled();
@@ -3498,11 +3337,9 @@ describe("SurfaceComputeRenderer see-through maps", () => {
     const { renderer } = harness;
     // Map 0's root-visibility float in its packed record.
     const flag = dimension === 4 ? 30 : 21;
-    let live = Float32Array.from(
-      Reflect.get(renderer, "mapsData") as Float32Array,
-    );
+    let live = Float32Array.from(systemOf(renderer).mapsData!);
     harness.bufferWrites.mockImplementation((buffer, _at, data) => {
-      if (buffer === Reflect.get(renderer, "mapsBuf"))
+      if (buffer === systemOf(renderer).mapsBuf)
         live = Float32Array.from(data as Float32Array);
     });
     const jitters: [number, number][] = [];
@@ -3812,8 +3649,18 @@ describe("SurfaceComputeRenderer device loss", () => {
 const SHADE_LIGHTING_FLOAT = 60;
 const SHADE_SAMPLE_INDEX_FLOAT = SHADE_LIGHTING_FLOAT + 8 * 4 + 2;
 
-function lightingDispatchHarness(parkShade: boolean | number = false) {
+function lightingDispatchHarness(
+  parkShade: boolean | number = false,
+  /** Leave the renderer's own readbacks in place, over buffers whose maps
+   * stay pending until `failMaps` rejects them; `loseDevice` resolves
+   * `device.lost`. */
+  holdReadbacks = false,
+) {
   const parked = deferred();
+  const lost = deferred();
+  const bufferDestroys: ReturnType<typeof vi.fn>[] = [];
+  const maps: ((reason: Error) => void)[] = [];
+  const submits = vi.fn();
   const dispatches: { rays: number; groups: number }[] = [];
   const shadeWrites: Float32Array[] = [];
   const fences: number[] = [];
@@ -3826,7 +3673,7 @@ function lightingDispatchHarness(parkShade: boolean | number = false) {
   let sampleIndex = 0;
   let lastWasShade = false;
   const device = {
-    lost: new Promise<GPUDeviceLostInfo>(() => {}),
+    lost: lost.promise,
     limits: {
       maxBufferSize: 1 << 28,
       maxStorageBufferBindingSize: 1 << 28,
@@ -3835,7 +3682,17 @@ function lightingDispatchHarness(parkShade: boolean | number = false) {
     },
     pushErrorScope: () => {},
     popErrorScope: async () => null,
-    createBuffer: () => ({ destroy: vi.fn() }),
+    createBuffer: () => {
+      const destroy = vi.fn();
+      bufferDestroys.push(destroy);
+      return {
+        destroy,
+        mapAsync: () =>
+          new Promise<void>((_resolve, reject) => {
+            maps.push(reject);
+          }),
+      };
+    },
     createBindGroup: () => ({}),
     queue: {
       writeTexture: () => {},
@@ -3858,7 +3715,7 @@ function lightingDispatchHarness(parkShade: boolean | number = false) {
           sampleIndex = floats[SHADE_SAMPLE_INDEX_FLOAT];
         }
       },
-      submit: () => {},
+      submit: submits,
       onSubmittedWorkDone: () => {
         fences.push(dispatches.length);
         const shouldPark =
@@ -3917,14 +3774,15 @@ function lightingDispatchHarness(parkShade: boolean | number = false) {
     software: false,
     lighting: true,
   });
-  Reflect.set(
-    renderer,
+  const answer = (name: string, stub: unknown): void => {
+    if (!holdReadbacks) Reflect.set(renderer, name, stub);
+  };
+  answer(
     "drainStaging",
     async (_buffer: GPUBuffer, bytes: number) =>
       new Uint32Array(bytes / 4).fill(SURFACE_GPU_RAY_MISS).buffer,
   );
-  Reflect.set(
-    renderer,
+  answer(
     "readbackFrame",
     async (
       _color: GPUBuffer,
@@ -3964,8 +3822,46 @@ function lightingDispatchHarness(parkShade: boolean | number = false) {
     fences,
     deviceDestroy,
     resume: parked.resolve,
+    bufferDestroys,
+    submits,
+    pendingMaps: () => maps.length,
+    failMaps: () => {
+      for (const reject of maps) reject(new Error("device lost"));
+    },
+    loseDevice: lost.resolve,
   };
 }
+
+describe("SurfaceComputeRenderer device loss during a readback", () => {
+  it("resolves no frame, submits nothing more and disposes of nothing twice", async () => {
+    const h = lightingDispatchHarness(false, true);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onLost = vi.fn();
+    h.renderer.onLost = onLost;
+    const pending = h.renderer.renderFrame(h.spec);
+    await vi.waitFor(() => expect(h.pendingMaps()).toBeGreaterThan(0));
+    await flushMicrotasks();
+    const submitted = h.submits.mock.calls.length;
+
+    h.loseDevice();
+    await flushMicrotasks();
+    h.failMaps();
+
+    await expect(pending).resolves.toBeNull();
+    expect(onLost).toHaveBeenCalledTimes(1);
+    expect(errors).not.toHaveBeenCalled();
+    expect(h.submits).toHaveBeenCalledTimes(submitted);
+    await expect(h.renderer.renderFrame(h.spec)).resolves.toBeNull();
+    expect(h.submits).toHaveBeenCalledTimes(submitted);
+    h.renderer.destroy();
+    h.renderer.destroy();
+    expect(h.deviceDestroy).toHaveBeenCalledTimes(1);
+    for (const destroy of h.bufferDestroys) {
+      expect(destroy.mock.calls.length).toBeLessThanOrEqual(1);
+    }
+    errors.mockRestore();
+  });
+});
 
 describe("SurfaceComputeRenderer authored lighting", () => {
   it.each([1, 2])(
@@ -4026,11 +3922,7 @@ describe("SurfaceComputeRenderer authored lighting", () => {
       [lit, SURFACE_COMPUTE_LIGHTING_RAY_BYTES],
     ] as const) {
       const before = harness.bufferDescriptors.length;
-      (
-        Reflect.get(harness.renderer, "ensureFrameBuffers") as (
-          rays: number,
-        ) => unknown
-      ).call(harness.renderer, 3);
+      framesOf(harness.renderer).ensure(3);
       expect(
         harness.bufferDescriptors
           .slice(before)
@@ -5228,10 +5120,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     expect(transport).toContain(
       "processed - chunkStartProcessed >= siWork.quantum",
     );
-    const allocate = Reflect.get(h.renderer, "allocateFrameBuffers") as (
-      rays: number,
-    ) => Promise<unknown>;
-    await allocate.call(h.renderer, 17);
+    await framesOf(h.renderer).allocate(17);
     const work = h.bufferDescriptors.filter(
       (b) => b.label === "si-transport-work",
     );
@@ -5279,10 +5168,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
     expect(transport).not.toContain("transportLogIndex");
     expect(transport).not.toContain("transportLogData");
     expect(transport).not.toContain("hitFromLog");
-    const allocate = Reflect.get(h.renderer, "allocateFrameBuffers") as (
-      rays: number,
-    ) => Promise<unknown>;
-    await allocate.call(h.renderer, 17);
+    await framesOf(h.renderer).allocate(17);
     expect(
       h.bufferDescriptors.some((b) => b.label === "si-transport-log-index"),
     ).toBe(false);
@@ -5309,10 +5195,7 @@ describe("SurfaceComputeRenderer sphere-inversion glass continuation", () => {
       expect(src).not.toContain("siWork");
       expect(src).not.toContain("Work.quantum");
     }
-    const allocate = Reflect.get(h.renderer, "allocateFrameBuffers") as (
-      rays: number,
-    ) => Promise<unknown>;
-    await allocate.call(h.renderer, 17);
+    await framesOf(h.renderer).allocate(17);
     expect(
       h.bufferDescriptors.some((b) => b.label === "si-transport-work"),
     ).toBe(false);

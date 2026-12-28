@@ -97,18 +97,6 @@ import {
 } from "./surface-compute-schedule";
 import { SurfaceRaySweep } from "./surface-compute-sweep";
 import {
-  backgroundShapeCode,
-  DEFAULT_BACKGROUND_SHAPE,
-  DEFAULT_BACKGROUND_SHAPE_CENTER,
-  type BackgroundShapeSpec,
-} from "../fractal/background-shape";
-import { resolveShapeTrap } from "../fractal/shape-trap";
-import { PENTAGRID_UNIFORM_FLOATS } from "../fractal/pentagrid-floor";
-import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
-import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
-import { latticePresentationPolicyOf } from "../fractal/lattice-march";
-import { isResolvedLatticeTiling, resolveTiling } from "../fractal/tiling";
-import {
   FINITE_TRANSPORT_RUNNING_OFFSET,
   SPHERE_INVERSION_POOL_RAY_MASK,
   sphereInversionPoolWord,
@@ -116,119 +104,50 @@ import {
   SPHERE_INVERSION_JOINT_STRIDE_OFFSET,
   resolveSphereInversionTransportChunkPaths,
 } from "../fractal/finite-transport-work";
-import type {
-  SurfaceGpuRunParams,
-  SurfaceGpuShadeParams,
-} from "../fractal/surface-de-gpu";
 import {
-  packBulbGpuParams,
-  packEscape4GpuParams,
-  packSphereInversion4GpuParams,
-  packSphereInversionGpuParams,
-  packEscapeGpuParams,
-  packSurface4GpuParams,
-  writeSurfaceGpuRootHidden,
-  packSurfaceGpuParams,
   packSurfaceGpuSeed,
   packSurfaceGpuShade,
-  packMenger4GpuParams,
-  packMengerGpuParams,
-  packSphaira4GpuParams,
-  packSphairaGpuParams,
 } from "../fractal/surface-de-gpu";
-import {
-  SURFACE_GPU_SEED_PARAMS_BYTES,
-  SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
-  surfaceComputeSeedWgsl,
-} from "../fractal/surface-de-gpu";
+import { SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS } from "../fractal/surface-de-gpu";
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
-import { FOOTPRINT_DEPTH_FLOOR } from "../fractal/surface-de";
 import { surfaceOpacityPasses } from "../fractal/surface-opacity";
-import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import {
   SURFACE_BYTE_TO_LIGHT,
-  SURFACE_OUTPUT_GAMMA,
   surfaceLightFloats,
   surfaceMeanLight,
-  type SurfaceLight,
 } from "../fractal/surface-exposure";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import {
   cloneSurfaceLighting,
   resolveSurfaceLighting,
   surfaceLightingRuntime,
-  type SurfaceLighting,
-  type SurfaceLightingRuntime,
 } from "../fractal/surface-lighting";
-import {
-  sampleTraceBackgroundImage,
-  type TraceBackgroundImage,
-} from "../fractal/surface-background-layer";
 import { slabExact4 } from "../fractal/surface-de-4d";
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import type { Vec3 } from "../fractal/types";
-import { clamp } from "../fractal/vec";
-import {
-  REAL_LIGHT_CELLS,
-  REAL_LIGHT_LENS_VIEWS,
-  REAL_LIGHT_PASSES,
-  REAL_LIGHT_PATHS,
-  realLightBlur,
-  realLightMistDensity,
-  resolveRealLightRig,
-  type RealLightLens,
-} from "../fractal/real-light";
-import { blockTree, packBlocks } from "../fractal/block-de";
-import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { gpuDone, gpuUnnoticed } from "./gpu-wait";
-import { reachOfBlur, rowsForBlur } from "./real-light-blur";
 import { depthInOrdinaryLight, placeAtDepth } from "./surface-focus";
-import {
-  REAL_LIGHT_CLIP_VIEWS,
-  RealLightCompute,
-  type RealLightWatch,
-} from "./real-light-compute";
-import type { RealLightShape, RealLightView } from "./real-light-copy";
 import { webgpuAdapterStatus } from "./render-backend";
-import {
-  surfaceComputeMarchLayoutEntries,
-  surfaceComputeSeedLayoutEntries,
-  surfaceComputeShadeLayoutEntries,
-  type SurfaceComputeLayoutGates,
-} from "./surface-compute-layouts";
 import {
   surfaceComputePins,
   surfaceComputeTraceSink,
 } from "./surface-compute-pins";
 import {
   planSurfaceComputeSwap,
-  surfaceComputeMapsKey,
-  surfaceComputeOpacityStates,
-  surfaceComputeSessionPlan,
-  surfaceComputeSessionShape,
-  type SurfaceComputeSessionPlan,
   type SurfaceComputeSessionSettings,
-  type SurfaceComputeSessionShape,
   type SurfaceComputeSessionSystem,
 } from "./surface-compute-plan";
 import {
-  SurfaceComputeFrameSizeError,
-  surfaceComputeAllocationFailure,
-  surfaceComputeFrameLayout,
-  surfaceComputeFrameSizeRefusal,
   surfaceComputeJointArenaBytes,
   surfaceComputeMaxFrameRays,
   surfaceComputeSeedDispatches,
   SURFACE_COMPUTE_RAY_STATE_BYTES,
   SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES,
-  type SurfaceComputeFrameBufferName,
 } from "./surface-compute-raster";
 import {
   isDescentTarget,
-  isForwardTarget,
   isFourDTarget,
   isSphereInversionTarget,
-  sphereInversionGpuTablesFor,
   type SurfaceComputeAnyTarget,
 } from "./surface-compute-target";
 import {
@@ -247,6 +166,33 @@ import type {
   SurfaceComputeFrameSpec,
   SurfaceComputeSample,
 } from "./surface-compute-types";
+import {
+  surfaceComputeFrameBindGroups,
+  type SurfaceComputeBindSources,
+} from "./surface-compute-bindings";
+import { SurfaceComputeFrameResources } from "./surface-compute-frame-buffers";
+import { SurfaceComputeRealLight } from "./surface-compute-real-light";
+import {
+  encodeLinearMean,
+  encodeSurfaceComputeHdr,
+  encodeSurfaceComputeLayerMean,
+  foldSurfaceComputeLayerSample,
+  NO_PIXELS,
+  subPixelSample,
+  surfaceComputeLightingVisibility,
+} from "./surface-compute-samples";
+import {
+  buildSurfaceComputeSession,
+  type SurfaceComputeRendererInit,
+} from "./surface-compute-setup";
+import { SurfaceComputeSystem } from "./surface-compute-system";
+import { SurfaceComputeTables } from "./surface-compute-tables";
+import {
+  surfaceComputeParamsPacker,
+  surfaceComputeRunParams,
+  surfaceComputeShadeParams,
+  type SurfaceComputeShadeSession,
+} from "./surface-compute-uniforms";
 export {
   transportBatchSize,
   nextTransportQuantum,
@@ -259,6 +205,19 @@ export {
 export * from "./surface-compute-batches";
 export * from "./surface-compute-plan";
 export * from "./surface-compute-raster";
+export {
+  realLightCopyDepth,
+  realLightPasses,
+  surfaceComputeLensRows,
+} from "./surface-compute-real-light";
+export {
+  encodeSurfaceComputeHdr,
+  encodeSurfaceComputeLayerMean,
+  foldSurfaceComputeLayerSample,
+  resampleSurfacePixels,
+  subPixelSample,
+  surfaceComputeLightingVisibility,
+} from "./surface-compute-samples";
 export * from "./surface-compute-target";
 export * from "./surface-compute-timing";
 export * from "./surface-compute-types";
@@ -266,476 +225,9 @@ export {
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
 } from "./surface-compute-pins";
-
-/**
- * Where inside its pixel sample `s` aims.
- *
- * Sample 0 is the pixel CENTRE exactly, so a supersampled job's first
- * pass reproduces the pre-supersampling frame value for value and every
- * later pass only refines it. The rest walk the R2 low-discrepancy
- * sequence (Roberts' generalized golden ratio) from that centre: a fixed,
- * seedless, well-distributed 2D stratification that needs no state, gives
- * the same offsets for the same `s` on every device, and — unlike a
- * jittered grid — is progressive, so stopping after any number of samples
- * still leaves an evenly covered pixel.
- */
-export function subPixelSample(s: number): [number, number] {
-  if (s <= 0) return [0.5, 0.5];
-  return [
-    (0.5 + 0.7548776662466927 * s) % 1,
-    (0.5 + 0.569840290998053 * s) % 1,
-  ];
-}
-
-/** The bytes of a frame whose caller asked for its light alone. */
-const NO_PIXELS = new Uint8Array(0);
-
-/** Re-encode a linear-light accumulator as RGBA8, reusing `alpha`'s alpha
- * channel (always opaque, but copied rather than assumed). */
-function encodeLinearMean(
-  accum: Float32Array,
-  taken: number,
-  alpha: Uint8Array,
-): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(alpha.length);
-  const inv = 1 / taken;
-  const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
-  for (let p = 0, a = 0; p < out.length; p += 4, a += 3) {
-    out[p] = Math.round(255 * Math.pow(clamp(accum[a] * inv, 0, 1), invGamma));
-    out[p + 1] = Math.round(
-      255 * Math.pow(clamp(accum[a + 1] * inv, 0, 1), invGamma),
-    );
-    out[p + 2] = Math.round(
-      255 * Math.pow(clamp(accum[a + 2] * inv, 0, 1), invGamma),
-    );
-    out[p + 3] = alpha[p + 3];
-  }
-  return out;
-}
-
-/** Encode one linear HDR readback for presentation. The GPU values remain
- * unclipped until the progressive sample mean is formed; RGBA8 conversion
- * never feeds back into lighting accumulation. Writes only RGB, so a caller's
- * own `out` keeps its alpha. */
-export function encodeSurfaceComputeHdr(
-  light: SurfaceLight,
-  out: Uint8Array<ArrayBuffer> = new Uint8Array(light.length).fill(255),
-): Uint8Array<ArrayBuffer> {
-  const linear = surfaceLightFloats(light);
-  const invGamma = 1 / SURFACE_OUTPUT_GAMMA;
-  for (let p = 0; p < out.length; p += 4) {
-    for (let c = 0; c < 3; c++) {
-      out[p + c] = Math.round(
-        255 * Math.pow(clamp(linear[p + c], 0, 1), invGamma),
-      );
-    }
-  }
-  return out;
-}
-
-/** Decode the exact integer diagnostic carried in HDR.w by lighting kernels. */
-export function surfaceComputeLightingVisibility(linear: Float32Array): {
-  exhausted: number;
-  invalid: number;
-} {
-  let exhausted = 0;
-  let invalid = 0;
-  for (let p = 3; p < linear.length; p += 4) {
-    const packed = linear[p];
-    if (!Number.isFinite(packed)) {
-      invalid++;
-      continue;
-    }
-    exhausted += packed % 65536;
-    invalid += Math.floor(packed / 65536);
-  }
-  return { exhausted, invalid };
-}
-
-/** Fold one packed layer sample into the supersample accumulators. RGB are
- * scalar coefficients and sum arithmetically. Alpha is monotonic signed CoC,
- * so the nearest COVERED sample wins; uncovered sentinel 255 never masks a
- * real surface and an all-uncovered pixel remains 255. `weight` is the
- * sample's share of an opacity mean, and `takeCoc` is off for every state of
- * one but its heaviest: a depth cannot be averaged, so the pixel focuses
- * where most of its light comes from. Exported as the small
- * pure seam that pins this presentation-metadata rule without a GPU. */
-export function foldSurfaceComputeLayerSample(
-  accum: Float32Array,
-  frontmostCoc: Uint8Array,
-  layer: Uint8Array,
-  weight = 1,
-  takeCoc = true,
-): void {
-  for (let i = 0, p = 0, a = 0; i < frontmostCoc.length; i++, p += 4, a += 3) {
-    accum[a] += weight * layer[p];
-    accum[a + 1] += weight * layer[p + 1];
-    accum[a + 2] += weight * layer[p + 2];
-    if (takeCoc && layer[p] > 0 && layer[p + 3] < frontmostCoc[i]) {
-      frontmostCoc[i] = layer[p + 3];
-    }
-  }
-}
-
-/** Average packed layer-sidecar RGB bytes in their own scalar space and
- * attach the front-most signed CoC selected by
- * {@link foldSurfaceComputeLayerSample}. */
-export function encodeSurfaceComputeLayerMean(
-  accum: Float32Array,
-  taken: number,
-  frontmostCoc: Uint8Array,
-): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(frontmostCoc.length * 4);
-  const inv = 1 / taken;
-  for (let i = 0, p = 0, a = 0; i < frontmostCoc.length; i++, p += 4, a += 3) {
-    out[p] = Math.round(accum[a] * inv);
-    out[p + 1] = Math.round(accum[a + 1] * inv);
-    out[p + 2] = Math.round(accum[a + 2] * inv);
-    out[p + 3] = frontmostCoc[i];
-  }
-  return out;
-}
-
-/** A context with no usable WebGPU at all (`navigator.gpu` missing, or no
- * compatible adapter) — the session's signal to route to the WebGL tracer
- * without noting an error. */
+export type { SurfaceComputeRendererInit } from "./surface-compute-setup";
+export { meshSdfTexture } from "./surface-compute-tables";
 export class SurfaceComputeUnavailableError extends Error {}
-
-/** The baked distances of mesh shapes, as every kernel of
- * `surfaceMeshSdfWgslSource` reads them. */
-export function meshSdfTexture(
-  device: GPUDevice,
-  { width, height, depth, values }: MeshSdfAtlas,
-): GPUTexture {
-  const size = { width, height, depthOrArrayLayers: depth };
-  const texture = device.createTexture({
-    size,
-    dimension: "3d",
-    format: "r32float",
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  device.queue.writeTexture(
-    { texture },
-    values,
-    {
-      bytesPerRow: width * Float32Array.BYTES_PER_ELEMENT,
-      rowsPerImage: height,
-    },
-    size,
-  );
-  return texture;
-}
-
-/**
- * Nearest-neighbor resample of the previous frame's pixels into a new
- * raster — the compute path's analogue of the strip settle's
- * preview-seeded target (surface-scene.ts beginSurfaceSettle): unresolved rays
- * show the last known image instead of bare backdrop, so a settle's
- * progressive presents never look WORSE than the preview they follow.
- * Pure so the row mapping (row 0 = bottom on both sides) is unit-tested.
- */
-export function resampleSurfacePixels(
-  src: Uint8Array,
-  srcWidth: number,
-  srcHeight: number,
-  width: number,
-  height: number,
-): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(width * height * 4);
-  for (let py = 0; py < height; py++) {
-    const sy = Math.min(
-      srcHeight - 1,
-      Math.floor(((py + 0.5) / height) * srcHeight),
-    );
-    for (let px = 0; px < width; px++) {
-      const sx = Math.min(
-        srcWidth - 1,
-        Math.floor(((px + 0.5) / width) * srcWidth),
-      );
-      const s = (sy * srcWidth + sx) * 4;
-      const o = (py * width + px) * 4;
-      out[o] = src[s];
-      out[o + 1] = src[s + 1];
-      out[o + 2] = src[s + 2];
-      out[o + 3] = src[s + 3];
-    }
-  }
-  return out;
-}
-
-const WHITE_LUT = new Uint8Array(256 * 4).fill(255);
-
-/**
- * Everything {@link SurfaceComputeRenderer}'s constructor needs, built up
- * by the (long) {@link SurfaceComputeRenderer.buildOnDevice} driver. The
- * same shape `GpuFlameBackendInit` takes one module over, and for the
- * same two reasons: there are enough GPU resources here that positional
- * arguments would be unreadable, and a NAMED init object is an injection
- * point — `surface-compute.test.ts` drives this renderer's
- * deferred-teardown state machine over a fake device through it, which a
- * private constructor behind an adapter-acquiring `create()` offered no
- * way to reach. Production code still arrives through
- * {@link SurfaceComputeRenderer.create}, never by naming this type.
- */
-export interface SurfaceComputeRendererInit {
-  device: GPUDevice;
-  /** The system's target at enter. A system EDIT re-enters the session (see
-   * {@link SurfaceComputeRenderer.create}); the one in-place retarget is
-   * {@link SurfaceComputeRenderer.setSystem}, within this session's
-   * {@link shape}. */
-  target: SurfaceComputeAnyTarget;
-  /** The settings and shape {@link SurfaceComputeRenderer.create} built the
-   * session from ({@link surfaceComputeSessionPlan}): what
-   * {@link SurfaceComputeRenderer.setSystem} plans a new system under and
-   * compares it against. Absent on a hand-built renderer, which then
-   * refuses every swap. */
-  settings?: SurfaceComputeSessionSettings | null;
-  shape?: SurfaceComputeSessionShape | null;
-  marchPipeline: GPUComputePipeline;
-  marchLayout: GPUBindGroupLayout;
-  shadePipeline: GPUComputePipeline;
-  shadeLayout: GPUBindGroupLayout;
-  /** ifs4 only: the slab-free kernel pair every sliceHalfW=0 frame rides
-   * — null for every other target kind. */
-  marchPipelineNoSlab: GPUComputePipeline | null;
-  shadePipelineNoSlab: GPUComputePipeline | null;
-  /** The optical transport pass — compiled from the shade module's
-   * `transportRays` entry under the session's optics gate; null for every
-   * classic session. The NoSlab twin mirrors the shade pipeline's ifs4
-   * pair. */
-  transportPipeline: GPUComputePipeline | null;
-  transportPipelineNoSlab: GPUComputePipeline | null;
-  /** Sphere-inversion glass only: continuation over the generic
-   * path stride, on binding 16. Omitted selects the production quantum;
-   * zero is the uninterrupted equivalence control. */
-  sphereInversionTransportChunkPaths?: number;
-  /** Sphere-inversion glass only: the ADAPTIVE transport schedule — the
-   * refill pool (`finite-transport-work.ts`'s slot word) with its
-   * per-submission quantum ladder ({@link nextTransportQuantum}) — in place
-   * of fixed batches at a fixed quantum. True exactly when no caller or pin
-   * chose the quantum, so a pinned quantum stays the fixed schedule it
-   * names (the A/B arm). */
-  sphereInversionAdaptiveSchedule?: boolean;
-  /** The pending chain's replay log ON (si glass shade sessions only): the
-   * kernel was generated with the log, the pool arms and pins slots, and
-   * the log buffers exist. The codegen's own default is on; this field
-   * mirrors the create-time decision for the buffers and the pool. */
-  transportLogOn?: boolean;
-  /** Diagnostic override of the shader's existing coupled path/interface cap. */
-  transportMaxPaths?: number;
-  /** The frozen `opticsMaps` lane buffer (packSurfaceGpuOpticsMaps) —
-   * null when no slot resolves optics. */
-  opticsMapsBuf: GPUBuffer | null;
-  /** The frame seed (`surfaceComputeSeedWgsl`, lighting variant matching the
-   * session's compile gate): writes `color`/`layer`/`states` on the device
-   * so no frame stages them through the queue. */
-  seedPipeline: GPUComputePipeline;
-  seedLayout: GPUBindGroupLayout;
-  /** The seed's 16-byte `SeedParams` uniform. */
-  seedBuf: GPUBuffer;
-  paramsBuf: GPUBuffer;
-  shadeBuf: GPUBuffer;
-  mapsBuf: GPUBuffer;
-  /** What {@link mapsBuf} was filled with, for the opacity states to flip
-   * their flags in. Absent draws every faded map solid. */
-  mapsData?: Float32Array<ArrayBuffer>;
-  /** {@link surfaceComputeMapsKey} of the plan. */
-  mapsKey?: string;
-  /** {@link SurfaceComputeSessionPlan.realLightSource}. */
-  realLightSource?: SurfaceComputeSessionPlan["realLightSource"];
-  shadeMapsBuf: GPUBuffer;
-  lutTex: GPUTexture;
-  /** Balloon-only LUT, allocated only for a target compiled with balloon. */
-  balloonLutTex?: GPUTexture | null;
-  /** Mesh-only conservative R32F atlas at frozen binding 11. */
-  meshSdfTex?: GPUTexture | null;
-  /** Lighting-only full-image backdrop texture, initially a valid 1x1. */
-  lightingBackgroundTex?: GPUTexture | null;
-  /** Session compile gate and color-buffer ABI; absent retains RGBA8. */
-  lighting?: boolean;
-  lutSamp: GPUSampler;
-  /** The GPU-side pass-duration instrument, or null when the device
-   * exposes no `timestamp-query` — the wall currency then prices every
-   * dispatch exactly as shipped. Null also on a broken instrument mid-
-   * session (see {@link tsBroken}). */
-  timestamps?: SurfaceComputeTimestampInstrument | null;
-  /** Adapter label from create()'s requestAdapter — surfaced in the UI's
-   * backend disclosure; undefined when the adapter offered no
-   * vendor/architecture. */
-  adapterLabel?: string;
-  /** True when the adapter is a software rasterizer (fallback flag or a
-   * SwiftShader-class string tell — see render-backend.ts): the UI's cue to
-   * warn rather than let a CPU-rasterized settle pass as the GPU. */
-  software: boolean;
-}
-
-/** A per-ray arena's sub-range, in rays. */
-interface ArenaRange {
-  offset: number;
-  size: number;
-}
-
-/** A buffer binding over `range` of `buffer`, whose rays are
- * `bytesPerRay` wide; no range binds the whole buffer. */
-function arenaResource(
-  buffer: GPUBuffer,
-  bytesPerRay: number,
-  range?: ArenaRange,
-): GPUBufferBinding {
-  return range
-    ? {
-        buffer,
-        offset: range.offset * bytesPerRay,
-        size: range.size * bytesPerRay,
-      }
-    : { buffer };
-}
-
-interface SampleBindGroups {
-  marchBindGroup: GPUBindGroup;
-  shadeBindGroup: GPUBindGroup;
-  /** The frame seed's bind group: rebuilt with the shade one, since both
-   * bind the lighting background texture. */
-  seedBindGroup: GPUBindGroup;
-}
-
-interface FrameBindGroups extends SampleBindGroups {
-  /** A joint frame's per-sample groups (index = sample); empty for one
-   * sample slot, whose groups are the frame's own. */
-  sampleGroups: SampleBindGroups[];
-  /** A joint frame's transport group over the WHOLE arenas. */
-  jointShadeBindGroup?: GPUBindGroup;
-}
-
-type FrameBufferSet = Omit<FrameBuffers, keyof FrameBindGroups>;
-
-interface FrameBuffers extends FrameBindGroups {
-  rays: number;
-  /** Supersamples the per-ray arenas hold (the joint pool's; 1 = one). */
-  sampleSlots: number;
-  /** Rays per sample in the arenas: `rays` for one slot, else rounded up
-   * to the joint stride alignment. */
-  sampleStride: number;
-  states: GPUBuffer;
-  active: GPUBuffer;
-  color: GPUBuffer;
-  /** Packed RGBA8 presentation sidecar: coverage/fog/beta/signed-CoC. */
-  layer: GPUBuffer;
-  /** The march status side-channel: one `u32` per ACTIVE-LIST SLOT,
-   * written by every march dispatch and read back once per sweep. */
-  status: GPUBuffer;
-  stagingStatus: GPUBuffer;
-  stagingColor: GPUBuffer;
-  stagingLayer: GPUBuffer;
-  /** The optical transport's per-ray records (two vec4f each) — present
-   * only when the session's optics gate is live; the seed zeroes them per
-   * frame and the transport lane reads the status side-channel beside it,
-   * never these 32 B/ray records. */
-  transportState?: GPUBuffer;
-  /** The transport's status side-channel: one `u32` per RAY, written at
-   * every transport pass exit (SKIPPED for classic slots). */
-  transportStatus?: GPUBuffer;
-  stagingTransportStatus?: GPUBuffer;
-  /** One reusable finite continuation batch, never a full-image stack. */
-  transportWork?: GPUBuffer;
-  stagingTransportRunning?: GPUBuffer;
-  /** The pending chain's replay log (transportLogOn gate only): binding 19
-   * is one index word per pool slot (host-written between dispatches),
-   * binding 20 the log slots' two regions each (kernel-written only). */
-  transportLogIndex?: GPUBuffer;
-  transportLogData?: GPUBuffer;
-}
-
-/** Camera positions of a finished picture in real light: the scene's own
- * samples. A lens takes more, and at least as many as a clip has, or single
- * ones would show. */
-function realLightStillViews(samples: number, lens: boolean): number {
-  const views = Math.max(1, Math.floor(samples));
-  return lens
-    ? Math.max(REAL_LIGHT_CLIP_VIEWS, views * REAL_LIGHT_LENS_VIEWS)
-    : views;
-}
-
-/** The lens that real light looks through, or null for none. */
-function realLightLensOf(spec: SurfaceComputeFrameSpec): RealLightLens | null {
-  const { camForward: ahead, focusDepth: focus, lensBlur: blur = 0 } = spec;
-  return blur > 0 ? { ahead, focus, blur } : null;
-}
-
-/** Rows that a band of a saved picture may be traced with on either side of its
- * own, for the blur of what is in them ({@link rowsForBlur}). The fewest camera
- * positions reach farthest. */
-export function surfaceComputeLensRows(spec: SurfaceComputeFrameSpec): number {
-  const lens = realLightLensOf(spec);
-  const picture = {
-    height: spec.bgExtent?.[1] ?? spec.height,
-    pixelAngle: spec.tracePixelEps,
-  };
-  const blur = lens && realLightBlur(lens, picture, REAL_LIGHT_CLIP_VIEWS);
-  return blur ? reachOfBlur(blur) : 0;
-}
-
-/** How the light paths of a finished picture in real light are shared out over
- * its camera positions, of which it needs so many or as many passes. A lens
- * takes more positions, but no more paths. */
-export function realLightPasses(
-  views: number,
-  least: number,
-  lens: boolean,
-): { passesPerView: number; paths: number } {
-  const passesPerView = Math.ceil(least / views);
-  const paths = REAL_LIGHT_PATHS / REAL_LIGHT_PASSES;
-  if (!lens) return { passesPerView, paths };
-  const without = views / REAL_LIGHT_LENS_VIEWS;
-  const usual = without * Math.ceil(least / without);
-  return {
-    passesPerView,
-    paths: Math.ceil((paths * usual) / (views * passesPerView)),
-  };
-}
-
-/** How many pixels of a picture in real light are covered. */
-function coveredCounts(layers: Uint8Array): SurfaceComputeFrame["counts"] {
-  let hit = 0;
-  for (let p = 0; p < layers.length; p += 4) if (layers[p] > 0) hit++;
-  const miss = layers.length / 4 - hit;
-  return { hit, miss, exhausted: 0, active: 0, plane: 0 };
-}
-
-/** `?reallightreference[=paths]`: a diagnostic that sends real light through
- * the exact shape, one path a pass so no job runs long. How many paths a
- * pixel gets, or 0 for the usual light. */
-const realLightReference = (): number => {
-  if (typeof location === "undefined") return 0;
-  const asked = new URLSearchParams(location.search).get("reallightreference");
-  return asked === null ? 0 : Math.max(0, Number(asked)) || REAL_LIGHT_PATHS;
-};
-
-/**
- * How deep real light's copy descends for cells of this side: to pieces half
- * a cell wide, which is as fine as such cells can show. The full depth is for
- * the picture; on a Mandelbox KIFS it costs a copy 400 times as much and
- * changes no cell. A shape with emitters or a schedule keeps its full depth,
- * because its levels are not all alike.
- */
-export function realLightCopyDepth(
-  target: SurfaceComputeAnyTarget,
-  maxDepth: number,
-  cell: number,
-): number {
-  if (!isDescentTarget(target)) return maxDepth;
-  const { de } = target;
-  if (de.schedule || de.condensation || de.maps.length === 0) return maxDepth;
-  const levels = Math.ceil(
-    Math.log(cell / (4 * de.boundingRadius)) / Math.log(de.slowestSigma),
-  );
-  return Math.min(maxDepth, Math.max(FOOTPRINT_DEPTH_FLOOR, levels));
-}
-
-/** The last {@link SurfaceComputeRenderer.targetRevision} handed out. One
- * counter for the whole page, so no session ever repeats a revision an
- * earlier session used. */
-let lastSurfaceComputeTargetRevision = 0;
 
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`
@@ -885,363 +377,32 @@ export class SurfaceComputeRenderer {
       (adapter as { isFallbackAdapter?: boolean }).isFallbackAdapter,
     );
     try {
-      const renderer = await SurfaceComputeRenderer.buildOnDevice(
-        device,
+      const session = await buildSurfaceComputeSession(device, {
         target,
         colors,
         trapIndices,
-        opts.shadeDeWidth,
+        shadeDeWidth: opts.shadeDeWidth,
         adapterStatus,
-        opts.materials ?? null,
-        opts.lighting ?? false,
-        opts.opticsBackend,
-        opts.transportMaxPaths,
-        opts.sphereInversionTransportChunkPaths ??
+        materials: opts.materials ?? null,
+        lighting: opts.lighting ?? false,
+        opticsBackend: opts.opticsBackend,
+        transportMaxPaths: opts.transportMaxPaths,
+        sphereInversionTransportChunkPaths:
+          opts.sphereInversionTransportChunkPaths ??
           surfaceComputePins().siTransportChunk ??
           undefined,
-        surfaceComputePins().siExactNormal,
-        opts.transportLogOff === true || surfaceComputePins().siTransportLogOff,
-      );
-      return renderer;
+        sphereInversionExactNormal: surfaceComputePins().siExactNormal,
+        transportLogOff:
+          opts.transportLogOff === true ||
+          surfaceComputePins().siTransportLogOff,
+      });
+      return new SurfaceComputeRenderer(session);
     } catch (e) {
       // Partial resources die with the device — never leak a live
       // GPUDevice from a failed create (flame-gpu-backend's discipline).
       device.destroy();
       throw e;
     }
-  }
-
-  private static async buildOnDevice(
-    device: GPUDevice,
-    target: SurfaceComputeAnyTarget,
-    colors: Vec3[],
-    trapIndices: number[],
-    shadeDeWidth: number | undefined,
-    adapterStatus: { label: string | undefined; software: boolean },
-    materials: SurfaceMaterialSlots | null,
-    lighting = false,
-    opticsBackend?: "sphereInversion",
-    transportMaxPaths?: number,
-    sphereInversionTransportChunkPaths?: number,
-    sphereInversionExactNormal = false,
-    transportLogOff = false,
-  ): Promise<SurfaceComputeRenderer> {
-    // The error-scope pair (out-of-memory outside, validation inside):
-    // WebGPU's createBuffer never throws on allocation failure — it
-    // returns an invalid buffer whose failure would otherwise surface
-    // mid-render with a message naming the wrong thing.
-    device.pushErrorScope("out-of-memory");
-    device.pushErrorScope("validation");
-    const settings: SurfaceComputeSessionSettings = {
-      shadeDeWidth,
-      lighting,
-      opticsBackend,
-      transportMaxPaths,
-      sphereInversionTransportChunkPaths,
-      sphereInversionExactNormal,
-      transportLogOff,
-    };
-    const plan = surfaceComputeSessionPlan(
-      { target, colors, trapIndices, materials },
-      settings,
-      device.limits,
-    );
-    const {
-      siChunkPaths,
-      siAdaptiveSchedule,
-      transportLogOn,
-      targetHasBalloon,
-      targetMeshIds,
-      targetHasMesh,
-      paramsBufferSize,
-      shadeBufferSize,
-      mapsData,
-      shadeMapsData,
-      opticsMapsData,
-    } = plan;
-    const compileEntry = async (
-      mode: "march" | "shade",
-      code: string,
-    ): Promise<GPUShaderModule> => {
-      const module = device.createShaderModule({ code });
-      const info = await module.getCompilationInfo();
-      const errors = info.messages.filter((m) => m.type === "error");
-      if (errors.length > 0) {
-        throw new Error(
-          `Surface compute: ${mode} WGSL compile failed:\n${errors
-            .map(
-              (m) => `${String(m.lineNum)}:${String(m.linePos)}: ${m.message}`,
-            )
-            .join("\n")}`,
-        );
-      }
-      return module;
-    };
-
-    const layoutGates: SurfaceComputeLayoutGates = {
-      mesh: targetHasMesh,
-      balloon: targetHasBalloon,
-      lighting,
-      optics: Boolean(materials?.optics),
-      chunkedTransport: siChunkPaths > 0,
-      transportLog: transportLogOn,
-    };
-    const marchLayout = device.createBindGroupLayout({
-      entries: surfaceComputeMarchLayoutEntries(layoutGates),
-    });
-    const shadeLayout = device.createBindGroupLayout({
-      entries: surfaceComputeShadeLayoutEntries(layoutGates),
-    });
-    const [marchModule, shadeModule, marchModuleNoSlab, shadeModuleNoSlab] =
-      await Promise.all([
-        compileEntry("march", plan.sources.march),
-        compileEntry("shade", plan.sources.shade),
-        plan.sources.marchNoSlab === null
-          ? null
-          : compileEntry("march", plan.sources.marchNoSlab),
-        plan.sources.shadeNoSlab === null
-          ? null
-          : compileEntry("shade", plan.sources.shadeNoSlab),
-      ]);
-    const marchPipelineLayout = device.createPipelineLayout({
-      bindGroupLayouts: [marchLayout],
-    });
-    const shadePipelineLayout = device.createPipelineLayout({
-      bindGroupLayouts: [shadeLayout],
-    });
-    const [
-      marchPipeline,
-      shadePipeline,
-      marchPipelineNoSlab,
-      shadePipelineNoSlab,
-      transportPipeline,
-      transportPipelineNoSlab,
-    ] = await Promise.all([
-      device.createComputePipelineAsync({
-        layout: marchPipelineLayout,
-        compute: { module: marchModule, entryPoint: "marchRays" },
-      }),
-      device.createComputePipelineAsync({
-        layout: shadePipelineLayout,
-        compute: { module: shadeModule, entryPoint: "shadeRays" },
-      }),
-      marchModuleNoSlab
-        ? device.createComputePipelineAsync({
-            layout: marchPipelineLayout,
-            compute: { module: marchModuleNoSlab, entryPoint: "marchRays" },
-          })
-        : null,
-      shadeModuleNoSlab
-        ? device.createComputePipelineAsync({
-            layout: shadePipelineLayout,
-            compute: { module: shadeModuleNoSlab, entryPoint: "shadeRays" },
-          })
-        : null,
-      materials?.optics
-        ? device.createComputePipelineAsync({
-            layout: shadePipelineLayout,
-            compute: { module: shadeModule, entryPoint: "transportRays" },
-          })
-        : null,
-      materials?.optics && shadeModuleNoSlab
-        ? device.createComputePipelineAsync({
-            layout: shadePipelineLayout,
-            compute: {
-              module: shadeModuleNoSlab,
-              entryPoint: "transportRays",
-            },
-          })
-        : null,
-    ]);
-    // The frame seed writes color/layer/states on the device.
-    const seedLayout = device.createBindGroupLayout({
-      entries: surfaceComputeSeedLayoutEntries(layoutGates),
-    });
-    const seedModule = device.createShaderModule({
-      code: surfaceComputeSeedWgsl({
-        lighting,
-        optics: materials?.optics ?? false,
-      }),
-    });
-    const seedErrors = (await seedModule.getCompilationInfo()).messages.filter(
-      (m) => m.type === "error",
-    );
-    if (seedErrors.length > 0) {
-      throw new Error(
-        `Surface compute: seed WGSL compile failed:\n${seedErrors
-          .map((m) => `${String(m.lineNum)}:${String(m.linePos)}: ${m.message}`)
-          .join("\n")}`,
-      );
-    }
-    const seedPipeline = await device.createComputePipelineAsync({
-      layout: device.createPipelineLayout({ bindGroupLayouts: [seedLayout] }),
-      compute: { module: seedModule, entryPoint: "seedFrame" },
-    });
-
-    const paramsBuf = device.createBuffer({
-      // Hybrid schedules append their live depth/map-range/bound block after
-      // the legacy variant regions. Use the matching host allocation for
-      // every balloon/plane/condensation combination; schedule-off sizes stay
-      // exactly on the frozen ABI above.
-      size: paramsBufferSize,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    const shadeBuf = device.createBuffer({
-      // The size is the session plan's (surfaceComputeSessionPlan):
-      // the per-gate top every frame's shade spec packs into.
-      size: shadeBufferSize,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    const mapsBuf = device.createBuffer({
-      size: mapsData.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(mapsBuf, 0, mapsData);
-    const shadeMapsBuf = device.createBuffer({
-      size: shadeMapsData.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(shadeMapsBuf, 0, shadeMapsData);
-    const opticsMapsBuf = opticsMapsData
-      ? device.createBuffer({
-          size: opticsMapsData.byteLength,
-          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        })
-      : null;
-    if (opticsMapsBuf && opticsMapsData) {
-      device.queue.writeBuffer(opticsMapsBuf, 0, opticsMapsData);
-    }
-    const lutTex = device.createTexture({
-      size: { width: 256, height: 1 },
-      format: "rgba8unorm",
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    });
-    device.queue.writeTexture(
-      { texture: lutTex },
-      WHITE_LUT,
-      { bytesPerRow: 256 * 4 },
-      { width: 256, height: 1 },
-    );
-    const balloonLutTex = targetHasBalloon
-      ? device.createTexture({
-          size: { width: 256, height: 1 },
-          format: "rgba8unorm",
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        })
-      : null;
-    if (balloonLutTex) {
-      device.queue.writeTexture(
-        { texture: balloonLutTex },
-        WHITE_LUT,
-        { bytesPerRow: 256 * 4 },
-        { width: 256, height: 1 },
-      );
-    }
-    const meshAtlas = targetHasMesh ? activeMeshSdfAtlas(targetMeshIds) : null;
-    const meshSdfTex = meshAtlas ? meshSdfTexture(device, meshAtlas) : null;
-    const lutSamp = device.createSampler({
-      magFilter: "linear",
-      minFilter: "linear",
-      addressModeU: "clamp-to-edge",
-      addressModeV: "clamp-to-edge",
-    });
-    const lightingBackgroundTex = lighting
-      ? device.createTexture({
-          size: { width: 1, height: 1 },
-          format: "rgba8unorm",
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        })
-      : null;
-    if (lightingBackgroundTex) {
-      device.queue.writeTexture(
-        { texture: lightingBackgroundTex },
-        new Uint8Array([0, 0, 0, 255]),
-        { bytesPerRow: 4 },
-        { width: 1, height: 1 },
-      );
-    }
-
-    const seedBuf = device.createBuffer({
-      size: SURFACE_GPU_SEED_PARAMS_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-
-    // The GPU-side pass-duration instrument, when the device exposes the
-    // feature create() requested. Guarded through the same error scopes as
-    // every other resource, so a createQuerySet failure surfaces as the
-    // honest "resource creation failed" and the caller falls back to the
-    // WebGL tracer — an instrument that cannot be created is a refusal,
-    // never a silently degraded session. The fake-device seam in the
-    // tests predates the feature check, so `features` is read defensively
-    // rather than assumed.
-    let timestamps: SurfaceComputeTimestampInstrument | null = null;
-    if (
-      (device as { features?: GPUSupportedFeatures }).features?.has(
-        "timestamp-query",
-      ) === true
-    ) {
-      const querySet = device.createQuerySet({
-        type: "timestamp",
-        count: SURFACE_COMPUTE_TS_QUERY_CAPACITY,
-      });
-      const resolveBuf = device.createBuffer({
-        size: SURFACE_COMPUTE_TS_QUERY_CAPACITY * 8,
-        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-      });
-      const readBuf = device.createBuffer({
-        size: SURFACE_COMPUTE_TS_QUERY_CAPACITY * 8,
-        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-      });
-      timestamps = { querySet, resolveBuf, readBuf };
-    }
-
-    const validation = await device.popErrorScope();
-    const oom = await device.popErrorScope();
-    const scopeError = validation ?? oom;
-    if (scopeError) {
-      throw new Error(
-        `Surface compute: resource creation failed: ${scopeError.message}`,
-      );
-    }
-
-    return new SurfaceComputeRenderer({
-      device,
-      target,
-      settings,
-      shape: surfaceComputeSessionShape(plan),
-      marchPipeline,
-      marchLayout,
-      shadePipeline,
-      shadeLayout,
-      marchPipelineNoSlab,
-      shadePipelineNoSlab,
-      transportPipeline,
-      transportPipelineNoSlab,
-      sphereInversionTransportChunkPaths: siChunkPaths,
-      sphereInversionAdaptiveSchedule: siAdaptiveSchedule,
-      transportLogOn,
-      transportMaxPaths,
-      opticsMapsBuf,
-      seedPipeline,
-      seedLayout,
-      seedBuf,
-      paramsBuf,
-      shadeBuf,
-      mapsBuf,
-      mapsData,
-      mapsKey: surfaceComputeMapsKey(plan),
-      realLightSource: plan.realLightSource,
-      shadeMapsBuf,
-      lutTex,
-      balloonLutTex,
-      meshSdfTex,
-      lightingBackgroundTex,
-      lighting,
-      lutSamp,
-      timestamps,
-      adapterLabel: adapterStatus.label,
-      software: adapterStatus.software,
-    });
   }
 
   /** Latched true by `device.lost` (or {@link destroy}); every later
@@ -1365,7 +526,8 @@ export class SurfaceComputeRenderer {
   /** Serializes frames: they share buffers and staging maps, so two pass
    * loops must never interleave. */
   private chain: Promise<unknown> = Promise.resolve();
-  private frame: FrameBuffers | null = null;
+  /** The per-frame buffers and their bind groups. */
+  private readonly frames: SurfaceComputeFrameResources;
   /** {@link runFrame}'s identity active list, contents pass-invariant, so
    * it is cached at exact size and refilled only when the raster changes.
    * Nothing writes into it once built: the pass loop reads `active` and
@@ -1377,19 +539,11 @@ export class SurfaceComputeRenderer {
   private sampleAccum: Float32Array | null = null;
   private sampleLayerAccum: Float32Array | null = null;
   private sampleCoc: Uint8Array | null = null;
-  private uploadedLutVersion: number | null = null;
-  private uploadedBalloonLutVersion: number | null = null;
   private readonly device: GPUDevice;
-  /** The system's target — replaced in place only by {@link setSystem},
-   * whose admission keeps every pipeline and buffer below valid for it. */
-  private target: SurfaceComputeAnyTarget;
-  /** See {@link targetRevision}. */
-  private targetRevisionValue = ++lastSurfaceComputeTargetRevision;
+  /** The live system, replaced in place only by {@link setSystem}. */
+  private readonly system: SurfaceComputeSystem;
   /** See {@link SurfaceComputeRendererInit.settings}. */
   private readonly sessionSettings: SurfaceComputeSessionSettings | null;
-  /** The live system's shape: the create's, then each accepted
-   * {@link setSystem}'s, whose map buffers may be sized anew. */
-  private sessionShape: SurfaceComputeSessionShape | null;
   private readonly marchPipeline: GPUComputePipeline;
   private readonly marchLayout: GPUBindGroupLayout;
   private readonly shadePipeline: GPUComputePipeline;
@@ -1413,9 +567,6 @@ export class SurfaceComputeRenderer {
   private readonly transportLogOn: boolean;
   private readonly transportChunkBackend: "sphereInversion" | null;
   private readonly transportMaxProcessed: number;
-  /** The opticsMaps lane buffer; null when no slot resolves optics. Its
-   * presence is frozen at create; {@link setSystem} may size it anew. */
-  private opticsMapsBuf: GPUBuffer | null;
   /** The session's optics gate — the wire's own state, frozen at create
    * like the materials it derives from. */
   private readonly optics: boolean;
@@ -1425,40 +576,15 @@ export class SurfaceComputeRenderer {
   private readonly seedBuf: GPUBuffer;
   private readonly paramsBuf: GPUBuffer;
   private readonly shadeBuf: GPUBuffer;
-  /** The per-system storage buffers, sized to the live system's map count
-   * ({@link setSystem} reallocates them when a swap changes it). */
-  private mapsBuf: GPUBuffer;
-  /** {@link SurfaceComputeRendererInit.mapsData}; follows the target. */
-  private mapsData: Float32Array<ArrayBuffer> | null;
-  /** Follows the target too. A Timeline leg that only changes the light
-   * repeats it at every step, so real light keeps its copy of the shape. */
-  private mapsKey: string;
-  /** Follows the target, like the maps. */
-  private realLightSource: SurfaceComputeSessionPlan["realLightSource"] | null;
-  /** Made by the first picture that asks for real light. */
-  private realLight: RealLightCompute | null = null;
+  /** The sampled textures, and what each frame uploads of them. */
+  private readonly tables: SurfaceComputeTables;
+  /** The shade block's session gates. */
+  private readonly shadeSession: SurfaceComputeShadeSession;
+  private readonly realLight: SurfaceComputeRealLight;
   /** Real light could not run on this device. The frame that asked for it has
    * no picture; the session should ask again without. */
   onRealLightFailed: (() => void) | null = null;
-  /** The frames whose mean draws {@link target}'s faded maps
-   * (`surface-opacity.ts`): one state when nothing is faded. A frame with a
-   * wall budget is a drag's preview and takes the shorter list. */
-  private opacityStates: ReturnType<typeof surfaceComputeOpacityStates>;
-  private shadeMapsBuf: GPUBuffer;
-  private readonly lutTex: GPUTexture;
-  private readonly balloonLutTex: GPUTexture | null;
-  private readonly meshSdfTex: GPUTexture | null;
-  private lightingBackgroundTex: GPUTexture | null;
-  private lightingBackgroundSize: [number, number] = [1, 1];
-  private uploadedLightingBackground: TraceBackgroundImage | null = null;
   private readonly lighting: boolean;
-  /** The pentagrid floor's session gate (init target's groundPlane): true
-   * compiles the shade struct's gated floor tail + the WGSL floor body
-   * (the look field's own gate — the pattern VALUE is live per frame, so
-   * the flag keys the text, never the pattern), and the shade spec packs
-   * the 32-float wire. The march kernel's text stays byte-identical. */
-  private readonly floorPattern: boolean;
-  private readonly lutSamp: GPUSampler;
   /** See {@link SurfaceComputeRendererInit.adapterLabel}. */
   readonly adapterLabel: string | undefined;
   /** See {@link SurfaceComputeRendererInit.software}. */
@@ -1471,9 +597,8 @@ export class SurfaceComputeRenderer {
    * Production builds this through {@link create}. */
   constructor(init: SurfaceComputeRendererInit) {
     this.device = init.device;
-    this.target = init.target;
+    this.system = new SurfaceComputeSystem(init.device, init);
     this.sessionSettings = init.settings ?? null;
-    this.sessionShape = init.shape ?? null;
     this.marchPipeline = init.marchPipeline;
     this.marchLayout = init.marchLayout;
     this.shadePipeline = init.shadePipeline;
@@ -1482,7 +607,6 @@ export class SurfaceComputeRenderer {
     this.shadePipelineNoSlab = init.shadePipelineNoSlab;
     this.transportPipeline = init.transportPipeline;
     this.transportPipelineNoSlab = init.transportPipelineNoSlab;
-    this.opticsMapsBuf = init.opticsMapsBuf;
     this.optics = init.transportPipeline !== null;
     const siChunk = this.optics && isSphereInversionTarget(init.target);
     this.transportChunkPaths = siChunk
@@ -1506,22 +630,45 @@ export class SurfaceComputeRenderer {
     this.seedBuf = init.seedBuf;
     this.paramsBuf = init.paramsBuf;
     this.shadeBuf = init.shadeBuf;
-    this.mapsBuf = init.mapsBuf;
-    this.mapsData = init.mapsData ?? null;
-    this.mapsKey = init.mapsKey ?? "";
-    this.realLightSource = init.realLightSource ?? null;
-    this.opacityStates = surfaceComputeOpacityStates(
-      init.target,
-      this.mapsData,
-    );
-    this.shadeMapsBuf = init.shadeMapsBuf;
-    this.lutTex = init.lutTex;
-    this.balloonLutTex = init.balloonLutTex ?? null;
-    this.meshSdfTex = init.meshSdfTex ?? null;
-    this.lightingBackgroundTex = init.lightingBackgroundTex ?? null;
     this.lighting = init.lighting ?? false;
-    this.floorPattern = init.target.groundPlane === true;
-    this.lutSamp = init.lutSamp;
+    this.tables = new SurfaceComputeTables(
+      init.device,
+      {
+        lutTex: init.lutTex,
+        balloonLutTex: init.balloonLutTex ?? null,
+        meshSdfTex: init.meshSdfTex ?? null,
+        lutSamp: init.lutSamp,
+        lightingBackgroundTex: init.lightingBackgroundTex ?? null,
+      },
+      this.lighting,
+    );
+    // The pentagrid floor's session gate: the target's groundPlane compiles
+    // the shade struct's floor tail and the WGSL floor body. The pattern
+    // value is live per frame. The march kernel's text is unchanged.
+    this.shadeSession = {
+      lighting: this.lighting,
+      balloonPalette: this.tables.balloonLutTex !== null,
+      floorPattern: init.target.groundPlane === true,
+    };
+    this.frames = new SurfaceComputeFrameResources(
+      init.device,
+      {
+        lighting: this.lighting,
+        optics: this.optics,
+        chunkPaths: this.transportChunkPaths,
+        adaptiveSchedule: this.transportAdaptiveSchedule,
+        transportLog: this.transportLogOn,
+      },
+      (set) =>
+        surfaceComputeFrameBindGroups(this.device, this.bindSources(), set),
+    );
+    this.realLight = new SurfaceComputeRealLight({
+      device: init.device,
+      system: this.system,
+      tables: this.tables,
+      shade: this.shadeSession,
+      rebind: () => this.frames.rebind(),
+    });
     this.timestamps = init.timestamps ?? null;
     this.adapterLabel = init.adapterLabel;
     this.software = init.software;
@@ -1574,6 +721,35 @@ export class SurfaceComputeRenderer {
     return this.queue((token) => this.findPlace(token, spec, pixel));
   }
 
+  /** Whether the work holding `token` is still the one wanted: the one
+   * cancellation boundary. */
+  private aliveFor(token: number): () => boolean {
+    return () => token === this.frameToken && !this.isLost && !this.destroyed;
+  }
+
+  /** The handles a set of frame bind groups is made from, as they stand. */
+  private bindSources(): SurfaceComputeBindSources {
+    const { system, tables } = this;
+    return {
+      marchLayout: this.marchLayout,
+      shadeLayout: this.shadeLayout,
+      seedLayout: this.seedLayout,
+      paramsBuf: this.paramsBuf,
+      shadeBuf: this.shadeBuf,
+      seedBuf: this.seedBuf,
+      mapsBuf: system.mapsBuf,
+      shadeMapsBuf: system.shadeMapsBuf,
+      opticsMapsBuf: system.opticsMapsBuf,
+      lutTex: tables.lutTex,
+      balloonLutTex: tables.balloonLutTex,
+      meshSdfTex: tables.meshSdfTex,
+      lightingBackgroundTex: tables.lightingBackgroundTex,
+      lutSamp: tables.lutSamp,
+      lighting: this.lighting,
+      sphereInversionWork: this.transportChunkBackend === "sphereInversion",
+    };
+  }
+
   /** Do a piece of work once those asked for before it are done or have
    * stopped. */
   private queue<T>(
@@ -1612,18 +788,17 @@ export class SurfaceComputeRenderer {
   ): Promise<SurfaceComputeFrame | null> {
     if (!spec.realLight) {
       // Real light was switched off, and what it keeps is of no more use.
-      this.realLight?.release();
+      this.realLight.release();
       return this.runSamples(token, spec, opts);
     }
     try {
       return await (spec.realLight < 1
         ? this.runMixedLight(token, spec, opts)
-        : this.runRealLight(token, spec, opts));
+        : this.realLight.picture(spec, opts, this.aliveFor(token)));
     } catch (error) {
       if (this.destroyed || this.isLost) throw error;
       console.error("Real light failed; this session does without.", error);
-      this.realLight?.destroy();
-      this.realLight = null;
+      this.realLight.discard();
       this.onRealLightFailed?.();
       return null;
     }
@@ -1667,8 +842,8 @@ export class SurfaceComputeRenderer {
   ): Promise<SurfaceComputeFrame | null> {
     const requested = Math.max(1, Math.floor(opts.samples ?? 1));
     const states = Number.isFinite(opts.budgetMs ?? Infinity)
-      ? this.opacityStates.preview
-      : this.opacityStates.full;
+      ? this.system.opacityStates.preview
+      : this.system.opacityStates.full;
     const faded = states.length > 1;
     const samples = surfaceOpacityPasses(states.length, requested);
     if (samples === 1) {
@@ -1808,7 +983,7 @@ export class SurfaceComputeRenderer {
         // A job superseded by setSystem must not write its old system's
         // flags over the maps the swap just installed.
         if (token !== this.frameToken || this.isLost || this.destroyed) break;
-        this.writeOpacityState(states[s % states.length]);
+        this.system.writeOpacityState(states[s % states.length]);
       }
       const firstRoundLeft = faded ? states.length - s : 0;
       const frame = await this.runFrame(
@@ -1890,17 +1065,6 @@ export class SurfaceComputeRenderer {
   }
 
   /** Point the live maps at one opacity state's root visibility. */
-  private writeOpacityState(state: SurfaceOpacityState): void {
-    const maps = this.mapsData;
-    if (maps === null || !isDescentTarget(this.target)) return;
-    writeSurfaceGpuRootHidden(
-      maps,
-      state.hidden,
-      this.target.kind === "ifs4" ? 4 : 3,
-    );
-    this.device.queue.writeBuffer(this.mapsBuf, 0, maps);
-  }
-
   /**
    * The joint pool for this supersampled frame, or undefined for one pool
    * per sample. Joint only where it is a schedule and nothing else: an
@@ -1954,7 +1118,7 @@ export class SurfaceComputeRenderer {
     joint: JointTransportJob,
     rays: number,
   ): Promise<SurfaceComputeSample | null> {
-    const buffers = this.frame;
+    const buffers = this.frames.current;
     if (!buffers || buffers.sampleSlots < joint.slots)
       throw new Error("Surface compute: joint arenas were released mid-job");
     const [pixelBytes, layerBytes] = await this.readbackFrame(
@@ -1989,29 +1153,10 @@ export class SurfaceComputeRenderer {
     this.frameToken++;
   }
 
-  /** Update the one live field of an existing lattice target. Pipelines and
-   * buffer sizes are unchanged because kind and clip stay frozen; the next
-   * frame's params pack reads the new canonical `h`. Cancel first so an
-   * in-flight multi-pass frame cannot mix two cell sizes. */
+  /** Update the one live field of an existing lattice target
+   * ({@link SurfaceComputeSystem.setLatticeScale}). */
   setLatticeScale(cellScale: number): void {
-    const current = this.target.tiling;
-    if (!current || !isResolvedLatticeTiling(current)) return;
-    const next = resolveTiling(
-      {
-        kind: "lattice",
-        cellScale,
-        ...(current.clip ? { clip: current.clip } : {}),
-      },
-      current.radius,
-      latticePresentationPolicyOf(current.presentation),
-    );
-    if (!next || !isResolvedLatticeTiling(next)) {
-      throw new Error("Surface compute: failed to resolve live lattice scale");
-    }
-    if (next.h === current.h) return;
-    this.cancel();
-    this.target.tiling = next;
-    this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
+    this.system.setLatticeScale(cellScale, () => this.cancel());
   }
 
   /**
@@ -2023,7 +1168,7 @@ export class SurfaceComputeRenderer {
    * under a parked camera would re-present the previous system's frame.
    */
   get targetRevision(): number {
-    return this.targetRevisionValue;
+    return this.system.revision;
   }
 
   /**
@@ -2048,7 +1193,7 @@ export class SurfaceComputeRenderer {
    * resolve null, so no frame presents a mix of two systems), then rewrites
    * the per-system storage buffers create() filled (maps, shadeMaps,
    * opticsMaps), reallocating each whose size the map count changed
-   * ({@link resizeSystemBuffers}); the params and shade uniforms are packed
+   * ({@link SurfaceComputeSystem.install}); the params and shade uniforms are packed
    * from the live target every frame already. The frame loop's own state —
    * fence calibration, cost models, LUT uploads — survives: none of it
    * describes the system, and a morph's cost moves smoothly. Returns null
@@ -2059,24 +1204,8 @@ export class SurfaceComputeRenderer {
   setSystem(system: SurfaceComputeSessionSystem): string | null {
     const planned = this.planSystem(system);
     if (!planned.ok) return planned.reason;
-    const { plan } = planned;
     this.cancel();
-    this.resizeSystemBuffers(plan);
-    const queue = this.device.queue;
-    queue.writeBuffer(this.mapsBuf, 0, plan.mapsData);
-    queue.writeBuffer(this.shadeMapsBuf, 0, plan.shadeMapsData);
-    if (this.opticsMapsBuf !== null && plan.opticsMapsData !== null) {
-      queue.writeBuffer(this.opticsMapsBuf, 0, plan.opticsMapsData);
-    }
-    this.target = system.target;
-    this.mapsData = plan.mapsData;
-    this.mapsKey = surfaceComputeMapsKey(plan);
-    this.realLightSource = plan.realLightSource;
-    this.opacityStates = surfaceComputeOpacityStates(
-      system.target,
-      plan.mapsData,
-    );
-    this.targetRevisionValue = ++lastSurfaceComputeTargetRevision;
+    this.system.install(system, planned.plan, () => this.frames.rebind());
     // The speculative replay's prediction describes the old geometry's
     // pending pixels: stale, it would only cost speculation, but nothing
     // in it carries over to the new system.
@@ -2084,57 +1213,12 @@ export class SurfaceComputeRenderer {
     return null;
   }
 
-  /**
-   * Reallocate each per-system storage buffer `plan` sizes differently from
-   * the live one, at EXACTLY the plan's size, as create() sizes them: the
-   * opticsMaps kernels find their jitter table at the buffer's
-   * `arrayLength`, so a buffer larger than its data would be misread. The
-   * replaced buffers are destroyed (WebGPU keeps one alive for work already
-   * submitted), and every bind group over the frame's buffers is rebuilt in
-   * place, the lighting background's resize stance: a frame span already
-   * holding the object reads the new groups.
-   */
-  private resizeSystemBuffers(plan: SurfaceComputeSessionPlan): void {
-    const shape = surfaceComputeSessionShape(plan);
-    const live = this.sessionShape;
-    this.sessionShape = shape;
-    if (live === null) return;
-    const storage = (size: number): GPUBuffer =>
-      this.device.createBuffer({
-        size,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-    let rebound = false;
-    if (shape.mapsBytes !== live.mapsBytes) {
-      this.mapsBuf.destroy();
-      this.mapsBuf = storage(shape.mapsBytes);
-      rebound = true;
-    }
-    if (shape.shadeMapsBytes !== live.shadeMapsBytes) {
-      this.shadeMapsBuf.destroy();
-      this.shadeMapsBuf = storage(shape.shadeMapsBytes);
-      rebound = true;
-    }
-    if (
-      this.opticsMapsBuf !== null &&
-      shape.opticsMapsBytes !== null &&
-      shape.opticsMapsBytes !== live.opticsMapsBytes
-    ) {
-      this.opticsMapsBuf.destroy();
-      this.opticsMapsBuf = storage(shape.opticsMapsBytes);
-      rebound = true;
-    }
-    if (rebound && this.frame) {
-      Object.assign(this.frame, this.frameBindGroups(this.frame));
-    }
-  }
-
   private planSystem(system: SurfaceComputeSessionSystem) {
     return planSurfaceComputeSwap(
       {
         gone: this.destroyed || this.isLost,
         settings: this.sessionSettings,
-        shape: this.sessionShape,
+        shape: this.system.shape,
       },
       system,
       this.device.limits,
@@ -2182,366 +1266,8 @@ export class SurfaceComputeRenderer {
   private destroyDevice(): void {
     if (this.deviceDestroyed) return;
     this.deviceDestroyed = true;
-    this.realLight?.destroy();
+    this.realLight.destroy();
     this.device.destroy();
-  }
-
-  /**
-   * {@link ensureFrameBuffers} with the device's own verdict attached. A
-   * frame's eight per-ray buffers are the only allocation that scales with
-   * the caller's raster, and WebGPU reports both ways it can fail WITHOUT
-   * throwing: an over-limit size is a validation error returning an
-   * invalid buffer, an exhausted allocator an out-of-memory one. Either
-   * way the first REJECTION comes from a staging `mapAsync` several
-   * awaits later ("Invalid buffer" — the field report), so the size that
-   * caused it is checked up front and the scopes convert what is left
-   * into an error that names it.
-   *
-   * Only the allocating call pays for this: a reused frame (every frame
-   * at a steady raster) returns before the scopes are pushed, so the
-   * `popErrorScope` round-trip never lands in the per-frame path.
-   */
-  private async allocateFrameBuffers(
-    rays: number,
-    sampleSlots = 1,
-  ): Promise<FrameBuffers> {
-    if (
-      this.frame &&
-      this.frame.rays >= rays &&
-      this.frame.sampleSlots >= sampleSlots
-    )
-      return this.frame;
-    const refusal = surfaceComputeFrameSizeRefusal(rays, this.device.limits);
-    if (refusal !== null) throw new SurfaceComputeFrameSizeError(refusal);
-    this.device.pushErrorScope("validation");
-    this.device.pushErrorScope("out-of-memory");
-    const buffers = this.ensureFrameBuffers(rays, sampleSlots);
-    const oom = await this.device.popErrorScope();
-    const validation = await this.device.popErrorScope();
-    const error = oom ?? validation;
-    if (error) {
-      // The buffers behind an error scope are invalid but still cached,
-      // and a later (smaller) frame would happily reuse them — drop them
-      // so the next raster allocates fresh.
-      this.releaseFrameBuffers();
-      throw new SurfaceComputeFrameSizeError(
-        surfaceComputeAllocationFailure(rays, this.lighting, error.message),
-      );
-    }
-    return buffers;
-  }
-
-  private releaseFrameBuffers(): void {
-    if (!this.frame) return;
-    for (const b of [
-      this.frame.states,
-      this.frame.active,
-      this.frame.color,
-      this.frame.layer,
-      this.frame.status,
-      this.frame.stagingStatus,
-      this.frame.stagingColor,
-      this.frame.stagingLayer,
-      this.frame.transportState,
-      this.frame.transportStatus,
-      this.frame.stagingTransportStatus,
-      this.frame.transportWork,
-      this.frame.stagingTransportRunning,
-      this.frame.transportLogIndex,
-      this.frame.transportLogData,
-    ]) {
-      b?.destroy();
-    }
-    this.frame = null;
-  }
-
-  private ensureFrameBuffers(rays: number, sampleSlots = 1): FrameBuffers {
-    if (
-      this.frame &&
-      this.frame.rays >= rays &&
-      this.frame.sampleSlots >= sampleSlots
-    )
-      return this.frame;
-    this.releaseFrameBuffers();
-    const layout = surfaceComputeFrameLayout(rays, sampleSlots, {
-      lighting: this.lighting,
-      optics: this.optics,
-      chunkPaths: this.transportChunkPaths,
-      adaptiveSchedule: this.transportAdaptiveSchedule,
-      transportLog: this.transportLogOn,
-    });
-    const buffers: Partial<Record<SurfaceComputeFrameBufferName, GPUBuffer>> =
-      {};
-    for (const [name, spec] of layout.buffers) {
-      buffers[name] = this.device.createBuffer(spec);
-    }
-    const frame: FrameBufferSet = {
-      rays,
-      sampleSlots,
-      sampleStride: layout.sampleStride,
-      ...(buffers as Pick<FrameBufferSet, SurfaceComputeFrameBufferName>),
-    };
-    this.frame = { ...frame, ...this.frameBindGroups(frame) };
-    return this.frame;
-  }
-
-  /** Every bind group over a frame's buffers. One sample slot binds the
-   * whole buffers, the pre-joint groups exactly. A joint frame binds each
-   * sample's arena sub-range for its march, shade and seed (sample 0's as
-   * the frame's own groups, so every single-sample path is unchanged) and
-   * the WHOLE arenas for the joint pool's transport. */
-  private frameBindGroups(frame: FrameBufferSet): FrameBindGroups {
-    const groupsFor = (range?: ArenaRange): SampleBindGroups => ({
-      marchBindGroup: this.device.createBindGroup({
-        layout: this.marchLayout,
-        entries: [
-          { binding: 0, resource: { buffer: this.paramsBuf } },
-          { binding: 1, resource: { buffer: this.mapsBuf } },
-          { binding: 2, resource: { buffer: frame.active } },
-          {
-            binding: 3,
-            resource: arenaResource(
-              frame.states,
-              SURFACE_COMPUTE_RAY_STATE_BYTES,
-              range,
-            ),
-          },
-          { binding: 4, resource: { buffer: this.shadeBuf } },
-          { binding: 5, resource: { buffer: frame.status } },
-          ...(this.meshSdfTex
-            ? [
-                {
-                  binding: 11,
-                  resource: this.meshSdfTex.createView({ dimension: "3d" }),
-                },
-              ]
-            : []),
-        ],
-      }),
-      shadeBindGroup: this.createShadeBindGroup(frame, range),
-      // After the march and shade groups, so their creation order is
-      // unchanged.
-      seedBindGroup: this.createSeedBindGroup(frame, range),
-    });
-    if (frame.sampleSlots <= 1) return { ...groupsFor(), sampleGroups: [] };
-    const sampleGroups: SampleBindGroups[] = [];
-    for (let s = 0; s < frame.sampleSlots; s++)
-      sampleGroups.push(
-        groupsFor({ offset: s * frame.sampleStride, size: frame.sampleStride }),
-      );
-    return {
-      ...sampleGroups[0],
-      sampleGroups,
-      jointShadeBindGroup: this.createShadeBindGroup(frame),
-    };
-  }
-
-  private createShadeBindGroup(
-    frame: FrameBufferSet,
-    range?: ArenaRange,
-  ): GPUBindGroup {
-    const {
-      active,
-      states,
-      color,
-      layer,
-      transportState,
-      transportStatus,
-      transportWork,
-    } = frame;
-    const colorStride = this.lighting ? 16 : 4;
-    const siWork =
-      this.transportChunkBackend === "sphereInversion"
-        ? transportWork
-        : undefined;
-    return this.device.createBindGroup({
-      layout: this.shadeLayout,
-      entries: [
-        { binding: 0, resource: { buffer: this.paramsBuf } },
-        {
-          binding: 1,
-          resource: { buffer: this.mapsBuf },
-        },
-        { binding: 2, resource: { buffer: active } },
-        {
-          binding: 3,
-          resource: arenaResource(
-            states,
-            SURFACE_COMPUTE_RAY_STATE_BYTES,
-            range,
-          ),
-        },
-        { binding: 4, resource: { buffer: this.shadeBuf } },
-        { binding: 5, resource: { buffer: this.shadeMapsBuf } },
-        { binding: 6, resource: arenaResource(color, colorStride, range) },
-        { binding: 7, resource: this.lutTex.createView() },
-        { binding: 8, resource: this.lutSamp },
-        { binding: 9, resource: arenaResource(layer, 4, range) },
-        ...(this.lightingBackgroundTex
-          ? [{ binding: 12, resource: this.lightingBackgroundTex.createView() }]
-          : []),
-        ...(this.balloonLutTex
-          ? [
-              {
-                binding: 10,
-                resource: this.balloonLutTex.createView(),
-              },
-            ]
-          : []),
-        ...(this.meshSdfTex
-          ? [
-              {
-                binding: 11,
-                resource: this.meshSdfTex.createView({ dimension: "3d" }),
-              },
-            ]
-          : []),
-        ...(transportState && transportStatus && this.opticsMapsBuf
-          ? [
-              {
-                binding: 13,
-                resource: { buffer: this.opticsMapsBuf },
-              },
-              {
-                binding: 14,
-                resource: arenaResource(
-                  transportState,
-                  SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES,
-                  range,
-                ),
-              },
-              { binding: 15, resource: { buffer: transportStatus } },
-              ...(siWork
-                ? [{ binding: 16, resource: { buffer: siWork } }]
-                : []),
-              ...(frame.transportLogIndex && frame.transportLogData
-                ? [
-                    {
-                      binding: 19,
-                      resource: { buffer: frame.transportLogIndex },
-                    },
-                    {
-                      binding: 20,
-                      resource: { buffer: frame.transportLogData },
-                    },
-                  ]
-                : []),
-            ]
-          : []),
-      ],
-    });
-  }
-
-  /** Called only inside the serialized frame span, after all earlier GPU
-   * work unwound. Replacing a texture rebuilds the two bind groups that bind
-   * it — the shade group and the frame seed's. Returns the bytes it staged
-   * through `writeTexture` (0 when nothing changed), which count toward the
-   * first fence group's staged-bytes bound. */
-  private prepareLightingBackground(
-    image: TraceBackgroundImage | undefined,
-  ): number {
-    if (!image || !this.lighting) return 0;
-    const previous = this.uploadedLightingBackground;
-    if (
-      previous &&
-      previous.width === image.width &&
-      previous.height === image.height &&
-      previous.revision === image.revision &&
-      previous.rgba === image.rgba
-    )
-      return 0;
-    // Reuse the shared image validator before allocation/upload.
-    sampleTraceBackgroundImage(image, 0.5, 0.5);
-    if (
-      image.width > this.device.limits.maxTextureDimension2D ||
-      image.height > this.device.limits.maxTextureDimension2D
-    ) {
-      throw new SurfaceComputeFrameSizeError(
-        "Surface compute: lighting background exceeds the device texture limit",
-      );
-    }
-    if (
-      this.lightingBackgroundSize[0] !== image.width ||
-      this.lightingBackgroundSize[1] !== image.height
-    ) {
-      this.lightingBackgroundTex?.destroy();
-      this.lightingBackgroundTex = this.device.createTexture({
-        size: { width: image.width, height: image.height },
-        format: "rgba8unorm",
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-      });
-      this.lightingBackgroundSize = [image.width, image.height];
-      if (this.frame) {
-        // Every group binding the texture, rebuilt over the SAME buffers —
-        // the transport bindings and every sample's sub-range included.
-        // In place: a frame span already holding this object reads them.
-        Object.assign(this.frame, this.frameBindGroups(this.frame));
-      }
-    }
-    if (!this.lightingBackgroundTex)
-      throw new Error(
-        "Surface compute: lighting background texture is missing",
-      );
-    this.device.queue.writeTexture(
-      { texture: this.lightingBackgroundTex },
-      new Uint8Array(image.rgba),
-      { bytesPerRow: image.width * 4 },
-      { width: image.width, height: image.height },
-    );
-    this.uploadedLightingBackground = image;
-    return image.rgba.byteLength;
-  }
-
-  /** The frame seed's bind group, at the shade kernel's binding numbers
-   * (`surfaceComputeSeedWgsl`'s doc). It binds the session's own shade
-   * uniform, and — lit — the same backdrop texture and sampler the shade
-   * group does, so {@link prepareLightingBackground} rebuilds both. */
-  private createSeedBindGroup(
-    frame: FrameBufferSet,
-    range?: ArenaRange,
-  ): GPUBindGroup {
-    const { states, color, layer, transportState } = frame;
-    return this.device.createBindGroup({
-      layout: this.seedLayout,
-      entries: [
-        { binding: 0, resource: { buffer: this.seedBuf } },
-        {
-          binding: 3,
-          resource: arenaResource(
-            states,
-            SURFACE_COMPUTE_RAY_STATE_BYTES,
-            range,
-          ),
-        },
-        { binding: 4, resource: { buffer: this.shadeBuf } },
-        {
-          binding: 6,
-          resource: arenaResource(color, this.lighting ? 16 : 4, range),
-        },
-        { binding: 9, resource: arenaResource(layer, 4, range) },
-        ...(transportState
-          ? [
-              {
-                binding: 14,
-                resource: arenaResource(
-                  transportState,
-                  SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES,
-                  range,
-                ),
-              },
-            ]
-          : []),
-        ...(this.lightingBackgroundTex
-          ? [
-              { binding: 8, resource: this.lutSamp },
-              {
-                binding: 12,
-                resource: this.lightingBackgroundTex.createView(),
-              },
-            ]
-          : []),
-      ],
-    });
   }
 
   /** Copy the immutable reference and its layer sidecar in one submission,
@@ -2640,55 +1366,12 @@ export class SurfaceComputeRenderer {
     return surfaceComputePassDurationsMs(raw, pairs);
   }
 
-  /** One dispatch's share of the params uniform: budgets and the camera. */
-  private runParams(
-    spec: SurfaceComputeFrameSpec,
-    itemCount: number,
-    steps: number,
-  ): SurfaceGpuRunParams {
-    const { width, height } = spec;
-    return {
-      itemCount,
-      stepsThisPass: steps,
-      marchSteps: spec.marchSteps,
-      maxDepth: spec.maxDepth,
-      hitFloor: spec.hitFloor,
-      cutoff: 0,
-      footprint: 0,
-      fogDensity: spec.fogDensity,
-      focusDepth: spec.focusDepth,
-      pose: {
-        ro: spec.camPos,
-        right: [1, 0, 0],
-        up: [0, 1, 0],
-        fwd: spec.camForward,
-        tanHalf: 0,
-        aspect: width / Math.max(1, height),
-        rasterWidth: width,
-        rasterHeight: height,
-        // The ACCEPTANCE slope: eps = max(pixelEps * t, hitFloorEps) in
-        // the kernel's march — native-height derived, tier-independent.
-        pixelEps: spec.acceptPixelEps,
-      },
-    };
-  }
-
-  private realLightEngine(): RealLightCompute {
-    return (this.realLight ??= new RealLightCompute(this.device, {
-      balloon: this.balloonLutTex !== null,
-      mesh: this.meshSdfTex !== null,
-    }));
-  }
-
   /** Compile real light while the first previews are drawn, so the first
    * finished picture need not wait for it. `thick` is whether the 4D slice
    * has a thickness. */
   prepareRealLight(thick: boolean): void {
-    if (this.realLightSource === null || this.isLost || this.destroyed) return;
-    this.realLightEngine()
-      .prepare(this.realLightSource(thick).code, isForwardTarget(this.target))
-      // The picture itself meets the same failure and reports it.
-      .catch(() => undefined);
+    if (this.isLost || this.destroyed) return;
+    this.realLight.prepare(thick);
   }
 
   /** A picture on the way from the ordinary light to real light or back, on a
@@ -2701,8 +1384,7 @@ export class SurfaceComputeRenderer {
     const { realLight: share = 1, ...ordinary } = spec;
     const { onProgress: _unmixed, onHeldProgress, ...quiet } = opts;
     const rays = spec.width * spec.height;
-    const real = await this.runRealLight(
-      token,
+    const real = await this.realLight.picture(
       // The ordinary light is blurred on the way to the screen, and that blur
       // makes way for the lens as its light does.
       { ...spec, fogDensity: 0, lensBlur: (spec.lensBlur ?? 0) * share },
@@ -2711,6 +1393,7 @@ export class SurfaceComputeRenderer {
         lightOnly: true,
         onHeldProgress: (done) => onHeldProgress?.(done / 2, rays),
       },
+      this.aliveFor(token),
     );
     if (!real?.light) return null;
     // Both have the floor at one height.
@@ -2751,197 +1434,12 @@ export class SurfaceComputeRenderer {
     };
   }
 
-  /**
-   * A picture drawn with real light: {@link runLights}' branch that leaves
-   * the classic frame loop out altogether. A finished one has `opts.samples`
-   * camera positions; the light paths of a pixel are spread over them, so more
-   * of them cost little. One of many (`opts.motion`) reads its light from
-   * cells. The light is always linear, and a camera exposure develops it like
-   * any lit picture. With `spec.realLight` below 1 it is the real part of a
-   * mixed one.
-   */
-  private async runRealLight(
-    token: number,
-    spec: SurfaceComputeFrameSpec,
-    opts: SurfaceComputeFrameOptions,
-  ): Promise<SurfaceComputeFrame | null> {
-    const { motion, samples = 1 } = opts;
-    const { height, bgOffset: [x, bottom] = [0, 0] } = spec;
-    const states =
-      motion === "live" ? this.opacityStates.preview : this.opacityStates.full;
-    const lens = realLightLensOf(spec);
-    const still = realLightStillViews(samples, lens !== null);
-    const views = surfaceOpacityPasses(
-      states.length,
-      motion === "live"
-        ? 1
-        : motion === "clip"
-          ? REAL_LIGHT_CLIP_VIEWS
-          : // A lens in exact light: every path from a place of its own on it.
-            lens
-            ? Math.max(realLightReference(), still)
-            : still,
-    );
-    const full = spec.bgExtent?.[1] ?? height;
-    const picture = { height: full, pixelAngle: spec.tracePixelEps };
-    const blur = lens && realLightBlur(lens, picture, views / states.length);
-    const rows = blur
-      ? rowsForBlur(blur, { bottom, height }, full)
-      : { bottom, height };
-    const wide: SurfaceComputeFrameSpec =
-      rows.height === height
-        ? spec
-        : { ...spec, height: rows.height, bgOffset: [x, rows.bottom] };
-    const frame = await this.drawRealLight(token, wide, opts, {
-      states,
-      views,
-      lens,
-    });
-    if (!frame || wide === spec) return frame;
-    const from = spec.width * (bottom - rows.bottom) * 4;
-    const to = from + spec.width * height * 4;
-    const layers = frame.layers.slice(from, to);
-    return {
-      ...frame,
-      pixels: frame.pixels.slice(from, to),
-      light: frame.light?.slice(from, to),
-      layers,
-      height,
-      counts: coveredCounts(layers),
-    };
-  }
-
-  /** What the engine is told of a frame: the view, and the shape in each state
-   * of its faded maps. */
-  private realLightScene(
-    spec: SurfaceComputeFrameSpec,
-    states: readonly SurfaceOpacityState[],
-    lens: RealLightLens | null,
-  ): {
-    view: RealLightView;
-    shapeOf: (state: SurfaceOpacityState) => RealLightShape;
-  } {
-    this.prepareLightingBackground(spec.lightingBackground);
-    this.uploadRamps(spec);
-    const { target } = this;
-    const { width, height, realLight: share = 1 } = spec;
-    const thick = (spec.view4?.sliceHalfW ?? 0) > 0;
-    const pack = this.paramsPacker(spec);
-    const run = this.runParams(spec, 0, 0);
-    // The copy is of the shape alone, so its numbers name no camera and no
-    // tier: a view that starts to move keeps the finished picture's.
-    const copyParams = (cell: number): ArrayBuffer =>
-      pack({
-        ...run,
-        marchSteps: 0,
-        maxDepth: realLightCopyDepth(target, spec.maxDepth, cell),
-        hitFloor: 0,
-        focusDepth: 0,
-        pose: {
-          ...run.pose!,
-          ro: [0, 0, 0],
-          fwd: [0, 0, -1],
-          aspect: 1,
-          rasterWidth: 1,
-          rasterHeight: 1,
-          pixelEps: 1e-3,
-        },
-      });
-    const params = pack(run);
-    // Offset 24, which every core packs from its own idea of the radius.
-    const visibleRadius = new Float32Array(params)[6];
-    const shade = this.shadeParams(spec, [0.5, 0.5], undefined, undefined);
-    const floor = spec.groundPlane;
-    const rig = resolveRealLightRig(spec.lightDir, spec.lighting);
-    const { code, pieces } = this.realLightSource!(thick);
-    const key = [
-      this.mapsKey,
-      thick,
-      ...new Uint32Array(copyParams((2 * visibleRadius) / REAL_LIGHT_CELLS)),
-      shade.colorSource,
-      shade.colorSpeed,
-      shade.balloonPalette,
-      spec.balloonTint,
-      spec.balloonTintStrength,
-      shade.patternCalibration,
-      spec.lutVersion,
-      spec.balloonLutVersion,
-    ].join("|");
-    const view: RealLightView = {
-      width,
-      height,
-      imageOffset: spec.bgOffset ?? [0, 0],
-      imageExtent: spec.bgExtent ?? [width, height],
-      invProjView: spec.invProjView,
-      eye: spec.camPos,
-      pixelAngle: spec.tracePixelEps,
-      rig,
-      behind: rig.sky
-        ? REAL_LIGHT_BEHIND.sky
-        : spec.lightingBackground
-          ? REAL_LIGHT_BEHIND.image
-          : REAL_LIGHT_BEHIND.gradient,
-      floor: floor
-        ? {
-            fadeStart: floor.fadeStart,
-            fadeEnd: floor.fadeEnd,
-            center: [floor.ballCenter[0], floor.ballCenter[2]],
-            glow: floor.emission ?? 0,
-            key: [
-              floor.albedo,
-              floor.pattern,
-              floor.tileScale,
-              floor.pentagridWire,
-            ].join("|"),
-            // The same few shapes, moving or not, or the floor would jump.
-            ...(states.length > 1
-              ? {
-                  shapes: {
-                    key: JSON.stringify([key, this.opacityStates.preview]),
-                    of: this.opacityStates.preview.map((state) => ({
-                      weight: state.weight,
-                      choose: () => this.writeOpacityState(state),
-                    })),
-                  },
-                }
-              : {}),
-            ...(share < 1 ? { rising: { from: floor.y, share } } : {}),
-          }
-        : null,
-      radius: visibleRadius,
-      mist: realLightMistDensity(spec.mist, visibleRadius),
-      lens,
-    };
-    const shapeOf = (state: SurfaceOpacityState): RealLightShape => ({
-      code,
-      maps: this.mapsBuf,
-      blocks: packBlocks(isDescentTarget(target) ? blockTree(target.de) : null),
-      shadeMaps: this.shadeMapsBuf,
-      lut: this.lutTex,
-      sampler: this.lutSamp,
-      balloonLut: this.balloonLutTex,
-      mesh: this.meshSdfTex,
-      backdrop: spec.lightingBackground ? this.lightingBackgroundTex : null,
-      params,
-      copyParams,
-      shade: packSurfaceGpuShade(shade),
-      radius: visibleRadius,
-      leaps: isForwardTarget(target),
-      pieces,
-      key: `${state.hidden.map(Number).join("")}|${key}`,
-      // One session draws one shape, or on a Timeline leg its next step.
-      kin: String(thick),
-    });
-    return { view, shapeOf };
-  }
-
   private async findPlace(
     token: number,
     spec: SurfaceComputeFrameSpec,
     [x, y]: readonly [number, number],
   ): Promise<Vec3 | null> {
-    const alive = (): boolean =>
-      token === this.frameToken && !this.isLost && !this.destroyed;
+    const alive = this.aliveFor(token);
     if (!alive()) return null;
     const { width, height } = spec;
     const one: SurfaceComputeFrameSpec = {
@@ -2951,14 +1449,13 @@ export class SurfaceComputeRenderer {
       bgOffset: [x, y],
       bgExtent: [width, height],
     };
-    if (spec.realLight && this.realLightSource) {
-      const states = this.opacityStates.preview;
-      const state = states.find(({ leads }) => leads)!;
-      if (states.length > 1) this.writeOpacityState(state);
-      const { view, shapeOf } = this.realLightScene(one, states, null);
-      return this.realLightEngine().look(shapeOf(state), view, alive);
+    if (spec.realLight && this.system.realLightSource) {
+      return this.realLight.place(one, alive);
     }
-    const params = this.paramsPacker(one)(this.runParams(one, 0, 0));
+    const params = surfaceComputeParamsPacker(
+      this.system.target,
+      one,
+    )(surfaceComputeRunParams(one, 0, 0));
     const depth = await depthInOrdinaryLight(
       spec.focusDepth,
       new Float32Array(params)[6],
@@ -2971,446 +1468,6 @@ export class SurfaceComputeRenderer {
     );
     const at = [(2 * x + 1) / width - 1, (2 * y + 1) / height - 1] as const;
     return depth === null ? null : placeAtDepth(spec, at, depth);
-  }
-
-  private async drawRealLight(
-    token: number,
-    spec: SurfaceComputeFrameSpec,
-    opts: SurfaceComputeFrameOptions,
-    {
-      states,
-      views,
-      lens,
-    }: {
-      states: readonly SurfaceOpacityState[];
-      views: number;
-      lens: RealLightLens | null;
-    },
-  ): Promise<SurfaceComputeFrame | null> {
-    const alive = (): boolean =>
-      token === this.frameToken && !this.isLost && !this.destroyed;
-    if (this.realLightSource === null || !alive()) return null;
-    const start = performance.now();
-    const engine = this.realLightEngine();
-    const { view, shapeOf } = this.realLightScene(spec, states, lens);
-    const { motion } = opts;
-    const viewsPerState = views / states.length;
-    const exact = realLightReference();
-    const { width, height } = spec;
-    const rays = width * height;
-    /** The mean over the opacity states, or the one state's own light. */
-    let light: SurfaceLight | null = null;
-    let layers: Uint8Array | null = null;
-    let jobs = 0;
-    let done = 0;
-    const spent: NonNullable<SurfaceComputeFrame["realLight"]> = {
-      copyMs: 0,
-      viewMs: 0,
-      lightMs: 0,
-      worstMs: 0,
-      worstJob: "",
-      fixedMs: 0,
-      floorY: null,
-    };
-    for (let s = 0; s < states.length; s++) {
-      const state = states[s];
-      if (states.length > 1) this.writeOpacityState(state);
-      const shape = shapeOf(state);
-      const watch: RealLightWatch = {
-        alive,
-        onWork: (fraction) => {
-          done = ((s + fraction) / states.length) * rays;
-          opts.onHeldProgress?.(done, rays);
-        },
-      };
-      const frame =
-        motion === "live"
-          ? await engine.move(shape, view, watch, {
-              index: s,
-              count: states.length,
-            })
-          : motion === "clip"
-            ? await engine.film(
-                shape,
-                view,
-                { views: viewsPerState, jitter: subPixelSample },
-                alive,
-              )
-            : await engine.render(
-                shape,
-                {
-                  ...view,
-                  views: viewsPerState,
-                  jitter: subPixelSample,
-                  ...(exact
-                    ? { passesPerView: Math.ceil(exact / views), paths: 1 }
-                    : realLightPasses(
-                        viewsPerState,
-                        Math.max(4, REAL_LIGHT_PASSES / states.length),
-                        lens !== null,
-                      )),
-                  exact: exact > 0,
-                },
-                {
-                  ...watch,
-                  // One state alone is a picture with a faded map solid or
-                  // gone, and a capture shows nothing before its end.
-                  ...(opts.onProgress && !opts.capture && states.length === 1
-                    ? {
-                        onSharp: ({ light, layers }) =>
-                          opts.onProgress?.(
-                            opts.lightOnly
-                              ? NO_PIXELS
-                              : encodeSurfaceComputeHdr(light),
-                            layers,
-                            done,
-                            rays,
-                            light,
-                          ),
-                      }
-                    : {}),
-                },
-              );
-      if (!frame) return null;
-      const { timings } = engine;
-      spent.copyMs += timings.copyMs;
-      spent.viewMs += timings.viewMs;
-      spent.lightMs += timings.lightMs;
-      spent.fixedMs += timings.fixedMs;
-      spent.floorY ??= frame.floorY;
-      if (timings.worstMs > spent.worstMs) {
-        spent.worstMs = timings.worstMs;
-        spent.worstJob = timings.worstJob;
-      }
-      for (const job of Object.values(timings.jobs)) jobs += job.count;
-      if (states.length === 1) {
-        light = frame.light;
-      } else {
-        const one = surfaceLightFloats(frame.light);
-        const mean: SurfaceLight = (light ??= new Float32Array(rays * 4));
-        for (let p = 0; p < mean.length; p++) mean[p] += state.weight * one[p];
-      }
-      if (layers === null) layers = frame.layers;
-      else if (state.leads) layers.set(frame.layers);
-    }
-    if (light === null || layers === null) return null;
-    return {
-      pixels: opts.lightOnly ? NO_PIXELS : encodeSurfaceComputeHdr(light),
-      light,
-      layers,
-      width,
-      height,
-      wallMs: performance.now() - start,
-      gpuMs: spent.copyMs + spent.viewMs + spent.lightMs,
-      marchMs: spent.copyMs + spent.viewMs,
-      shadeMs: spent.lightMs,
-      realLight: spent,
-      passes: jobs,
-      truncated: false,
-      ...(states.length > 1 ? { opacityStates: states.length } : {}),
-      counts: coveredCounts(layers),
-      exhaustedIndices: [],
-    };
-  }
-
-  /** Bring the color ramps up to date. Returns the bytes it staged. */
-  private uploadRamps(spec: SurfaceComputeFrameSpec): number {
-    let staged = 0;
-    if (spec.lutVersion !== this.uploadedLutVersion) {
-      this.device.queue.writeTexture(
-        { texture: this.lutTex },
-        // Re-wrapped: the spec's bytes are scene.ts's live texture data
-        // (ArrayBufferLike-typed); 1KB per ramp change.
-        spec.lut ? new Uint8Array(spec.lut) : WHITE_LUT,
-        { bytesPerRow: 256 * 4 },
-        { width: 256, height: 1 },
-      );
-      this.uploadedLutVersion = spec.lutVersion;
-      staged += 256 * 4;
-    }
-    if (
-      this.balloonLutTex &&
-      spec.balloonLut &&
-      (spec.balloonLutVersion ?? 0) !== this.uploadedBalloonLutVersion
-    ) {
-      this.device.queue.writeTexture(
-        { texture: this.balloonLutTex },
-        new Uint8Array(spec.balloonLut),
-        { bytesPerRow: 256 * 4 },
-        { width: 256, height: 1 },
-      );
-      this.uploadedBalloonLutVersion = spec.balloonLutVersion ?? 0;
-      staged += 256 * 4;
-    }
-    return staged;
-  }
-
-  /** The shade uniform's fields for one frame at one sub-pixel position. */
-  private shadeParams(
-    spec: SurfaceComputeFrameSpec,
-    pixelJitter: [number, number],
-    lighting: SurfaceLighting | undefined,
-    runtime: SurfaceLightingRuntime | undefined,
-  ): SurfaceGpuShadeParams {
-    const { width, height } = spec;
-    // An absent bgOffset/bgExtent means an ordinary frame — this raster
-    // IS the full image (module doc on SurfaceComputeFrameSpec).
-    const bgOffset: [number, number] = spec.bgOffset ?? [0, 0];
-    const bgExtent: [number, number] = spec.bgExtent ?? [width, height];
-    // An absent bgShape means linear, the shape that shipped first.
-    const bgShape: BackgroundShapeSpec = spec.bgShape ?? {
-      kind: DEFAULT_BACKGROUND_SHAPE,
-    };
-    const bgCenter: [number, number] =
-      bgShape.center ?? DEFAULT_BACKGROUND_SHAPE_CENTER;
-    const bgScale: [number, number] = bgShape.scale ?? [1, 1];
-
-    return {
-      invProjView: spec.invProjView,
-      lightDir: spec.lightDir,
-      ambient: spec.ambient,
-      lighting,
-      lightingRuntime: runtime,
-      lightingBackground: this.lighting && !!spec.lightingBackground,
-      bgTop: spec.bgTop,
-      bgBottom: spec.bgBottom,
-      colorSpeed: spec.colorSpeed,
-      tracePixelEps: spec.tracePixelEps,
-      colorSource: spec.colorSource,
-      shadowSteps: spec.shadowSteps,
-      aoTaps: spec.aoTaps,
-      dither: spec.dither,
-      balloonPalette: this.balloonLutTex !== null && !!spec.balloonLut,
-      fogTint: spec.fogTint,
-      fogTintStrength: spec.fogTintStrength,
-      // Ground and balloon kernels are mutually exclusive. Reuse the
-      // balloon tint tail for the floor's shading-only appearance so the
-      // frozen ShadeParams layout does not grow: (tile, emission, pattern).
-      balloonTint: spec.groundPlane
-        ? [
-            spec.groundPlane.tileScale ?? 0.64,
-            spec.groundPlane.emission ?? 0,
-            spec.groundPlane.pattern ?? 0,
-          ]
-        : spec.balloonTint,
-      balloonTintStrength: spec.balloonTintStrength,
-      // The pattern arm's native-carrier calibration, present exactly
-      // when the session compiled the pattern gate — the shade struct's
-      // conditional member at 224 (the buffer was sized 240 above).
-      patternCalibration:
-        spec.materials?.pattern === true
-          ? [
-              spec.materials.patternCalibration.ringsLow,
-              spec.materials.patternCalibration.ringsInvSpan,
-              spec.materials.patternCalibration.sheetsLow,
-              spec.materials.patternCalibration.sheetsInvSpan,
-            ]
-          : undefined,
-      // The pentagrid floor's wire, present exactly when the session
-      // compiled the floor tail (the target's groundPlane gate): the
-      // spec's once-per-build packed wire packs verbatim into the tail,
-      // so a live pattern/rule/palette/grout edit is a uniform rewrite.
-      floorPentagrid:
-        this.floorPattern && spec.groundPlane !== undefined
-          ? (spec.groundPlane.pentagridWire ??
-            new Float32Array(PENTAGRID_UNIFORM_FLOATS))
-          : undefined,
-      pixelJitter,
-      envStrength: spec.envLight,
-      bgOffset,
-      bgExtent,
-      bgCenter,
-      bgScale,
-      bgShape: backgroundShapeCode(bgShape.kind),
-    };
-  }
-
-  /** What packs the live target's params uniform, given the frame's own
-   * blocks: 4D view, balloon, floor, shape trap. */
-  private paramsPacker(
-    spec: SurfaceComputeFrameSpec,
-  ): (run: SurfaceGpuRunParams) => ArrayBuffer {
-    // One packer per frame, kind-routed once: the 4D packer additionally
-    // closes over the spec's live view (rotor/slice re-read per frame by
-    // scene.ts) — an ifs4 frame without one is a contract bug, thrown
-    // loud here rather than defaulted (a 4D frame with no pose has no
-    // meaningful default).
-    const target = this.target;
-    // A plane session's spec must carry the live floor block
-    // (view4/balloon's required-throw discipline — the 336-byte kernel
-    // struct has no meaningful default); a no-plane session ignores any
-    // stray spec.groundPlane — its buffer never grew.
-    const groundPlane =
-      target.groundPlane === true
-        ? (() => {
-            const gp = spec.groundPlane;
-            if (!gp) {
-              throw new Error(
-                "Surface compute: a ground-plane frame spec must carry groundPlane",
-              );
-            }
-            return gp;
-          })()
-        : null;
-    // The 4D kinds' live view, read once per frame — an ifs4/escape4
-    // frame without one is a contract bug, thrown loud rather than
-    // defaulted.
-    const view4 = isFourDTarget(target)
-      ? (() => {
-          const v = spec.view4;
-          if (!v) {
-            throw new Error(
-              `Surface compute: an ${target.kind} frame spec must carry view4`,
-            );
-          }
-          return v;
-        })()
-      : null;
-    // The trap session's live block, resolved once per frame — a
-    // trap-kernel frame spec must carry the document block (the trap-grown
-    // params struct has no meaningful default; the balloon's required-throw
-    // discipline). A trap-free session ignores any stray spec.shapeTrap —
-    // its buffer never grew.
-    const shapeTrap =
-      isForwardTarget(target) && target.shapeTrap !== undefined
-        ? (() => {
-            const st = spec.shapeTrap;
-            if (!st) {
-              throw new Error(
-                "Surface compute: a shape-trap frame spec must carry shapeTrap",
-              );
-            }
-            return resolveShapeTrap(st);
-          })()
-        : null;
-    return target.kind === "sphereInversion"
-      ? (run) =>
-          packSphereInversionGpuParams(
-            sphereInversionGpuTablesFor(target.de),
-            run,
-            groundPlane,
-          )
-      : target.kind === "sphereInversion4"
-        ? (run) =>
-            packSphereInversion4GpuParams(
-              sphereInversionGpuTablesFor(target.de),
-              view4!,
-              run,
-              groundPlane,
-            )
-        : target.kind === "menger"
-          ? // The carve packer's own variant block: the twist rows +
-            // levels word, the construction's box ball as both radii.
-            (run) => packMengerGpuParams(target.de, run, groundPlane)
-          : target.kind === "menger4"
-            ? // The carve packer one dimension up, behind the 4D view
-              // lift (the rotor transposed exactly packEscape4GpuParams's
-              // dance).
-              (run) => packMenger4GpuParams(target.de, view4!, run, groundPlane)
-            : target.kind === "sphairahedron"
-              ? // The fold packer's own variant block: the counts word,
-                // the tables riding binding 1.
-                (run) => packSphairaGpuParams(target.de, run, groundPlane)
-              : target.kind === "sphairahedron4"
-                ? // The fold packer one dimension up, behind the 4D view
-                  // lift (the rotor transposed exactly
-                  // packMenger4GpuParams's dance); the slab throws.
-                  (run) =>
-                    packSphaira4GpuParams(target.de, view4!, run, groundPlane)
-                : target.kind === "escape"
-                  ? (run) =>
-                      packEscapeGpuParams(
-                        target.de,
-                        run,
-                        groundPlane,
-                        shapeTrap,
-                        target.tiling ?? null,
-                      )
-                  : target.kind === "escape4"
-                    ? (run) =>
-                        packEscape4GpuParams(
-                          target.de,
-                          view4!,
-                          run,
-                          groundPlane,
-                          shapeTrap,
-                          target.tiling ?? null,
-                        )
-                    : target.kind === "bulb"
-                      ? // The escape packer's twin — one asymmetry, and it
-                        // is inside packBulbGpuParams: the ORBIT bailout and the
-                        // QUERY-space marching ball are different numbers for this
-                        // object, so the frozen radii take the latter.
-                        (run) =>
-                          packBulbGpuParams(
-                            target.de,
-                            run,
-                            groundPlane,
-                            shapeTrap,
-                            target.tiling ?? null,
-                          )
-                      : target.kind === "ifs4"
-                        ? (() => {
-                            // A balloon 4D session's spec must carry the live balloon
-                            // block, exactly as a 3D one's does.
-                            if (target.balloon === true) {
-                              const balloon = spec.balloon;
-                              if (!balloon) {
-                                throw new Error(
-                                  "Surface compute: a balloon frame spec must carry balloon",
-                                );
-                              }
-                              return (run: SurfaceGpuRunParams) =>
-                                packSurface4GpuParams(
-                                  target.de,
-                                  view4!,
-                                  run,
-                                  balloon,
-                                  null,
-                                  target.tiling ?? null,
-                                );
-                            }
-                            return (run: SurfaceGpuRunParams) =>
-                              packSurface4GpuParams(
-                                target.de,
-                                view4!,
-                                run,
-                                null,
-                                groundPlane,
-                                target.tiling ?? null,
-                              );
-                          })()
-                        : (() => {
-                            // A balloon session's spec must carry the live balloon
-                            // block (the R slider's per-frame door — view4's
-                            // required-throw discipline; the 320-byte kernel struct
-                            // has no meaningful default). A no-balloon session ignores
-                            // any stray spec.balloon — its buffer is 288 bytes.
-                            if (target.balloon === true) {
-                              const balloon = spec.balloon;
-                              if (!balloon) {
-                                throw new Error(
-                                  "Surface compute: a balloon frame spec must carry balloon",
-                                );
-                              }
-                              return (run: SurfaceGpuRunParams) =>
-                                packSurfaceGpuParams(
-                                  target.de,
-                                  run,
-                                  balloon,
-                                  null,
-                                  target.tiling ?? null,
-                                );
-                            }
-                            return (run: SurfaceGpuRunParams) =>
-                              packSurfaceGpuParams(
-                                target.de,
-                                run,
-                                null,
-                                groundPlane,
-                                target.tiling ?? null,
-                              );
-                          })();
   }
 
   private async runFrame(
@@ -3479,8 +1536,8 @@ export class SurfaceComputeRenderer {
       ? {
           ...(spec.lightingRuntime ??
             surfaceLightingRuntime({
-              dimension: isFourDTarget(this.target) ? 4 : 3,
-              boundingRadius: this.target.de.boundingRadius,
+              dimension: isFourDTarget(this.system.target) ? 4 : 3,
+              boundingRadius: this.system.target.de.boundingRadius,
             })),
           sampleIndex: (spec.lightingRuntime?.sampleIndex ?? 0) + sampleIndex,
         }
@@ -3490,7 +1547,10 @@ export class SurfaceComputeRenderer {
      * fence — the fence group's second closing rule
      * ({@link surfaceComputeFenceGroupStagedFull}). Everything this frame
      * stages goes through {@link stage} or adds itself here. */
-    let stagedBytes = this.prepareLightingBackground(spec.lightingBackground);
+    let stagedBytes = this.tables.uploadLightingBackground(
+      spec.lightingBackground,
+      () => this.frames.rebind(),
+    );
     const stage = (
       buffer: GPUBuffer,
       data: ArrayBuffer | ArrayBufferView<ArrayBuffer>,
@@ -3498,10 +1558,7 @@ export class SurfaceComputeRenderer {
       device.queue.writeBuffer(buffer, 0, data);
       stagedBytes += data.byteLength;
     };
-    const frameBuffers = await this.allocateFrameBuffers(
-      rays,
-      joint?.slots ?? 1,
-    );
+    const frameBuffers = await this.frames.allocate(rays, joint?.slots ?? 1);
     if (frameCancelled()) return null;
     // A joint sample traces into its own arena sub-range; everything else
     // binds the frame's own groups, sample 0's.
@@ -3511,12 +1568,13 @@ export class SurfaceComputeRenderer {
     const jointStride = joint ? frameBuffers.sampleStride : 0;
     const deferTransport = joint !== undefined && sampleIndex < joint.slots - 1;
 
-    stagedBytes += this.uploadRamps(spec);
+    stagedBytes += this.tables.uploadRamps(spec);
     // Hoisted so the optical transport's replay lane can re-pack the SAME
     // uniform with a new replay-pass word per pass — the transport word is
     // the one per-pass quantity, and the write is 240/256 B against the
     // dispatch it schedules.
-    const shadeParamsBase = this.shadeParams(
+    const shadeParamsBase = surfaceComputeShadeParams(
+      this.shadeSession,
       spec,
       pixelJitter,
       lighting,
@@ -3595,11 +1653,11 @@ export class SurfaceComputeRenderer {
     // fans are 3x wider — 81 boxfold / 243 mandelbox — so the first
     // slice scales by maxFan/27 (spherefold's 3 stays at the floor); a
     // 4D fold FINAL multiplies its own fan/8 exactly like the 3D lens.)
-    const lensKind = isDescentTarget(this.target)
-      ? this.target.de.foldFinal?.foldKind
+    const lensKind = isDescentTarget(this.system.target)
+      ? this.system.target.de.foldFinal?.foldKind
       : undefined;
     const lensFan4 =
-      this.target.kind === "ifs4" && lensKind !== undefined
+      this.system.target.kind === "ifs4" && lensKind !== undefined
         ? lensKind === 1
           ? 81
           : lensKind === 2
@@ -3607,10 +1665,10 @@ export class SurfaceComputeRenderer {
             : 243
         : undefined;
     const baseFoldScale =
-      this.target.kind === "ifs4"
+      this.system.target.kind === "ifs4"
         ? Math.max(
             1,
-            this.target.de.maps.reduce(
+            this.system.target.de.maps.reduce(
               (acc, m) =>
                 Math.max(
                   acc,
@@ -3635,13 +1693,14 @@ export class SurfaceComputeRenderer {
     // slices is the safe direction, and the EMA takes over from the
     // first measurement.
     const balloonCostScale =
-      (this.target.kind === "ifs" || this.target.kind === "ifs4") &&
-      this.target.balloon === true
+      (this.system.target.kind === "ifs" ||
+        this.system.target.kind === "ifs4") &&
+      this.system.target.balloon === true
         ? 2
         : 1;
     let passes = 0;
 
-    const packParams = this.paramsPacker(spec);
+    const packParams = surfaceComputeParamsPacker(this.system.target, spec);
     // An ifs4 frame at the shipped sliceHalfW 0 rides the slab-free
     // kernel pair (measured 2.2-2.4x cheaper at every kaleidoscope order
     // — the slab's ext registers are occupancy tax even when dynamically
@@ -3656,7 +1715,9 @@ export class SurfaceComputeRenderer {
     // is the sixteen-piece midpoint cover, so its hit batches aim at
     // {@link SURFACE_COMPUTE_COVER_HIT_CEILING_MS}.
     const coverFrame =
-      slabFrame && this.target.kind === "ifs4" && !slabExact4(this.target.de);
+      slabFrame &&
+      this.system.target.kind === "ifs4" &&
+      !slabExact4(this.system.target.de);
     const hitCeilingMs = coverFrame
       ? SURFACE_COMPUTE_COVER_HIT_CEILING_MS
       : SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS;
@@ -3675,7 +1736,7 @@ export class SurfaceComputeRenderer {
     /** One dispatch's params block, packed but not yet staged —
      * `stageDispatch` below decides whether a fence must come first. */
     const packRunParams = (itemCount: number, steps: number): ArrayBuffer => {
-      return packParams(this.runParams(spec, itemCount, steps));
+      return packParams(surfaceComputeRunParams(spec, itemCount, steps));
     };
     const submitDispatch = (
       pipeline: GPUComputePipeline,
@@ -4170,7 +2231,7 @@ export class SurfaceComputeRenderer {
           throw new Error("Surface compute: transport pool buffers missing");
         const transportLogIndex = buffers.transportLogIndex;
         if (joint) {
-          const opticsMaps = this.opticsMapsBuf;
+          const opticsMaps = this.system.opticsMapsBuf;
           if (!opticsMaps)
             throw new Error(
               "Surface compute: joint pool lost its optics lanes",

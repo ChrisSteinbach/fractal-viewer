@@ -82,6 +82,35 @@ they say more.
   stamped pass durations.
 - `surface-compute-pins.ts` — the page-wide trace sink and `?surface...`
   schedule pins. Each is read at the moment the renderer names, never cached.
+- `surface-compute-setup.ts` — a session's setup on an acquired device: the
+  plan, the pipelines and every session resource inside one pair of error
+  scopes, returned as the renderer's init object. Everything it makes belongs
+  to the device until it returns; on a throw `create()` destroys the device,
+  once. It submits nothing.
+- `surface-compute-system.ts` — the live system: the target, its per-map
+  storage buffers, what follows the target (opacity states, real light's
+  source, the revision) and the one in-place replacement, which rebinds before
+  it writes.
+- `surface-compute-frame-buffers.ts` — the per-frame buffers and their one
+  owner: kept while they fit, replaced whole, released exactly once, a
+  half-made set disposed of where it failed, and the device's allocation
+  errors turned into `SurfaceComputeFrameSizeError`.
+- `surface-compute-bindings.ts` — every bind group over a frame's buffers, a
+  joint frame's per-sample arena ranges included; the sources are read at each
+  call, since a swap and a new backdrop replace them.
+- `surface-compute-tables.ts` — the color ramps, mesh distances (also Glass's,
+  `meshSdfTexture`), lit backdrop and sampler, and what of them each frame
+  uploads.
+- `surface-compute-uniforms.ts` — the host fields of the params and shade
+  blocks from a frame spec and the session's gates; the wire packers stay in
+  `src/fractal/`.
+- `surface-compute-samples.ts` — from samples to a picture: the sub-pixel
+  sequence, the linear and layer means, HDR encoding and the resample that
+  seeds a new raster. Pure.
+- `surface-compute-real-light.ts` — real light over a session: the lens and
+  view arithmetic, what of the session an engine picture is made from, the
+  engine's one instance and the pictures it draws. The caller's `alive` is the
+  cancellation boundary.
 - `surface-compute.ts` — WebGPU compute renderer; the ROUTING is the part
   to get right. PREFERRED whenever an adapter exists: fold-shaped 3D
   sessions (`deHasFolds(de) || foldFinal`), escape-time sessions (the
@@ -188,8 +217,8 @@ they say more.
   progress row discloses a trailing `antialiasing pass k/N`, silent
   through pass 1. `?surfacesamples=N` (1–64) is a page-load override
   supplied to BOTH engines — the WebGL strip arm imports
-  `subPixelSample` from here, so "N samples" has ONE meaning on every
-  machine.
+  `subPixelSample` (`surface-compute-samples.ts`), so "N samples" has ONE
+  meaning on every machine.
   A FRAME'S RASTER IS BOUNDED BY THE DEVICE, NOT THE CALLER:
   `maxFrameRays = min(maxBufferSize, maxStorageBufferBindingSize)/16`,
   and a frame past it THROWS `SurfaceComputeFrameSizeError` UP FRONT
@@ -225,7 +254,7 @@ they say more.
   condensation/schedule/chaos structure, trap geometry and material gates
   all reach the sources. An active-map-count change reaches only the
   per-map storage sizes, which the swap reallocates
-  (`resizeSystemBuffers`): each buffer whose size changed is recreated at
+  (`SurfaceComputeSystem.install`): each buffer whose size changed is recreated at
   EXACTLY the plan's size, since the opticsMaps kernels find their jitter
   table at `arrayLength`, and the frame's bind groups are rebuilt in place.
   Admitted, it cancels in-flight and queued frames (they resolve null, so

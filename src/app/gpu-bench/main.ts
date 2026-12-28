@@ -12687,7 +12687,7 @@ interface SurfaceTransportEnvelopeRow {
    * staging at the settle raster, plus the create-time opticsMaps lane
    * pair (32 B/slot), plus finite-only batch continuation scratch and its
    * four-byte running-count staging. The frame buffers are reused at a steady raster
-   * (`allocateFrameBuffers`' rays check), so this is the steady-state
+   * (the frame buffer allocation's rays check), so this is the steady-state
    * retained cost, not a per-frame accrual. */
   retainedBytes: number;
   heapWatch?: { beforeBytes: number; afterBytes: number };

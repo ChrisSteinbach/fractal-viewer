@@ -392,7 +392,7 @@
  * default exists: an absent extent divides by zero or by one). An
  * ordinary frame packs offset (0, 0) and extent (rasterWidth,
  * rasterHeight); a capture band packs offset (0, bandBottom) and extent
- * (fullWidth, fullHeight) — see `surface-compute.ts`.
+ * (fullWidth, fullHeight) — see `surface-compute-uniforms.ts`.
  * bgCenter/bgScale/bgShape are the shared background shape's own
  * geometry, appended past bgExtent following the SAME required-no-default
  * precedent: bgShape 0 selects "linear" (bgCenter/bgScale unread), 1

@@ -1198,7 +1198,8 @@ superseded job keeps what it finished.
 FADED MAPS RIDE THE SAME PASSES. A map at a fractional Color > Opacity is
 drawn as the mean of whole frames with it there and gone (`surface-opacity.ts`
 owns which frames, and their weights). A job is then whole ROUNDS, each
-tracing every state once; `writeOpacityState` flips the map records' hidden
+tracing every state once; the live system's `writeOpacityState`
+(`surface-compute-system.ts`) flips the map records' hidden
 flags before a pass, and refuses to once the job is superseded, so it never
 writes an old system's flags over a swapped-in one. Nothing is presented or
 returned before the first round is whole, because half a round shows the piece
@@ -1262,7 +1263,8 @@ frame count). The progress row discloses later passes as a trailing
 restarts the active refinement; it persists with the Surface render settings.
 
 THE WEBGL STRIP ARM NOW DOES THE SAME THING, and by the same algorithm
-rather than a parallel one: it imports `subPixelSample` from here, averages
+rather than a parallel one: it imports `subPixelSample`
+(`surface-compute-samples.ts`), averages
 in linear light, and spends the same resolved count on the settle and on
 Save-PNG, so "N samples" has ONE meaning whichever engine a machine has. An in-shader
 accumulation loop stayed refused for the reason above (all-or-nothing
