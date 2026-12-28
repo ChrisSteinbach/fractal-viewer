@@ -2,11 +2,9 @@ import { createLiveView } from "./live-view";
 import { createLiveCamera } from "./live-camera";
 import { createPointsGeneration, rollSeed } from "./points-generation";
 import { createPointsCloud } from "./points-cloud";
-import { createColorEditor } from "./color-editor";
 import { createSceneBackdrop } from "./scene-backdrop";
 import { createWorkerHost } from "./worker-host";
 import { createSceneAssets } from "./scene-assets";
-import { createXaosEditor } from "./xaos-editor";
 import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AppClock } from "./app-clock";
@@ -30,23 +28,14 @@ import type {
 } from "./surface-grid-worker-core";
 import { generateCloud } from "./cloud-worker-core";
 import type { CloudRequest, CloudResult } from "./cloud-worker-core";
-import { createDescribeSession } from "./describe-session";
 import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
 import { createBalloonSnapshots } from "./flame-balloon-snapshot";
 import { createFrameLoop } from "./frame-loop";
 import { composeShows } from "./compose-shows";
-import { createExportHandlers } from "./export-handlers";
-import { createSubjectEdits } from "./subject-edits";
-import { createViewHandlers } from "./view-handlers";
-import { createScalarEdit } from "./scalar-edit";
-import { createSurfaceLightingHandlers } from "./surface-lighting-handlers";
 import { installStateProbes } from "./state-probes";
 import { installSurfaceDiagnostics } from "./surface-diagnostics";
-import { shortenUrl } from "./shorten-url";
-import { createScheduleEditor } from "./schedule-editor";
-import { compositionSources } from "./composition-source";
 import { EvolutionLab } from "./evolution-lab";
 import { BOOT_CAMERA_POSITION, OrbitCamera } from "./orbit";
 import { pointsPicture } from "./points-picture";
@@ -61,10 +50,7 @@ import {
 } from "./surface-sampling";
 import { parseSurfaceGridOverride } from "./surface-grid-pin";
 import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
-import {
-  pinCustomMeshAssets,
-  setPinnedCustomMeshAssets,
-} from "../fractal/mesh-shapes";
+import { setPinnedCustomMeshAssets } from "../fractal/mesh-shapes";
 import {
   hydrateCustomMeshIds,
   hydrateSceneCustomMeshes,
@@ -90,6 +76,7 @@ import { surfaceMotionKeyframe } from "./timeline";
 import { createCanvasGestures } from "./canvas-gestures";
 import { composeRenderers } from "./compose-renderers";
 import { composeEditing } from "./compose-editing";
+import { composePanel } from "./compose-panel";
 import {
   bindUndoKeys,
   cancelOnCanvasInput,
@@ -97,7 +84,6 @@ import {
   followWindowResize,
 } from "./page-events";
 import { runStartup } from "./startup";
-import { createControlEffects } from "./control-effects";
 import { createDocumentEdits } from "./document-edits";
 import { createLiveDocument } from "./live-document";
 import { createPanelRefresh } from "./panel-refresh";
@@ -108,11 +94,7 @@ import {
   showRenderError,
   showUpdateBanner,
 } from "./page-notices";
-import {
-  copyToClipboard,
-  prefersReducedMotion,
-  webglAvailable,
-} from "./browser-queries";
+import { prefersReducedMotion, webglAvailable } from "./browser-queries";
 
 declare global {
   interface Window {
@@ -264,12 +246,7 @@ async function main(): Promise<void> {
     refreshGuides: () => guides.refresh(),
     refreshUi,
   });
-  const {
-    applyEdit,
-    pushDocumentLook,
-    dropStaleSelection,
-    pinCurrentCustomMeshes,
-  } = documentEdits;
+  const { pushDocumentLook, dropStaleSelection } = documentEdits;
   const liveDocument = createLiveDocument({
     state: () => state,
     cameraPose: () => cameraPose(),
@@ -780,7 +757,7 @@ async function main(): Promise<void> {
     },
     computeSync: generateCloud,
   });
-  const { snapMorph, morphTween, regenerate } = generation;
+  const { snapMorph, morphTween } = generation;
   const showcase = createBuildShowcase({
     now: () => performance.now(),
     state: () => state,
@@ -976,7 +953,7 @@ async function main(): Promise<void> {
     flameSession,
     solid,
     solidSession,
-    syncSolidTiling,
+
     bootProbe,
     still,
     viewWaits,
@@ -1028,7 +1005,7 @@ async function main(): Promise<void> {
   const {
     clearPendingTransformEdits,
     commitTransformEdit,
-    documentEditor,
+
     maps,
     cancelSceneLoad,
     applyDecodedSnapshot,
@@ -1038,186 +1015,50 @@ async function main(): Promise<void> {
     navigation,
     applyPresetView,
     enterLoadedRenderMode,
-    linkToScreen,
-    libraryHandlers,
+
     saveDocumentToCollection,
     refreshScheduleSavedScenes,
     preflightEncodedScenes,
   } = editing;
 
-  // What the panel's simple controls do to whatever is drawing.
-  const controlEffects = createControlEffects({
+  const { controlEffects } = composePanel({
     state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    ui,
     scene,
-    flame,
-    solid,
-    schedulePoints: (fit) => generation.schedule(fit),
-    pointsMatchAuthored: () => points.matchesAuthored,
-    markStale: markLandedPointCloudStale,
-    setPointBalloonEcho: (enabled) => scene.setBalloonEchoEnabled(enabled),
-    refreshSurfaceEligibility,
-    recolor,
-    applyFourDColor,
-    syncSolidTiling,
-    refreshClipNotes: () => clipNotes.refresh(),
-    surfaceScene: scene.surface,
-    surfaceFrames,
+    webgpu,
+    layout,
+    points,
+    generation,
+    renderers,
+    shows,
+    editing,
+    documentEdits,
+    liveDocument,
+    camera,
+    backdrop,
+    liveView,
+    eligibility,
     surfaceSession,
+    surfaceFrames,
     surfaceActive,
     syncSurfaceSettleSamples,
-    refreshUi,
-    applyBackground: applyBackgroundNow,
-    trackAutoBackground,
-    cancelBalloonSweep: () => balloonInflate.cancel(),
-  });
-  scene.onFlameImageLost = () => {
-    // Glass lost its WebGPU device too and has to trace the picture again.
-    if (glass.flight) glassSession.enter();
-    else flame.restorePicture();
-  };
-
-  const composition = {
-    ...compositionSources(() => collection.all()),
-    ...documentEditor,
-  };
-  const xaos = createXaosEditor({
-    ...composition,
-    pin: pinCustomMeshAssets,
-    hydrate: (ids) => hydrateCustomMeshIds(ids, assetStore()),
-    points: () => switchRenderMode("points"),
-    applyEdit,
-  });
-  const schedule = createScheduleEditor({
-    ...composition,
-    trackAutoBackground,
-    refreshUi,
-  });
-
-  // Every simple scalar control (slider/select/checkbox bound to one state
-  // field) shares the one pipeline in onScalarControl below, driven by
-  // control-spec.ts's SCALAR_CONTROLS table. Its `view` guard replaces the
-  // old per-handler points.fourD checks — belt-and-braces for controls whose row
-  // is hidden in the other view (color mode/contrast, depth style, the 4D
-  // color/fade — symmetry left the guarded set once 4D gained its own
-  // kaleidoscope, live in both views), so a stray event can't mutate a
-  // concern that isn't even on screen. Everything that edits the system,
-  // loads a preset/ Surprise-Me system, or selects a transform stays a
-  // bespoke handler and is UNGUARDED: the single editor and transform list
-  // are live for a non-flat system exactly like a flat one.
-  const describe = createDescribeSession({
-    state: () => state,
-    meshScene: () => sceneHasCustomMeshes(currentDocument()),
-    linkToScreen,
-    shorten: shortenUrl,
-    copy: copyToClipboard,
-    ui,
-  });
-
-  const lightingHandlers = createSurfaceLightingHandlers({
-    state: () => state,
-    replace: (next) => {
-      state = next;
-    },
-    scene,
-    ui,
-    surfaceActive,
-    surfaceSession,
-    surfaceFrames,
-    webgpuAvailable: () => webgpu.available,
+    guides,
     lightGuides,
     loadHints,
-    loadSceneSnapshot,
-    updateViewerPrefs,
-    stopShows: () => stopShows({ notify: true }),
-    beginEdit: () => editSession.beginEdit("tweak"),
-    flush: () => editSession.flush(),
-  });
-  const subjectEdits = createSubjectEdits({
-    state: () => state,
-    replace: (next) => {
-      state = next;
-    },
-    applyEdit,
-    ui,
-    stopShows: () => stopShows({ notify: true }),
-    beginEdit: () => editSession.beginEdit(),
-    pinCustomMeshes: pinCurrentCustomMeshes,
-    scene,
-    restartSurface: () => controlEffects.restartSurfaceRender(),
-  });
-  const exportHandlers = createExportHandlers({
-    document: currentDocument,
-    aspect: () => scene.camera.aspect,
-    ui,
-    download: downloadBlob,
-    now: () => Date.now(),
-    still,
+    openedLink,
+    evolutionLab,
+    collection,
+    assetStore,
+    showcase,
+    balloonInflate,
     recorder,
-    motionClip,
-    clipNotes,
     clips,
     exportProgress,
-  });
-  const viewHandlers = createViewHandlers({
-    state: () => state,
-    replace: (next) => {
-      state = next;
-    },
-    ui,
-    openingPanel: () => showcase.openingPanel(),
-    loadHints,
-    openedLink,
-    flush: () => editSession.flush(),
-    switchRenderMode,
-    layout,
-    pendingMode: () => surfaceSession.pendingMode,
+    refreshUi,
     setAxisProjection,
-  });
-  ui.bind({
-    ...maps.handlers,
-    ...navigation.handlers,
-    ...schedule,
-    ...subjectEdits,
-    ...xaos.handlers,
-    ...evolutionLab.handlers,
-    onDriftToggle: () => drift.toggle(),
-    onScalarControl: createScalarEdit({
-      state: () => state,
-      replace: (next) => {
-        state = next;
-      },
-      viewIs4D: () => points.fourD,
-      surfaceActive,
-      effects: controlEffects,
-      ui,
-      stopShows: () => stopShows({ notify: true }),
-      beginEdit: () => editSession.beginEdit(),
-      lightGuides,
-      guides,
-      scene,
-    }),
-    ...createColorEditor({
-      ...documentEditor,
-      effects: controlEffects,
-      surfaceActive,
-      stopShows: () => stopShows({ notify: true }),
-      beginEdit: () => editSession.beginEdit(),
-    }),
-    onRegenerate: () => regenerate(),
-    onWatchBuild: showcase.watch,
-    onBalloonInflate: () => balloonInflate.start(),
-    ...exportHandlers,
-    ...libraryHandlers,
-    ...timelineEditor.handlers,
-
-    ...describe.handlers,
-
-    ...viewHandlers,
-    ...liveView.handlers,
-    ...camera.handlers,
-    onPresetSectionToggle: () => legForecasts.menuToggled(),
-    ...lightingHandlers,
-    ...surfaceFocus.handlers,
   });
 
   const gestures = attachInteractions(
