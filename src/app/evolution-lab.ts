@@ -22,39 +22,28 @@ import {
 } from "../fractal/mesh-shapes";
 import {
   MUTATION_DOMAINS,
-  SEEDED_MUTATION_ALGORITHM_VERSION,
   type MutationDomain,
 } from "../fractal/mutate-system";
 import type { SceneCollection } from "./collection";
 import {
   breedChild,
-  breedingFailure,
   breedingObstacle,
-  lineageParents,
-  pinnedParents,
+  keepBred,
   planBreeding,
+  stillPinned,
   type EvolutionBreeding,
 } from "./evolution-breeding";
-import {
-  createEvolutionMutationCandidate,
-  type EvolutionMutationCandidateResult,
-  type ImmutableSceneSnapshot,
-} from "./evolution-candidate";
+import { type ImmutableSceneSnapshot } from "./evolution-candidate";
 import { acquireEvolutionCollectionParent } from "./evolution-collection-parent";
 import {
   EvolutionComparisonSession,
   evolutionComparisonEndpointMatchesSnapshot,
   type EvolutionComparisonEndpoint,
-  sameEvolutionEndpoint,
   type EvolutionComparisonLoadResult,
   type EvolutionComparisonSlot,
 } from "./evolution-comparison";
-import { CROSSOVER_ALGORITHM_VERSION } from "./evolution-crossover";
-import type { EvolutionCrossoverCandidateResult } from "./evolution-crossover-candidate";
 import { evolutionSceneContentDigest } from "./evolution-identity";
 import {
-  decideEvolutionMutationAttempt,
-  evolutionChildOrdinal,
   evolutionNextPassOrdinal,
   pruneEvolutionNodeBookkeeping,
 } from "./evolution-generation";
@@ -65,12 +54,10 @@ import {
 import {
   collectionSceneLabel,
   comparisonFailure,
-  emptyTileReason,
   EVOLUTION_SLOTS,
   evolutionNodeLabel,
   evolutionWorkspaceView,
   noMorphStatus,
-  type EmptyTileRefusal,
 } from "./evolution-lab-view";
 import {
   EvolutionLineage,
@@ -82,12 +69,12 @@ import {
   type EvolutionPicturesDeps,
 } from "./evolution-pictures";
 import { mutationProvenance, rootProvenance } from "./evolution-provenance";
-import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
 import {
   EvolutionWorkspaceSelection,
   promoteEvolutionSelection,
   type EvolutionSelectionResult,
 } from "./evolution-workspace";
+import { runTilePass, type MadeChild } from "./evolution-tile-pass";
 import { encodeScene, type SceneSnapshot } from "./persist";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import {
@@ -623,96 +610,33 @@ export class EvolutionLab {
       parent.id,
       evolutionNextPassOrdinal(base, TILES, ATTEMPTS_PER_TILE),
     );
-    const lockedDomains = MUTATION_DOMAINS.filter((domain) =>
-      this.lockedDomains.has(domain),
-    );
     const morphFrom = this.morphFrom();
     this.emptyTiles();
     this.showCurrent(parent);
     this.work = "tiles";
     this.sync("Generating retained children…");
 
-    let tile = 0;
-    /** What was wrong with each try for the tile so far. */
-    let refusals: EmptyTileRefusal[] = [];
-    let unmorphed: string | null = null;
-    const finish = (status: string): void => {
-      this.work = null;
-      this.sync(status);
-    };
-    const step = async (): Promise<void> => {
-      if (ticket !== this.workTicket) return;
-      const attempt = refusals.length;
-      const made = createEvolutionMutationCandidate(
-        parent.snapshot as SceneSnapshot,
-        {
-          algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
-          nodeSeed: parent.seed,
-          childOrdinal: evolutionChildOrdinal(
-            base,
-            tile,
-            attempt,
-            ATTEMPTS_PER_TILE,
-          ),
-          profile: { wildcard: tile === TILES - 1, lockedDomains },
-        },
-      );
-      let refusal: EmptyTileRefusal | null = null;
-      if (!made.accepted) {
-        refusal = made.rejection.reason;
-      } else if (
-        !evaluateEvolutionSurfaceAdmission(
-          made.candidate.snapshot as unknown as SceneSnapshot,
-          this.surfaceOnly,
-        ).admitted
-      ) {
-        refusal = "surface-incompatible";
-      } else if (morphFrom !== null) {
-        const why = await this.whyNoMorph(
-          morphFrom,
-          made.candidate.snapshot,
-          ticket,
-        );
-        if (ticket !== this.workTicket) return;
-        if (why !== null) {
-          refusal = "no-morph";
-          unmorphed = why;
-        }
-      }
-      if (refusal !== null) refusals.push(refusal);
-      const decision = decideEvolutionMutationAttempt(
-        attempt,
-        ATTEMPTS_PER_TILE,
-        made.accepted ? made : null,
-        refusal === null,
-      );
-      if (decision.kind === "retry") {
-        nextFrame(() => void step());
-        return;
-      }
-      if (decision.kind === "admit") {
-        const full = this.addTile(tile, parent, decision.candidate);
-        if (full !== null) {
-          finish(full);
-          return;
-        }
-      } else {
-        ui.setMutationCellUnavailable(
-          tile,
-          emptyTileReason(refusals, lockedDomains.length > 0),
-        );
-      }
-      tile += 1;
-      refusals = [];
-      if (tile < TILES) nextFrame(() => void step());
-      else
-        finish(
-          unmorphed !== null && this.tileNodeIds.length === 0
-            ? unmorphed
-            : "Eight-child generation pass complete.",
-        );
-    };
-    nextFrame(() => void step());
+    runTilePass({
+      tiles: TILES,
+      attemptsPerTile: ATTEMPTS_PER_TILE,
+      parent,
+      base,
+      lockedDomains: new Set(this.lockedDomains),
+      surfaceOnly: this.surfaceOnly,
+      nextFrame,
+      current: () => ticket === this.workTicket,
+      whyNoMorph:
+        morphFrom === null
+          ? null
+          : (child) => this.whyNoMorph(morphFrom, child, ticket),
+      keep: (tile, made) => this.addTile(tile, parent, made),
+      unavailable: (tile, reason) =>
+        ui.setMutationCellUnavailable(tile, reason),
+      finish: (status) => {
+        this.work = null;
+        this.sync(status);
+      },
+    });
   }
 
   /** The keyframe that new children have to morph from, while they have to. */
@@ -739,7 +663,7 @@ export class EvolutionLab {
   private addTile(
     tile: number,
     parent: LineageNode,
-    made: EvolutionMutationCandidateResult & { accepted: true },
+    made: MadeChild,
   ): string | null {
     const { candidate } = made;
     let added: AddLineageNodeResult;
@@ -1082,7 +1006,7 @@ export class EvolutionLab {
   ): Promise<void> {
     if (ticket !== this.workTicket) return;
     const morphFrom = this.morphFrom();
-    const bred = this.stillPinned(plan)
+    const bred = stillPinned(this.family!.comparison, plan)
       ? await breedChild(
           plan,
           this.surfaceOnly,
@@ -1093,70 +1017,19 @@ export class EvolutionLab {
       : null;
     if (ticket !== this.workTicket) return;
     this.breedStatus = READY_TO_BREED;
+    const { lineage, comparison } = this.family!;
+    let childId: string | null = null;
     // A pin can be cleared while its child is still looked at.
-    const childId =
-      bred && this.stillPinned(plan) ? this.addBred(plan, bred) : null;
+    if (bred && stillPinned(comparison, plan)) {
+      const outcome = keepBred(lineage, plan, bred, (candidate, add) =>
+        this.keep(candidate, add),
+      );
+      this.breedStatus = outcome.status;
+      childId = outcome.childId;
+    }
     this.work = null;
     if (childId === null) this.sync();
     else void this.select(childId);
-  }
-
-  private stillPinned({
-    primarySlot,
-    primary,
-    secondary,
-  }: EvolutionBreeding): boolean {
-    const parents = pinnedParents(this.family!.comparison);
-    if (!parents) return false;
-    const [a, b] =
-      primarySlot === "A" ? [primary, secondary] : [secondary, primary];
-    return (
-      sameEvolutionEndpoint(parents[0], a) &&
-      sameEvolutionEndpoint(parents[1], b)
-    );
-  }
-
-  /** Keep the child of the pair. Says what became of it, and returns its id
-   * when it was kept. */
-  private addBred(
-    plan: EvolutionBreeding,
-    bred: EvolutionCrossoverCandidateResult,
-  ): string | null {
-    const { lineage } = this.family!;
-    const { primarySlot, primary, secondary, nodeSeed } = plan;
-    if (!bred.accepted) {
-      this.breedStatus = breedingFailure(bred);
-      return null;
-    }
-    const { candidate } = bred;
-    let added: AddLineageNodeResult;
-    try {
-      added = this.keep(candidate, (input) =>
-        lineage.addCrossover(
-          lineageParents(plan),
-          {
-            ...input,
-            seed: nodeSeed,
-            profile: {
-              algorithm: CROSSOVER_ALGORITHM_VERSION,
-              ...candidate.profile,
-            },
-          },
-          primary.kind === "external" && secondary.kind === "external"
-            ? { navigationAnchorId: lineage.currentId! }
-            : {},
-        ),
-      );
-    } catch (error) {
-      this.breedStatus = `Breed was not retained: ${messageOf(error, "invalid lineage state")}.`;
-      return null;
-    }
-    if (!added.added) {
-      this.breedStatus = `Breed was not retained: lineage ${added.reason.replaceAll("-", " ")} reached.`;
-      return null;
-    }
-    this.breedStatus = `Created ${added.node.id} from ordered ${primarySlot}/${primarySlot === "A" ? "B" : "A"} parents.`;
-    return added.node.id;
   }
 
   private constrainToSurface(enabled: boolean): void {
