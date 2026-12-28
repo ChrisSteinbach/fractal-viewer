@@ -61,7 +61,7 @@
  *   `addU64` detects lo-word wraparound via `atomicAdd`'s returned old
  *   value and carries into the hi word (integer atomics commute, so this
  *   is exact regardless of scheduling). A bucket is 8 u32s — 32 bytes,
- *   exactly `flame-worker-core.ts`'s `BYTES_PER_ACCUM_BUCKET`, so the
+ *   exactly `flame-accum-budget.ts`'s `BYTES_PER_ACCUM_BUCKET`, so the
  *   device-aware accumulation budget transfers to VRAM unchanged.
  * - **Sparse variation lanes.** The spike's 4 lanes would have forced a
  *   silent CPU fallback for variation-heavy systems. The slot first grew
@@ -4765,7 +4765,7 @@ export function packGpuDownsample(
  * existing {@link FlameHistogram}. `out` is mandatory (not optional): unlike
  * `convertGpuHistogram`, every caller already owns a specific display-slot
  * histogram to reuse (the GPU downsample's whole point is never allocating
- * a fresh one per redisplay tick) — see `flame-worker-core.ts`'s
+ * a fresh one per redisplay tick) — see `flame-accum-backend.ts`'s
  * `FlameAccumBackend.snapshotDisplay` doc. Every bucket is unconditionally
  * overwritten (the same dirty-reuse contract as `convertGpuHistogram`'s
  * `out`), and `maxHits`/`hitMass` are recomputed as the max/sum over every
@@ -4820,7 +4820,7 @@ export function convertGpuDisplayHistogram(
 // The GPU port of `flame-adaptive.ts`'s `adaptiveDownsampleFlame` /
 // `createAdaptiveDownsampleJob`, run over the resident emulated-u64
 // histogram exactly as the progressive display downsample above is. The CPU
-// job remains the oracle and the fallback (see `flame-worker-core.ts`'s
+// job remains the oracle and the fallback (see `flame-accum-backend.ts`'s
 // `FlameAccumBackend.adaptiveDisplay`); this kernel computes the same sum in
 // f32.
 //

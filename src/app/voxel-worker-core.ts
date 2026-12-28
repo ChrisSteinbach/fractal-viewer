@@ -515,7 +515,7 @@ const VOXEL_ACCUM_BYTES_PER_GIB = VOXEL_ACCUM_MAX_BYTES / 8;
  * The exact peak-memory budget in bytes for the device we're actually
  * running on, from the two signals only the
  * MAIN thread can read; it computes this and ships the result in the
- * `start` command (mirroring the flame's — see `flame-worker-core.ts`'s
+ * `start` command (mirroring the flame's — see `flame-accum-budget.ts`'s
  * `flameAccumBudgetBuckets`). Before hierarchy accounting, the budget was a
  * nominal 320 MiB sized so the old 256 slider max fit exactly — i.e.
  * desktops were pinned to a phone-derived resolution ceiling no matter how
@@ -621,7 +621,7 @@ export class VoxelWorkerSession {
   /** True when the current session's `start` carried a `fourD` block — see
    * that field's doc. Set once per `start`; a restart (setPalette) never
    * toggles it, since a session's dimensionality doesn't change mid-life,
-   * only a brand-new `start` can — mirrors flame-worker-core's `is4D`. */
+   * only a brand-new `start` can — mirrors flame-worker-scene's `is4D`. */
   private is4D = false;
   private prepared4: PreparedChaosGame4 | null = null;
   /** The 20-coefficient rotor projection `composeRotorProjection4` builds —
@@ -782,7 +782,7 @@ export class VoxelWorkerSession {
   }
 
   /** The session's live kaleidoscope as the one object every consumer wants
-   * — mirrors flame-worker-core's own `symmetry()`. */
+   * — mirrors flame-worker-scene's own `symmetry()`. */
   private symmetry(): SymmetryParams {
     return {
       order: this.symmetryOrder,
@@ -792,7 +792,7 @@ export class VoxelWorkerSession {
   }
 
   /** {@link symmetry} as the 3D `prepareChaosGame` can express it — see
-   * flame-worker-core's `symmetry3D` for the full argument (a 4D
+   * flame-worker-scene's `symmetry3D` for the full argument (a 4D
    * kaleidoscope has no 3D expansion, and `symmetryRotation` throws on a
    * w-plane rather than degrade). */
   private symmetry3D(): SymmetryParams {
@@ -889,7 +889,7 @@ export class VoxelWorkerSession {
     this.symmetryOrder = cmd.order;
     this.symmetryPlane = cmd.plane;
     this.symmetryTwist = cmd.twist ?? 0;
-    // Built unconditionally, mirroring flame-worker-core's own `start`: even
+    // Built unconditionally, mirroring flame-worker-scene's `install`: even
     // in a 4D session these still arrive (the main thread always sends
     // both) but are simply unused. See `symmetry3D` for the
     // 4D-kaleidoscope case.
@@ -1014,7 +1014,7 @@ export class VoxelWorkerSession {
    * Whether `start` has populated this session's geometry — 3D `prepared`,
    * or (for a 4D session) `prepared4`/`rotorProj4`/`fourDView` — the shared
    * "is there an active session to restart/run" gate every live-command
-   * handler uses, mirroring flame-worker-core's own `hasGeometry`.
+   * handler uses, mirroring flame-worker-scene's own `hasGeometry`.
    */
   private hasGeometry(): boolean {
     return this.is4D
@@ -1032,7 +1032,7 @@ export class VoxelWorkerSession {
    * coloring, exactly mirroring the 3D path's own `colorLUT !== null`
    * precedence); `null` (`"legacy"`) dispatches on the explorer's own 4D
    * color mode — see `color.ts`'s `FourDRenderColor` doc for what each
-   * variant reproduces. Reuses flame-worker-core's `buildFourDColor` shape
+   * variant reproduces. Reuses flame-worker-scene's `buildFourDColor` shape
    * exactly, so the two sessions read alike.
    */
   private buildFourDColor(): FourDRenderColor {
@@ -1220,7 +1220,7 @@ export class VoxelWorkerSession {
   /** Live kaleidoscope change. Both dimensions rebuild their own prepared
    * game (the 4D path has `postRotations`/base-map bookkeeping of its
    * own, so this is no longer 3D-only), re-pilot their bounds, and
-   * restart the accumulation — mirrors flame-worker-core's own
+   * restart the accumulation — mirrors flame-worker-scene's own
    * `setSymmetry`, plus the bounds pass the flame has no counterpart for. */
   private setSymmetry(
     order: number,

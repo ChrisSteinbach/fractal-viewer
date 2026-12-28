@@ -16,7 +16,7 @@
  * the whole accumulation — the composed projection's sRaw row and the slice
  * weight are functions of (rotor, slice) alone, which is exactly what the
  * per-cell ceiling is a function of. A settled `setFourDView` RESTARTS the
- * accumulation (flame-worker-core.ts's retained-geometry,
+ * accumulation (flame-worker-scene.ts's retained-geometry,
  * restart-on-settled-view contract) rather than mutating a live one, so a
  * proposal built once per settled pose can never be stale mid-run. And the
  * compensation in `visitLatticeBounded` reads the proposal's OWN
@@ -43,7 +43,7 @@
  * TWO POSES: P0 "identity" (identity rotor, sliceCenter 0) and P1
  * "w-mixing" (rotation {xw: 0.63}, sliceCenter 0.37), slice width 0.12
  * (`points-look.ts`'s FOUR_D_SLICE_WIDTH).
- * The view is the flame lattice view policy (flame-worker-core.ts's
+ * The view is the flame lattice view policy (flame-worker-scene.ts's
  * `applyPointTilingViewPolicy` lattice branch): pivot [0,0,0,0] and
  * `invWAmp = 1/presentation.outerRadius`, asserted against the policy's own
  * expression. The projection is
@@ -661,7 +661,7 @@ function sliceCeilings(pose: {
 function buildPose(label: string, rotor: number[], sliceCenter: number): Pose {
   const rotorProj = composeRotorProjection4(rotor, [0, 0, 0, 0]);
   const projection = composeFlameProjection4(CAMERA, rotorProj);
-  // flame-worker-core.ts's applyPointTilingViewPolicy lattice branch: the
+  // flame-worker-scene.ts's applyPointTilingViewPolicy lattice branch: the
   // tiled pivot is the origin and the carrier is a rotation-invariant ball,
   // so invWAmp is 1/outerRadius at every rotor pose.
   const view: FourDView = {
@@ -1184,7 +1184,7 @@ describe("4D Flame slice-aware lattice proposal sheet", () => {
     );
 
     for (const pose of POSES) {
-      // The flame lattice view policy (flame-worker-core.ts): pivot at the
+      // The flame lattice view policy (flame-worker-scene.ts): pivot at the
       // origin, invWAmp = 1/outerRadius; row S of the composed projection is
       // the rotor's row 3 verbatim — the sRaw row the ceiling reads.
       expect(pose.view.invWAmp).toBe(

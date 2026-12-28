@@ -22,7 +22,6 @@ const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
   "src/app/evolution-lab.ts": 1_150,
   "src/app/flame-gpu-backend.ts": 1_300,
-  "src/app/flame-worker-core.ts": 2_100,
   "src/app/glass-compute.ts": 1_100,
   "src/app/main.ts": 2_200,
   "src/app/real-light-copy.ts": 1_300,

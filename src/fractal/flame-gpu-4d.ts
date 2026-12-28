@@ -2664,7 +2664,7 @@ const PARAMS4_UNIFORM_COLOR = 116;
  * A 4D chaos-game system in exactly the shape {@link packGpuSystem4} needs —
  * the GPU counterpart of the arguments `prepareChaosGame4` takes, plus the
  * session's already-built {@link FourDRenderColor} (the worker constructs it
- * once per accumulation — see `flame-worker-core.ts`'s `buildFourDColor` —
+ * once per accumulation — see `flame-worker-scene.ts`'s `buildFourDColor` —
  * so the packer consumes THAT, rather than restating its palette/LUT
  * dispatch and risking drift).
  */
