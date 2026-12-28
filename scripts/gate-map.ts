@@ -328,10 +328,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/progress-view.ts",
       "src/app/surface-scene*",
-      "src/fractal/sphairahedron.ts",
-      "src/fractal/sphairahedron-de.ts",
-      "src/fractal/sphairahedron-de-4d.ts",
-      "src/fractal/sphairahedron-sample.ts",
+      "src/fractal/sphairahedron*",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
       "src/app/sphairahedron-controls.ts",
@@ -742,7 +739,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/fractal/polytopes.ts",
       "src/fractal/presets.ts",
       "src/fractal/project4.ts",
-      "src/fractal/sphairahedron.ts",
+      "src/fractal/sphairahedron*",
     ],
   },
   {
