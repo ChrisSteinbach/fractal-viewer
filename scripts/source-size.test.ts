@@ -20,7 +20,6 @@ import ts from "typescript";
  */
 const ORDINARY = 1_000;
 const LIMITS: Record<string, number> = {
-  "src/app/main.ts": 1_800,
   "src/app/real-light-copy.ts": 1_300,
   "src/app/surface-compute.ts": 4_750,
   "src/app/surface-eligibility.ts": 1_450,
@@ -33,7 +32,7 @@ const LIMITS: Record<string, number> = {
 const ROOM = 300;
 /** The variables that all of `main()` can reassign: what makes a part of it
  * impossible to move or test on its own. */
-const MAIN_SHARED_LETS = 4;
+const MAIN_SHARED_LETS = 1;
 
 const ROOT = join(import.meta.dirname, "..");
 /** What a visitor loads. The bench (`gpu-bench/`) is not: it is a list of
