@@ -111,6 +111,28 @@ const FLAME_CPU = [
   "src/fractal/flame-tonemap.ts",
 ] as const;
 
+/** The 3D Surface estimator: the import path and the modules it re-exports
+ * or dispatches to. */
+const SURFACE_DE = [
+  "src/fractal/surface-de.ts",
+  "src/fractal/surface-de-bounds.ts",
+  "src/fractal/surface-de-build.ts",
+  "src/fractal/surface-de-inverses.ts",
+  "src/fractal/surface-de-query.ts",
+  "src/fractal/surface-de-state.ts",
+  "src/fractal/surface-de-transforms.ts",
+];
+
+/** Its 4D twin. */
+const SURFACE_DE_4D = [
+  "src/fractal/surface-de-4d.ts",
+  "src/fractal/surface-de-bounds-4d.ts",
+  "src/fractal/surface-de-build-4d.ts",
+  "src/fractal/surface-de-inverses-4d.ts",
+  "src/fractal/surface-de-state-4d.ts",
+  "src/fractal/surface-de-transforms-4d.ts",
+];
+
 const TRANSFORM_EDITOR = [
   "src/app/transform-editor.ts",
   "src/app/shape-composer-panel.ts",
@@ -344,7 +366,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "cache-eligible",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
       "src/app/surface-grid.ts",
@@ -357,7 +379,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "cache-eligible",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       "src/fractal/surface-finish.ts",
       "src/fractal/surface-pattern.ts",
@@ -406,7 +428,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "cache-eligible",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de-4d.ts",
+      ...SURFACE_DE_4D,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
       "src/app/four-d-view.ts",
@@ -420,7 +442,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/download.ts",
       "src/app/still-export.ts",
       "src/app/surface-scene*",
-      "src/fractal/surface-de-4d.ts",
+      ...SURFACE_DE_4D,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
       "src/app/four-d-view.ts",
@@ -447,7 +469,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "cache-eligible",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de-4d.ts",
+      ...SURFACE_DE_4D,
       "src/fractal/surface-material-4d.ts",
       ...COMPUTE_RENDERER,
       "src/app/four-d-view.ts",
@@ -460,7 +482,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
     ],
@@ -471,7 +493,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/swirl-lens.ts",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
@@ -483,7 +505,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/swirl-lens.ts",
       ...COMPUTE_RENDERER,
     ],
@@ -495,7 +517,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/progress-view.ts",
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/swirl-lens.ts",
       ...VARIATION_EDITOR,
       ...PANEL_VIEWS,
@@ -509,7 +531,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/surface-scene*",
       "src/fractal/chaos-game*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
     ],
@@ -524,7 +546,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/schedule-panel.ts",
       "src/app/surface-scene*",
       "src/fractal/chaos-game*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
     ],
@@ -537,7 +559,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/chaos-game*",
       "src/fractal/shapes.ts",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       ...COMPUTE_RENDERER,
     ],
   },
@@ -548,7 +570,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/surface-scene*",
       "src/fractal/balloon-de.ts",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
     ],
@@ -624,7 +646,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/app/surface-material.ts",
       "src/fractal/surface-de-gpu*",
     ],
@@ -889,7 +911,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/swirl-lens.ts",
       "src/app/surface-material.ts",
     ],
@@ -926,7 +948,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/surface-de-4d.ts",
+      ...SURFACE_DE_4D,
       "src/fractal/tiling.ts",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
@@ -1392,7 +1414,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/tiling.ts",
       "src/fractal/tiling-de.ts",
-      "src/fractal/surface-de.ts",
+      ...SURFACE_DE,
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
     ],
