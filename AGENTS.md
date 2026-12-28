@@ -312,14 +312,14 @@ Each is stated in full, with its evidence, in the module entry named.
 
 ### Module index
 
-- `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game`,
-  `chaos-game-4d`, `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph`,
-  `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets` (and its side tables), `project4`,
+- `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game*`,
+  `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph`,
+  `mutate-system`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets*`, `project4`,
   `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation-catalog`,
   `variation-preview`, `variations`, `variations4`, `vec`.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-4d`, `flame-gpu`,
   `flame-gpu-4d`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
-  `glass-core`, `glass-formula`.
+  `glass-core`, `glass-formula`, `point-tiling*`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
   `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
@@ -328,7 +328,7 @@ Each is stated in full, with its evidence, in the module entry named.
   packers and frozen layouts), `real-light-gpu`, `real-light-cells`,
   `real-light-mist`, `real-light-lens`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
-  `sphere-inversion`, `sphairahedron`, `escape-de`, `escape-de-4d`,
+  `sphere-inversion`, `sphairahedron*`, `escape-de`, `escape-de-4d`,
   `qjulia-de`, `bulb-de`.
 - `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
   `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
