@@ -48,8 +48,9 @@ they say more.
   re-derives the balloon sphere on a live system edit and re-poses its
   centre on a view edit (`balloon-ball.ts`).
 - `flame-gpu.ts` — WebGPU kernels, CPU-oracle pinned by `npm run bench:gpu`.
-  It is the 3D kernel's text and the public door of the family; importers
-  outside it name `flame-gpu.ts` or `flame-gpu-4d.ts`, never a part.
+  It composes the 3D kernel, specializes it for point tiling and is the public
+  door of the family; importers outside it name `flame-gpu.ts` or
+  `flame-gpu-4d.ts`, never a part.
   `-wire` holds the constants, case indices, strides and byte layouts (and the
   4D half's dimension-free ones); `-lanes` the sparse variation lanes and
   their capacity check; `-emitters` the triangle tables and `EmitterPart`
@@ -58,6 +59,15 @@ they say more.
   `-downsample` and `-adaptive` each a display kernel with its params layout
   and packer, over either dimension's resident histogram. `-wire` is a leaf:
   its values are interpolated into WGSL strings while modules initialize.
+  THE KERNEL TEXT is one `-wgsl-*` module per stage, concatenated in this
+  order: `-prelude` (declarations, deposit, RNG), `-emitters`, the lane
+  helpers, `-variations` (cases 0..63), `-warps` (64 and up; a NEW CASE goes
+  here, and in the 4D twin), `-slot` and `-accumulate`. The pieces are not
+  modules in WGSL's sense: one switch runs across two files. `-shared` and
+  `-emitters` are the text both dimensions emit identically, each dimension
+  keeping its own comments, which are part of the emitted bytes. Glass and
+  point tiling cut the composed string at unique markers, so an edit to a
+  marker line is their change too.
   CI fails closed over the 3D/4D import graph; full runs nightly and at
   dispatch/deploy, REUSED per already-swept TREE. Each scenario owns its
   CI deadline. Browser exits are
@@ -291,7 +301,9 @@ they say more.
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. Its strides and layouts are
   `flame-gpu-4d-wire.ts`, its per-system buffers `flame-gpu-4d-pack.ts`,
-  which calls the 3D lane, emitter, color and chaos-row writers.
+  which calls the 3D lane, emitter, color and chaos-row writers, and its
+  kernel `flame-gpu-4d-wgsl-{prelude,variations,warps,slot,accumulate}.ts`
+  plus the 3D family's `-shared` and `-emitters` text.
   `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
   3D Slot's sparse lane block appends at 1296 (its legacy lanes, like the
   3D Slot's, written zero and unread; `postTrans` remains at 1216), written
