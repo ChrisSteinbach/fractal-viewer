@@ -32,11 +32,11 @@ References:
 - `docs/architecture.md` — how the whole thing works (narrative).
 - `docs/surface-gpu-kernels.md` — `surface-de-gpu.ts`: the thirteen WGSL
   cores, the params wire, bench legs and classifiers.
-- `docs/surface-compute-renderer.md` — `surface-compute.ts`: routing, the
+- `docs/surface-compute-renderer.md` — `surface-compute*.ts`: routing, the
   frame loop, supersampling, raster limits, teardown.
 - `docs/surface-strip-pipeline.md` — `strip-planner.ts`: the WebGL strip
   pump, the cost evidence chain, the capture drains.
-- `docs/surface-glsl-tracers.md` — `surface-material.ts` / `-4d.ts`:
+- `docs/surface-glsl-tracers.md` — `surface-material*.ts`:
   variant arms, the Mesa link cliff, the probe-width verdict.
 - `docs/escape-time-family.md` — `escape-de.ts`: the formula chain,
   cycling vs chaining, the estimate form, the emptiness instruments.
@@ -257,7 +257,7 @@ math is unit-tested without a browser:
 - **`src/app/`** — tested modules, wired to Three.js + DOM. Vite root
   (`root: "src/app"`).
   Three.js is confined to `scene.ts`, `solid-scene.ts`, `picture-scene*.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
-  `voxel-material.ts`, `surface-material.ts` and `surface-material-4d.ts`.
+  `voxel-material.ts` and `surface-material*.ts`.
 
 Core algorithm: the chaos game on an IFS — repeatedly apply a randomly chosen
 affine map to a moving point and plot where it lands; the cloud converges on the
@@ -330,7 +330,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `qjulia-de`, `bulb-de`.
 - `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
   `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
-  `surface-material`, `surface-material-4d`, `surface-system-program`
+  `surface-material*`, `surface-system-program`
   (+ `-4d`).
 - `docs/modules/app-surface-compute.md` — `surface-compute*`,
   `surface-frames`, `-settle`, `-progress`, `-session` (+ `-facts`), `-plan`,
