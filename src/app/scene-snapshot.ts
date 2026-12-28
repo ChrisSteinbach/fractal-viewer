@@ -220,7 +220,7 @@ export interface SceneSnapshot {
    * `customPalette` — and DELIBERATELY absent from the ENCODED undo-history
    * snapshot STRING: `history.ts` dedupes checkpoints by comparing
    * `encodeScene` output with `===`, and even tiny camera drift between two
-   * otherwise-identical states would defeat that dedup. `main.ts` (not this
+   * otherwise-identical states would defeat that dedup. `live-document.ts` (not this
    * module) attaches `camera` only when writing a persisted / shared /
    * collection document, never to an in-session undo checkpoint. (Undo/redo
    * across a whole-system replace DOES restore the pre-replace framing,
@@ -237,7 +237,7 @@ export interface SceneSnapshot {
    * the same reason, only more so: `history.ts` dedupes checkpoints by
    * comparing `encodeScene` output with `===`, and the live rotor drifts
    * every tumble frame, which would defeat that dedup even harder than
-   * camera drift would. `main.ts` (not this module) attaches `fourD` only
+   * camera drift would. `live-document.ts` (not this module) attaches `fourD` only
    * when writing a persisted / shared / collection document, and only while
    * the system is non-flat — never to an in-session undo checkpoint. (Like
    * `camera`, undo/redo across a whole-system replace DOES restore the

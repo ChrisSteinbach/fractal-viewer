@@ -1740,8 +1740,8 @@ in the Points explorer with no trace of the choice, because the restore
 is a plain scene load and the preset's render-mode hint never re-fires.
 `registerServiceWorker` takes an `onBeforeIsolationReload` hook and has the
 reload — never the update reload below — wait for it, with any throw
-swallowed, since isolation matters more than the carried state. `main.ts`'s
-hook first lets a scene still on its way arrive: until then its camera, its 4D
+swallowed, since isolation matters more than the carried state.
+`scene-navigation.ts`'s hook first lets a scene still on its way arrive: until then its camera, its 4D
 turn and its renderer are nowhere to be saved, and it came back in Points
 under the last scene's camera. It waits as well for a Surface entry that still
 asks for a WebGPU adapter, since the app reads Points until the answer. A

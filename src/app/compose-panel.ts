@@ -203,17 +203,6 @@ export function composePanel(deps: PanelDeps) {
     refreshUi,
   });
 
-  // Every simple scalar control (slider/select/checkbox bound to one state
-  // field) shares the one pipeline in onScalarControl below, driven by
-  // control-spec.ts's SCALAR_CONTROLS table. Its `view` guard replaces the
-  // old per-handler points.fourD checks — belt-and-braces for controls whose row
-  // is hidden in the other view (color mode/contrast, depth style, the 4D
-  // color/fade — symmetry left the guarded set once 4D gained its own
-  // kaleidoscope, live in both views), so a stray event can't mutate a
-  // concern that isn't even on screen. Everything that edits the system,
-  // loads a preset/ Surprise-Me system, or selects a transform stays a
-  // bespoke handler and is UNGUARDED: the single editor and transform list
-  // are live for a non-flat system exactly like a flat one.
   const describe = createDescribeSession({
     state,
     meshScene: () => sceneHasCustomMeshes(currentDocument()),
@@ -285,6 +274,17 @@ export function composePanel(deps: PanelDeps) {
     ...xaos.handlers,
     ...evolutionLab.handlers,
     onDriftToggle: () => drift.toggle(),
+    // Every simple scalar control (slider/select/checkbox bound to one state
+    // field) shares the one pipeline below, driven by
+    // control-spec.ts's SCALAR_CONTROLS table. Its `view` guard replaces the
+    // old per-handler points.fourD checks — belt-and-braces for controls whose row
+    // is hidden in the other view (color mode/contrast, depth style, the 4D
+    // color/fade — symmetry left the guarded set once 4D gained its own
+    // kaleidoscope, live in both views), so a stray event can't mutate a
+    // concern that isn't even on screen. Everything that edits the system,
+    // loads a preset/ Surprise-Me system, or selects a transform stays a
+    // bespoke handler and is UNGUARDED: the single editor and transform list
+    // are live for a non-flat system exactly like a flat one.
     onScalarControl: createScalarEdit({
       state,
       replace: deps.replace,

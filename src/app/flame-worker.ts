@@ -7,7 +7,7 @@
  * real worker globals `flame-worker-core.ts` is deliberately kept free of.
  *
  * Bundling: Vite's standard worker pattern (`new Worker(new URL(...,
- * import.meta.url), { type: "module" })` in `main.ts`) picks this file up
+ * import.meta.url), { type: "module" })` in `compose-renderers.ts`) picks this file up
  * automatically as its own chunk — no vite.config change needed (verified
  * against the pinned Vite version when the worker was designed).
  *
