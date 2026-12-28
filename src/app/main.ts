@@ -11,21 +11,14 @@ import { AppClock } from "./app-clock";
 import { RenderProgress } from "./render-progress";
 import { FourDTween, FourDView } from "./four-d-view";
 import { SurfaceComputeRenderer } from "./surface-compute";
-import { SurfaceFrames } from "./surface-frames";
 import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
 import { PendingLoadHints } from "./load-hints";
-import { SurfaceGridRequests } from "./surface-grid-requests";
 import { parseSurfaceQuery } from "./surface-query";
-import { SurfaceSession } from "./surface-session";
 import { createRendererModes, RendererLayout } from "./renderer-switch";
 import { WebgpuAccess } from "./webgpu-access";
-import type {
-  SurfaceGridRequest,
-  SurfaceGridResult,
-} from "./surface-grid-worker-core";
 import { generateCloud } from "./cloud-worker-core";
 import type { CloudRequest, CloudResult } from "./cloud-worker-core";
 import { createRendererEligibility } from "./renderer-eligibility";
@@ -44,17 +37,7 @@ import { attachInteractions } from "./interactions";
 import { registerServiceWorker } from "./register-sw";
 import { consumeIsolationHandoff } from "./isolation-handoff";
 import { Ui } from "./ui";
-import {
-  effectiveSurfaceSamples,
-  parseSurfaceSamplesOverride,
-} from "./surface-sampling";
-import { parseSurfaceGridOverride } from "./surface-grid-pin";
-import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
-import { setPinnedCustomMeshAssets } from "../fractal/mesh-shapes";
-import {
-  hydrateCustomMeshIds,
-  hydrateSceneCustomMeshes,
-} from "./custom-mesh-hydrator";
+import { hydrateCustomMeshIds } from "./custom-mesh-hydrator";
 import { createExportProgress } from "./export-progress";
 import { OpenedLink } from "./opened-link";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
@@ -64,9 +47,9 @@ import { ClipMaker } from "./offline-export";
 import { PanelInset } from "./panel-inset";
 import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
-import { initialState, setPanelOpen } from "./state";
+import { setPanelOpen } from "./state";
 import type { AppState } from "./state";
-import { fromSnapshot, loadScene, toSnapshot } from "./persist";
+import { loadScene } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection } from "./collection";
 import { MOBILE_BREAKPOINT } from "./constants";
@@ -77,13 +60,14 @@ import { createCanvasGestures } from "./canvas-gestures";
 import { composeRenderers } from "./compose-renderers";
 import { composeEditing } from "./compose-editing";
 import { composePanel } from "./compose-panel";
+import { composeSurface } from "./compose-surface";
 import {
   bindUndoKeys,
   cancelOnCanvasInput,
   followReducedMotion,
   followWindowResize,
 } from "./page-events";
-import { runStartup } from "./startup";
+import { openPage, runStartup } from "./startup";
 import { createDocumentEdits } from "./document-edits";
 import { createLiveDocument } from "./live-document";
 import { createPanelRefresh } from "./panel-refresh";
@@ -91,7 +75,6 @@ import { createSoftwareRendererNote } from "./software-renderer-note";
 import {
   installCrashReporting,
   showError,
-  showRenderError,
   showUpdateBanner,
 } from "./page-notices";
 import { prefersReducedMotion, webglAvailable } from "./browser-queries";
@@ -110,47 +93,20 @@ async function main(): Promise<void> {
   // two browsers can honestly run builds days apart — every "works in browser
   // A, not in browser B" report starts by comparing these two stamps.
   console.info(`Fractal Explorer build ${__BUILD_ID__}`);
-  const container = document.getElementById("container");
-  if (!container) {
-    showError("Missing #container element.");
-    return;
-  }
-  if (!webglAvailable()) {
-    showError(
-      "WebGL is not supported. Please use a modern browser like Chrome or Firefox.",
-    );
-    return;
-  }
-
-  let scene: FractalScene;
-  try {
-    scene = new FractalScene(container);
-  } catch (e) {
-    showError(`Failed to create WebGL renderer: ${(e as Error).message}`);
-    return;
-  }
-
-  const panelOpen = window.innerWidth > MOBILE_BREAKPOINT;
-  const opened = loadScene();
-  const saved = opened?.scene ?? null;
   const { assetStore, customMeshWires, customMeshBakeWires } =
     createSceneAssets();
-  if (saved && sceneHasCustomMeshes(saved)) {
-    try {
-      await hydrateSceneCustomMeshes(saved, assetStore());
-    } catch (error) {
-      showError(
-        `This local scene could not be opened without all of its mesh assets: ${
-          error instanceof Error ? error.message : "asset resolution failed"
-        }`,
-      );
-      return;
-    }
-  }
-  let state: AppState = saved
-    ? fromSnapshot(saved, initialState(panelOpen))
-    : initialState(panelOpen);
-  setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
+  const page = await openPage({
+    container: document.getElementById("container"),
+    webglAvailable,
+    createScene: (container) => new FractalScene(container),
+    showError,
+    loadScene,
+    assetStore,
+    panelOpen: window.innerWidth > MOBILE_BREAKPOINT,
+  });
+  if (!page) return;
+  const { scene, opened, saved } = page;
+  let state: AppState = page.state;
   const orbit = new OrbitCamera(BOOT_CAMERA_POSITION);
   const ui = new Ui(document);
   const balloonSnapshots = createBalloonSnapshots({
@@ -255,23 +211,6 @@ async function main(): Promise<void> {
     poseForDocument: (pose) => loadHints.poseForDocument(pose),
   });
   const { currentDocument } = liveDocument;
-  const surfaceSamplesOverride = parseSurfaceSamplesOverride(
-    window.location.search,
-  );
-  // The empty-space grid's diagnostics levers (?surfacegrid=0 refuses the
-  // grid; ?surfacegridres=N pins the build's resolution explicit), consumed
-  // at the one request site below.
-  const surfaceGridOverride = parseSurfaceGridOverride(window.location.search);
-  const effectiveSurfaceSettleSamples = (): number =>
-    effectiveSurfaceSamples(
-      state.surface.antialiasSamples,
-      surfaceSamplesOverride,
-    );
-  const syncSurfaceSettleSamples = (): void => {
-    scene.surface.setSurfaceSettleSamples(effectiveSurfaceSettleSamples());
-  };
-  syncSurfaceSettleSamples();
-  ui.setSurfaceSamplesOverride(surfaceSamplesOverride);
   // The still-export disclosure driver. A Save-PNG on a surface render can be
   // minutes of GPU work; it used to be indistinguishable from a mis-click
   // until the download toast landed. One grace-deferred modal now covers
@@ -328,52 +267,6 @@ async function main(): Promise<void> {
     return recorder.recording || timelineClip.busy || motionClip.busy;
   }
 
-  // Surface's pictures: a quick one while the view moves, the finished one once
-  // it rests. That sees to what they cost.
-  const surfaceFrames: SurfaceFrames = new SurfaceFrames({
-    scene,
-    ui,
-    facts: () => surfaceSession.facts,
-    active: surfaceActive,
-    inGlass: () => surfaceSession.mode === "glass",
-    canDraw: () => surfaceSession.canDraw,
-    samples: effectiveSurfaceSettleSamples,
-    recording: () => recorder.recording,
-    fadingIn: () => timelinePlayback.dips,
-    viewMovedAside: () => panelInset.px > 0,
-    swapDue: () => surfaceMotion.swapDue,
-    nextFrame: () => new Promise(requestAnimationFrame),
-    onFinished: (picture) => {
-      if (surfaceSession.mode === "glass") noteRenderProgress("glass", 1, 1);
-      clipNotes.pictureDrawn(picture);
-    },
-    onBroken: () => surfaceSession.enterWithoutWebgpu("failed"),
-    showError: showRenderError,
-  });
-  const surfaceGrid = new SurfaceGridRequests({
-    scene,
-    createWorker: (onResult, onError) => {
-      if (typeof Worker === "undefined") return null;
-      const worker = new Worker(
-        new URL("./surface-grid-worker.ts", import.meta.url),
-        { type: "module" },
-      );
-      return createWorkerHost<SurfaceGridRequest, SurfaceGridResult>(
-        worker,
-        onResult,
-        onError,
-        onError,
-      );
-    },
-    meshes: () => {
-      const document = currentDocument();
-      return {
-        assets: customMeshWires(document),
-        bakes: customMeshBakeWires(document),
-      };
-    },
-    override: surfaceGridOverride,
-  });
   const rendererModes = createRendererModes({
     state: () => state,
     replace: (next) => {
@@ -381,56 +274,36 @@ async function main(): Promise<void> {
     },
     trackAutoBackground: () => trackAutoBackground(),
   });
-  const surfaceSession: SurfaceSession = new SurfaceSession({
+  const {
+    surfaceFrames,
+    surfaceGrid,
+    surfaceSession,
+    syncSurfaceSettleSamples,
+  } = composeSurface({
+    search: window.location.search,
+    state: () => state,
     scene,
     ui,
     webgpu,
-    frames: surfaceFrames,
-    grid: surfaceGrid,
-    createRenderer: (...ask) => SurfaceComputeRenderer.create(...ask),
-    query: surfaceQuery,
-    doc: () => surfaceMotion.entryDocument(),
-    renderMode: () => state.renderMode,
-    samples: effectiveSurfaceSettleSamples,
-    fitCamera: (bounds) => {
-      const { fov, aspect } = scene.camera;
-      cameraTween.fitToBounds(bounds, { fov, aspect });
-    },
-    placeSlice: () => placeSurfaceSlice(),
-    sliceIsThick: () => fourDView.sliceThickness > 0,
-    refreshLightGuides: () => lightGuides.refresh(),
-    refreshBalloonPalette: () => balloonSnapshots.syncPalette(),
-    refuse: (reason, opener) => refuseRenderer(reason, opener),
-    showError: showRenderError,
+    surfaceQuery,
+    surfaceActive,
+    rendererModes,
+    rendererNote,
+    renderProgress,
+    balloonSnapshots,
+    customMeshWires,
+    customMeshBakeWires,
+    currentDocument,
     refreshUi,
-    onEntered: (mode) => {
-      renderProgress.restart(mode);
-      rendererModes.surface.activate(mode);
-      refreshUi();
-    },
-    onRendererChanged: () => {
-      if (surfaceFrames.compute.renderer === null) clipNotes.sessionChanged();
-      rendererNote.update();
-    },
-    onReady: () => {
-      guides.refresh();
-      refreshUi();
-      // A capture can drive the tracer itself. Waiting for presentation
-      // here would strand a clip that holds the live frame loop.
-      if (surfaceSession.mode === "surface")
-        noteRenderProgress("surface", 1, 1);
-      else renderProgress.changed();
-    },
-    onFirstPicture: (mode) => thumbnails.firstFrame(mode),
-    onLeft: (replaced) => {
-      if (!replaced) rendererModes.surface.leave();
-      thumbnails.dropStale();
-      guides.refresh();
-      refreshUi();
-      // A show or an export may have waited for this session.
-      renderProgress.changed();
-    },
-    onWaitOver: () => renderProgress.changed(),
+    shows: () => shows,
+    recorder: () => recorder,
+    panelInset: () => panelInset,
+    cameraTween: () => cameraTween,
+    fourDView: () => fourDView,
+    lightGuides: () => lightGuides,
+    guides: () => guides,
+    placeSlice: () => placeSurfaceSlice(),
+    refuseRenderer: (reason, opener) => refuseRenderer(reason, opener),
   });
   const recorder = createCanvasRecorder(scene.canvas, {
     onStateChange: (recording) => {

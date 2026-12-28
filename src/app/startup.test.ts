@@ -1,5 +1,22 @@
-import { BOOT_SEED, BOOT_SYNC_MAX_POINTS, runStartup } from "./startup";
-import type { StartupDeps } from "./startup";
+import {
+  BOOT_SEED,
+  BOOT_SYNC_MAX_POINTS,
+  openPage,
+  runStartup,
+} from "./startup";
+import type { OpenPageDeps, StartupDeps } from "./startup";
+import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
+import { sceneHasCustomMeshes } from "./scene-mesh-assets";
+import { initialState } from "./state";
+import { toSnapshot } from "./persist";
+
+vi.mock("./custom-mesh-hydrator", () => ({
+  hydrateSceneCustomMeshes: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("./scene-mesh-assets", () => ({
+  sceneCustomMeshIds: vi.fn(() => []),
+  sceneHasCustomMeshes: vi.fn(() => false),
+}));
 
 function setup(
   over: {
@@ -109,4 +126,74 @@ it("redraws a flame backdrop from the framed view", () => {
   expect(calls.indexOf("flameBackdrop")).toBeGreaterThan(
     calls.indexOf("fitCamera"),
   );
+});
+
+describe("opening the page", () => {
+  function open(over: Partial<OpenPageDeps<string>> = {}) {
+    const showError = vi.fn();
+    const deps: OpenPageDeps<string> = {
+      container: {} as HTMLElement,
+      webglAvailable: () => true,
+      createScene: () => "scene",
+      showError,
+      loadScene: () => null,
+      assetStore: () => null as never,
+      panelOpen: true,
+      ...over,
+    };
+    return { showError, page: openPage(deps) };
+  }
+  const savedScene = () => ({
+    scene: { ...toSnapshot(initialState(false)), pointSize: 3 },
+  });
+
+  it("starts from the defaults when nothing was saved", async () => {
+    const page = await open().page;
+    expect(page?.scene).toBe("scene");
+    expect(page?.saved).toBeNull();
+    expect(page?.state).toEqual(initialState(true));
+  });
+
+  it("starts from the saved scene", async () => {
+    const page = await open({ loadScene: () => savedScene() as never }).page;
+    expect(page?.state.pointSize).toBe(3);
+  });
+
+  it("says so without a place to draw", async () => {
+    const { page, showError } = open({ container: null });
+    expect(await page).toBeNull();
+    expect(showError).toHaveBeenCalledWith("Missing #container element.");
+  });
+
+  it("says so without WebGL", async () => {
+    const { page, showError } = open({ webglAvailable: () => false });
+    expect(await page).toBeNull();
+    expect(showError).toHaveBeenCalledWith(expect.stringContaining("WebGL"));
+  });
+
+  it("says why the renderer could not be made", async () => {
+    const { page, showError } = open({
+      createScene: () => {
+        throw new Error("no context");
+      },
+    });
+    expect(await page).toBeNull();
+    expect(showError).toHaveBeenCalledWith(
+      "Failed to create WebGL renderer: no context",
+    );
+  });
+
+  it("refuses a scene whose meshes cannot all be found", async () => {
+    vi.mocked(sceneHasCustomMeshes).mockReturnValueOnce(true);
+    vi.mocked(hydrateSceneCustomMeshes).mockRejectedValueOnce(
+      new Error("trefoil is missing"),
+    );
+    const { page, showError } = open({
+      loadScene: () => savedScene() as never,
+    });
+    expect(await page).toBeNull();
+    expect(showError).toHaveBeenCalledWith(
+      expect.stringContaining("trefoil is missing"),
+    );
+  });
 });
