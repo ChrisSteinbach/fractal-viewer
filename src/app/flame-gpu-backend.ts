@@ -618,7 +618,7 @@ export class GpuFlameBackend implements FlameAccumBackend {
 
   /**
    * The finished-frame adaptive density-estimate gather — the GPU port of
-   * `flame.ts`'s `adaptiveDownsampleFlame`, run over the RESIDENT `hist`
+   * `flame-adaptive.ts`'s `adaptiveDownsampleFlame`, run over the RESIDENT `hist`
    * buffer (the display downsample's own source) and read back into a
    * `displayWidth x displayHeight` f32 histogram in `out`, exactly like
    * {@link snapshotDisplay}. The class mapping is resolved CPU-side from

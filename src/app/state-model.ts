@@ -163,7 +163,7 @@ export interface FlameParams {
   /** Total chaos-game iterations to accumulate before a render is "done". */
   iterations: number;
   /**
-   * Gamma-reshapes the log-density curve (see `flame.ts`'s `TonemapParams`);
+   * Gamma-reshapes the log-density curve (see `flame-tonemap.ts`'s `TonemapParams`);
    * 1 = neutral (the original curve, unchanged). Applied live over the
    * current accumulation — never needs a re-accumulate.
    */
@@ -174,7 +174,7 @@ export interface FlameParams {
    */
   vibrancy: number;
   /**
-   * flam3's `highlight_power` (see `flame.ts`'s
+   * flam3's `highlight_power` (see `flame-tonemap.ts`'s
    * `TonemapParams.highlightPower`): ABSENT is the classic per-channel clip;
    * a value `>= 0` brings a clipping bucket back along its hue instead.
    * Written only by the `.flame` importer (no panel control yet), always
@@ -184,14 +184,14 @@ export interface FlameParams {
   /**
    * Linear supersample factor: accumulates into a `supersample`x-larger
    * histogram (in each axis), then downfilters it to display resolution
-   * every frame for antialiasing (see `flame.ts`'s `downsampleFlame`).
+   * every frame for antialiasing (see `flame-downsample.ts`'s `downsampleFlame`).
    * Changing it mid-render restarts accumulation — the histogram's
    * dimensions change, so there is nothing to keep.
    */
   supersample: number;
   /**
    * Widest per-cell blur radius (output pixels), used for near-zero-density
-   * cells — see `flame.ts`'s `DensityEstimatorParams.estimatorRadius`. Only
+   * cells — see `flame-adaptive.ts`'s `DensityEstimatorParams.estimatorRadius`. Only
    * ever applied to the finished/paused frame (the adaptive pass is too
    * costly to run on every progressive preview); a change while a render is
    * still accumulating takes effect once it finishes, and re-runs just that
@@ -202,7 +202,7 @@ export interface FlameParams {
    * them pin-sharp. Live-reactive like `estimatorRadius`. */
   estimatorMinimumRadius: number;
   /** Shapes how quickly the radius narrows as density rises — see
-   * `flame.ts`'s `DensityEstimatorParams.estimatorCurve`. Live-reactive like
+   * `flame-adaptive.ts`'s `DensityEstimatorParams.estimatorCurve`. Live-reactive like
    * `estimatorRadius`. */
   estimatorCurve: number;
   /**

@@ -147,7 +147,7 @@ export const FLAME_BACKDROP_MOTION_COOLDOWN_MS = 500;
 export const FLAME_BACKDROP_VIEW_QUIET_MS = 150;
 const FLAME_BACKDROP_SUPERSAMPLE = 1;
 /**
- * Re-derived for the mean-density tone-map anchor (flame.ts's
+ * Re-derived for the mean-density tone-map anchor (flame-tonemap.ts's
  * `tonemapFlame`): the backdrop's whole-image brightness used to depend on
  * the hottest bucket; anchoring the curve on the mean deposited density
  * dimmed this 1M-iteration/256px-class render of the default system, so the

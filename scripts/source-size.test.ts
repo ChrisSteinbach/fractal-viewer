@@ -34,7 +34,6 @@ const LIMITS: Record<string, number> = {
   "src/app/voxel-material.ts": 2_000,
   "src/fractal/flame-gpu-4d.ts": 2_900,
   "src/fractal/flame-gpu.ts": 4_150,
-  "src/fractal/flame.ts": 1_150,
   "src/fractal/morph.ts": 2_250,
   "src/fractal/mutate-system.ts": 2_050,
   "src/fractal/real-light-gpu.ts": 1_700,

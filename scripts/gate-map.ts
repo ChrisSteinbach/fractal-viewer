@@ -91,6 +91,15 @@ const COMPUTE_RENDERER = [
   "src/app/surface-compute-transport.ts",
 ];
 
+/** The CPU flame: the accumulator, its histogram and the display stages. */
+const FLAME_CPU = [
+  "src/fractal/flame.ts",
+  "src/fractal/flame-adaptive.ts",
+  "src/fractal/flame-downsample.ts",
+  "src/fractal/flame-histogram.ts",
+  "src/fractal/flame-tonemap.ts",
+] as const;
+
 const TRANSFORM_EDITOR = [
   "src/app/transform-editor.ts",
   "src/app/shape-composer-panel.ts",
@@ -996,7 +1005,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/flame-session.ts",
       "src/app/worker-host.ts",
-      "src/fractal/flame.ts",
+      ...FLAME_CPU,
       "src/app/flame-worker-core.ts",
       "src/app/flame-gpu-backend.ts",
     ],
@@ -1009,7 +1018,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/flame-session.ts",
       "src/app/worker-host.ts",
       "src/fractal/chaos-game*",
-      "src/fractal/flame.ts",
+      ...FLAME_CPU,
       "src/fractal/point-tiling*",
       "src/app/flame-worker-core.ts",
     ],

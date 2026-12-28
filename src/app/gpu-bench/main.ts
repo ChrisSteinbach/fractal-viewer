@@ -5051,7 +5051,7 @@ const SS1_ITERATIONS = 4_000_000;
  * `DISPLAY_WIDTH`/`HEIGHT * SUPERSAMPLE`), so none of them ever exercises
  * `downsampleFlame`'s (and the mirrored GPU kernel's) scale-1 pass-through
  * path — phase pinned to 0, sigma pinned to its `MIN_FILTER_SIGMA` floor
- * (see flame.ts's `downsampleFlame` doc). Reworking every `ScenarioDef` to
+ * (see flame-downsample.ts's `downsampleFlame` doc). Reworking every `ScenarioDef` to
  * carry its own supersample factor just for this would be a much bigger
  * change than this check warrants, so this runs one small, cheap,
  * independent accumulation at `SS1_WIDTH x SS1_HEIGHT` (accumulation ===

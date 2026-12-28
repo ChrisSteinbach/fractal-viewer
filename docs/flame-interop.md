@@ -637,7 +637,7 @@ noise. Numbers: `docs/harness-sheets.md`, flame-brightness.
 
 ## Density estimation
 
-`flame.ts`'s `adaptiveDownsampleFlame` is flam3's density estimation
+`flame-adaptive.ts`'s `adaptiveDownsampleFlame` is flam3's density estimation
 (rect.c `de_thread`, filters.c `flam3_create_de_filters`), and the importer
 maps `estimator_radius` / `estimator_minimum` / `estimator_curve` onto its
 three parameters with flam3's meanings.
