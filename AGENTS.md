@@ -319,7 +319,7 @@ Each is stated in full, with its evidence, in the module entry named.
 - `docs/modules/fractal-flame-solid.md` — `flame`, `flame-*`, `voxel`, `voxel-4d`, `glass`, `glass-optics`, `glass-gpu`,
   `glass-core`, `glass-formula`, `point-tiling*`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon-de`,
-  `balloon-ball`, `block-de`, `surface-de`, `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
+  `balloon-ball`, `block-de`, `surface-de` (+ `-*`), `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
   (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
   `real-light` (+ `-reference`, `-cells-`, `-mist-`, `-lens-reference`).
 - `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (+ `-*` WGSL cores,
