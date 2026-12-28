@@ -25,7 +25,6 @@ import { SurfaceComputeRenderer } from "./surface-compute";
 import { SurfaceFrames } from "./surface-frames";
 import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
-import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
 import { PendingLoadHints } from "./load-hints";
@@ -43,7 +42,6 @@ import type {
   SurfaceGridRequest,
   SurfaceGridResult,
 } from "./surface-grid-worker-core";
-import { cloudIsNonFlat } from "./cloud-request";
 import { generateCloud } from "./cloud-worker-core";
 import type { CloudRequest, CloudResult } from "./cloud-worker-core";
 import { createDescribeSession } from "./describe-session";
@@ -75,9 +73,7 @@ import {
   consumeIsolationHandoff,
   saveIsolationHandoff,
 } from "./isolation-handoff";
-import type { RealLightRefusal } from "./surface-lighting-controls";
 import { Ui } from "./ui";
-import type { PointsAxisProjection } from "./points-view-layout";
 import {
   effectiveSurfaceSamples,
   parseSurfaceSamplesOverride,
@@ -96,7 +92,6 @@ import { createExportProgress } from "./export-progress";
 import { createStillExport, nextPaint } from "./still-export";
 import { createExportWait } from "./export-wait";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
-import type { ViewPose } from "./history";
 import { OpenedLink } from "./opened-link";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
 
@@ -105,15 +100,8 @@ import { ClipMaker } from "./offline-export";
 import { PanelInset } from "./panel-inset";
 import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
-import {
-  initialState,
-  selectTransform,
-  setPanelOpen,
-  systemIsNonFlat,
-  RENDERER_NAMES,
-} from "./state";
+import { initialState, setPanelOpen, RENDERER_NAMES } from "./state";
 import type { AppState, RenderMode } from "./state";
-import type { ControlEffects } from "./control-spec";
 import {
   encodeScene,
   fromSnapshot,
@@ -121,126 +109,29 @@ import {
   saveScene,
   toSnapshot,
 } from "./persist";
-import type { SceneSnapshot } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection } from "./collection";
-import { hexToRgb01, MOBILE_BREAKPOINT } from "./constants";
+import { MOBILE_BREAKPOINT } from "./constants";
 import { CameraTween } from "./camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe } from "./timeline";
-
-function showError(message: string): void {
-  const loading = document.getElementById("loading");
-  const error = document.getElementById("error");
-  if (loading) loading.style.display = "none";
-  if (error) {
-    error.textContent = message;
-    error.style.display = "block";
-  }
-  console.error("Fractal Explorer:", message);
-}
-
-/**
- * Shown when register-sw.ts reports an update. Usually that means the new
- * worker is still WAITING for this page to say go — so the banner now
- * appears before anything breaks, not after — but it also still covers the
- * rarer took-over-without-asking case (another tab already accepted).
- * Reload hands off to register-sw.ts's accept dance: message the waiting
- * worker and reload once it takes over, or, in the already-took-over case,
- * just reload. Dismissible either way; never forces the reload.
- */
-function showUpdateBanner(acceptUpdate: () => void): void {
-  const banner = document.getElementById("updateBanner");
-  const reload = document.getElementById("updateReloadBtn");
-  const dismiss = document.getElementById("updateDismissBtn");
-  if (!banner || !reload || !dismiss) return;
-  // onclick assignment (not addEventListener) so repeated controllerchange
-  // events — one per deploy landing while this tab stays open — rewire
-  // idempotently instead of stacking duplicate listeners.
-  reload.onclick = () => acceptUpdate();
-  dismiss.onclick = () => banner.classList.add("hidden");
-  banner.classList.remove("hidden");
-}
-
-/**
- * Small dismissible notice (top-center, so it never overlaps the bottom-
- * center update banner) shown when a flame/solid render fails and we fall
- * back to the explorer — otherwise the fallback just looks like "nothing
- * happens" on Render. Two triggers, two messages:
- *
- *  - Default ("try reloading"): a worker that fails to LOAD or
- *    crashes (`worker.onerror`). A reload often clears this (a stale-deploy
- *    404 — which the update banner also covers proactively — or a
- *    transient load fault). The bare load-failure Event carries nothing
- *    worker-specific to show, so the fixed hint is all we can offer.
- *  - Custom: a loaded worker posts an "error" event because an
- *    accumulate step failed at runtime. A reload won't reliably fix a compute
- *    fault, so callers pass a message that states what happened. (The
- *    technical detail stays in the console.error alongside the call.)
- *
- * The span text is set on every call so a custom message can never stick and
- * mislabel a later default (load-failure) notice.
- */
-function showRenderError(message = "Render failed — try reloading."): void {
-  const notice = document.getElementById("renderError");
-  const dismiss = document.getElementById("renderErrorDismissBtn");
-  if (!notice || !dismiss) return;
-  const text = notice.querySelector("span");
-  if (text) text.textContent = message;
-  // onclick (not addEventListener) so repeated worker failures rewire the
-  // dismiss handler idempotently instead of stacking duplicate listeners.
-  dismiss.onclick = () => notice.classList.add("hidden");
-  notice.classList.remove("hidden");
-}
-
-function webglAvailable(): boolean {
-  try {
-    const canvas = document.createElement("canvas");
-    const gl =
-      canvas.getContext("webgl") ?? canvas.getContext("experimental-webgl");
-    return Boolean(window.WebGLRenderingContext && gl);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Copy `text` to the clipboard, resolving `true` on success (the collection
- * gallery's "Copy link"). Uses the async Clipboard API — available in the
- * app's HTTPS/secure contexts under the button's user gesture — and
- * resolves `false` when it's unavailable or rejects, so the caller can
- * flash a fallback message instead of throwing.
- */
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (!navigator.clipboard) return false;
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** True when the user asked the OS to minimize non-essential motion. Reused by
- * the camera auto-fit and the 4D auto-tumble, both of which fall back to a
- * static view when it holds. */
-function prefersReducedMotion(): boolean {
-  return (
-    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
-  );
-}
-
-/**
- * `?flameperf` (present with or without a value) opts the flame render
- * into per-chunk throughput instrumentation — see the flame `start` command's
- * `instrument` field. Diagnostics only, off unless the URL asks, so a phone
- * soak can log the accumulate / readback / scheduling-gap split that
- * pins the real-app mobile-GPU throughput deficit without shipping the timing
- * overhead to every render.
- */
-function flamePerfEnabled(): boolean {
-  return new URLSearchParams(window.location.search).has("flameperf");
-}
+import { createControlEffects } from "./control-effects";
+import { createDocumentEdits } from "./document-edits";
+import { createLiveDocument } from "./live-document";
+import { createPanelRefresh } from "./panel-refresh";
+import { createSoftwareRendererNote } from "./software-renderer-note";
+import {
+  installCrashReporting,
+  showError,
+  showRenderError,
+  showUpdateBanner,
+} from "./page-notices";
+import {
+  copyToClipboard,
+  flamePerfEnabled,
+  prefersReducedMotion,
+  webglAvailable,
+} from "./browser-queries";
 
 declare global {
   interface Window {
@@ -383,7 +274,60 @@ async function main(): Promise<void> {
   const layout = new RendererLayout((value) =>
     scene.setPointsViewLayout(value),
   );
-  let pointsAxisProjection: PointsAxisProjection = "perspective";
+  // Redrawing the panel, what an edit does, and the document as it stands on
+  // screen. Each is used from here on, so what they need is asked for.
+  const { refreshUi, realLightRefusal, setAxisProjection } = createPanelRefresh(
+    {
+      state: () => state,
+      ui,
+      scene,
+      layout,
+      surfaceSession: () => surfaceSession,
+      surfaceActive,
+      webgpuAvailable: () => webgpu.available,
+      document: () => currentDocument(),
+      followRenderer: () => legForecasts.followRenderer(),
+      refreshClipNotes: () => clipNotes.refresh(),
+      refreshLightGuides: () => lightGuides.refresh(),
+      syncContinuousZoomUi: () => syncContinuousZoomUi(),
+      refreshEligibility: () => {
+        refreshSurfaceEligibility();
+        eligibility.refreshSubjects();
+      },
+      refreshGuides: () => guides.refreshChanged(),
+      reconcileEvolution: () => evolutionLab.reconcile(),
+    },
+  );
+  const {
+    applyEdit,
+    pushDocumentLook,
+    dropStaleSelection,
+    pinCurrentCustomMeshes,
+  } = createDocumentEdits({
+    state: () => state,
+    replace: (next) => {
+      state = next;
+    },
+    scene,
+    syncBalloonPalette: () => balloonSnapshots.syncPalette(),
+    generation: () => generation,
+    loadHints: () => loadHints,
+    openedLink: () => openedLink,
+    clearPendingTransformEdits: () => clearPendingTransformEdits(),
+    stopShows: (options) => stopShows(options),
+    beginEdit: (kind) => editSession.beginEdit(kind),
+    applyBackgroundNow: () => applyBackgroundNow(),
+    markStale: () => markLandedPointCloudStale(),
+    refreshGuides: () => guides.refresh(),
+    refreshUi,
+  });
+  const { viewPose, currentDocument } = createLiveDocument({
+    state: () => state,
+    cameraPose: () => cameraPose(),
+    cloudIs4D: () => points.fourD,
+    fourDPose: () => fourDPoseForDocument(),
+    poseForDocument: (pose) => loadHints.poseForDocument(pose),
+  });
   const surfaceSamplesOverride = parseSurfaceSamplesOverride(
     window.location.search,
   );
@@ -415,24 +359,13 @@ async function main(): Promise<void> {
     view: ui,
   });
 
-  // The device-level software-rasterizer disclosure. Read ONCE at boot — the
-  // renderer string is stable for the context's life — and shown immediately:
-  // the incident behind it was a browser that silently blocklisted the GPU,
-  // so every mode ran on SwiftShader for a day with nothing on screen saying
-  // so. The surface compute session's own verdict recomposes the same note
-  // via updateSoftwareRendererNote (declared with the compute state below,
-  // which it reads — not callable this early).
-  const webglRendererLabel = scene.unmaskedRendererLabel();
-  const webglSoftware =
-    webglRendererLabel !== null && isSoftwareRendererLabel(webglRendererLabel);
-  if (webglSoftware) {
-    console.warn(
-      `WebGL renderer is a software rasterizer: ${webglRendererLabel}`,
-    );
-    ui.setSoftwareRendererNote(
-      softwareWarningText("webgl", webglRendererLabel),
-    );
-  }
+  // The software-rasterizer disclosure, said as soon as it is known.
+  const rendererNote = createSoftwareRendererNote({
+    ui,
+    webglLabel: scene.unmaskedRendererLabel(),
+    compute: () => surfaceFrames.compute.renderer,
+  });
+  rendererNote.announce();
 
   const clock = new AppClock();
   const nowMs = clock.now;
@@ -550,7 +483,7 @@ async function main(): Promise<void> {
     },
     onRendererChanged: () => {
       if (surfaceFrames.compute.renderer === null) clipNotes.sessionChanged();
-      updateSoftwareRendererNote();
+      rendererNote.update();
     },
     onReady: () => {
       guides.refresh();
@@ -1108,42 +1041,6 @@ async function main(): Promise<void> {
   /** Settled once a graphics card has answered, or has not. */
   const bootProbe = webgpu.askAtStart();
 
-  /** Why real light cannot draw this scene here, for the panel. */
-  function realLightRefusal(): RealLightRefusal | null {
-    if (!webgpu.available) return "webgpu";
-    if (!surfaceActive()) return null;
-    if (surfaceSession.facts.realLightFailed) return "failed";
-    return scene.surface.surfaceSessionMaterials?.optics === true
-      ? "glass"
-      : null;
-  }
-
-  // ONE warning element, two possible facts — the boot-time WebGL
-  // renderer string (device-level and permanent, so it wins) and the live
-  // surface compute session's software adapter (session-scoped; its row
-  // token also carries "(software)"). Recomposed at every compute
-  // create/teardown; the boot path sets the WebGL fact directly because
-  // this function reads compute state that doesn't exist yet up there.
-  function updateSoftwareRendererNote(): void {
-    if (webglSoftware) {
-      ui.setSoftwareRendererNote(
-        softwareWarningText("webgl", webglRendererLabel ?? "unknown renderer"),
-      );
-      return;
-    }
-    const compute = surfaceFrames.compute.renderer;
-    if (compute !== null && compute.software) {
-      ui.setSoftwareRendererNote(
-        softwareWarningText(
-          "webgpu",
-          compute.adapterLabel ?? "fallback adapter",
-        ),
-      );
-      return;
-    }
-    ui.setSoftwareRendererNote(null);
-  }
-
   const exportWait = createExportWait({
     flameComplete: () => renderProgress.finished("flame"),
     flameCoverage: () => renderProgress.share("flame"),
@@ -1280,54 +1177,6 @@ async function main(): Promise<void> {
     refreshUi: () => refreshUi(),
   });
 
-  function refreshUi(): void {
-    legForecasts.followRenderer();
-    ui.setPointsViewLayout(layout.points);
-    ui.setPointsAxisProjection(pointsAxisProjection);
-    ui.setRealLightRefusal(realLightRefusal());
-    clipNotes.refresh();
-    ui.updateLabels(state);
-    lightGuides.refresh();
-    scene.setPointsAxisProjection(pointsAxisProjection);
-    layout.show(surfaceSession.pendingMode ?? state.renderMode);
-    syncContinuousZoomUi();
-    ui.setPortableLinkSharingAvailable(
-      !sceneHasCustomMeshes(currentDocument()),
-    );
-    ui.setSolidBalloonAvailable(scene.solidBalloonAvailable());
-    ui.renderTransformList(
-      state.transforms,
-      state.selectedTransform,
-      state.finalTransform ?? null,
-    );
-    const sel = state.selectedTransform;
-    const editing =
-      sel === null
-        ? null
-        : sel === "final"
-          ? (state.finalTransform ?? null)
-          : state.transforms[sel];
-    // The map count rides along because the editor's derived palette slot is
-    // a property of the map's position among ALL the base maps, not of the
-    // map itself.
-    ui.renderTransformEditor(editing, sel, state.transforms.length);
-    // The Xaos leak rows + matrix are DOCUMENT-driven (chi rows), like the
-    // transform list above — rebuilt here, on the discrete-edit chokepoint,
-    // never from updateLabels() alone (see renderXaosSection's own doc).
-    ui.renderXaosSection(state.transforms);
-    refreshSurfaceEligibility();
-    eligibility.refreshSubjects();
-    // A block edit that reached the document through anything but the panel
-    // pipeline (an undo/redo step, a loaded link) still reshapes the subject
-    // guides — the pipeline's own hook covers only onScalarControl.
-    guides.refreshChanged();
-    evolutionLab.reconcile();
-  }
-
-  function pinCurrentCustomMeshes(): void {
-    setPinnedCustomMeshAssets(sceneCustomMeshIds(toSnapshot(state)));
-  }
-
   const edits = createTransformEdits({
     state: () => state,
     landed: () => points.support,
@@ -1373,47 +1222,6 @@ async function main(): Promise<void> {
       scene.setGuideGeometry(index, geometry),
   });
 
-  /** A just-replaced document may have fewer maps (or no final lens) than
-   * the selection points at: clear a selection that no longer exists. */
-  function dropStaleSelection(): void {
-    if (
-      typeof state.selectedTransform === "number" &&
-      state.selectedTransform >= state.transforms.length
-    ) {
-      state = selectTransform(state, null);
-    }
-    if (state.selectedTransform === "final" && !state.finalTransform) {
-      state = selectTransform(state, null);
-    }
-  }
-
-  /**
-   * Hand the document's whole look to the scene, whose materials keep the last
-   * value pushed until its own control moves: the start-up, a loaded scene and
-   * a replaced system all owe it. Uniform writes only, inert for a renderer
-   * that is not on screen. Two parts are left to the caller: the backdrop,
-   * which a load may fade (applyBackgroundNow / startBackgroundMorph), and the
-   * floor and balloon of a live Surface session, which need a re-enter.
-   */
-  function pushDocumentLook(): void {
-    scene.setRenderStyle(state.renderStyle);
-    // Mirror onRenderStyle: never leave a stale glow exposure on a non-glow style.
-    if (state.renderStyle !== "glow") scene.setGlowExposure(1);
-    scene.setPointSize(state.pointSize);
-    scene.setFourDDepthFade(state.fourDDepthFade);
-    scene.setSolidParams(state.solid);
-    scene.setBalloonEchoEnabled(state.balloonEcho);
-    scene.setBalloonEchoRadius(state.balloonRadius);
-    scene.surface.setSurfaceBalloonRadius(state.balloonRadius);
-    if (state.balloonEcho) balloonSnapshots.syncPalette();
-    scene.setBalloonTint(
-      hexToRgb01(state.balloonTint),
-      state.balloonTintStrength,
-    );
-    scene.setFogDensity(state.fogDensity);
-    scene.setFogTint(hexToRgb01(state.fogTint), state.fogTintStrength);
-  }
-
   const {
     cancelSceneLoad,
     applyDecodedSnapshot,
@@ -1454,43 +1262,6 @@ async function main(): Promise<void> {
     hydrate: (snap) => hydrateSceneCustomMeshes(snap, assetStore()),
     checkpoint: () => editSession.beginEdit("replace"),
   });
-  /**
-   * The live view framing — the orbit camera plus, while the displayed
-   * system is non-flat, the 4D rotor/slice pose. The ONE definition of "how
-   * this scene is being looked at right now", shared by the persisted
-   * document ({@link currentDocument}, whose `camera`/`fourD` fields this
-   * deliberately mirrors) and the out-of-band capture onto each
-   * undo-history entry (the EditSession `pose` dep below). While the
-   * document's cloud is on its way, the 4D half is the document's, not the
-   * outgoing picture's: a flat one has none.
-   */
-  function viewPose(): ViewPose {
-    return {
-      camera: cameraPose(),
-      fourD: cloudIsNonFlat(state)
-        ? loadHints.poseForDocument(
-            points.fourD ? fourDPoseForDocument() : undefined,
-          )
-        : undefined,
-    };
-  }
-
-  /**
-   * The full persistable document: the scene ({@link toSnapshot}) plus the
-   * live view framing ({@link viewPose}: the camera pose and the 4D view
-   * pose), so a saved/shared scene (and, crucially, a timeline keyframe,
-   * which freezes this exact document) reproduces its tumble orientation
-   * and w-slice, not just its 3D framing. Used for the autosave/hash, the
-   * collection, share links, and timeline keyframes. Undo-history snapshots
-   * deliberately stay camera-less AND pose-less (see
-   * SceneSnapshot.camera's/ fourD's docs) — that's why `snapshot` below
-   * does NOT use this; history carries the same framing OUT OF BAND
-   * instead.
-   */
-  function currentDocument(): SceneSnapshot {
-    return { ...toSnapshot(state), ...viewPose() };
-  }
-
   // Session-only undo/redo plus the edit-burst / debounced-save policy layered
   // over it (see edit-session.ts). The injected deps are the app's real
   // capabilities: encode and persist the live scene document, apply a restored
@@ -1609,170 +1380,35 @@ async function main(): Promise<void> {
     if (file) void importSceneFile(file);
   });
 
-  /**
-   * Shared choreography for edits that replace or modify the transform set.
-   *
-   * Centralises the autoUpdate policy in one place:
-   *   "auto"   — regenerate only when autoUpdate is on (add/remove/drag edits)
-   *   "always" — always regenerate regardless of autoUpdate (preset loads must
-   *               rebuild because the entire transform set is replaced)
-   *
-   * "always" also marks the regenerate() call as a whole-system replacement
-   * (its `replaced` flag — see regenerate()'s doc), so a freshly loaded
-   * non-flat preset always gets resetFourDView()'s "fresh visit" treatment,
-   * even switching directly between two non-flat presets — and asks the
-   * arrival handler to auto-frame the camera on the fresh cloud,
-   * which is why onPreset/onSurprise no longer call fitCameraToAttractor
-   * themselves.
-   *
-   * regenerate() is asynchronous: the new cloud — and with it the
-   * `points.fourD` flip, the fresh-visit resets, and the camera fit — lands in
-   * applyCloudResult when the generation completes. The guides.refresh()/
-   * refreshUi() here therefore render the CURRENT (pre-arrival) view, which
-   * is correct — the old cloud is still on screen — and applyCloudResult
-   * re-refreshes both when an arriving result flips flatness.
-   *
-   * "always" is also the system-morph trigger: instead of the plain
-   * `regenerate(true, true)` snap, the display tweens from the pre-load
-   * system (captured before the reducer runs) to the freshly loaded one —
-   * see regenerateReplaced. An ordinary ("auto") edit instead snaps any
-   * in-flight morph to its target first: the document the edit applies to IS
-   * that target, so the display must stop tweening somewhere the edit never
-   * happened.
-   *
-   * Before applying the reducer, checkpoints an undo step and, after it, every
-   * geometry edit refreshes the guide boxes and the UI, then schedules a
-   * debounced save (see `editSession.beginEdit`).
-   *
-   * Every edit through here also ends the ambient drift show — except the
-   * show's own leg, which is this exact path with `morphMs` set to its
-   * slower glide (see the own-leg guard in drift-policy.ts).
-   */
-  function applyEdit(
-    applyReducer: () => void,
-    effect: "auto" | "always" = "auto",
-    morphMs?: number,
-  ): void {
-    clearPendingTransformEdits();
-    // Notify: every ordinary document edit (add/remove transform,
-    // preset load, Surprise Me, toggles) flows through here. The show's own
-    // roll (drift-playback.ts → navigation.roll) takes this exact path
-    // too, but under the policy's own-leg guard the stop no-ops before the
-    // toast — only a genuine user edit actually stops (and announces)
-    // anything.
-    stopShows({ notify: true });
-    // Any fresh edit supersedes a preset hint still waiting for its cloud —
-    // onPreset re-arms it right after this returns — and a 4D pose still
-    // waiting for its load's cloud, same staleness.
-    loadHints.clearAll();
-    if (effect === "auto") snapMorph();
-    else {
-      loadHints.willLand("load", true);
-      openedLink.close();
-    }
-    const morphFrom = currentMorphSystem();
-    editSession.beginEdit(effect === "always" ? "replace" : "tweak");
-    const previousBackground = state.background;
-    applyReducer();
-    if (effect === "always") {
-      // A new system may bring a backdrop of its own, and one that replaces a
-      // ready-made scene arrives in a fresh look (preset-load.ts).
-      pushDocumentLook();
-      if (state.background !== previousBackground) applyBackgroundNow();
-    }
-    pinCurrentCustomMeshes();
-    markLandedPointCloudStale();
-    if (effect === "always") {
-      regenerateReplaced(morphFrom, true, morphMs);
-    } else if (state.autoUpdate) {
-      regenerate();
-    }
-    guides.refresh();
-    refreshUi();
-  }
-
-  // The one place control-spec.ts's declared effects meet the app's real
-  // capabilities: scene pushes, render-session forwards, and the refreshers.
-  // The arrows only fire at input time — well after boot — so forwarding to
-  // the flame/solid RenderSessions (declared above) is safe.
-  const controlEffects: ControlEffects = {
+  // What the panel's simple controls do to whatever is drawing.
+  const controlEffects = createControlEffects({
+    state: () => state,
     scene,
-    postFlame: (command) => flameSession.post(command),
-    postVoxel: (command) => solidSession.post(command),
-    activeRendererAcceptsSymmetryEdit: () => {
-      const documentNonFlat = systemIsNonFlat(state);
-      if (state.renderMode === "flame") {
-        return flame.nonFlat === documentNonFlat;
-      }
-      if (state.renderMode === "solid") {
-        return solid.nonFlat === documentNonFlat;
-      }
-      return true;
-    },
-    presentSharedFlameFrame: flame.presentSharedFlameFrame,
-    regenerateIfAutoUpdate: () => {
-      markLandedPointCloudStale();
-      if (state.autoUpdate) generation.schedule();
-    },
-    regenerateSubjectFitIfAutoUpdate: () => {
-      markLandedPointCloudStale();
-      if (state.autoUpdate) {
-        // The discrete subject edits (enable, family, finite stance) replace
-        // the cloud's subject wholesale — the object is somewhere else, so
-        // the landing fit frames it (the preset-load rule, one edit class
-        // over). A J/moduli slider tick deliberately does NOT: the object
-        // deforms in place and the fit would fight the authoring hand.
-        generation.schedule(true);
-      }
-    },
-    resumePointAutoUpdate: () => {
-      if (state.autoUpdate && !points.matchesAuthored) {
-        generation.schedule();
-      }
-    },
-    syncPointBalloonEcho: (enabled) => {
-      scene.setBalloonEchoEnabled(enabled);
-    },
+    flame,
+    solid,
+    schedulePoints: (fit) => generation.schedule(fit),
+    pointsMatchAuthored: () => points.matchesAuthored,
+    markStale: markLandedPointCloudStale,
+    setPointBalloonEcho: (enabled) => scene.setBalloonEchoEnabled(enabled),
     refreshSurfaceEligibility,
     recolor,
     applyFourDColor,
-    restartSolidRender: () => solidSession.enter(),
-    applySolidTilingEdit: solid.applySolidTilingEdit,
     syncSolidTiling,
     refreshClipNotes: () => clipNotes.refresh(),
-    restartFlameRender: () => flame.restart(),
-    restartFlameTilingRender: flame.restartFlameTilingRender,
-    setSurfaceLatticeScale: (cellScale) => {
-      surfaceFrames.compute.renderer?.setLatticeScale(cellScale);
-      scene.surface.setSurfaceLatticeScale(cellScale);
-    },
-    restartSurfaceRender: () => {
-      if (surfaceActive()) {
-        syncSurfaceSettleSamples();
-        surfaceSession.enter();
-      }
-    },
-    // The refreshUi chokepoint owns every consequence of a block edit: the
-    // Flame/Solid refusal and flame-backdrop placeholder
-    // (syncSphereInversionModes), the Surface restart keyed on the block's
-    // authored JSON (syncSubjectSurfaceSession, a no-op when nothing
-    // changed), and the transform editor's dormant-material notes.
-    syncSphereInversion: () => refreshUi(),
-    syncMengerTwist: () => refreshUi(),
-    syncSphairahedron: () => refreshUi(),
+    surfaceScene: scene.surface,
+    surfaceFrames,
+    surfaceSession,
+    surfaceActive,
+    syncSurfaceSettleSamples,
+    refreshUi,
     applyBackground: applyBackgroundNow,
     trackAutoBackground,
     cancelBalloonSweep: () => balloonInflate.cancel(),
-  };
+  });
   scene.onFlameImageLost = () => {
     // Glass lost its WebGPU device too and has to trace the picture again.
     if (glass.flight) glassSession.enter();
-    // Flame's session still has it, as after a move of the exposure slider.
-    else if (!controlEffects.presentSharedFlameFrame())
-      flameSession.post({
-        type: "setExposure",
-        exposure: state.flame.exposure,
-      });
+    else flame.restorePicture();
   };
 
   const composition = {
@@ -1870,10 +1506,7 @@ async function main(): Promise<void> {
     switchRenderMode,
     layout,
     pendingMode: () => surfaceSession.pendingMode,
-    setAxisProjection: (projection) => {
-      pointsAxisProjection = projection;
-      scene.setPointsAxisProjection(projection);
-    },
+    setAxisProjection,
   });
   ui.bind({
     ...maps.handlers,
@@ -2220,7 +1853,7 @@ async function main(): Promise<void> {
     surfaceMotion,
     fourDView,
     timelineClip,
-    webgl: { label: webglRendererLabel, software: webglSoftware },
+    webgl: rendererNote.webgl,
     backdrop,
     points,
   });
@@ -2277,45 +1910,7 @@ async function main(): Promise<void> {
   frames.run();
 }
 
-// Window crash surface: boot failures are covered by the catch on main()
-// below, but an uncaught exception or unhandled rejection during a session
-// otherwise reaches only the console. The FIRST one latches the fatal-looking
-// #error box; later ones stay console-only, so a mid-session storm cannot
-// spam it (and a healthy boot must never show it — the live-site gate asserts
-// #error empty). Neither handler calls preventDefault, so the browser's own
-// console reporting is untouched, and both must never throw themselves.
-let windowErrorLatched = false;
-const describeCrash = (value: unknown): string => {
-  try {
-    if (value instanceof Error) return value.message;
-    if (typeof value === "string") return value;
-    if (typeof value === "number" || typeof value === "boolean") {
-      return String(value);
-    }
-    if (typeof value === "object" && value !== null) {
-      // JSON.stringify returns undefined for exotic objects (a toJSON that
-      // yields one), and an unbounded reason would flood the box.
-      const text = JSON.stringify(value) ?? "";
-      if (!text) return "unknown error";
-      return text.length > 200 ? `${text.slice(0, 200)}…` : text;
-    }
-    return "unknown error";
-  } catch {
-    return "unknown error";
-  }
-};
-window.addEventListener("error", (event) => {
-  if (windowErrorLatched) return;
-  windowErrorLatched = true;
-  showError(
-    `Something went wrong: ${describeCrash(event.message || event.error)}`,
-  );
-});
-window.addEventListener("unhandledrejection", (event) => {
-  if (windowErrorLatched) return;
-  windowErrorLatched = true;
-  showError(`Something went wrong: ${describeCrash(event.reason)}`);
-});
+installCrashReporting();
 
 void main().catch((error: unknown) => {
   showError(
