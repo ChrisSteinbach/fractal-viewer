@@ -2116,3 +2116,84 @@ holds the transform form's draft and 4D controls. Five of the nine direct
 held while a user edits text. Those bindings have a shorter lifetime than
 the scene, app state, axis projection and balloon sweep that use the other
 four. Both are candidates for further isolation.
+
+### Source size audit
+
+The comparison starts at `0c43cb64` and ends where the stage's last module
+split landed. Both use the file selection and TypeScript token count in
+`scripts/source-size.test.ts`.
+
+| Measure                                                    |         Before |          After |
+| ---------------------------------------------------------- | -------------: | -------------: |
+| Production TypeScript files over 1,000 code lines          |      34 of 408 |       0 of 723 |
+| Files at exactly 1,000                                     |              0 |              0 |
+| Largest file                                               |          9,739 |            996 |
+| Special size limits                                        |             34 |              0 |
+| All production TypeScript code lines                       |        191,477 |        198,294 |
+| Of those, import and re-export lines                       |          7,896 |         12,064 |
+| Physical lines in `main()`                                 |          3,523 |          1,073 |
+| Direct `let` bindings in `main()`                          |              9 |              1 |
+| Physical lines in `SurfaceComputeRenderer.runFrame`        |          1,127 |            382 |
+| Module-level `let` bindings                                |             75 |             64 |
+| Lines inside a repeated 10-line block                      | 20,651 (11.6%) | 19,750 (11.0%) |
+| Import cycles at run time                                  |              0 |              0 |
+| Cycles counting type-only imports (cycles / files in them) |         7 / 40 |        16 / 81 |
+
+All 34 files came under 1,000, so no exception is retained. `shapes.ts` and
+`sphere-inversion.ts` were already at 996 and did not change.
+
+**The growth is mostly the price of splitting.** Production code grew by 6,817
+lines, and import and re-export lines account for 4,168 of them. 315 files are
+new. None is over 897 lines.
+
+**Type-only cycles went up.** Neighbouring modules that were one file now
+import each other's types. Nothing loads in a circle at run time. Moving each
+family's shared types to a module of their own would remove them.
+
+| File (baseline)                    | Before | After |
+| ---------------------------------- | -----: | ----: |
+| `surface-material.ts`              |  9,739 |   100 |
+| `ui.ts`                            |  8,717 |   952 |
+| `surface-de-4d.ts`                 |  5,731 |   181 |
+| `surface-compute.ts`               |  4,654 |   935 |
+| `surface-de.ts`                    |  4,591 |   187 |
+| `flame-gpu.ts`                     |  4,053 |   165 |
+| `surface-material-4d.ts`           |  3,968 |    28 |
+| `control-spec.ts`                  |  3,291 |    79 |
+| `persist.ts`                       |  3,201 |   485 |
+| `main.ts`                          |  2,868 |   978 |
+| `flame-gpu-4d.ts`                  |  2,844 |   220 |
+| `mesh-shapes.ts`                   |  2,266 |    59 |
+| `variations.ts`                    |  2,196 |   656 |
+| `morph.ts`                         |  2,162 |    92 |
+| `state.ts`                         |  2,043 |    10 |
+| `flame-worker-core.ts`             |  2,002 |   433 |
+| `mutate-system.ts`                 |  1,958 |   228 |
+| `voxel-material.ts`                |  1,939 |   438 |
+| `flame-file.ts`                    |  1,891 |    18 |
+| `presets.ts`                       |  1,815 |   294 |
+| `evolution-snapshot-validation.ts` |  1,759 |   244 |
+| `real-light-gpu.ts`                |  1,639 |   292 |
+| `sphairahedron.ts`                 |  1,462 |   331 |
+| `variations4.ts`                   |  1,413 |   695 |
+| `surface-eligibility.ts`           |  1,395 |   358 |
+| `chaos-game.ts`                    |  1,310 |   333 |
+| `point-tiling.ts`                  |  1,307 |   802 |
+| `scene.ts`                         |  1,284 |   864 |
+| `flame-gpu-backend.ts`             |  1,209 |   360 |
+| `real-light-copy.ts`               |  1,204 |   782 |
+| `chaos-game-4d.ts`                 |  1,190 |   378 |
+| `flame.ts`                         |  1,093 |   492 |
+| `evolution-lab.ts`                 |  1,079 |   957 |
+| `glass-compute.ts`                 |  1,002 |   741 |
+
+**What holds behaviour.** The three session failures from the ownership review
+keep their regressions: `scene-navigation.test.ts` and `render-session.test.ts`
+are unchanged, and `surface-session.test.ts` only follows the scene's new
+`surface` property. `persist.test.ts` is unchanged, so old links are read as
+they were. The Surface WGSL digests and the flame slot strides are as before.
+The Real light WGSL, Solid shader and Surface GLSL text is pinned by digests
+recorded before those files were split, in both dimensions.
+
+The supporting code outside this count has its own review in
+[supporting-code-size.md](supporting-code-size.md).

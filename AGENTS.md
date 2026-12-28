@@ -53,6 +53,8 @@ References:
   backstop.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
   sheet's verdict.
+- `docs/supporting-code-size.md` — the large tests, harnesses and panel files
+  outside the size gate.
 - `docs/fold-de-performance-brief.md`, `docs/quaternion-julia-brief.md`,
   `docs/julia-sets.md`, `docs/4d-exploration.md`, `docs/flame-interop.md`,
   `docs/controls.md` — standing briefs.
