@@ -137,6 +137,7 @@ export const APP_SPINE_MODULES: readonly string[] = [
   // Parts of the application that main.ts held until they got their own module.
   "src/app/balloon-inflate.ts",
   "src/app/cloud-arrival.ts",
+  "src/app/compose-shows.ts",
   "src/app/describe-session.ts",
   "src/app/frame-loop.ts",
   "src/app/renderer-eligibility.ts",

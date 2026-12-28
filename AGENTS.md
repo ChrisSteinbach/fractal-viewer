@@ -352,7 +352,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-lighting-*`, `glass-panel`, `formula-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-*`, `xaos-*`, `edit-hints`, `panel-applicability`.
 - `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene`, `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-camera`, `live-view`, `points-generation`, `points-cloud`, `points-picture`,
-  `points-look`, `point-raster`, `picture-view`, `cloud-*`,
+  `points-look`, `point-raster`, `picture-view`, `cloud-*`, `compose-*`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
   `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `main`, `state-probes`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
