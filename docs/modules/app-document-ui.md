@@ -127,6 +127,15 @@ they say more.
   omitted block and an own key set to `undefined` for exact Evolution digests.
   The public imports through `persist.ts` still work. The field policies and
   their tests are described in [Scene persistence](../architecture.md#scene-persistence).
+- `persist-*.ts` — the scene wire by document domain, each block's decoder
+  beside its encoder: `-wire` (shared number rules), `-variations`,
+  `-emitters` (shape specs), `-transforms` (one map), `-subjects` (schedule,
+  depth, trap, tiling, subject blocks), `-look` (palettes, background,
+  symmetry), `-renderers` (Flame, Solid, Surface and lighting), `-view`
+  (camera and 4D pose). They repair portable input; exact crossover parents
+  are checked separately, in `evolution-snapshot-validation.ts`. `persist.ts`
+  keeps the payload's key order (part of the bytes), the top-level decode,
+  the link wrapper and where a scene is loaded from and saved to.
 - `persist.ts` — encode/decode scene to `#v1=<base64url>` hash + localStorage.
   Strict never-throwing decoder. Document carries optional `CameraPose` and
   optional `FourDPose` (rotor pair + w-slice; malformed quietly drops to

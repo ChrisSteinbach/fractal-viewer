@@ -52,7 +52,7 @@
  * nothing converts back. Consumers never see the difference: both ride
  * {@link PaletteSpec} into {@link buildPaletteLUT} and come out as the same
  * 256×3 LUT every renderer reads. A ramp's optional {@link RampPalette.blend}
- * carries flam3's `palette_mode`. The wire forms live in `persist.ts` (hex
+ * carries flam3's `palette_mode`. The wire forms live in `persist-look.ts` (hex
  * stop strings vs one concatenated hex ramp string).
  */
 
@@ -121,7 +121,7 @@ export type RampBlend = "linear";
 /**
  * Every selectable palette, in UI order. This is the SINGLE SOURCE OF
  * TRUTH for the {@link FlamePaletteId} union, the persistence validator
- * (`VALID_PALETTE_IDS` in `persist.ts`, shared by the flame and solid
+ * (`VALID_PALETTE_IDS` in `persist-look.ts`, shared by the flame and solid
  * blocks), and the `<select>` options in `index.html` (ui-color.test.ts pins the
  * options to {@link FLAME_PALETTE_IDS}), so adding a palette is one edit and
  * none of those can silently drift — the same discipline `VARIATION_TYPES` /

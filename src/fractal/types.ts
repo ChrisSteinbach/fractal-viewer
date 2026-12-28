@@ -27,7 +27,7 @@ export type Vec4 = [number, number, number, number];
  * be blended in alongside the others.
  *
  * This array is the single source of truth for both the {@link VariationType}
- * type and the persistence validator (`VALID_VARIATION_TYPES` in `persist.ts`)
+ * type and the persistence validator (`VALID_VARIATION_TYPES` in `persist-variations.ts`)
  * *and* the function registry (`VARIATIONS` in `variations.ts`, a
  * `Record<VariationType, …>` so every name here must have an implementation), so
  * adding a variation is one edit and none of those can silently drift apart.
@@ -1292,7 +1292,7 @@ export interface Bounds {
 /**
  * Coordinate planes {@link SymmetryParams} can rotate copies IN. This array is
  * the single source of truth for both the {@link SymmetryPlane} type and the
- * persistence validator (`VALID_SYMMETRY_PLANES` in `persist.ts`), so the
+ * persistence validator (`VALID_SYMMETRY_PLANES` in `persist-look.ts`), so the
  * runtime guard can never silently drift from the type.
  *
  * The names — and their index pairs — are exactly {@link Rotation4}'s six
