@@ -471,7 +471,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/chaos-game.ts",
+      "src/fractal/chaos-game*",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
@@ -486,7 +486,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/schedule-editor.ts",
       "src/app/schedule-panel.ts",
       "src/app/surface-scene*",
-      "src/fractal/chaos-game.ts",
+      "src/fractal/chaos-game*",
       "src/fractal/surface-de.ts",
       "src/fractal/surface-de-gpu*",
       ...COMPUTE_RENDERER,
@@ -498,7 +498,7 @@ export const GATE_MAP: GateMapEntry[] = [
     cost: "full-render",
     modules: [
       "src/app/surface-scene*",
-      "src/fractal/chaos-game.ts",
+      "src/fractal/chaos-game*",
       "src/fractal/shapes.ts",
       "src/fractal/surface-de.ts",
       ...COMPUTE_RENDERER,
@@ -921,7 +921,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/fractal/tiling.ts",
       "src/fractal/tiling-de.ts",
-      "src/fractal/chaos-game.ts",
+      "src/fractal/chaos-game*",
     ],
   },
   {
@@ -1008,7 +1008,7 @@ export const GATE_MAP: GateMapEntry[] = [
     modules: [
       "src/app/flame-session.ts",
       "src/app/worker-host.ts",
-      "src/fractal/chaos-game.ts",
+      "src/fractal/chaos-game*",
       "src/fractal/flame.ts",
       "src/fractal/point-tiling*",
       "src/app/flame-worker-core.ts",

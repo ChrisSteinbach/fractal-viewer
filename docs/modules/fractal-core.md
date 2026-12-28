@@ -85,10 +85,23 @@ they say more.
   the THIRD point-consumer layer: after the variation sum and before the
   symmetry rotation, skipped by emitter steps. All eight CPU steppers and
   both Flame WGSL kernels carry it, forced by oracle tests.
+  WHERE IT LIVES: `chaos-game.ts` records the ordinary cloud and is the one
+  import path. `chaos-game-prepare.ts` holds what a run works out once (plot
+  policy, chi rows, the schedule table, symmetry, `prepareChaosGame`),
+  `chaos-game-orbit.ts` the per-iteration reference (picks, `stepOrbit`,
+  `plotPoint`, the warm-up, escape and re-fuse numbers),
+  `chaos-game-emitters.ts` the emitters of both dimensions, and
+  `chaos-game-tiled.ts` the bounded tiled Points recorder. The tiled loop is
+  its own hand-inlined copy on purpose: it counts source attempts apart from
+  output points, stops at capacity or the `8N` cap and returns the tiling
+  state, and the ordinary loop keeps none of that branch.
 - `chaos-game-4d.ts` — 4D twin (`runChaosGame4`), same loop unrolled to four
   coords, with the same optional orbit buffer (w included). Kaleidoscope copies rotate in a PLANE, optionally with a `twist`
   (a double rotation — `affine4.ts`'s `symmetryRotation4`, which reproduces
   the 3D `symmetryRotation` entry for entry on the w-free planes).
+  Split like its 3D twin: `chaos-game-prepare-4d.ts`,
+  `chaos-game-orbit-4d.ts` and `chaos-game-tiled-4d.ts`, with selection,
+  weights, color policy and emitters imported from the 3D modules.
 - `color.ts` — HSL→RGB and five color-mode palettes.
   `buildColorModeLUT`/`writePaletteRampColor` is the ONE ramp definition the
   explorer, solid render, and legend share (4D radius mode included).
