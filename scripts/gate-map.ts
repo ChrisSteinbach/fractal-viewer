@@ -67,6 +67,15 @@ const COMPUTE_RENDERER = [
   "src/app/surface-compute-transport.ts",
 ];
 
+const VARIATION_EDITOR = [
+  "src/app/editor-range.ts",
+  "src/app/variation-fields.ts",
+  "src/app/variation-rows.ts",
+  "src/app/variation-picker.ts",
+  "src/app/variation-surface-probe.ts",
+  "src/fractal/variation-catalog.ts",
+] as const;
+
 /** Every browser gate's substrate: the app boots through these, so a change
  * to one marks every gate. Sheets (CPU harnesses) are immune — they import
  * what they run, and their closures say so. */
@@ -412,6 +421,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/surface-scene*",
       "src/fractal/surface-de.ts",
       "src/fractal/swirl-lens.ts",
+      ...VARIATION_EDITOR,
       "src/app/ui.ts",
       ...COMPUTE_RENDERER,
     ],
@@ -1081,6 +1091,7 @@ export const GATE_MAP: GateMapEntry[] = [
     kind: "gate",
     cost: "full-render",
     modules: [
+      ...VARIATION_EDITOR,
       "src/app/ui.ts",
       "src/app/control-spec*",
       "src/app/color-editor.ts",
@@ -1104,6 +1115,7 @@ export const GATE_MAP: GateMapEntry[] = [
       "src/app/transform-edits.ts",
       "src/app/xaos-editor.ts",
       "src/app/xaos-panel.ts",
+      ...VARIATION_EDITOR,
       "src/app/ui.ts",
       "src/app/control-spec*",
       "src/app/range-number-control.ts",
@@ -1114,7 +1126,11 @@ export const GATE_MAP: GateMapEntry[] = [
     name: "panel-touch-scroll",
     kind: "gate",
     cost: "lifecycle",
-    modules: ["src/app/slider-scroll-guard.ts", "src/app/ui.ts"],
+    modules: [
+      "src/app/slider-scroll-guard.ts",
+      ...VARIATION_EDITOR,
+      "src/app/ui.ts",
+    ],
   },
   {
     name: "pattern",
