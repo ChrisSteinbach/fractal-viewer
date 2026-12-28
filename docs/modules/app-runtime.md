@@ -496,9 +496,11 @@ they say more.
   regardless. Lifecycle pinned by `flame-gpu-backend.test.ts` over a
   fake device (the class is exported for it); browser gate
   `scripts/flame-teardown.verify.mjs`.
-- `glass-compute.ts` — the rounded-glass engine's device and passes
-  (`docs/rounded-glass.md`). `GlassDevice` runs one job at a time and
-  defers `device.destroy()` until that job unwinds.
+- `glass-device.ts` — one Glass session's device, its named buffers and
+  textures and compiled pipelines. It runs one job at a time and defers
+  `device.destroy()` until that job unwinds.
+- `glass-compute.ts` — the rounded-glass engine's passes
+  (`docs/rounded-glass.md`), over a `GlassDevice`.
   `GlassCompute` keeps skin, floor light and picture under separate keys, so a
   camera move reuses the skin outside a settled Sealed close-up. The
   focused inclusion's descriptor participates in the shape key. Strips

@@ -332,8 +332,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
   `surface-material`, `surface-material-4d`, `surface-system-program`
   (+ `-4d`).
-- `docs/modules/app-surface-compute.md` — `surface-compute` (+ `-frames`, `-batches`, `-schedule`,
-  `-sweep`, `-transport`),
+- `docs/modules/app-surface-compute.md` — `surface-compute*`,
   `surface-frames`, `-settle`, `-progress`, `-session` (+ `-facts`), `-plan`,
   `-door`, `-query`, `-slots`, `-eligibility`, `-block-leg`, `-block-frame`,
   `-look-morph`, `-motion-block`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,
@@ -357,7 +356,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `export-handlers`, `view-handlers`, `subject-edits`, `surface-diagnostics`, `main`, `state-probes`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
-  `flame-*`, `glass-compute`, `glass-schedule`, `glass-view`, `glass-room`, `glass-source`, `glass-color`,
+  `flame-*`, `glass-*`,
   `voxel-material`, `render-session`, `renderer-*`, `scalar-edit`, `thumbnail-patch`, `four-d-view`,
   `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-notes`,
   `isolation-handoff`, `register-sw`, `sw/sw`.

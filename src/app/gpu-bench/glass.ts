@@ -76,10 +76,10 @@ import {
   glassFormulaBindings,
   glassColorBuffer,
   glassGridGroups,
-  type GlassDevice,
   type GlassPicture,
   type GlassResult,
 } from "../glass-compute";
+import type { GlassDevice } from "../glass-device";
 import {
   GLASS_FORMULA_FIXTURES,
   GLASS_FORWARD_FIXTURES,
