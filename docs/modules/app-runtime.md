@@ -181,6 +181,9 @@ they say more.
   any old worker reply without displaying it, even on fallback. Only requests
   within one document coalesce. A mesh-budget snap to the prior endpoint is
   an intermediate of the new morph and cannot consume the new preset hint.
+- `cloud-arrival.ts` — what a generated cloud owes when it lands (tested): the
+  upload, a fresh or saved view on a change of dimension, the framing, the
+  renderer a load asked for and the flame backdrop.
 - `points-cloud.ts` owns the landed sample. Its request is the support
   snapshot including Depth lift. Dimension, bounds and support change
   together when the cloud lands. An edit with Auto-update off leaves the
