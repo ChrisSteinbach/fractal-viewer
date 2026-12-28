@@ -1,3 +1,14 @@
+import { DialogFocus } from "./dialog-focus";
+import {
+  GalleryPanel,
+  galleryTimestamp,
+  type GalleryHandlers,
+} from "./gallery-panel";
+import {
+  EvolutionPanel,
+  type EvolutionHandlers,
+  type EvolutionWorkspaceView,
+} from "./evolution-panel";
 import {
   TransformEditor,
   type TransformHandlers,
@@ -12,6 +23,10 @@ import {
 } from "./editor-material-values";
 import { emitterSummary, colorSummary } from "./editor-appearance";
 import { surfaceForwardSlot } from "./surface-slots";
+export type {
+  EvolutionBranchOption,
+  EvolutionWorkspaceView,
+} from "./evolution-panel";
 export type { FinalSwirlRadiusState } from "./transform-editor";
 
 import { ColorPanel } from "./color-panel";
@@ -45,8 +60,6 @@ import {
   isLatticeTilingSpec,
   isResolvedLatticeTiling,
 } from "../fractal/tiling";
-import type { MutationDomain } from "../fractal/mutate-system";
-import type { EvolutionComparisonSlot } from "./evolution-comparison";
 import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import {
@@ -257,7 +270,13 @@ export type ClipExportStatus =
   | { phase: "failed"; message: string };
 
 export interface UiHandlers
-  extends XaosHandlers, ScheduleHandlers, ColorHandlers, TransformHandlers {
+  extends
+    GalleryHandlers,
+    EvolutionHandlers,
+    XaosHandlers,
+    ScheduleHandlers,
+    ColorHandlers,
+    TransformHandlers {
   onAdd: () => void;
   /** Add and select a new transform carrying the chosen built-in shape. */
   onAddEmitter: (kind: BundledEmitterKind | "custom") => void;
@@ -314,56 +333,7 @@ export interface UiHandlers
   onSurfaceLightingStarter?: (id: SurfaceLightingStarterId) => void;
   /** "Surprise Me" was clicked: roll a fresh random IFS and load it like a preset. */
   onSurprise: () => void;
-  /** "🧬 Mutate" was clicked: open the mutation-grid modal. The app builds
-   * the candidates and fills the cells via `openMutations` /
-   * `setMutationCell`. */
-  onOpenMutations: () => void;
-  /** A mutation cell was clicked: load candidate `index` (0..7) — a normal
-   * undoable replace-load, morphing in like Surprise Me — after which the
-   * app re-seeds the grid around the pick. */
-  onMutationPick: (index: number) => void;
-  /** The mutation modal's "↻ Mutate again" was clicked: roll eight fresh
-   * candidates from the same current system. */
-  onMutateAgain: () => void;
-  /** Navigate to the selected node's first parent through the exact async
-   * scene-load transaction. */
-  onEvolutionBack: () => void;
-  /** Follow the selected node's remembered or chosen child branch. */
-  onEvolutionForward: () => void;
-  /** Choose one retained direct-child branch. */
-  onEvolutionBranch: (nodeId: string) => void;
-  /** Prune the branch currently chosen in the retained-child picker. */
-  onEvolutionPrune: (nodeId: string) => void;
-  /** Replace the graph with the displayed document as a new session root. */
-  onEvolutionReset: () => void;
-  /** Explicitly promote the exact selected node into Collection. */
-  onEvolutionSave: () => void;
-  /** Pin/replace one comparison endpoint with the graph-selected node. */
-  onEvolutionComparePin: (slot: EvolutionComparisonSlot) => void;
-  /** Pin/replace one comparison endpoint with an exact Collection scene. */
-  onEvolutionCompareCollectionPin: (
-    slot: EvolutionComparisonSlot,
-    collectionId: string,
-  ) => void;
-  /** Load one pinned endpoint as an explicit full-canvas display override. */
-  onEvolutionCompareShow: (slot: EvolutionComparisonSlot) => void;
-  /** Clear one comparison pin, restoring selection first when needed. */
-  onEvolutionCompareClear: (slot: EvolutionComparisonSlot) => void;
-  /** Exit the display override by restoring the graph-selected node. */
-  onEvolutionCompareExit: () => void;
-  /** Enable existing system morph feedback for comparison loads only. */
-  onEvolutionCompareAnimate: (enabled: boolean) => void;
-  /** Breed the ordered A/B endpoints, naming which slot is the primary. */
-  onEvolutionBreed: (primarySlot: EvolutionComparisonSlot) => void;
-  /** The Evolution Lab modal closed; ambient view motion may resume without
-   * changing the user's stored preference. */
-  onEvolutionClose: () => void;
-  /** Lock one seeded mutation domain for future generated children. */
-  onEvolutionLock: (domain: MutationDomain, locked: boolean) => void;
-  /** Require future mutation/crossover children to retain a capability-neutral
-   * Surface route. */
-  onEvolutionSurfaceConstraint: (enabled: boolean) => void;
-  onEvolutionMorphConstraint: (enabled: boolean) => void;
+
   /** "▶ Drift" was clicked: toggle the ambient drift show — session-only, like
    * the auto-orbit/tumble motion; main.ts owns the policy. */
   onDriftToggle: () => void;
@@ -416,18 +386,7 @@ export interface UiHandlers
   /** "★ Save to collection" was clicked: snapshot the current scene into the
    * saved-scene collection. */
   onSaveToCollection: () => void;
-  /** "▦ Gallery" was clicked: open the saved-scene gallery modal. The app
-   * hands the current collection back via `openGallery`. */
-  onOpenGallery: () => void;
-  /** The gallery modal's "▶ Drift collection" was clicked: start the drift
-   * show over the saved collection instead of random rolls — main.ts owns
-   * the playlist policy, like onDriftToggle. */
-  onDriftCollection: () => void;
-  /** A gallery thumbnail was clicked: load that saved scene by its id
-   * (whole-system replacement, like a preset load). */
-  onLoadFromCollection: (id: string) => void;
-  /** A gallery card's ✕ was clicked: delete that saved scene by its id. */
-  onDeleteFromCollection: (id: string) => void;
+
   /** "📍 Add keyframe" was clicked: append the current view — scene
    * document + camera pose + non-flat FourDPose + a thumbnail of what's
    * showing — to the animation timeline. */
@@ -682,87 +641,6 @@ interface ToastAction {
 }
 
 /**
- * Compact "Jul 9, 14:32" label for a saved scene's `createdAt`, used as the
- * gallery card caption and its accessible name. Locale-formatted (the browser's
- * own month names / time format), so no hand-rolled date strings to maintain.
- */
-function galleryTimestamp(ms: number): string {
-  const date = new Date(ms);
-  const day = date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-  const time = date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `${day}, ${time}`;
-}
-
-/**
- * What counts as a Tab stop inside a modal: the standard focusable set, with
- * `[tabindex="-1"]` excluded because a programmatic focus target is not one.
- */
-const MODAL_FOCUSABLE_SELECTOR =
-  'button, a[href], input, select, summary, textarea, [tabindex]:not([tabindex="-1"])';
-
-/**
- * The Tab ring of an open modal, in DOM order: every focusable it
- * currently holds that a user could actually reach.
- *
- * COMPUTED PER CALL, never snapshotted at open, because two of the four modals
- * fill themselves AFTER opening — the gallery renders (and re-renders, after a
- * delete) its cards, and the mutation grid enables its eight cells as
- * thumbnails land — so a ring frozen at trap time would tab around content
- * that is visibly on screen.
- *
- * Visibility is the `hidden` CLASS, this project's one display-toggle idiom
- * (`style.css`'s `.hidden { display: none }`), checked up the ancestor chain
- * to and including the modal itself, plus the `hidden` attribute for
- * completeness. Deliberately NOT `offsetParent`/`getComputedStyle`: jsdom
- * loads no stylesheet and lays nothing out, so a geometric check would read
- * every element invisible and silently empty the ring in the very tests that
- * gate this. An element the document has REMOVED is absent from the query
- * already, which is how the export modal's detached second action
- * stays out of the ring with no flag to consult.
- */
-function modalFocusRing(modal: HTMLElement): HTMLElement[] {
-  const found = modal.querySelectorAll<HTMLElement>(MODAL_FOCUSABLE_SELECTOR);
-  return Array.from(found).filter((el) => {
-    // `disabled` is a reflected boolean attribute on every element type that
-    // has it, so the attribute and the property cannot disagree.
-    if (el.hasAttribute("disabled") || el.hasAttribute("hidden")) return false;
-    const closedDetails = el.closest<HTMLDetailsElement>("details:not([open])");
-    if (
-      closedDetails &&
-      !(el.tagName === "SUMMARY" && el.parentElement === closedDetails)
-    ) {
-      return false;
-    }
-    for (let node: HTMLElement | null = el; node; node = node.parentElement) {
-      if (node.classList.contains("hidden")) return false;
-      if (node === modal) break;
-    }
-    return true;
-  });
-}
-
-/**
- * One entry in {@link Ui}'s modal stack — what
- * `trapModalFocus`/`releaseModalFocus` push and pop, and what the shared
- * `onModalStackKeydown` listener reads. `onEscape` is the one place a
- * modal's Escape behavior can differ: the three dismissible dialogs close
- * themselves unconditionally, while the export modal — which ships with
- * no ✕ and no bound backdrop by design, so an accidental dismissal can
- * never abandon a multi-minute export — instead defers to whatever
- * `showExportProgress` armed it with.
- */
-interface ModalStackEntry {
-  modal: HTMLElement;
-  onEscape: () => void;
-}
-
-/**
  * The four coarse boundaries `setFlameProgress`/
  * `setSolidProgress`/`setSurfaceProgress` announce through
  * the hidden `renderProgressAnnouncer` live region — four utterances per
@@ -830,46 +708,6 @@ function surfaceProgressEngine(label: string): string | null {
  * lifetime and live/restart/next-entry/refused behavior as specified in
  * `docs/panel-ia.md`.
  */
-export interface EvolutionBranchOption {
-  readonly id: string;
-  readonly label: string;
-}
-
-export interface EvolutionWorkspaceView {
-  readonly detached: boolean;
-  readonly busy: boolean;
-  readonly nodeCount: number;
-  readonly nodeCap: number;
-  readonly currentLabel: string;
-  readonly backLabel: string;
-  readonly canBack: boolean;
-  readonly canForward: boolean;
-  readonly branches: readonly EvolutionBranchOption[];
-  readonly selectedBranchId: string | null;
-  readonly lockedDomains: readonly MutationDomain[];
-  readonly surfaceConstraintChecked: boolean;
-  readonly surfaceConstraintAvailable: boolean;
-  readonly surfaceConstraintNote: string;
-  readonly morphConstraintChecked: boolean;
-  readonly morphConstraintAvailable: boolean;
-  readonly morphConstraintNote: string;
-  readonly comparisonPins: readonly {
-    readonly slot: EvolutionComparisonSlot;
-    readonly state: "empty" | "available" | "missing";
-    readonly label: string;
-  }[];
-  readonly comparisonActive: EvolutionComparisonSlot | null;
-  readonly comparisonPending: boolean;
-  readonly comparisonAnimate: boolean;
-  readonly comparisonStatus: string;
-  readonly collectionScenes: readonly {
-    readonly id: string;
-    readonly label: string;
-  }[];
-  readonly breedReady: boolean;
-  readonly breedStatus: string;
-  readonly status: string;
-}
 
 export class Ui {
   private readonly doc: Document;
@@ -961,7 +799,7 @@ export class Ui {
   // file backup/restore trio (export, import, and the hidden file input the
   // import button opens).
   private readonly saveCollectionBtn: HTMLButtonElement;
-  private readonly galleryBtn: HTMLButtonElement;
+
   private readonly copyLinkBtn: HTMLButtonElement;
   private readonly copyLinkTitle: string;
   private readonly linkRendererRow: HTMLElement;
@@ -989,21 +827,7 @@ export class Ui {
   private readonly importFileBtn: HTMLButtonElement;
   private readonly importFileInput: HTMLInputElement;
   private readonly collectionCount: HTMLElement;
-  private readonly galleryModal: HTMLElement;
-  private readonly galleryBackdrop: HTMLElement;
-  private readonly galleryCloseBtn: HTMLButtonElement;
-  private readonly galleryDriftBtn: HTMLButtonElement;
-  private readonly galleryDriftTitle: string;
-  /** Modal-local disabled reason for {@link galleryDriftBtn}; the page
-   * behind an aria-modal dialog is inert, so the reason lives in here. */
-  private readonly galleryDriftNote: HTMLElement;
-  private readonly galleryGrid: HTMLElement;
-  private readonly galleryEmpty: HTMLElement;
-  /** Inputs to the "▶ Drift collection" disabled state, remembered so either
-   * one changing (reduced motion via {@link setDriftAvailable}, emptiness via
-   * {@link renderGallery}) can re-derive it — see syncGalleryDriftBtn. */
-  private driftAvailable = true;
-  private gallerySceneCount = 0;
+
   private readonly toast: HTMLElement;
 
   // Animation timeline: an always-applicable authoring section like
@@ -1056,57 +880,6 @@ export class Ui {
    * ({@link setTimelineExportProgress}). */
   private timelineExportProgress: string | null = null;
 
-  // Mutation grid: the Presets section's "🧬 Mutate" button and the 3×3 modal
-  // it opens — the gallery modal's chrome with a fixed grid of candidate
-  // cells the app fills progressively (setMutationCell). DOM order is 0..8
-  // with the CENTER (4) an inert current-system cell; candidate index i
-  // (0..7) maps around it.
-  private readonly mutateBtn: HTMLButtonElement;
-  private readonly mutationModal: HTMLElement;
-  private readonly mutationBackdrop: HTMLElement;
-  private readonly mutationCloseBtn: HTMLButtonElement;
-  private readonly mutationAgainBtn: HTMLButtonElement;
-  private readonly mutationGrid: HTMLElement;
-  private readonly evolutionBackBtn: HTMLButtonElement;
-  private readonly evolutionForwardBtn: HTMLButtonElement;
-  private readonly evolutionBranchSelect: HTMLSelectElement;
-  private readonly evolutionPruneBtn: HTMLButtonElement;
-  private readonly evolutionResetBtn: HTMLButtonElement;
-  private readonly evolutionSaveBtn: HTMLButtonElement;
-  private readonly evolutionStatus: HTMLElement;
-  private readonly evolutionCount: HTMLElement;
-  private readonly evolutionLockInputs: readonly HTMLInputElement[];
-  private readonly evolutionSurfaceCompatible: HTMLInputElement;
-  private readonly evolutionSurfaceCompatibilityNote: HTMLElement;
-  private readonly evolutionMorphs: HTMLInputElement;
-  private readonly evolutionMorphsNote: HTMLElement;
-  private readonly evolutionComparePinA: HTMLButtonElement;
-  private readonly evolutionComparePinB: HTMLButtonElement;
-  private readonly evolutionCompareShowA: HTMLButtonElement;
-  private readonly evolutionCompareShowB: HTMLButtonElement;
-  private readonly evolutionCompareClearA: HTMLButtonElement;
-  private readonly evolutionCompareClearB: HTMLButtonElement;
-  private readonly evolutionCompareLabelA: HTMLElement;
-  private readonly evolutionCompareLabelB: HTMLElement;
-  private readonly evolutionCompareCollectionSelect: HTMLSelectElement;
-  private readonly evolutionCompareCollectionPinA: HTMLButtonElement;
-  private readonly evolutionCompareCollectionPinB: HTMLButtonElement;
-  private readonly evolutionCompareExit: HTMLButtonElement;
-  private readonly evolutionCompareAnimate: HTMLInputElement;
-  private readonly evolutionCompare: HTMLDetailsElement;
-  private readonly evolutionCompareSummary: HTMLElement;
-  private readonly evolutionCompareStatus: HTMLElement;
-  private readonly evolutionBreedOrder: HTMLSelectElement;
-  private readonly evolutionBreedBtn: HTMLButtonElement;
-  private readonly evolutionBreedStatus: HTMLElement;
-  private evolutionComparisonActive: EvolutionComparisonSlot | null = null;
-  private evolutionComparisonPending = false;
-  /** The eight candidate cell buttons, by candidate index; rebuilt by
-   * {@link resetMutationCells}. */
-  private mutationCells: HTMLButtonElement[] = [];
-  /** The inert center cell showing the system being mutated. */
-  private mutationCenter: HTMLElement | null = null;
-
   // "What is this?" About dialog: mirrors the gallery modal's own shape
   // (open button, backdrop, close button). aboutWatchBtn and watchBuildBtn
   // are the two "▶ Watch it build" entry points — the About dialog and the
@@ -1153,36 +926,13 @@ export class Ui {
    * action (armed there) needs it after the fact. Cancel has no
    * {@link exportDeliverBtn}-style absence: it is the one button the dialog
    * always has a place for, so it hides in place, which is also what keeps
-   * it out of {@link modalFocusRing}'s answer with no flag for the ring to
+   * it out of the modal focus ring's answer with no flag for the ring to
    * consult. */
   private exportCancellable = false;
 
-  /**
-   * Where focus goes when an open modal closes, keyed by the modal it belongs
-   * to — see {@link trapModalFocus}/{@link releaseModalFocus}.
-   *
-   * Per-modal rather than one shared slot because these dialogs can stack: an
-   * export starting over an open gallery must restore ITS opener when it
-   * closes and leave the gallery's alone, where a single field would have the
-   * two overwrite each other and strand focus on the wrong side of a scrim.
-   */
-  private readonly modalOpeners = new Map<HTMLElement, HTMLElement>();
-
-  /**
-   * Every currently open modal, oldest first — pushed by
-   * {@link trapModalFocus}, popped by {@link releaseModalFocus}, and read
-   * by the shared `onModalStackKeydown` listener below, which is attached
-   * to the document only while this is non-empty. Replaces four hand-copied
-   * per-modal Escape/Tab handlers (the pairwise `exportModalOpen`/
-   * `siblingModalOpen` guards) with one rule a fifth dialog can join by
-   * calling {@link trapModalFocus} like the rest, instead of by copying a
-   * guard into four places. {@link modalOpeners} is this structure's twin —
-   * same key, different lifetime rule (an opener is only recorded from
-   * OUTSIDE the modal) — and both are maintained exclusively inside
-   * trapModalFocus/releaseModalFocus: edit one there without visiting the
-   * other and they drift.
-   */
-  private readonly modalStack: ModalStackEntry[] = [];
+  private readonly focus: DialogFocus;
+  private readonly gallery: GalleryPanel;
+  private readonly evolution: EvolutionPanel;
   private dynamicRangeSequence = 0;
 
   private readonly glowBrightnessRow: HTMLElement;
@@ -1707,57 +1457,6 @@ export class Ui {
   private toastHovered = false;
   private toastFocused = false;
 
-  /**
-   * The single document keydown listener behind every modal,
-   * attached only while {@link modalStack} is non-empty — armed by
-   * {@link trapModalFocus}, dropped by {@link releaseModalFocus} — so it
-   * never lingers or double-binds. Replaces four hand-copied per-modal
-   * handlers that each restated the stacking rule with a pairwise
-   * `exportModalOpen()`/`siblingModalOpen()` guard.
-   *
-   * Escape and Tab read OPPOSITE ends of {@link modalStack}, which is that
-   * same stacking rule generalized rather than flattened. Tab is the
-   * shared focus trap ({@link cycleModalFocus}) and always cycles the
-   * NEWEST entry's ring: once the export modal stacks over a sibling, it is
-   * what the user is actually looking at, and the only one Tab may reach.
-   * Escape always goes to the OLDEST entry instead: a sibling's
-   * Escape-to-close must survive a multi-minute export stacked above it —
-   * the exact accident that rule fixed, where an Escape aimed at the
-   * sibling used to also abort the export. Because the export modal can
-   * only ever stack OVER an already-open sibling, never under one —
-   * opening a sibling needs a button the export modal's own focus trap and
-   * full-viewport backdrop (unbound, but still there to catch every click)
-   * put out of reach while it is up — the oldest entry is always that
-   * sibling when one is open, and the export modal itself otherwise. So the
-   * export entry's own Escape action (armed in {@link showExportProgress})
-   * needs no sibling check of its own: it is only ever consulted when it IS
-   * the oldest entry, i.e. when there is no sibling left to defer to.
-   */
-  private readonly onModalStackKeydown = (e: KeyboardEvent): void => {
-    if (this.modalStack.length === 0) return;
-    if (e.key === "Escape") {
-      this.modalStack[0].onEscape();
-      return;
-    }
-    if (e.key === "Tab") {
-      this.cycleModalFocus(
-        this.modalStack[this.modalStack.length - 1].modal,
-        e,
-      );
-    }
-  };
-
-  /** Whether the blocking export modal is on screen — read off the
-   * `hidden` class, this project's one display idiom, like
-   * {@link mutationsOpen}. {@link releaseModalFocus} is its one remaining
-   * reader (the shared modal stack retired the keydown handlers' own
-   * copies): it still needs to know whether export sits above the modal
-   * that is closing, to hand off its opener rather than restore focus
-   * behind a scrim. */
-  private exportModalOpen(): boolean {
-    return !this.exportModal.classList.contains("hidden");
-  }
-
   constructor(doc: Document = document) {
     this.doc = doc;
     // Normalize every static wrapping <label> before retaining row references.
@@ -1866,7 +1565,7 @@ export class Ui {
     this.saveSceneFileTitle = this.saveSceneFileBtn.title;
     this.saveFlameFileBtn = this.byId("saveFlameFileBtn");
     this.saveCollectionBtn = this.byId("saveCollectionBtn");
-    this.galleryBtn = this.byId("galleryBtn");
+
     this.copyLinkBtn = this.byId("copyLinkBtn");
     this.copyLinkTitle = this.copyLinkBtn.title;
     this.linkRendererRow = this.byId("linkRendererRow");
@@ -1889,14 +1588,7 @@ export class Ui {
     this.importFileBtn = this.byId("importFileBtn");
     this.importFileInput = this.byId("importFileInput");
     this.collectionCount = this.byId("collectionCount");
-    this.galleryModal = this.byId("galleryModal");
-    this.galleryBackdrop = this.byId("galleryBackdrop");
-    this.galleryCloseBtn = this.byId("galleryCloseBtn");
-    this.galleryDriftBtn = this.byId("galleryDriftBtn");
-    this.galleryDriftTitle = this.galleryDriftBtn.title;
-    this.galleryDriftNote = this.byId("galleryDriftNote");
-    this.galleryGrid = this.byId("galleryGrid");
-    this.galleryEmpty = this.byId("galleryEmpty");
+
     this.timelineAddBtn = this.byId("timelineAddBtn");
     this.timelinePlayBtn = this.byId("timelinePlayBtn");
     this.timelinePlayTitle = this.timelinePlayBtn.title;
@@ -1916,56 +1608,7 @@ export class Ui {
     this.timelineNextLeg = this.byId("timelineNextLeg");
     this.timelineList = this.byId("timelineList");
     this.timelineEmpty = this.byId("timelineEmpty");
-    this.mutateBtn = this.byId("mutateBtn");
-    this.mutationModal = this.byId("mutationModal");
-    this.mutationBackdrop = this.byId("mutationBackdrop");
-    this.mutationCloseBtn = this.byId("mutationCloseBtn");
-    this.mutationAgainBtn = this.byId("mutationAgainBtn");
-    this.mutationGrid = this.byId("mutationGrid");
-    this.evolutionBackBtn = this.byId("evolutionBackBtn");
-    this.evolutionForwardBtn = this.byId("evolutionForwardBtn");
-    this.evolutionBranchSelect = this.byId("evolutionBranchSelect");
-    this.evolutionPruneBtn = this.byId("evolutionPruneBtn");
-    this.evolutionResetBtn = this.byId("evolutionResetBtn");
-    this.evolutionSaveBtn = this.byId("evolutionSaveBtn");
-    this.evolutionStatus = this.byId("evolutionStatus");
-    this.evolutionCount = this.byId("evolutionCount");
-    this.evolutionSurfaceCompatible = this.byId("evolutionSurfaceCompatible");
-    this.evolutionSurfaceCompatibilityNote = this.byId(
-      "evolutionSurfaceCompatibilityNote",
-    );
-    this.evolutionMorphs = this.byId("evolutionMorphs");
-    this.evolutionMorphsNote = this.byId("evolutionMorphsNote");
-    this.evolutionComparePinA = this.byId("evolutionComparePinA");
-    this.evolutionComparePinB = this.byId("evolutionComparePinB");
-    this.evolutionCompareShowA = this.byId("evolutionCompareShowA");
-    this.evolutionCompareShowB = this.byId("evolutionCompareShowB");
-    this.evolutionCompareClearA = this.byId("evolutionCompareClearA");
-    this.evolutionCompareClearB = this.byId("evolutionCompareClearB");
-    this.evolutionCompareLabelA = this.byId("evolutionCompareLabelA");
-    this.evolutionCompareLabelB = this.byId("evolutionCompareLabelB");
-    this.evolutionCompareCollectionSelect = this.byId(
-      "evolutionCompareCollectionSelect",
-    );
-    this.evolutionCompareCollectionPinA = this.byId(
-      "evolutionCompareCollectionPinA",
-    );
-    this.evolutionCompareCollectionPinB = this.byId(
-      "evolutionCompareCollectionPinB",
-    );
-    this.evolutionCompareExit = this.byId("evolutionCompareExit");
-    this.evolutionCompareAnimate = this.byId("evolutionCompareAnimate");
-    this.evolutionCompare = this.byId("evolutionCompare");
-    this.evolutionCompareSummary = this.byId("evolutionCompareTitle");
-    this.evolutionCompareStatus = this.byId("evolutionCompareStatus");
-    this.evolutionBreedOrder = this.byId("evolutionBreedOrder");
-    this.evolutionBreedBtn = this.byId("evolutionBreedBtn");
-    this.evolutionBreedStatus = this.byId("evolutionBreedStatus");
-    this.evolutionLockInputs = Array.from(
-      this.doc.querySelectorAll<HTMLInputElement>(
-        "#evolutionLocks input[data-evolution-domain]",
-      ),
-    );
+
     this.toast = this.byId("toast");
     // Pause-on-hover/focus: the element is permanent, so the four
     // listeners bind once here rather than per flashToast. mouseenter only
@@ -1991,6 +1634,14 @@ export class Ui {
       "clipExportDismissBtn",
     );
     this.exportModal = this.byId("exportModal");
+    this.focus = new DialogFocus(this.exportModal);
+    this.gallery = new GalleryPanel(
+      doc,
+      this.focus,
+      (id) => this.byId(id),
+      (note, text) => this.setReasonNote(note, text),
+    );
+    this.evolution = new EvolutionPanel(doc, this.focus, (id) => this.byId(id));
     this.exportTitle = this.byId("exportTitle");
     this.exportDetail = this.byId("exportDetail");
     this.exportProgress = this.byId("exportProgress");
@@ -2754,10 +2405,7 @@ export class Ui {
       this.importFileInput.value = "";
       if (file) handlers.onImportFile(file);
     });
-    this.galleryBtn.addEventListener("click", () => handlers.onOpenGallery());
-    this.galleryDriftBtn.addEventListener("click", () =>
-      handlers.onDriftCollection(),
-    );
+    this.gallery.bind(handlers);
     this.copyLinkBtn.addEventListener("click", () => handlers.onCopyLink());
     this.linkRendererToggle.addEventListener("change", () => {
       handlers.onLinkRendererToggle(this.linkRendererToggle.checked);
@@ -2779,11 +2427,7 @@ export class Ui {
     this.describeIncludeLink.addEventListener("change", () =>
       handlers.onDescribeLinkChange(this.describeIncludeLink.checked),
     );
-    // Closing the gallery is a pure view concern (no app state to update), so
-    // the Ui owns it directly rather than routing through a handler — the ✕,
-    // the backdrop, and Escape (bound only while open) all just closeGallery().
-    this.galleryCloseBtn.addEventListener("click", () => this.closeGallery());
-    this.galleryBackdrop.addEventListener("click", () => this.closeGallery());
+
     // Timeline: the three top-level actions are parameterless, like
     // Surprise Me / Drift — row-level actions (remove/move/timing) are
     // wired per-row in renderTimeline instead.
@@ -2799,98 +2443,7 @@ export class Ui {
     this.exportTimelineBtn.addEventListener("click", () =>
       handlers.onExportTimeline(),
     );
-    // The mutation grid: opening and re-rolling go through the app (it
-    // owns the candidates); closing mirrors the gallery's pure-view
-    // ✕/backdrop/Escape trio.
-    this.mutateBtn.addEventListener("click", () => handlers.onOpenMutations());
-    this.mutationAgainBtn.addEventListener("click", () =>
-      handlers.onMutateAgain(),
-    );
-    this.evolutionBackBtn.addEventListener("click", () =>
-      handlers.onEvolutionBack(),
-    );
-    this.evolutionForwardBtn.addEventListener("click", () =>
-      handlers.onEvolutionForward(),
-    );
-    this.evolutionBranchSelect.addEventListener("change", () => {
-      const id = this.evolutionBranchSelect.value;
-      if (id !== "") handlers.onEvolutionBranch(id);
-    });
-    this.evolutionPruneBtn.addEventListener("click", () => {
-      const id = this.evolutionBranchSelect.value;
-      if (id !== "") handlers.onEvolutionPrune(id);
-    });
-    this.evolutionResetBtn.addEventListener("click", () =>
-      handlers.onEvolutionReset(),
-    );
-    this.evolutionSaveBtn.addEventListener("click", () =>
-      handlers.onEvolutionSave(),
-    );
-    this.evolutionComparePinA.addEventListener("click", () =>
-      handlers.onEvolutionComparePin("A"),
-    );
-    this.evolutionComparePinB.addEventListener("click", () =>
-      handlers.onEvolutionComparePin("B"),
-    );
-    this.evolutionCompareCollectionPinA.addEventListener("click", () => {
-      const id = this.evolutionCompareCollectionSelect.value;
-      if (id !== "") handlers.onEvolutionCompareCollectionPin("A", id);
-    });
-    this.evolutionCompareCollectionPinB.addEventListener("click", () => {
-      const id = this.evolutionCompareCollectionSelect.value;
-      if (id !== "") handlers.onEvolutionCompareCollectionPin("B", id);
-    });
-    this.evolutionCompareShowA.addEventListener("click", () =>
-      handlers.onEvolutionCompareShow("A"),
-    );
-    this.evolutionCompareShowB.addEventListener("click", () =>
-      handlers.onEvolutionCompareShow("B"),
-    );
-    this.evolutionCompareClearA.addEventListener("click", () =>
-      handlers.onEvolutionCompareClear("A"),
-    );
-    this.evolutionCompareClearB.addEventListener("click", () =>
-      handlers.onEvolutionCompareClear("B"),
-    );
-    this.evolutionCompareExit.addEventListener("click", () =>
-      handlers.onEvolutionCompareExit(),
-    );
-    this.evolutionCompareAnimate.addEventListener("change", () =>
-      handlers.onEvolutionCompareAnimate(this.evolutionCompareAnimate.checked),
-    );
-    this.evolutionCompareSummary.addEventListener("click", (event) => {
-      if (
-        this.evolutionComparisonActive !== null ||
-        this.evolutionComparisonPending
-      ) {
-        event.preventDefault();
-      }
-    });
-    this.evolutionBreedBtn.addEventListener("click", () =>
-      handlers.onEvolutionBreed(
-        this.evolutionBreedOrder.value as EvolutionComparisonSlot,
-      ),
-    );
-    this.evolutionSurfaceCompatible.addEventListener("change", () =>
-      handlers.onEvolutionSurfaceConstraint(
-        this.evolutionSurfaceCompatible.checked,
-      ),
-    );
-    this.evolutionMorphs.addEventListener("change", () =>
-      handlers.onEvolutionMorphConstraint(this.evolutionMorphs.checked),
-    );
-    for (const input of this.evolutionLockInputs) {
-      input.addEventListener("change", () => {
-        const domain = input.dataset.evolutionDomain as MutationDomain;
-        handlers.onEvolutionLock(domain, input.checked);
-      });
-    }
-    this.mutationCloseBtn.addEventListener("click", () =>
-      this.closeMutations(),
-    );
-    this.mutationBackdrop.addEventListener("click", () =>
-      this.closeMutations(),
-    );
+    this.evolution.bind(handlers);
     // The About dialog is the same kind of pure view concern: opening
     // it needs no handler (the dialog is static content), and closing
     // it mirrors the gallery's ✕/backdrop/Escape trio exactly.
@@ -5064,8 +4617,7 @@ export class Ui {
    * preference: no motion means no drift, so the button explains itself
    * instead of silently doing nothing with a swapped-in title. */
   setDriftAvailable(available: boolean): void {
-    this.driftAvailable = available;
-    this.syncGalleryDriftBtn();
+    this.gallery.setDriftAvailable(available);
     this.driftBtn.disabled = !available;
     this.driftBtn.title = available
       ? this.driftTitle
@@ -5107,197 +4659,30 @@ export class Ui {
     this.setReasonNote(this.localAssetShareNote, reason);
   }
 
-  /**
-   * Arm the focus trap on a modal that has just been un-hidden:
-   * remember what the user was on so {@link releaseModalFocus} can hand it
-   * back, push it onto {@link modalStack} so the shared
-   * `onModalStackKeydown` listener knows it is open — arming the listener
-   * itself on the first push — then move focus INSIDE the dialog.
-   *
-   * All four modals declare `role="dialog" aria-modal="true"`, which tells
-   * assistive technology the page behind the scrim is inert. Three of them
-   * used to declare it and then do nothing about it — focus stayed on the
-   * button that had opened the dialog and Tab walked straight into that
-   * supposedly inert page — so this and {@link cycleModalFocus} are the two
-   * halves of making the promise true.
-   *
-   * `dismiss` is the control the caller wants focus to land on, and every
-   * modal passes its dismissive one (✕, or the export modal's Cancel) rather
-   * than letting the ring's first member decide: Enter on a dialog that just
-   * appeared under the user's hands must not commit to anything — a file, a
-   * drift show, or a re-roll. It falls back to the first ring member when that
-   * control is not on offer this time — or to the dialog box itself
-   * (tabindex="-1") when the ring is empty.
-   *
-   * `onEscape` is this modal's whole Escape behavior (see
-   * {@link ModalStackEntry}) — for the export modal, a closure that reads
-   * {@link exportCancellable} fresh at Escape time rather than a value
-   * snapshotted now, so a run that becomes cancellable mid-flight needs no
-   * re-arming.
-   *
-   * The opener is only recorded from OUTSIDE the modal, so re-showing an
-   * already-open dialog (the export modal does exactly this when a run
-   * restarts) refreshes nothing and keeps the original opener — and, for the
-   * same reason, does not push a second stack entry: a modal already on
-   * {@link modalStack} keeps its place instead of gaining a duplicate, which
-   * would leave one release call's worth of it still on the stack.
-   */
-  private trapModalFocus(
-    modal: HTMLElement,
-    dismiss: HTMLElement | undefined,
-    onEscape: () => void,
-  ): void {
-    const opener = this.doc.activeElement;
-    if (opener instanceof HTMLElement && !modal.contains(opener)) {
-      this.modalOpeners.set(modal, opener);
-    }
-    if (!this.modalStack.some((entry) => entry.modal === modal)) {
-      if (this.modalStack.length === 0) {
-        this.doc.addEventListener("keydown", this.onModalStackKeydown);
-      } else if (modal !== this.exportModal) {
-        // Tripwire, not a behavior change: onModalStackKeydown's
-        // Escape-to-oldest routing rests on the invariant that the export
-        // modal is the ONLY one that ever stacks over another (every
-        // sibling opener is pointer- and focus-unreachable while any modal
-        // is up). Nothing structural enforces that — so if a future dialog
-        // breaks it, say so out loud instead of letting Escape silently
-        // close an invisible bottom modal.
-        console.warn(
-          "Modal stacked over an open sibling — Escape routing assumes only the export modal does this; revisit onModalStackKeydown.",
-        );
-      }
-      this.modalStack.push({ modal, onEscape });
-    }
-    const ring = modalFocusRing(modal);
-    const target = dismiss && ring.includes(dismiss) ? dismiss : ring[0];
-    // One modal DOES ship with an empty ring: the points-arm export modal
-    // — cancellable:false hides Cancel, and no run without a wait offers
-    // the early-save action — so fall back to the dialog box itself
-    // (tabindex="-1" in index.html) rather than leaving focus outside a
-    // dialog that declares the page behind it inert.
-    (target ?? this.modalDialog(modal))?.focus();
-  }
-
-  /** The modal's dialog box — the empty-ring focus fallback. All four
-   * modals share the `.gallery-dialog` chrome; only the export modal's
-   * carries the `tabindex="-1"` that makes the focus() land (a plain div's
-   * focus() is a no-op), and only it can have an empty ring. */
-  private modalDialog(modal: HTMLElement): HTMLElement | null {
-    return modal.querySelector<HTMLElement>(".gallery-dialog");
-  }
-
-  /**
-   * Hand focus back to whatever opened `modal`, completing the trap
-   * {@link trapModalFocus} armed — otherwise closing a dialog drops focus on
-   * the body and a keyboard user restarts their tab walk from the top of the
-   * page. Also pops `modal`'s entry out of {@link modalStack},
-   * BY IDENTITY rather than a blind top-pop — releasing a non-top modal (a
-   * sibling closing out from under the still-open export modal, exactly the
-   * case two paragraphs down) must remove its OWN entry and leave the rest
-   * of the stack untouched — and drops the shared `onModalStackKeydown`
-   * listener once the stack empties, mirroring the attach in
-   * {@link trapModalFocus}.
-   *
-   * An opener the document no longer holds — a gallery card deleted from under
-   * its own modal, a button a render-mode change rebuilt — forfeits the
-   * restore rather than throwing. Idempotent and safe on a modal that was
-   * never open, so every close path (✕, backdrop, Escape, the export modal's
-   * Cancel) can call it unconditionally.
-   *
-   * A sibling closed UNDER the still-open export modal (an
-   * Escape aimed at the gallery while the export runs above it) must not
-   * yank focus out to a control behind two scrims; focus stays where the top
-   * dialog trapped it. When the export modal's own recorded opener sat
-   * inside the modal that just closed, it inherits the closing modal's
-   * opener, so the eventual unwind still lands on something visible.
-   */
-  private releaseModalFocus(modal: HTMLElement): void {
-    const opener = this.modalOpeners.get(modal);
-    this.modalOpeners.delete(modal);
-    const stackIndex = this.modalStack.findIndex(
-      (entry) => entry.modal === modal,
-    );
-    if (stackIndex >= 0) {
-      this.modalStack.splice(stackIndex, 1);
-      if (this.modalStack.length === 0) {
-        this.doc.removeEventListener("keydown", this.onModalStackKeydown);
-      }
-    }
-    if (modal !== this.exportModal && this.exportModalOpen()) {
-      const above = this.modalOpeners.get(this.exportModal);
-      if (opener && above && modal.contains(above)) {
-        this.modalOpeners.set(this.exportModal, opener);
-      }
-      return;
-    }
-    if (opener?.isConnected) opener.focus();
-  }
-
-  /**
-   * Keep Tab inside `modal`'s ring, wrapping at both ends — the Tab
-   * half of the trap, shared by the one document keydown handler
-   * (`onModalStackKeydown`) on behalf of whichever modal is
-   * newest on {@link modalStack}; Escape is that handler's own concern and
-   * nothing to do with this method.
-   *
-   * Focus outside the ring (the modal opened over the page, or the focused
-   * element was removed under it — a deleted gallery card) is pulled to the
-   * first member rather than stepped from a position it does not have.
-   *
-   * An EMPTY ring (the points-arm export modal) still owns the
-   * Tab: park focus on the dialog box instead of returning the keystroke to
-   * the browser, which would walk it into the inert page behind the scrim.
-   */
-  private cycleModalFocus(modal: HTMLElement, e: KeyboardEvent): void {
-    const ring = modalFocusRing(modal);
-    if (ring.length === 0) {
-      e.preventDefault();
-      this.modalDialog(modal)?.focus();
-      return;
-    }
-    e.preventDefault();
-    const active = this.doc.activeElement;
-    const at = active instanceof HTMLElement ? ring.indexOf(active) : -1;
-    if (at < 0) {
-      ring[0].focus();
-      return;
-    }
-    const step = e.shiftKey ? -1 : 1;
-    ring[(at + step + ring.length) % ring.length].focus();
-  }
-
-  /** Open the gallery modal over `scenes` (newest-first), arm Escape-to-close
-   * and trap focus in the dialog. */
   openGallery(scenes: SavedScene[]): void {
-    this.renderGallery(scenes);
-    this.galleryModal.classList.remove("hidden");
-    this.trapModalFocus(this.galleryModal, this.galleryCloseBtn, () =>
-      this.closeGallery(),
-    );
+    this.gallery.openGallery(scenes);
   }
-
-  /** Hide the gallery modal, drop its {@link modalStack} entry and restore
-   * focus to whatever opened it — skipped while the export modal still
-   * stands above (see releaseModalFocus). Idempotent. */
   closeGallery(): void {
-    this.galleryModal.classList.add("hidden");
-    this.releaseModalFocus(this.galleryModal);
+    this.gallery.closeGallery();
+  }
+  renderGallery(scenes: SavedScene[]): void {
+    this.gallery.renderGallery(scenes);
   }
 
   /** Open the "What is this?" dialog, arm Escape-to-close and trap focus. */
   openAbout(): void {
     this.aboutModal.classList.remove("hidden");
-    this.trapModalFocus(this.aboutModal, this.aboutCloseBtn, () =>
+    this.focus.trap(this.aboutModal, this.aboutCloseBtn, () =>
       this.closeAbout(),
     );
   }
 
-  /** Hide the "What is this?" dialog, drop its {@link modalStack} entry and
+  /** Hide the "What is this?" dialog, drop its focus stack entry and
    * restore focus to whatever opened it — skipped while the export modal
-   * still stands above (see releaseModalFocus). Idempotent. */
+   * still stands above (see `DialogFocus.release`). Idempotent. */
   closeAbout(): void {
     this.aboutModal.classList.add("hidden");
-    this.releaseModalFocus(this.aboutModal);
+    this.focus.release(this.aboutModal);
   }
 
   /**
@@ -5308,7 +4693,7 @@ export class Ui {
    */
   openDescribe(): void {
     this.describeModal.classList.remove("hidden");
-    this.trapModalFocus(this.describeModal, this.describeCloseBtn, () =>
+    this.focus.trap(this.describeModal, this.describeCloseBtn, () =>
       this.closeDescribe(),
     );
   }
@@ -5316,7 +4701,7 @@ export class Ui {
   closeDescribe(): void {
     if (this.describeModal.classList.contains("hidden")) return;
     this.describeModal.classList.add("hidden");
-    this.releaseModalFocus(this.describeModal);
+    this.focus.release(this.describeModal);
   }
 
   /** Paint the description and its live character count — the one number
@@ -5357,227 +4742,34 @@ export class Ui {
     return paletteDisplayName(this.scalarSelect(control), id);
   }
 
-  /** Open the mutation-grid modal with all nine cells reset to placeholders,
-   * arm Escape-to-close and trap focus. The app fills the cells as it builds
-   * candidates — {@link setMutationCurrent} / {@link setMutationCell} — and
-   * the ring is recomputed per keystroke, so a cell enabled after open is
-   * tabbable. */
   openMutations(): void {
-    this.resetMutationCells();
-    this.evolutionCompare.open = false;
-    this.mutationModal.classList.remove("hidden");
-    this.trapModalFocus(this.mutationModal, this.mutationCloseBtn, () =>
-      this.closeMutations(),
-    );
+    this.evolution.openMutations();
   }
-
-  /** Hide the mutation modal, drop its {@link modalStack} entry and restore
-   * focus to whatever opened it — skipped while the export modal still
-   * stands above (see releaseModalFocus). Idempotent. */
   closeMutations(): void {
-    if (this.mutationModal.classList.contains("hidden")) return;
-    // A display override must stay explicit. Escape, backdrop, and close all
-    // become "exit comparison" first; a second dismissal can close the Lab
-    // after the selected node has been restored or detachment is visible.
-    if (
-      this.evolutionComparisonActive !== null ||
-      this.evolutionComparisonPending
-    ) {
-      this.handlers?.onEvolutionCompareExit();
-      return;
-    }
-    this.mutationModal.classList.add("hidden");
-    this.releaseModalFocus(this.mutationModal);
-    this.handlers?.onEvolutionClose();
+    this.evolution.closeMutations();
   }
-
-  /** Whether the mutation modal is on screen. The app's progressive cell
-   * builder checks this each step so closing the modal ends the build. */
   mutationsOpen(): boolean {
-    return !this.mutationModal.classList.contains("hidden");
+    return this.evolution.mutationsOpen();
   }
-
-  /** Reflect the retained lineage controls without rebuilding thumbnail
-   * cells. All controls remain native buttons/selects/checkboxes, so touch,
-   * keyboard activation, and the modal's dynamic focus ring share one path. */
   setEvolutionWorkspace(view: EvolutionWorkspaceView): void {
-    // A successful endpoint switch disables the button that initiated it.
-    // Capture that focus before updating `disabled`: browsers otherwise move
-    // it to BODY, temporarily breaking this aria-modal dialog's focus
-    // continuity until the user presses Tab again.
-    const focusedComparisonSwitch =
-      this.doc.activeElement === this.evolutionCompareShowA
-        ? this.evolutionCompareShowA
-        : this.doc.activeElement === this.evolutionCompareShowB
-          ? this.evolutionCompareShowB
-          : null;
-    const comparing = view.comparisonActive !== null;
-    const comparisonOccupied = comparing || view.comparisonPending;
-    this.evolutionComparisonActive = view.comparisonActive;
-    this.evolutionComparisonPending = view.comparisonPending;
-    this.evolutionCompareSummary.setAttribute(
-      "aria-disabled",
-      String(comparisonOccupied),
-    );
-    if (comparisonOccupied) this.evolutionCompare.open = true;
-    this.mutationModal.classList.toggle("mutation-modal-comparing", comparing);
-    this.evolutionBackBtn.textContent = view.backLabel;
-    this.evolutionBackBtn.disabled =
-      view.detached || view.busy || comparing || !view.canBack;
-    this.evolutionForwardBtn.disabled =
-      view.detached || view.busy || comparing || !view.canForward;
-    this.evolutionAgainBtnState(view);
-    this.evolutionSaveBtn.disabled = view.detached || view.busy || comparing;
-    this.evolutionResetBtn.disabled = view.busy || comparing;
-    this.evolutionCount.textContent = `${String(view.nodeCount)} / ${String(view.nodeCap)} nodes`;
-    this.evolutionStatus.textContent = view.status;
-
-    const selected = view.selectedBranchId;
-    this.evolutionBranchSelect.replaceChildren();
-    if (view.branches.length === 0) {
-      const empty = this.doc.createElement("option");
-      empty.value = "";
-      empty.textContent = "No retained children";
-      this.evolutionBranchSelect.appendChild(empty);
-    } else {
-      for (const branch of view.branches) {
-        const option = this.doc.createElement("option");
-        option.value = branch.id;
-        option.textContent = branch.label;
-        this.evolutionBranchSelect.appendChild(option);
-      }
-      this.evolutionBranchSelect.value =
-        selected !== null &&
-        view.branches.some((entry) => entry.id === selected)
-          ? selected
-          : view.branches[0].id;
-    }
-    const branchUnavailable =
-      view.detached || view.busy || comparing || view.branches.length === 0;
-    this.evolutionBranchSelect.disabled = branchUnavailable;
-    this.evolutionPruneBtn.disabled = branchUnavailable;
-
-    const locks = new Set(view.lockedDomains);
-    for (const input of this.evolutionLockInputs) {
-      input.checked = locks.has(
-        input.dataset.evolutionDomain as MutationDomain,
-      );
-      input.disabled = view.detached || comparing;
-    }
-    this.evolutionSurfaceCompatible.checked =
-      view.surfaceConstraintAvailable && view.surfaceConstraintChecked;
-    // Like the trait locks, this and the next stay operable during a progressive
-    // build: their handlers invalidate the build token before stale work can
-    // commit.
-    this.evolutionSurfaceCompatible.disabled =
-      view.detached || comparing || !view.surfaceConstraintAvailable;
-    this.evolutionSurfaceCompatibilityNote.textContent =
-      view.surfaceConstraintNote;
-    this.evolutionMorphs.checked =
-      view.morphConstraintAvailable && view.morphConstraintChecked;
-    this.evolutionMorphs.disabled =
-      view.detached || comparing || !view.morphConstraintAvailable;
-    this.evolutionMorphsNote.textContent = view.morphConstraintNote;
-
-    const pins = new Map(view.comparisonPins.map((pin) => [pin.slot, pin]));
-    const pinA = pins.get("A");
-    const pinB = pins.get("B");
-    if (!pinA || !pinB)
-      throw new Error("Evolution comparison requires A and B");
-    this.evolutionCompareLabelA.textContent = pinA.label;
-    this.evolutionCompareLabelB.textContent = pinB.label;
-
-    const selectedCollectionId = this.evolutionCompareCollectionSelect.value;
-    this.evolutionCompareCollectionSelect.replaceChildren();
-    if (view.collectionScenes.length === 0) {
-      const empty = this.doc.createElement("option");
-      empty.value = "";
-      empty.textContent = "No Collection scenes";
-      this.evolutionCompareCollectionSelect.appendChild(empty);
-    } else {
-      for (const scene of view.collectionScenes) {
-        const option = this.doc.createElement("option");
-        option.value = scene.id;
-        option.textContent = scene.label;
-        this.evolutionCompareCollectionSelect.appendChild(option);
-      }
-      this.evolutionCompareCollectionSelect.value = view.collectionScenes.some(
-        (scene) => scene.id === selectedCollectionId,
-      )
-        ? selectedCollectionId
-        : view.collectionScenes[0].id;
-    }
-    const collectionUnavailable =
-      view.detached ||
-      view.busy ||
-      comparisonOccupied ||
-      view.collectionScenes.length === 0;
-    this.evolutionCompareCollectionSelect.disabled = collectionUnavailable;
-    this.evolutionCompareCollectionPinA.disabled = collectionUnavailable;
-    this.evolutionCompareCollectionPinB.disabled = collectionUnavailable;
-    this.evolutionComparePinA.disabled =
-      view.detached || view.busy || comparing;
-    this.evolutionComparePinB.disabled =
-      view.detached || view.busy || comparing;
-    // Endpoint switches and Exit deliberately stay available during a load;
-    // the app's independent request tickets make rapid input latest-wins.
-    this.evolutionCompareShowA.disabled =
-      view.detached ||
-      pinA.state !== "available" ||
-      (view.comparisonActive === "A" && !view.comparisonPending);
-    this.evolutionCompareShowB.disabled =
-      view.detached ||
-      pinB.state !== "available" ||
-      (view.comparisonActive === "B" && !view.comparisonPending);
-    this.evolutionCompareClearA.disabled = view.busy || pinA.state === "empty";
-    this.evolutionCompareClearB.disabled = view.busy || pinB.state === "empty";
-    this.evolutionCompareExit.disabled =
-      view.comparisonActive === null && !view.comparisonPending;
-    if (comparing && focusedComparisonSwitch?.disabled) {
-      const otherSwitch =
-        focusedComparisonSwitch === this.evolutionCompareShowA
-          ? this.evolutionCompareShowB
-          : this.evolutionCompareShowA;
-      (otherSwitch.disabled ? this.evolutionCompareExit : otherSwitch).focus();
-    }
-    this.evolutionCompareAnimate.checked = view.comparisonAnimate;
-    this.evolutionCompareAnimate.disabled = view.detached;
-    this.evolutionCompareStatus.textContent = view.comparisonStatus;
-    const hasBreedParents =
-      pinA.state === "available" && pinB.state === "available";
-    const breedUnavailable =
-      view.detached ||
-      view.busy ||
-      comparisonOccupied ||
-      !view.breedReady ||
-      !hasBreedParents;
-    this.evolutionBreedOrder.disabled = breedUnavailable;
-    this.evolutionBreedBtn.disabled = breedUnavailable;
-    this.evolutionBreedStatus.textContent = view.breedStatus;
-    this.mutationCloseBtn.setAttribute(
-      "aria-label",
-      comparing || view.comparisonPending
-        ? "Exit comparison and restore selected node"
-        : "Close Evolution Lab",
-    );
-    this.mutationModal.setAttribute(
-      "aria-label",
-      comparing
-        ? `Evolution Lab comparison, displaying ${view.comparisonActive}`
-        : view.comparisonPending
-          ? "Evolution Lab, loading comparison endpoint"
-          : view.detached
-            ? "Evolution Lab detached from the displayed scene"
-            : `Evolution Lab, ${view.currentLabel}`,
-    );
+    this.evolution.setEvolutionWorkspace(view);
   }
-
-  private evolutionAgainBtnState(view: EvolutionWorkspaceView): void {
-    this.mutationAgainBtn.disabled =
-      view.detached ||
-      view.busy ||
-      view.comparisonActive !== null ||
-      view.nodeCount >= view.nodeCap;
+  resetMutationCells(): void {
+    this.evolution.resetMutationCells();
+  }
+  setMutationCurrent(picture: EvolutionPicture, tag = "current"): void {
+    this.evolution.setMutationCurrent(picture, tag);
+  }
+  setMutationCell(
+    index: number,
+    picture: EvolutionPicture,
+    wild: boolean,
+    retainedLabel?: string,
+  ): void {
+    this.evolution.setMutationCell(index, picture, wild, retainedLabel);
+  }
+  setMutationCellUnavailable(index: number, reason: string): void {
+    this.evolution.setMutationCellUnavailable(index, reason);
   }
 
   /** Show the blocking export modal: a Save PNG capture is starting and may
@@ -5588,7 +4780,7 @@ export class Ui {
    * is the second action under the same rule: absent — every caller but the
    * flame Save-PNG's wait — leaves the modal with exactly one button, and
    * its label comes from the app because only the app knows what the early
-   * picture will be. Arms the shared focus trap ({@link trapModalFocus},
+   * picture will be. Arms the shared focus trap (`DialogFocus.trap`,
    * released on {@link hideExportProgress}) with this modal's one
    * non-uniform Escape action: cancel, and ONLY while
    * {@link exportCancellable} — never the early-save action, which a stray
@@ -5616,7 +4808,7 @@ export class Ui {
     // Off-offer, the shared trap falls back to the ring's first member —
     // the early-save action when that is the only button up — or to the
     // dialog box itself when the run put up none.
-    this.trapModalFocus(this.exportModal, this.exportCancelBtn, () => {
+    this.focus.trap(this.exportModal, this.exportCancelBtn, () => {
       if (this.exportCancellable) this.handlers?.onExportCancel();
     });
   }
@@ -5639,7 +4831,7 @@ export class Ui {
     this.exportProgress.textContent = `${String(status.pct)}% · ${status.note}`;
   }
 
-  /** Hide the modal, drop its {@link modalStack} entry, restore focus.
+  /** Hide the modal, drop its focus stack entry, restore focus.
    * Idempotent. */
   hideExportProgress(): void {
     if (this.exportModal.classList.contains("hidden")) return;
@@ -5656,7 +4848,7 @@ export class Ui {
     this.exportProgress.textContent = "";
     this.exportProgress.style.setProperty("--progress", "0%");
     this.exportProgress.classList.remove("flame-progress-estimating");
-    this.releaseModalFocus(this.exportModal);
+    this.focus.release(this.exportModal);
   }
 
   /** Reflect a capture in flight on the Save PNG button: the modal's
@@ -5667,117 +4859,6 @@ export class Ui {
     this.savePngBtn.title = busy
       ? "Already exporting — wait for it to finish"
       : this.savePngTitle;
-  }
-
-  /**
-   * Rebuild the 3×3 mutation grid as placeholders: an inert "current" center
-   * (DOM position 4) plus eight disabled candidate buttons, enabled as their
-   * thumbnails land ({@link setMutationCell}). Called on open and again on
-   * every re-seed (a pick or "↻ Mutate again"). All DOM via createElement,
-   * like {@link renderGallery}.
-   */
-  resetMutationCells(): void {
-    this.mutationCells = [];
-    this.mutationGrid.replaceChildren();
-    for (let dom = 0; dom < 9; dom++) {
-      if (dom === 4) {
-        const center = this.doc.createElement("div");
-        center.className = "mutation-cell mutation-cell-current";
-        center.append(this.mutationPlaceholder(), this.mutationTag("current"));
-        this.mutationCenter = center;
-        this.mutationGrid.appendChild(center);
-        continue;
-      }
-      const index = dom < 4 ? dom : dom - 1;
-      const cell = this.doc.createElement("button");
-      cell.type = "button";
-      cell.className = "mutation-cell";
-      cell.disabled = true;
-      cell.setAttribute("aria-label", `Load mutation ${index + 1}`);
-      cell.appendChild(this.mutationPlaceholder());
-      cell.addEventListener("click", () =>
-        this.handlers?.onMutationPick(index),
-      );
-      this.mutationCells[index] = cell;
-      this.mutationGrid.appendChild(cell);
-    }
-  }
-
-  /** Fill the center cell with the current system's picture, or a word. */
-  setMutationCurrent(picture: EvolutionPicture, tag = "current"): void {
-    this.mutationCenter?.replaceChildren(
-      this.mutationPicture(picture),
-      this.mutationTag(tag),
-    );
-  }
-
-  /** Fill candidate cell `index` (0..7) with its picture, or a word until it
-   * has one, and enable its button; `wild` tags the grid's one bolder wildcard
-   * mutation. */
-  setMutationCell(
-    index: number,
-    picture: EvolutionPicture,
-    wild: boolean,
-    retainedLabel?: string,
-  ): void {
-    const cell = this.mutationCells[index];
-    if (!cell) return;
-    cell.replaceChildren(this.mutationPicture(picture));
-    if (wild) {
-      cell.appendChild(this.mutationTag("wild"));
-      cell.setAttribute(
-        "aria-label",
-        retainedLabel ?? `Load wildcard mutation ${index + 1}`,
-      );
-    } else if (retainedLabel) {
-      cell.setAttribute("aria-label", retainedLabel);
-    }
-    cell.disabled = false;
-  }
-
-  /** Leave a failed progressive slot inert while explaining why it did not
-   * become a retained node. */
-  setMutationCellUnavailable(index: number, reason: string): void {
-    const cell = this.mutationCells[index];
-    if (!cell) return;
-    cell.replaceChildren(this.mutationPlaceholder(reason));
-    cell.setAttribute("aria-label", reason);
-    cell.title = reason;
-    cell.disabled = true;
-  }
-
-  private mutationPlaceholder(text = "…"): HTMLElement {
-    const empty = this.doc.createElement("div");
-    empty.className = "mutation-cell-empty";
-    empty.textContent = text;
-    return empty;
-  }
-
-  private mutationTag(text: string): HTMLElement {
-    const tag = this.doc.createElement("span");
-    tag.className = "mutation-cell-tag";
-    tag.textContent = text;
-    return tag;
-  }
-
-  /** jsdom — the DOM test environment — has no 2d context, so the canvas
-   * simply stays blank there. */
-  private mutationPicture(picture: EvolutionPicture): HTMLElement {
-    if (typeof picture === "string") return this.mutationPlaceholder(picture);
-    const size = Math.sqrt(picture.pixels.length / 4);
-    const canvas = this.doc.createElement("canvas");
-    canvas.classList.toggle("is-rough", picture.rough);
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.putImageData(
-        new ImageData(new Uint8ClampedArray(picture.pixels), size, size),
-        0,
-        0,
-      );
-    }
-    return canvas;
   }
 
   /**
@@ -5824,120 +4905,6 @@ export class Ui {
     }
     this.replayCaption.textContent = text;
     this.replayCaption.classList.remove("hidden");
-  }
-
-  /**
-   * (Re)build the gallery grid from `scenes` (newest-first). Called by
-   * {@link openGallery} and again after a delete so the open modal refreshes
-   * in place. Each card is a thumbnail "load" button with a timestamp caption
-   * plus a corner ✕ delete; all DOM is built with `createElement`, never
-   * `innerHTML`, so a saved `thumbnail`/`id` can never be interpreted as
-   * markup (they set `img.src` / drive `textContent` only).
-   */
-  renderGallery(scenes: SavedScene[]): void {
-    this.gallerySceneCount = scenes.length;
-    this.syncGalleryDriftBtn();
-    this.galleryGrid.replaceChildren();
-    this.galleryEmpty.classList.toggle("hidden", scenes.length > 0);
-    for (const scene of scenes) {
-      this.galleryGrid.appendChild(this.galleryCard(scene));
-    }
-  }
-
-  /**
-   * Derive the "▶ Drift collection" button's disabled state from its two
-   * remembered inputs: the drift show's reduced-motion availability (shared
-   * with the panel's Drift toggle) and whether there is anything saved to
-   * loop over — with a title that says which one is the reason, mirroring
-   * how the Drift toggle explains itself. The modal-local adjacent note is
-   * load-bearing visible prose because the disabled button leaves the tab ring.
-   */
-  private syncGalleryDriftBtn(): void {
-    const empty = this.gallerySceneCount === 0;
-    this.galleryDriftBtn.disabled = !this.driftAvailable || empty;
-    this.galleryDriftBtn.title = !this.driftAvailable
-      ? "Unavailable: your system asks for reduced motion"
-      : empty
-        ? "Save a system or two first — the show loops through this collection"
-        : this.galleryDriftTitle;
-    this.setReasonNote(
-      this.galleryDriftNote,
-      !this.driftAvailable
-        ? "Unavailable: your system asks for reduced motion."
-        : empty
-          ? "Save a system or two first — the show loops through this collection."
-          : "",
-    );
-  }
-
-  private galleryCard(scene: SavedScene): HTMLElement {
-    const label = galleryTimestamp(scene.createdAt);
-    // A saved-from-a-renderer entry wears its mode on the caption with the
-    // segmented control's own glyphs, so a mixed gallery reads at a glance
-    // which cards are flame/solid stills. Points entries stay bare.
-    const modeCaption =
-      scene.mode === "flame"
-        ? "✺ "
-        : scene.mode === "solid"
-          ? `◆ ${scene.solidStatus ? sampledSolidSnapshotText(scene.solidStatus) : "Solid · resolution and convergence unavailable"} · `
-          : scene.mode === "surface"
-            ? "◈ "
-            : "";
-    const modeAria =
-      scene.mode === undefined
-        ? ""
-        : scene.mode === "solid"
-          ? ` (${scene.solidStatus ? sampledSolidSnapshotText(scene.solidStatus) : "Solid; resolution and convergence unavailable"})`
-          : ` (${scene.mode} render)`;
-    const card = this.doc.createElement("div");
-    card.className = "gallery-card";
-
-    const load = this.doc.createElement("button");
-    load.type = "button";
-    load.className = "gallery-card-load";
-    load.setAttribute(
-      "aria-label",
-      `Load saved system from ${label}${modeAria}`,
-    );
-    load.addEventListener("click", () =>
-      this.handlers?.onLoadFromCollection(scene.id),
-    );
-
-    if (scene.thumbnail) {
-      const img = this.doc.createElement("img");
-      img.src = scene.thumbnail;
-      img.alt = "";
-      img.loading = "lazy";
-      load.appendChild(img);
-    } else {
-      // Capture failed at save time — a neutral placeholder still reads as "a
-      // saved system" and stays clickable.
-      const placeholder = this.doc.createElement("div");
-      placeholder.className = "gallery-card-noimg";
-      placeholder.textContent = "◆";
-      load.appendChild(placeholder);
-    }
-
-    const caption = this.doc.createElement("div");
-    caption.className = "gallery-card-caption";
-    if (scene.mode === "solid") caption.classList.add("sampled-solid");
-    caption.textContent = `${modeCaption}${label}`;
-    load.appendChild(caption);
-    card.appendChild(load);
-
-    const del = this.doc.createElement("button");
-    del.type = "button";
-    del.className = "gallery-card-delete";
-    del.textContent = "✕";
-    del.setAttribute("aria-label", `Delete saved system from ${label}`);
-    // A sibling of the load button (not nested), so its click never reaches
-    // the load handler — no stopPropagation needed.
-    del.addEventListener("click", () =>
-      this.handlers?.onDeleteFromCollection(scene.id),
-    );
-    card.appendChild(del);
-
-    return card;
   }
 
   /**

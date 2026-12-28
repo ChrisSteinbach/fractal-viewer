@@ -713,6 +713,40 @@ describe("Ui modal focus trap", () => {
     expect(document.activeElement).toBe(el("galleryBtn"));
   });
 
+  it("returns focus to the gallery when a refresh replaces the card under an export", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    el("galleryBtn").focus();
+    ui.openGallery([saved("a")]);
+    cardButtons()[0].focus();
+    ui.showExportProgress({
+      title: "Saving PNG",
+      detail: "",
+      cancellable: true,
+    });
+    ui.renderGallery([saved("a")]);
+    ui.hideExportProgress();
+    expect(el("galleryModal").contains(document.activeElement)).toBe(true);
+    ui.closeGallery();
+  });
+
+  it("restores the gallery opener after a card refresh and Escape under an export", () => {
+    const ui = new Ui(document);
+    ui.bind(noopHandlers());
+    el("galleryBtn").focus();
+    ui.openGallery([saved("a")]);
+    cardButtons()[0].focus();
+    ui.showExportProgress({
+      title: "Saving PNG",
+      detail: "",
+      cancellable: true,
+    });
+    ui.renderGallery([saved("a")]);
+    pressEscape();
+    ui.hideExportProgress();
+    expect(document.activeElement).toBe(el("galleryBtn"));
+  });
+
   // The points-arm export run (cancellable:false, no second action) is the
   // one modal that ships with an EMPTY focus ring — Cancel hidden, the
   // early-save button detached — so the trap falls back to the dialog box
