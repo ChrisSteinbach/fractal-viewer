@@ -110,7 +110,7 @@
  * Usage: node scripts/surface-fallback.verify.mjs [url] [caseFilter]
  * (url defaults to https://localhost:5173 — start a dev server first.
  * caseFilter is a substring match over "abcdefg", default "all".)
- * Screenshots land in .playwright-mcp/ (gitignored) for eyeballing.
+ * Screenshots land in scripts/out/surface-fallback/ for eyeballing.
  *
  * MEASURED 2026-08-31 on SwiftShader with WebGPU removed: case f retained
  * exact lattice-4D before/after entry, painted through WebGL with 99.6% PNG
@@ -126,7 +126,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "./lib/browser.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = path.resolve(__dirname, "..", ".playwright-mcp");
+const OUT_DIR = path.resolve(__dirname, "out", "surface-fallback");
 const BASE = (process.argv[2] ?? "https://localhost:5173").replace(/\/+$/, "");
 
 // ---------------------------------------------------------------------------
