@@ -83,9 +83,6 @@ export {
   adaptiveDownsampleFlame,
   adaptiveGatherWork,
   createAdaptiveDownsampleJob,
-  type AdaptiveClassMap,
-  type AdaptiveDownsampleJob,
-  type AdaptiveRadiusClass,
   type DensityEstimatorParams,
 } from "./flame-adaptive";
 export {

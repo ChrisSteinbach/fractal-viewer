@@ -12,31 +12,15 @@ import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 import type { Vec3 } from "./types";
 
 export { SURFACE_LENS_SWIRL } from "./swirl-lens";
-export {
-  fitEnclosingBall,
-  chaosComponentIds,
-  coverageProbeWindows,
-  rootVisibleProbeIndices,
-} from "./surface-de-bounds";
+export { fitEnclosingBall } from "./surface-de-bounds";
 export { analyzeSurfaceSystem, buildSurfaceDE } from "./surface-de-build";
+export { buildSurfaceChaosDE } from "./surface-de-inverses";
+export { surfaceRootHides, deHasFolds } from "./surface-de-query";
 export {
-  MAX_SURFACE_CHAOS_STATES,
-  buildSurfaceChaosDE,
-} from "./surface-de-inverses";
-export {
-  surfaceRootHides,
-  SURFACE_CHAOS_WILDCARD,
-  surfaceChaosAllows,
-  deHasFolds,
-  condensationLastLevel,
-} from "./surface-de-query";
-export {
-  CONFORMAL_RATIO,
   CONTRACTION_LIMIT,
   NEAR_SINGULAR_SIGMA,
   NEAR_ZERO_FOLD_WEIGHT,
   PROBE_POINTS,
-  PROBE_SEED,
   RADIUS_PAD,
   ESCAPE_FACTOR,
   FOOTPRINT_DEPTH_FLOOR,
@@ -55,19 +39,11 @@ export {
   SURFACE_FOLD_BEAM_WIDTH,
 } from "./surface-de-state";
 export type {
-  SurfaceFoldRadii,
-  SurfaceFoldKind,
-  SurfaceLensKind,
   SurfaceEligibilityStatus,
-  SurfaceEligibility,
-  SurfaceLevelBound,
   SurfaceDEMap,
-  SurfaceSymmetry,
   SurfaceBall,
   SurfaceDE,
   SurfaceDEBuildOptions,
-  SurfaceScheduleDE,
-  SurfaceChaosDE,
   SurfaceDistanceSample,
 } from "./surface-de-state";
 export {
@@ -80,14 +56,11 @@ export {
   transformSigmas,
   emitterOnlySurfaceBandRefusal,
   surfaceAllHiddenRefusal,
-  condensationDeepBandRefusal,
   dedupeScheduleTransforms,
-  emitterOnlySurfaceScheduleRefusal,
 } from "./surface-de-transforms";
-export type { MapSigmas } from "./surface-de-transforms";
 export { evaluateSurfaceNativeCarriers } from "./surface-de-carriers";
 export { setFoldFrontierTap } from "./surface-de-fold";
-export type { FoldFrontierCandidate, FoldFrontierTap } from "./surface-de-fold";
+export type { FoldFrontierCandidate } from "./surface-de-fold";
 
 /**
  * Surface distance estimation for an affine IFS.

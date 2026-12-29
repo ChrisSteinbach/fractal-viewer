@@ -130,22 +130,13 @@
 // The 4D system program's vocabulary lives GLSL-free in
 // surface-system-program-4d.ts, as the 3D twin's does; its long-standing
 // import path is here.
-export {
-  SURFACE4_MAX_MAPS,
-  surface4SystemProgramMismatch,
-  surface4SystemWants,
-} from "./surface-system-program-4d";
-export type {
-  Surface4SystemProgram,
-  Surface4SystemWants,
-} from "./surface-system-program-4d";
+export { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 export {
   surface4FragmentFor,
   surface4FragmentResolvedFor,
 } from "./surface-material-4d-assembler";
 export { createSurfaceMaterial4 } from "./surface-material-4d-create";
 export { surface4SystemVariant } from "./surface-material-4d-rebuild";
-export type { Surface4SystemVariant } from "./surface-material-4d-rebuild";
 export {
   retargetSurfaceSystem4,
   setSurfaceRootHidden4,

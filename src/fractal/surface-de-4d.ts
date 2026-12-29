@@ -18,22 +18,12 @@ import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 import type { Vec4 } from "./types";
 
 export { analyzeSurfaceSystem4, buildSurfaceDE4 } from "./surface-de-build-4d";
-export type {
-  SurfaceEligibility4,
-  SurfaceLevelBound4,
-  SurfaceDE4Map,
-  SurfaceSymmetry4,
-  SurfaceDE4,
-  SurfaceDE4BuildOptions,
-  SurfaceScheduleDE4,
-  SurfaceNativeCarriers4,
-} from "./surface-de-state-4d";
+export type { SurfaceDE4Map, SurfaceDE4 } from "./surface-de-state-4d";
 export {
   singularValues4,
   transformSigmas4,
   transformStageSigmas4,
   transformSeparatedSigmas4,
-  inverse4,
   systemFoldShaped4,
 } from "./surface-de-transforms-4d";
 export { surfaceNativeCarriers4 } from "./surface-de-carriers-4d";

@@ -40,8 +40,6 @@ export {
   POINT_TILING_MAX_LATTICE_CURSOR_MASS_ERROR,
   createLatticePointTilingProposal,
   resolvePointTilingPlan,
-  type PointTilingDimension,
-  type FinitePointTilingPlan,
   type LatticePointTilingCdf,
   type LatticePointTilingPlan,
   type LatticePointTilingProposal,

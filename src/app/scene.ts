@@ -17,8 +17,6 @@ import { clamp } from "../fractal/vec";
 import type { Vec3 } from "../fractal/types";
 import type { Mat4 } from "../fractal/flame";
 import { type PresentationFloorSpec } from "../fractal/presentation-floor";
-export type { ClassicLightGuideSpec } from "./guide-scene";
-export { SURFACE_CAPTURE_PREDICT_CEILING_MS } from "./surface-scene-job";
 
 import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
 import { contextAntialias } from "./constants";

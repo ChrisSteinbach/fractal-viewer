@@ -15,19 +15,8 @@ import {
   SURFACE_GPU_TRANSPORT_MAX_INTERFACES,
   SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS,
   SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
-  SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT,
-  SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH,
-  SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP,
   SURFACE_GPU_TRANSPORT_SHADOW_STEPS,
 } from "../../fractal/surface-de-gpu";
-
-// Re-exported for the bench legs and their tests: the DDA's reason
-// vocabulary, shared with the kernel's emitted literals.
-export {
-  SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT,
-  SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH,
-  SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP,
-};
 
 /**
  * The CPU twin of the compute transport's boundary query and trace — the

@@ -25,7 +25,7 @@
  * Jacobian estimate (the estimator twins' module docs).
  *
  * WHERE IT LIVES. This module is the family's ONE import path: the authored
- * form, its resolver and the analyzer are here, and it re-exports the rest —
+ * form, its resolver and the analyzer are here, and it passes on the rest —
  * `sphairahedron-geometry.ts` (what a construction is, the inversion, the tile),
  * `sphairahedron-fold.ts` (the fold and membership),
  * `sphairahedron-construction.ts` (the infinite and finite geometry) and
@@ -154,7 +154,6 @@ import type { SurfaceFinish } from "./types";
 export { defaultSphairahedronInversion } from "./sphairahedron-construction";
 export {
   buildSphairahedron,
-  SPHAIRAHEDRON_REGION_BOUNDARY_TOL,
   sphairahedronAuthoredDimension,
 } from "./sphairahedron-families";
 export {
@@ -174,16 +173,7 @@ export {
   SPHAIRAHEDRON_FAMILIES,
   sphairahedronTileSDF,
   type SphairahedronConstruction,
-  type SphairahedronFace,
   type SphairahedronFamilyId,
-  type SphairahedronFoldFace,
-  type SphairahedronPlane,
-  type SphairahedronSeedBall,
-  type SphairahedronSphere,
-  type SphairahedronTerm,
-  type SphairahedronTilePiece,
-  type SphairahedronVerification,
-  type SphairahedronVertex,
 } from "./sphairahedron-geometry";
 
 // ------------------------------------------------------------- constants
