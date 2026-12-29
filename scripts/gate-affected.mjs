@@ -54,8 +54,8 @@ const say = (checks, heading, mode) => {
 const card = affectedChecks("card", changed, sources, scriptsOf);
 say(card, "Before the merge, on a real graphics card:", "x11::0");
 say(
-  affectedChecks("night", changed, sources, scriptsOf),
-  "Tonight's run has these; by hand only to know sooner:",
+  affectedChecks("merge", changed, sources, scriptsOf),
+  "These run by themselves after the merge; by hand only to know sooner:",
   "sw",
 );
 if (card.length === 0) console.log("\nNo check on a graphics card is needed.");

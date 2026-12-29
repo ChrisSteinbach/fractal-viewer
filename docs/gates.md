@@ -7,24 +7,33 @@ holds, how it is narrowed and what it has measured. Its entry in
 
 ## The rule
 
-| When                   | What                                  | Who starts it                                  |
-| ---------------------- | ------------------------------------- | ---------------------------------------------- |
-| every pull request     | what `ci.yml` runs                    | nobody                                         |
-| before a merge         | the card checks `gate:affected` names | you, on a real graphics card: five at most     |
-| every night, on `main` | the `"night"` checks, on SwiftShader  | nobody: `.github/workflows/browser-checks.yml` |
-| [health check]         | the `"card"` checks                   | you: `npm run verify -- --card`                |
-| every deploy           | the site itself                       | nobody: `deploy.yml`                           |
+| When                       | What                                  | Who starts it                                  |
+| -------------------------- | ------------------------------------- | ---------------------------------------------- |
+| every pull request         | what `ci.yml` runs                    | nobody                                         |
+| before a merge             | the card checks `gate:affected` names | you, on a real graphics card: five at most     |
+| after every merge, on main | the `"merge"` checks, on SwiftShader  | nobody: `.github/workflows/browser-checks.yml` |
+| [health check]             | the `"card"` checks                   | you: `npm run verify -- --card`                |
+| every deploy               | the site itself                       | nobody: `deploy.yml`                           |
 
 [health check]: health-check.md
 
+- **Before a merge or a deploy comes only what checks the change itself and is through
+  in minutes.** What takes longer runs on `main` after the merge and holds up nothing.
+  It may let a fault be live until that is through, half an hour, and taking one back
+  takes a quarter. Before, every change waited, faulty or not. For a day in December
+  2026 a deploy even needed a green night of browser checks. That asks about the
+  calendar and not about the commit: it refuses a good one, and lets one through that
+  was merged after the night's run.
+- **A red run on `main` is loud.** `npm test` ends with it, and so does the run of every
+  pull request (`scripts/main-red.ts`). Whoever sees it mends or reverts first.
 - **A check passes on `main`.** One that fails there is mended or deleted before
   other work goes on. There is no list of failures that everybody knows about: a
   check that is allowed to fail holds nothing.
 - **"Inconclusive" is a failure.** A check that cannot decide on the device it runs
   on is moved to the other one, or deleted.
 - **A check waits for what it wants to see, never for a number of seconds.** The
-  machines of the night run have four processors and no graphics card.
-- **`"night"` is where a new check belongs** when SwiftShader does it in ten
+  machines that GitHub lends have four processors and no graphics card.
+- **`"merge"` is where a new check belongs** when SwiftShader does it in ten
   minutes on four processors (`taskset -c 0-3` tries that out). Drawing that needs
   WebGPU at speed is `"card"`. Better still is a unit test: only what a browser
   alone can show needs one of these.
@@ -41,9 +50,9 @@ followed it, and nine failed on `main`, each found only by chance.
 npm run gate:affected                    # which to run for this branch
 npm run verify -- scene-restore glass    # those two, on the graphics card of :0
 npm run verify -- --mode=sw guides       # on SwiftShader
-npm run verify -- --night                # the whole night run
+npm run verify -- --merge                # all that runs after a merge
 npm run verify -- --card                 # the whole card run
-gh workflow run browser-checks.yml --ref <branch>   # the night run, on GitHub
+gh workflow run browser-checks.yml --ref <branch>   # the same on GitHub
 ```
 
 The runner builds once, serves the build and runs one check after another in one

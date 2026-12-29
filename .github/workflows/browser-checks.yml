@@ -1,26 +1,24 @@
 name: Browser checks
 
-# The checks that work the built app in a browser, on SwiftShader, every night on
-# main: those that scripts/lib/gate-registry.mjs says run at "night". What must
-# happen when one fails is in docs/gates.md.
+# The checks that work the built app in a browser, on SwiftShader, after every
+# merge into main: those that scripts/lib/gate-registry.mjs says run at "merge".
+# Nothing waits for them, and `npm test` says when they are red. What has to happen
+# then is in docs/gates.md.
 #
 # By hand, on any branch: gh workflow run browser-checks.yml --ref <branch>
 on:
-  schedule:
-    - cron: "37 1 * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
-  # A change to which checks run here, or how, has to show that they pass.
-  pull_request:
-    paths:
-      - .github/workflows/browser-checks.yml
-      - scripts/lib/gate-registry.mjs
 
 permissions:
   contents: read
 
+# One at a time on main. Of the merges that come meanwhile only the newest is
+# checked, and that covers the others.
 concurrency:
   group: browser-checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -51,7 +49,7 @@ jobs:
         run: |
           node --input-type=module -e '
             import { checksThatRun } from "./scripts/lib/gate-registry.mjs";
-            console.log("checks=" + JSON.stringify(checksThatRun("night")));
+            console.log("checks=" + JSON.stringify(checksThatRun("merge")));
           ' >> "$GITHUB_OUTPUT"
 
   # A job for each check, so that a red one names itself and is run again alone.

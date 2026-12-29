@@ -131,6 +131,7 @@ const ask = <T>(program: string, ...args: string[]): Promise<T | undefined> =>
   });
 
 interface Run {
+  event: string;
   headSha: string;
   createdAt: string;
   updatedAt: string;
@@ -158,23 +159,28 @@ export function minutesWaited(runs: readonly Run[], pulls = 20): number {
 
 /** What GitHub and the package registry say. */
 async function outsideNumbers(since: string): Promise<Map<string, string>> {
-  const fields = "--json=headSha,createdAt,updatedAt,conclusion";
+  const fields = "--json=event,headSha,createdAt,updatedAt,conclusion";
   const runs = (...which: string[]) =>
-    ask<Run[]>("gh", "run", "list", "--limit=200", fields, ...which);
+    ask<Run[]>("gh", "run", "list", fields, ...which);
   type Audit = { metadata: { vulnerabilities: { total: number } } };
-  const [pulls, nights, all, shipped] = await Promise.all([
-    runs("--event=pull_request"),
-    runs("--event=schedule", "--branch=main"),
+  const [pulls, onMain, all, shipped] = await Promise.all([
+    runs("--limit=200", "--event=pull_request"),
+    runs("--limit=1000", "--branch=main", `--created=>=${since}`),
     ask<Audit>("npm", "audit", "--json"),
     ask<Audit>("npm", "audit", "--omit=dev", "--json"),
   ]);
-  const last = nights?.filter(({ createdAt }) => createdAt > since);
+  // After a merge or at night, and through: a newer one can take a run's place.
+  const last = onMain?.filter(
+    ({ event, conclusion }) =>
+      ["push", "schedule"].includes(event) &&
+      !["", "cancelled"].includes(conclusion),
+  );
   const green = last?.filter(({ conclusion }) => conclusion === "success");
   const updates = (audit?: Audit) =>
     String(audit?.metadata.vulnerabilities.total ?? "?");
   return new Map([
     [
-      "Nightly runs that were green",
+      "Runs on main that were green",
       last && green ? `${String(green.length)} of ${String(last.length)}` : "?",
     ],
     [

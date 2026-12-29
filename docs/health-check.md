@@ -41,7 +41,7 @@ knows why it is the way it is, and no longer sees what that costs.
    whether the new test holds the line.
 4. **All browser checks for a graphics card**: `npm run verify -- --card`, about 70
    minutes with nothing else on the card ([browser checks](gates.md)).
-5. **What piles up**: security updates, red nightly runs, the time that a pull request
+5. **What piles up**: security updates, red runs on `main`, the time that a pull request
    waits, and in the tracker the issues that are settled, double or no longer wanted.
 6. **The result is at most three pieces of work**, the most worthwhile for the whole
    project. The owner agrees to them, and they go ahead of new features. Everything
@@ -69,7 +69,7 @@ knows why it is the way it is, and no longer sees what that costs.
 | Of the files with Three.js                           |                    68% |
 | Planted mistakes that the unit tests notice          |               43 of 59 |
 | Browser checks that pass on a graphics card          |               39 of 39 |
-| Nightly runs that were green                         |               56 of 60 |
+| Runs on main that were green                         |             346 of 350 |
 | Minutes that a pull request waits for its checks     |                     30 |
 | Security updates that wait, and in what visitors get |                8 and 0 |
 
@@ -93,7 +93,7 @@ the other numbers come from.
 **29 December 2026** was no health check. It is the state after the project got its
 limits and the browser checks were sorted out, before the first health check and
 before the backlog of open issues. An evaluation after the backlog compares with it.
-Its nightly runs are those since 14 November.
+Its runs on `main` are those since 14 November.
 
 ## Accepted
 

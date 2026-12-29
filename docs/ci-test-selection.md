@@ -98,6 +98,6 @@ newest fully swept commit so a skipped sweep does not return there. Policy:
 
 ## Not covered
 
-The browser checks (`docs/gates.md`): one in three runs every night on SwiftShader,
-and most of the others need a graphics card, which CI has not. A change that does
+The browser checks (`docs/gates.md`): one in three runs after every merge, on
+SwiftShader, and most of the others need a graphics card, which CI has not. A change that does
 reach the kernels still runs the whole matrix.

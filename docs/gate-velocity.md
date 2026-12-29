@@ -113,7 +113,7 @@ checkout's week-old build without a word.
 `scripts/lib/gate-registry.mjs` has an entry for every browser check: when it
 runs, what it covers and how it is started. The runner takes no other name, and a
 test holds that no check is without an entry. `docs/gates.md` has the rule that
-the table serves. `--night` and `--card` run a whole set.
+the table serves. `--merge` and `--card` run a whole set.
 
 A check that runs on one kind of device only is SKIPPED on the other, with the
 reason, never started: it would launch a browser of its own and report a software
@@ -699,11 +699,11 @@ goes out through the pinned gates.
 speaks for, because the import graph cannot: a browser check imports none of `src/`.
 A change to a script reaches the checks that are made of it. The choice is
 `scripts/lib/affected-checks.mjs`: the narrowest first, five at most, the ones for a
-graphics card apart from those that the night run does by itself.
+graphics card apart from those that run by themselves after the merge.
 
 It answered another question until 2026-12-29: which of 77 gates and 70 harness
 sheets COULD a change flip, on the side of too many. That took a hand-kept table of
 1,800 lines, which every file split had to correct, and named all 77 gates for five
-of twelve recent changes. Nobody ran them. The night run and the health check are
-what misses nothing now. A harness sheet is a record of a measurement, so it is not
-named any more.
+of twelve recent changes. Nobody ran them. The run after the merge and the health
+check are what misses nothing now. A harness sheet is a record of a measurement, so
+it is not named any more.

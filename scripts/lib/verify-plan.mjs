@@ -6,12 +6,12 @@
 import { checksThatRun, GATES } from "./gate-registry.mjs";
 
 export const USAGE = `usage: npm run verify -- [--mode=x11::0|sw] [--preview-port=N] [--fresh] [--watch] check [check ...]
-       npm run verify -- --night | --card
+       npm run verify -- --merge | --card
 
 Runs browser checks one after another against ONE build, ONE preview server and
 ONE warm Chromium.
 
-  --night        every check of the night run, on SwiftShader.
+  --merge        every check that runs after a merge, on SwiftShader.
   --card         every check that needs a real graphics card, on display :0.
   --mode=x11::0  the display whose graphics card is used (default), or sw for
                  SwiftShader.
@@ -27,7 +27,7 @@ export function formatUsageError(message) {
   return `${message}\n\n${USAGE}`;
 }
 
-const SETS = { "--night": "sw", "--card": "x11::0" };
+const SETS = { "--merge": "sw", "--card": "x11::0" };
 
 /** The runner's own arguments. Throws on anything it does not know. */
 export function parseVerifyArgs(argv) {

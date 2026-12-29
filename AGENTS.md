@@ -140,7 +140,7 @@ npm run format:fix    # Prettier auto-fix only
 npm run dev           # Start Vite dev server (HTTPS, binds 0.0.0.0 for phones)
 npm run build         # Production build → dist/app/
 npm run smoke         # Headless WebGL smoke test (SwiftShader) — boots the app, asserts it renders
-npm run verify        # Browser checks by name, or --night / --card for a whole set (docs/gates.md)
+npm run verify        # Browser checks by name, or --merge / --card for a whole set (docs/gates.md)
 npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*, glass-* or real-light-gpu kernels (CI runs it on SwiftShader)
 npm run bench:surface # WebGPU fold-DE kernel agreement/timing — pins surface-de-gpu.ts (all cores) to its CPU oracles; add --display=:0 for real-driver timing (WITHOUT it the run is headless SwiftShader). Run it QUIET (below), never beside the test suite: a contended software device corrupts mid-run readbacks; the canary reports verdict=device-unreliable (exit 2, rerun). JUDGE THE ESCAPE ROWS ON --display=:0 — escChainKaleido's known SwiftShader-only false failure is the realization-coin-flip class the forward legs' boundary rings exclude pre-hoc; the flip cap stays untouched. Fixtures, caps, rows: docs/gpu-bench-surface.md
 npm run gpu:scratch   # Seconds-scale kernel-edit loop (docs/gate-velocity.md): one scene, one production frame + eval probe; never a gate
@@ -191,10 +191,11 @@ Requires **Node.js 22+** (.nvmrc pins 22; the compile target is ES2022).
 `scripts/lib/gate-registry.mjs` that says when it runs and what it covers. The rule
 is `docs/gates.md`:
 
-- A CHECK PASSES ON `main`. One that fails there is mended or deleted before other
-  work goes on; "inconclusive" is a failure too.
-- The `"night"` ones run every night on SwiftShader. Look at that run when a session
-  starts.
+- NOTHING SLOW STANDS BEFORE A MERGE OR A DEPLOY. What does checks the change itself, in
+  minutes. The rest runs on `main` after the merge, the `"merge"` ones on SwiftShader.
+- A CHECK PASSES ON `main`. `npm test` ends with a line that says when `main` is red:
+  mend or revert first. A check that fails there is mended or deleted; "inconclusive"
+  is a failure too.
 - Before a merge, run the `"card"` ones that `npm run gate:affected` names, on a real
   graphics card. It names five at most.
 - What only measures is `scripts/<name>.probe.mjs`, and nobody has to keep it green.

@@ -92,10 +92,13 @@ jobs:
 
       - run: npm ci
 
-      # A warning on the run once one is due (docs/health-check.md). It needs the
-      # history, which only this job has.
-      - name: Say when a health check is due
-        run: node scripts/health-due.mjs
+      # Neither is about this change, so neither fails it: a warning on the run when
+      # main is red (docs/gates.md), and when a health check is due
+      # (docs/health-check.md). That needs the history, which only this job has.
+      - name: Say how the project stands
+        run: npm run posttest
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       # Only the test files this diff can reach, plus those that read the disk
       # (docs/ci-test-selection.md). No coverage: it enforces no minimum, and

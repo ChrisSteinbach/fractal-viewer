@@ -4,10 +4,10 @@
  * what it holds. The rule for all of them is in docs/gates.md.
  *
  * `runs`
- *   "night"  every night on SwiftShader, .github/workflows/browser-checks.yml
+ *   "merge"  after every merge, on SwiftShader, .github/workflows/browser-checks.yml
  *   "card"   on a real graphics card, in the health check
  *   "ci"     in ci.yml or deploy.yml, by a step of its own
- *            Both "night" and "card" where a check looks at other things on each.
+ *            Both "merge" and "card" where a check looks at other things on each.
  * `covers`   the files under src/ that it says something about, by the start of
  *            their path. `npm run gate:affected` chooses by it. Leave out what
  *            every check needs to start the app at all.
@@ -23,7 +23,7 @@
  * What only measures is no check: `<name>.probe.mjs`, without an entry here.
  *
  * @typedef {object} BrowserCheck
- * @property {readonly ("night" | "card" | "ci")[]} runs
+ * @property {readonly ("merge" | "card" | "ci")[]} runs
  * @property {readonly string[]} covers
  * @property {"--mode" | "--display" | null} [modeFlag]
  * @property {"sw" | "x11"} [only]
@@ -52,20 +52,20 @@ const TILING = ["fractal/tiling", "fractal/point-tiling", "fractal/lattice-"];
 
 /** @type {Record<string, BrowserCheck>} */
 export const GATES = {
-  // ---- every night, on SwiftShader ------------------------------------------
+  // ---- after every merge, on SwiftShader ------------------------------------
   "capture-export": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/still-export", "app/strip-", "app/surface-scene-capture"],
     modeFlag: null,
     only: "sw",
     url: "positional",
   },
   "evolution-lab": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/evolution-", "app/thumbnail-patch", "fractal/mutat"],
   },
   "explorer-balloon-4d": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/points-scene-materials",
       "fractal/balloon-",
@@ -74,11 +74,11 @@ export const GATES = {
     only: "sw",
   },
   "flame-backdrop-view": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/flame-backdrop", "app/panel-inset", "app/picture-"],
   },
   "flame-export": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/capture-cost",
       "app/download",
@@ -90,13 +90,13 @@ export const GATES = {
     only: "sw",
   },
   "gpu-bench-diagnostics": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/gpu-bench/"],
     modeFlag: null,
     url: "none",
   },
   "graphics-loss": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/guide-scene",
       "app/picture-scene",
@@ -105,7 +105,7 @@ export const GATES = {
     ],
   },
   guides: {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/four-d-view",
       "app/guide",
@@ -115,22 +115,22 @@ export const GATES = {
     ],
   },
   "isolation-reload": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/isolation-handoff", "app/register-sw", "app/sw/"],
     url: "none",
   },
   "panel-numeric-control": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/range-number-control", ...PANEL],
     modeFlag: null,
     only: "sw",
   },
   "ready-made-scenes": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/preset-", "fractal/presets-scenes", "fractal/presets-tables"],
   },
   "scene-restore": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/address-scenes",
       "app/cloud-",
@@ -144,7 +144,7 @@ export const GATES = {
     ],
   },
   "shared-link": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/address-scenes",
       "app/describe",
@@ -155,7 +155,7 @@ export const GATES = {
     ],
   },
   "surface-camera-keep": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/camera-tween",
       "app/live-camera",
@@ -168,13 +168,13 @@ export const GATES = {
     url: "positional",
   },
   "surface-engines": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [...COMPUTE, ...WEBGL, "fractal/surface-de"],
     modeFlag: null,
     only: "sw",
   },
   "surface-fallback": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/render-backend",
       "app/surface-door",
@@ -187,19 +187,19 @@ export const GATES = {
     url: "positional",
   },
   "surface-light-guides": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/light-guides", "app/surface-lighting-"],
     modeFlag: null,
     only: "sw",
     url: "positional",
   },
   "surface-lighting-ui": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["app/surface-lighting-", "fractal/surface-lighting"],
     modeFlag: "--display",
   },
   "surface-tier": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: [
       "app/render-tier",
       "app/strip-",
@@ -211,7 +211,7 @@ export const GATES = {
     only: "sw",
   },
   "swirl-glsl": {
-    runs: ["night"],
+    runs: ["merge"],
     covers: ["fractal/swirl-", "app/surface-material"],
     modeFlag: null,
     only: "sw",
@@ -450,7 +450,7 @@ export const GATES = {
   // The Flame clips are judged on SwiftShader, where the Surface clips take a
   // quarter of an hour; those are the card's.
   "timeline-motion-block": {
-    runs: ["night", "card"],
+    runs: ["merge", "card"],
     covers: [
       "app/block-",
       "app/flame-motion-block",

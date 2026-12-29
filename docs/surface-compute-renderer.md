@@ -61,7 +61,7 @@ on that scene and 12x this cell's, with a ~5% run-to-run spread against a 4x
 one — no longer a null result in either magnitude or repeatability. First
 frame moves the same way, 0.21s against 4.86s. The two arms agree on the
 picture: plain 4D measured an object-mask IoU of 0.996 at the 4D cut, and
-`scripts/surface-engines.verify.mjs` compares them pixel by pixel every night;
+`scripts/surface-engines.verify.mjs` compares them pixel by pixel after every merge;
 both settle the same 8 supersampling passes at `subPixelSample`'s offsets,
 which the strip pump and this module share by import.
 
