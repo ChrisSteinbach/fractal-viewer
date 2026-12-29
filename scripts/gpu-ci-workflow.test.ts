@@ -27,27 +27,25 @@ describe("what the graphics comparison compares", () => {
 
 describe("the verdict of the graphics comparison", () => {
   it.each([
-    ["success", "false", "skipped", "skipped", true],
-    ["success", "true", "success", "success", true],
-    ["failure", "false", "skipped", "skipped", false],
-    ["cancelled", "true", "success", "success", false],
-    ["success", "true", "skipped", "skipped", false],
-    ["success", "true", "failure", "skipped", false],
-    ["success", "true", "success", "failure", false],
-    ["success", "true", "success", "cancelled", false],
-    ["success", "", "skipped", "skipped", false],
-    ["success", "false", "success", "success", false],
-  ])(
-    "select=%s full=%s smoke=%s agreement=%s: %s",
-    (SELECT, FULL, SMOKE, AGREEMENT, green) => {
-      const { passed } = runStep(
-        "gpu-agreement",
-        "Require that everything chosen passed",
-        { SELECT, FULL, SMOKE, AGREEMENT },
-      );
-      expect(passed).toBe(green);
-    },
-  );
+    ["nothing chosen", "success", "false", "0", "skipped", "skipped", true],
+    ["Flame", "success", "true", "63", "success", "success", true],
+    ["only Glass", "success", "false", "1", "skipped", "success", true],
+    ["no selection", "failure", "", "", "skipped", "skipped", false],
+    ["no answer", "success", "", "", "skipped", "skipped", false],
+    ["smoke left out", "success", "true", "63", "skipped", "skipped", false],
+    ["smoke red", "success", "true", "63", "failure", "skipped", false],
+    ["a job red", "success", "true", "63", "success", "failure", false],
+    ["called off", "success", "true", "63", "success", "cancelled", false],
+    ["Glass left out", "success", "false", "1", "skipped", "skipped", false],
+    ["not chosen", "success", "false", "0", "success", "success", false],
+  ])("%s", (_, SELECT, FLAME, JOBS, SMOKE, AGREEMENT, green) => {
+    const { passed } = runStep(
+      "gpu-agreement",
+      "Require that everything chosen passed",
+      { SELECT, FLAME, JOBS, SMOKE, AGREEMENT },
+    );
+    expect(passed).toBe(green);
+  });
 
   it("is given whatever becomes of the jobs before it", () => {
     const { if: when, needs } = workflow("gpu-agreement").jobs["gpu-agreement"];

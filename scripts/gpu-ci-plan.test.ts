@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GPU_ROOTS, ROSTER_FILE } from "./gpu-ci-impact";
+import { COMPARED, ROSTER_FILE } from "./gpu-ci-impact";
 
 describe("GPU planner against real git history", () => {
   const script = fileURLToPath(new URL("./gpu-ci-plan.mjs", import.meta.url));
@@ -25,8 +25,8 @@ describe("GPU planner against real git history", () => {
     mkdirSync(join(dir, "src/app/gpu-bench"), { recursive: true });
     mkdirSync(join(dir, "scripts"));
     write("package.json", "{}");
-    for (const root of GPU_ROOTS) write(root, "");
-    write(GPU_ROOTS[0], 'import "./flame-scenarios";');
+    for (const root of Object.values(COMPARED).flat()) write(root, "");
+    write(COMPARED.flame[0], 'import "./flame-scenarios";');
     write(
       ROSTER_FILE,
       'const SCENARIOS = [{name:"a",kind:"3d"},{name:"b",kind:"4d"}];',
@@ -54,8 +54,8 @@ describe("GPU planner against real git history", () => {
     ) as Record<string, any>;
   }
   it("compares nothing for a UI edit", () => {
-    const { full, matrix } = plan(`--base=${base}`);
-    expect(full).toBe(false);
+    const { compared, matrix } = plan(`--base=${base}`);
+    expect(compared).toEqual([]);
     expect(matrix.include).toEqual([]);
   });
   it("does not forget sensitive work when a later commit edits only UI", () => {
@@ -66,7 +66,7 @@ describe("GPU planner against real git history", () => {
     git("commit", "-qam", "sensitive edit");
     write("src/app/panel.ts", 'export const title = "Third title";');
     git("commit", "-qam", "later UI edit");
-    expect(plan(`--base=${base}`).full).toBe(true);
+    expect(plan(`--base=${base}`).compared).toEqual(["flame"]);
   });
   it("fails closed when an imported symlink could hide a transitive dependency", () => {
     symlinkSync("../panel.ts", join(dir, "src/app/gpu-bench/link.ts"));
@@ -79,7 +79,7 @@ describe("GPU planner against real git history", () => {
     const before = git("rev-parse", "HEAD");
     write("src/app/panel.ts", 'export const title = "Linked source changed";');
     git("commit", "-qam", "linked dependency edit");
-    expect(plan(`--base=${before}`).full).toBe(true);
+    expect(plan(`--base=${before}`).compared).toEqual(["flame"]);
   });
   it("compares everything without a base, or with one that is not there", () => {
     // Two scenarios, Glass and Real light.
@@ -106,7 +106,7 @@ describe("GPU planner against this checkout", () => {
           env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" },
         },
       ),
-    ) as { reasons: string[] };
-    expect(reasons).toEqual([]);
+    ) as { reasons: Record<string, string[]> };
+    expect(reasons).toEqual({ flame: [], glass: [], "real-light": [] });
   }, 60_000);
 });

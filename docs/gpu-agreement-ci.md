@@ -2,11 +2,14 @@
 
 ## When it runs
 
-| When                                | What is compared                                      |
-| ----------------------------------- | ----------------------------------------------------- |
-| after every merge into `main`       | everything if the change can reach it, nothing if not |
-| every night at 03:17 UTC, on `main` | everything                                            |
-| by hand, on any branch              | everything                                            |
+| When                                | What is compared                        |
+| ----------------------------------- | --------------------------------------- |
+| after every merge into `main`       | each renderer that the change can reach |
+| every night at 03:17 UTC, on `main` | every renderer                          |
+| by hand, on any branch              | every renderer                          |
+
+The renderers here are Flame, Glass and Real light. Surface's own kernels are compared
+by hand ([gpu-bench-surface.md](gpu-bench-surface.md)).
 
 No merge and no deploy waits for it. `npm test` says when it is red, and then it is
 mended or reverted before other work (`docs/gates.md`).
@@ -51,8 +54,8 @@ The change is what is new since the newest commit of `main` on which a run passe
 since the commit before the push. A run that was red or called off is thereby made up for
 by the next one. And no number of small changes adds up to a kernel that nobody compared:
 a run that compared nothing has shown that its commit has the same kernels as the one it
-started from. Without such a commit, or when GitHub does not answer, everything is
-compared.
+started from. That holds for each renderer alone. Without such a commit, or when GitHub
+does not answer, everything is compared.
 
 One run at a time. Of the merges that come meanwhile only the newest is compared, which
 covers the others. The night's run has a place of its own, so no merge takes it away.
@@ -63,35 +66,31 @@ scenario the whole takes 29 minutes that way, and 21 with all 40.
 
 ## What can reach it
 
-`scripts/gpu-ci-impact.ts` walks the TypeScript/JavaScript imports starting at
-the actual benchmark page and headless runner. Static imports, re-exports,
-literal dynamic imports, type imports and relative URL assets count. It walks
-both the base and head trees, so removing an import cannot erase the old
-dependency's ownership. Package imports are checked against `package.json`;
-package and lockfile changes themselves select the full sweep.
+`scripts/gpu-ci-impact.ts` walks the TypeScript/JavaScript imports from each
+renderer's page and from the script that visits the pages (`COMPARED`). Static
+imports, re-exports, literal dynamic imports, type imports and relative URL assets
+count. It walks both the base and head trees, so removing an import cannot erase the
+old dependency's ownership. Package imports are checked against `package.json`;
+package and lockfile changes themselves choose every renderer.
 
-The current ownership groups are **flame-3d and flame-4d together**. Their
-production backend, CPU oracles, packing, shared math and scenario fixtures are
-coupled through the same page. Module-level reachability therefore deliberately
-selects both groups for either half. There is no manually maintained list of
-kernel paths or scenario-to-feature assignments. Surface dependencies imported
-by the combined benchmark page conservatively select flame agreement too.
-Splitting that page into independent entry points would narrow this closure.
+A renderer's 3D and 4D half go together: its backend, CPU references, packing,
+shared maths and fixtures meet in its page. There is no list of kernel paths, and
+none of which feature belongs to which scenario.
 
-For each changed path, in order:
+For each renderer and each changed path, in order:
 
-1. Membership in either dependency closure selects full agreement, including
-   imported documentation and raw assets.
+1. If the renderer is made of it, before or after the change, the renderer is
+   compared. Imported documentation and raw assets count.
 2. Otherwise `docs/**`, Markdown and `.beads/**` are inert, as under the old
    workflow policy.
-3. The selector's own two files select full agreement.
+3. The selection's own two files choose every renderer.
 4. What the bench can only reach by importing it — a JavaScript or TypeScript
    module under `scripts/` or `src/`, and a stylesheet or page under `src/` —
    is decided by closure membership alone, **new, deleted and renamed files
    included**. Git diff disables rename detection, so both paths are checked.
-   `src/app/public/` (served by path), the bench directory's page and ambient
+   `src/app/public/` (served by path), the bench directory's pages and ambient
    `.d.ts` declarations are outside this rule.
-5. Everything else selects full agreement: configuration, dependencies,
+5. Everything else chooses every renderer: configuration, dependencies,
    workflow/runner edits, assets and files the policy does not understand.
 
 Rules 3 to 5 replaced a stricter pair that swept for any new file and for any
@@ -102,8 +101,8 @@ outside the closure ran all 63 shards, and four of nine consecutive full PR
 sweeps had nothing that could reach GPU code.
 
 An unresolved or ambiguous import, unknown package or alias, computed import, glob loader,
-unsupported import assignment, parse failure, missing root or unavailable git
-history selects full agreement. Symlink/submodule source, worker and
+unsupported import assignment, parse failure or missing root chooses the renderer
+whose page led to it, and unavailable git history every renderer. Symlink/submodule source, worker and
 generated-function loaders, and the vm executors are also uncertain — except a
 `Worker`/`SharedWorker` whose first argument is the two-argument
 `new URL(spec, base)` form, which is the module-reference shape the URL branch
@@ -116,11 +115,12 @@ red. Unsupported scenario-roster structure also makes it red because the union
 cannot then be established. New dependency syntax must earn support through
 tests before it can prove independence.
 
-`gpu-ci-plan.json` and the job summary record the reasons, roster and selected matrix.
+`gpu-ci-plan.json` records the reasons for each renderer, the roster and the chosen
+jobs. The job summary shows the reasons.
 
 ## What it runs
 
-First comes `--backend-smoke`: the production 3D/4D plain/tiled
+If Flame is compared, `--backend-smoke` comes first: the production 3D/4D plain/tiled
 programs compile, warm up, accumulate, return nonempty staging readbacks, and
 run both GPU downsample passes. Display downsampling uses the existing CPU
 comparison and thresholds. The small 64×48 accumulation buffers and a single
@@ -173,12 +173,39 @@ inspecting another revision. The local browser may tire during a long software
 sweep; the hosted partition is the isolated full-matrix form. A surface bench
 remains its separate gate; this policy does not replace it.
 
-The last job, `gpu-agreement`, passes only when the selection succeeded and either both
-GPU jobs passed or, with nothing to compare, both were skipped. Failure, cancellation,
-missing outputs and unexpected skips fail it. Without it a run would also be green when
-nothing was selected by mistake, because GitHub skips the jobs then.
+The last job, `gpu-agreement`, passes only when the selection succeeded, everything that
+it chose passed and nothing else ran. Failure, cancellation, missing outputs and
+unexpected skips fail it. Without it a run would also be green when nothing was selected
+by mistake, because GitHub skips the jobs then.
 
 ## Measurement record
+
+### One page for every renderer, until 2026-12-29
+
+One page compared everything, so it was made of the files of every renderer. A change to
+Glass alone ran Flame's 63 jobs, and so did a change to Surface, which CI does not even
+compare. Now each renderer has a page. By today's imports, the 142 pull requests that
+were merged from 29 November on would have led to this:
+
+| Compared             | After how many of 142 | Jobs each time |
+| -------------------- | --------------------: | -------------: |
+| before: the one page |                    97 |             64 |
+| Flame                |                    72 |             64 |
+| Glass, Real light    |                    96 |              2 |
+| nothing              |                    45 |              0 |
+
+49 of the 72 change maths or drawing code that Flame uses. The others come through
+settings, packages, data files, the presets or the app's state, none of these more than
+a few times. Leaving out the settings of linters, for one, would have spared a single
+run, so there is no rule for it.
+
+Flame's page is made of 155 files, Glass's of 365 and Real light's of 377: those two
+still take their scenes from the app.
+
+A page is only as narrow as its fixtures. Two of Flame's scenarios need the ball around
+their system, and took it from Surface's distance estimate. They take it from the
+preparation now, which measures the ball and nothing more. That alone was 19 files, and
+the numbers are the same bit for bit.
 
 ### The minute that every job waited, until 2026-12-29
 
@@ -716,7 +743,7 @@ PR sweep that shared the pool with a push run (47058938829):
 Actions starts queued matrix jobs roughly in row order. In the nightly above
 the 15 jobs that missed the 40-job first wave were all shards 30 and up, and
 shard 41 (`flam3-batch-1-4d`, second heaviest) started 14 minutes late and
-set the sweep's end. `fullMatrix` now orders rows by measured minutes,
+set the sweep's end. `checksFor` now orders rows by measured minutes,
 heaviest first; each row keeps its roster index as its shard number, so the
 browser partition is unchanged and only the start order moves. A scenario
 missing from the table goes first: its cost is unknown, and a light job

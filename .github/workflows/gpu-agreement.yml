@@ -1,8 +1,8 @@
 name: GPU agreement
 
-# The WebGPU kernels against the maths of src/fractal/, scenario by scenario on
-# SwiftShader: after every merge into main what the change can reach, at night
-# everything. Nothing waits for it, and `npm test` says when it is red. What has to
+# The WebGPU kernels against the maths of src/fractal/, renderer by renderer on
+# SwiftShader: after every merge into main those that the change can reach, at night
+# all of them. Nothing waits for it, and `npm test` says when it is red. What has to
 # happen then is in docs/gates.md. What is compared, how a change that cannot reach
 # it is told, and every measurement: docs/gpu-agreement-ci.md.
 #
@@ -30,7 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      full: ${{ steps.plan.outputs.full }}
+      flame: ${{ steps.plan.outputs.flame }}
+      jobs: ${{ steps.plan.outputs.jobs }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -60,9 +61,10 @@ jobs:
           path: gpu-ci-plan.json
           retention-days: 30
 
+  # Whether Flame's programs work at all, before its scenarios spend hours on it.
   backend-smoke:
     needs: select
-    if: needs.select.outputs.full == 'true'
+    if: needs.select.outputs.flame == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -101,7 +103,8 @@ jobs:
   agreement:
     name: gpu-agreement (${{ matrix.check }})
     needs: [select, backend-smoke]
-    if: needs.select.outputs.full == 'true'
+    # Without Flame the smoke is skipped, and GitHub would skip this one with it.
+    if: ${{ !cancelled() && !failure() && needs.select.outputs.jobs != '0' }}
     runs-on: ubuntu-latest
     strategy:
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
@@ -158,16 +161,19 @@ jobs:
       - name: Require that everything chosen passed
         env:
           SELECT: ${{ needs.select.result }}
-          FULL: ${{ needs.select.outputs.full }}
+          FLAME: ${{ needs.select.outputs.flame }}
+          JOBS: ${{ needs.select.outputs.jobs }}
           SMOKE: ${{ needs.backend-smoke.result }}
           AGREEMENT: ${{ needs.agreement.result }}
         run: |
           test "$SELECT" = success
-          if [ "$FULL" = true ]; then
-            test "$SMOKE" = success
-            test "$AGREEMENT" = success
-          else
-            test "$FULL" = false
-            test "$SMOKE" = skipped
-            test "$AGREEMENT" = skipped
-          fi
+          case "$FLAME" in
+            true) test "$SMOKE" = success ;;
+            false) test "$SMOKE" = skipped ;;
+            *) exit 1 ;;
+          esac
+          case "$JOBS" in
+            0) test "$AGREEMENT" = skipped ;;
+            [1-9]*) test "$AGREEMENT" = success ;;
+            *) exit 1 ;;
+          esac

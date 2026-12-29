@@ -1,23 +1,30 @@
-/** Conservative module-level impact analysis. Policy and measurements:
- * docs/gpu-agreement-ci.md. Both dimensional halves share one agreement group. */
+/** Which renderers' kernels a change can reach, told by the imports. Policy and
+ * measurements: docs/gpu-agreement-ci.md. A renderer's 3D and 4D half go together. */
 import ts from "typescript";
 import { posix } from "node:path";
 
 export interface SourceTree {
   files: Set<string>;
   read: (file: string) => string;
+  /** What its files import, as far as they are parsed already. */
+  parsed?: Map<string, string[]>;
 }
+
+/** What CI compares, and where the imports of each begin: at its page, and at the
+ * script that visits the pages, which is everybody's. Surface's own page is not
+ * here, because its comparison runs by hand (docs/gpu-bench-surface.md). */
+export const COMPARED = {
+  flame: ["src/app/gpu-bench/flame-page.ts", "scripts/gpu-flame-bench.mjs"],
+  glass: ["src/app/gpu-bench/glass-page.ts", "scripts/gpu-flame-bench.mjs"],
+  "real-light": [
+    "src/app/gpu-bench/real-light-page.ts",
+    "scripts/gpu-flame-bench.mjs",
+  ],
+} as const;
+export type Compared = keyof typeof COMPARED;
 
 /** Where Flame's roster stands. */
 export const ROSTER_FILE = "src/app/gpu-bench/flame-scenarios.ts";
-
-export const GPU_ROOTS = [
-  "src/app/gpu-bench/flame-page.ts",
-  "src/app/gpu-bench/glass-page.ts",
-  "src/app/gpu-bench/real-light-page.ts",
-  "src/app/gpu-bench/surface-page.ts",
-  "scripts/gpu-flame-bench.mjs",
-];
 
 /** SELECTION'S OWN MACHINERY, which never takes the independence path.
  * Nothing imports these from the bench, so closure membership would call a
@@ -226,82 +233,66 @@ export function importClosure(
   return closure;
 }
 
+/** Everything that these files import, checked: a package has to stand in
+ * `package.json`. `parsed` is {@link importClosure}'s cache. */
 export function dependencyClosure(
   tree: SourceTree,
-  roots = GPU_ROOTS,
+  roots: readonly string[],
+  parsed = new Map<string, string[]>(),
 ): Set<string> {
-  const packageJson = JSON.parse(tree.read("package.json")) as {
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-  };
+  const { dependencies, devDependencies } = JSON.parse(
+    tree.read("package.json"),
+  ) as Record<string, Record<string, string> | undefined>;
   const packages = new Set(
-    Object.keys({
-      ...packageJson.dependencies,
-      ...packageJson.devDependencies,
-    }),
+    Object.keys({ ...dependencies, ...devDependencies }),
   );
-  const closure = new Set<string>();
-  const pending = [...roots];
-  while (pending.length) {
-    const file = pending.pop()!;
-    if (closure.has(file)) continue;
-    if (!tree.files.has(file))
-      throw new Error(`missing root/dependency ${file}`);
-    closure.add(file);
-    if (!moduleFile.test(file)) continue;
-    for (const spec of imports(file, tree.read(file))) {
-      if (spec.startsWith(".")) pending.push(resolveLocal(tree, file, spec));
-      else if (!spec.startsWith("node:")) {
-        const packageName = spec.startsWith("@")
-          ? spec.split("/").slice(0, 2).join("/")
-          : spec.split("/")[0];
-        if (!packages.has(packageName))
-          throw new Error(`unknown package/alias ${file} -> ${spec}`);
-      }
+  const closure = new Set(
+    roots.flatMap((root) => [...importClosure(tree, root, parsed)]),
+  );
+  for (const file of closure)
+    for (const spec of parsed.get(file) ?? []) {
+      if (spec.startsWith(".") || spec.startsWith("node:")) continue;
+      const name = spec
+        .split("/")
+        .slice(0, spec.startsWith("@") ? 2 : 1)
+        .join("/");
+      if (!packages.has(name))
+        throw new Error(`unknown package/alias ${file} -> ${spec}`);
     }
-  }
   return closure;
 }
 
-export interface Impact {
-  full: boolean;
-  groups: string[];
-  reasons: string[];
-}
-
-export function selectImpact(
+/** Why what begins at these files has to be compared after this change. No reason:
+ * the change cannot reach it. */
+export function reasonsToCompare(
   base: SourceTree,
   head: SourceTree,
-  changed: string[],
-  roots = GPU_ROOTS,
-): Impact {
+  changed: readonly string[],
+  roots: readonly string[],
+): string[] {
   const reasons: string[] = [];
   try {
     const closure = new Set([
-      ...dependencyClosure(base, roots),
-      ...dependencyClosure(head, roots),
+      ...dependencyClosure(base, roots, base.parsed),
+      ...dependencyClosure(head, roots, head.parsed),
     ]);
     for (const file of changed) {
-      if (closure.has(file)) reasons.push(`agreement dependency: ${file}`);
+      if (closure.has(file)) reasons.push(`it is made of ${file}`);
       else if (inert(file)) continue;
       else if (SELECTION_MACHINERY.includes(file))
-        reasons.push(`selection's own machinery: ${file}`);
+        reasons.push(`the selection itself changed: ${file}`);
       // Never parsed: one refused loader in a file outside the closure,
       // however unreachable, would fall the whole selection back to
       // "analysis uncertainty" (the measured record: one readFile inside the
       // closure did that while file readers were refused). The bench's only
       // runtime spawn is `npm run dev`; it loads no scripts/ file by path.
       else if (!reachedOnlyByImport(file))
-        reasons.push(`unclassified configuration/asset: ${file}`);
+        reasons.push(`not only reached by imports: ${file}`);
     }
   } catch (error) {
     reasons.push(`analysis uncertainty: ${String(error)}`);
   }
-  return {
-    full: reasons.length > 0,
-    groups: reasons.length ? ["flame-3d", "flame-4d"] : [],
-    reasons,
-  };
+  return reasons;
 }
 
 /** Read the actual roster, without running the page or duplicating names.
@@ -369,7 +360,7 @@ export interface Check {
   args: string;
 }
 
-// Give each of Flame's scenarios its own job. A fixed shard count silently re-pairs
+// The jobs for these renderers. Each of Flame's scenarios has its own. A fixed shard count silently re-pairs
 // heavy scenarios when the roster grows or changes order, risking the whole-shard
 // cap (45 minutes since a single healthy scenario outgrew 20, then 30). The
 // browser's round-robin partition at this count selects exactly the scenario
@@ -384,24 +375,27 @@ export interface Check {
 // job started early costs nothing while a heavy one started late costs the
 // whole tail. Ties keep roster order. Only the order moves: each row keeps
 // its roster index as its shard number, so the partition is unchanged.
-export function fullMatrix(
+export function checksFor(
+  compared: readonly Compared[],
   roster: { name: string }[],
   minutes: Readonly<Record<string, number>> = {},
 ): Check[] {
   const cost = (name: string): number =>
     Object.hasOwn(minutes, name) ? minutes[name] : Infinity;
-  return [
-    ...roster.map(({ name }, i) => ({
-      check: `shard ${String(i + 1)}`,
-      args: `--shard=${String(i + 1)}/${String(roster.length)}`,
-      minutes: cost(name),
-    })),
-    ...["glass", "real-light"].map((name) => ({
-      check: name,
-      args: `--${name}-only`,
-      minutes: cost(name),
-    })),
-  ]
+  return compared
+    .flatMap((renderer) =>
+      renderer === "flame"
+        ? roster.map(({ name }, i) => ({
+            check: `shard ${String(i + 1)}`,
+            args: `--shard=${String(i + 1)}/${String(roster.length)}`,
+            minutes: cost(name),
+          }))
+        : {
+            check: renderer,
+            args: `--${renderer}-only`,
+            minutes: cost(renderer),
+          },
+    )
     .sort((a, b) => (a.minutes === b.minutes ? 0 : b.minutes - a.minutes))
     .map(({ check, args }) => ({ check, args }));
 }
