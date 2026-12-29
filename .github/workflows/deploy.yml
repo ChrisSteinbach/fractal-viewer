@@ -64,10 +64,13 @@ jobs:
     outputs:
       swept: ${{ steps.swept.outputs.swept }}
     steps:
-      # Only for scripts/gpu-ci-swept.mjs below. That script is deliberately
-      # dependency-free plain JavaScript so this job stays a bare-runner
-      # checkout + `gh` + preinstalled node — no setup-node, no `npm ci`.
+      # For scripts/gpu-ci-swept.mjs and scripts/health-due.mjs below. Both are
+      # deliberately dependency-free plain JavaScript so this job stays a
+      # bare-runner checkout + `gh` + preinstalled node — no setup-node, no
+      # `npm ci`. The second one counts in the history, which takes five seconds.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       # The only quality gate before this job existed was `npm run build`
       # below — a commit that compiles but fails lint or tests could reach
@@ -139,6 +142,12 @@ jobs:
             exit 1
           fi
           echo "The browser checks passed on main: $at $url"
+
+      # What no single change has to pay for is looked at after a set amount of
+      # change (docs/health-check.md). It is due at 25 merged pull requests, and
+      # from 40 on this stops the deploy.
+      - name: Require a recent health check
+        run: node scripts/health-due.mjs --refuse
 
       # Does this CONTENT already carry a green full sweep? Measured on the
       # 2026-09-10 staging-ceiling merge: the same 36-shard sweep ran three

@@ -18,6 +18,7 @@
     "verify:pattern-release-review": "node scripts/pattern-release-review-score.ts",
     "health": "node scripts/health.ts",
     "test": "vitest run",
+    "posttest": "node scripts/health-due.mjs",
     "test:changed": "node scripts/test-select.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --testTimeout=30000",
