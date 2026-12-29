@@ -6,8 +6,9 @@ import type { FlameHistogram } from "./flame-histogram";
 
 /** Floor for the downsample kernel's sigma, in output pixels — keeps the
  * Gaussian's denominator away from zero for a `filterRadius` of 0 (or
- * smaller), giving a narrow-but-well-defined kernel instead of a divide. */
-const MIN_FILTER_SIGMA = 1e-3;
+ * smaller), giving a narrow-but-well-defined kernel instead of a divide. The
+ * GPU downsample's weight table takes the same floor. */
+export const MIN_FILTER_SIGMA = 1e-3;
 
 /**
  * Combine an oversampled {@link FlameHistogram} into a `outWidth x

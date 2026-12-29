@@ -3,6 +3,7 @@
  * histogram of either dimension: its WGSL, params layout and weight table.
  * Its output is read back by `flame-gpu-histogram.ts`.
  */
+import { MIN_FILTER_SIGMA } from "./flame-downsample";
 
 // ---------------------------------------------------------------------------
 // Progressive display downsample: a two-pass separable Gaussian
@@ -37,18 +38,6 @@
 // (`src/app/gpu-bench/`, whose display-downsample leg compares
 // `snapshotDisplay` against `downsampleFlame` fed the SAME resident
 // histogram, so tight tolerances are valid there).
-
-/**
- * Restates `flame-downsample.ts`'s private (unexported) `MIN_FILTER_SIGMA` — the
- * downsample kernel's sigma floor, in output pixels, for a `filterRadius` of
- * 0 or smaller. Not imported because that module must not change to add an
- * export just for this (`flame-gpu-pack.ts`'s `symmetryPostRotation` does
- * the same for `chaos-game.ts`'s private `symmetryRotation`); kept in sync by
- * hand, and by
- * the agreement harness's downsample part, which would show a kernel-shape
- * mismatch against `downsampleFlame` if the two ever drifted.
- */
-const MIN_FILTER_SIGMA = 1e-3;
 
 /** Workgroup size (both dimensions) for {@link FLAME_GPU_DOWNSAMPLE_WGSL}'s
  * two entry points — 2D, not 1D, because a 1D dispatch's single-dimension
