@@ -2,7 +2,7 @@
 /** Production Points placement gate, both dimensions. Build and preview first.
  * A rig leg and a classic-light leg (the Light marker, checked by the screen
  * side its sun glyph lands on) run per dimension, then the "Show light
- * markers" overlay over Surface (WebGL and compute) and Solid.
+ * markers" overlay over Surface (compute, and in 3D WebGL too) and Solid.
  * Drives authored numeric controls, checks real scene-region screenshot pixels
  * (never a WebGL readback outside rAF), undo/reload, single/four/parallel views,
  * 4D rotor edits, and guide-free PNG/Collection output with the editor open.
@@ -622,7 +622,11 @@ try {
     );
     await context.close();
     await classicLeg(browser, fixture, name);
-    for (const engine of ["webgl", "compute"]) {
+    // The marker lies over the finished picture, whichever program drew it, and
+    // in 4D the WebGL one takes software minutes for every picture and thumbnail.
+    for (const engine of fixture.dimension === 4
+      ? ["compute"]
+      : ["webgl", "compute"]) {
       await overlayLeg(browser, fixture, name, engine);
     }
   }

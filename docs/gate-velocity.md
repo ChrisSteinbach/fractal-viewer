@@ -75,8 +75,18 @@ CDP):
   ordinary cleanup cannot kill the shared browser (the launch process keeps
   serving `/json/version` after the client closes).
 - A LIVE client's pages ARE visible to another client over the same
-  connection (`contexts()` lists them), which is the monitoring surface a
-  later child (pre-warm daemon) would use.
+  connection (`contexts()` lists them), and that client CHANGES them: it takes
+  their emulated media away, so a page opened with reduced motion turns by
+  itself from then on (15 tries of 15, 2026-12-29).
+- The graphics process is NOT isolated either. What a closed page still had
+  queued runs to its end, and the next page waits for it, long on the software
+  renderer.
+- So the shared browser takes ONE CLIENT AT A TIME, and a check's further
+  browsers are its own. scene-restore opens three, one for each of its parts,
+  and used to get the shared one three times. On GitHub 13 runs of 17 failed:
+  no picture for 20 s, a page not loaded after 30 s, or a 4D view that had
+  turned by itself, which had looked like a fault of the app. In three
+  browsers 24 of 24 passed.
 
 The orchestrator still recycles the browser (close + relaunch) after any gate
 exits nonzero, as cheap insurance against a wedged GPU context a fresh page

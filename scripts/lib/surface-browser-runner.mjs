@@ -38,6 +38,12 @@ import { contendedReason, quietBaseline } from "./machine-quiet.mjs";
  * browser after any gate failure, as cheap insurance against a wedged GPU
  * context a fresh page might inherit.
  *
+ * ONE CLIENT AT A TIME. A second one attaches to the pages of the first and
+ * takes their emulated media away: a page opened with reduced motion then turns
+ * by itself (15 tries of 15). And what either has queued holds up the other, all
+ * pages of a browser having one graphics process. So a gate that has the shared
+ * browser open gets its further ones for itself.
+ *
  * The signature comparison is what keeps mode semantics exact: the
  * orchestrator advertises the signature of the browser it actually launched
  * (derived from `surfaceLaunchOptions(mode)` — the X display and the full
@@ -58,6 +64,12 @@ const SIGNATURE_CHARS = 12;
 export const RELEASE_VIEWPORT = Object.freeze({ width: 960, height: 540 });
 export const RELEASE_DEVICE_SCALE_FACTOR = 1;
 export const RELEASE_SETTLE_STAGE = 8;
+
+/** The WebGL tracer sizes its grid of empty space by a stopwatch, and a ray that
+ * takes other steps ends a hair elsewhere. Two sessions of one scene then differ
+ * along every edge: up to 86 levels where one had 64 cells and the other 48. A
+ * check that compares sessions asks for one size. */
+export const PINNED_GRID = Object.freeze(["surfacegridres", "48"]);
 
 /** What the app draws over its canvas, for a check to leave out. */
 export const OVERLAY_SELECTORS = Object.freeze([
@@ -193,16 +205,26 @@ async function takeQuietBaseline() {
   return quiet;
 }
 
+/** Whether this gate has the shared browser open. */
+let joined = false;
+
 export async function launchSurfaceBrowser(mode) {
-  const shared = sharedSessionFor(mode);
+  const shared = joined
+    ? { endpoint: null, reason: "this check has it open already" }
+    : sharedSessionFor(mode);
   if (shared.endpoint !== null) {
+    joined = true;
     try {
       const browser = await chromium.connectOverCDP(shared.endpoint, {
         timeout: 10_000,
       });
+      browser.on("disconnected", () => {
+        joined = false;
+      });
       browser.gpuQuiet = await takeQuietBaseline();
       return browser;
     } catch (error) {
+      joined = false;
       noteSharedSessionMiss(
         `connect over CDP failed (${String(error?.message ?? error)})`,
       );

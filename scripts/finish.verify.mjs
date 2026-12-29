@@ -18,8 +18,8 @@
  * invisible to every unit test, because none of them traces a frame. This
  * gate traces the frame twice per requested route: once from an unauthored
  * document and once from its finish-authored twin, and asserts the two
- * frames differ STRUCTURALLY where the object sits. The default lens3 scene
- * runs on both engines. The optional escape4 scene exercises the compute-only
+ * frames differ STRUCTURALLY where the object sits. The lens3 scene
+ * runs on both engines. The escape4 scene exercises the compute-only
  * 4D forward-orbit route and its head-transform finish wire. The
  * byte-identity control — "an unauthored document renders
  * literally today's programs" — is NOT re-proved in a browser here, on
@@ -160,11 +160,10 @@
  * SAME engine as each other: a compute-vs-webgl pair cannot both equal it.
  *
  * Usage (build + `npm run preview` first — this measures a real build):
- *   node scripts/finish.verify.mjs                       # sw, both arms
+ *   node scripts/finish.verify.mjs                       # sw, all of it
  *   node scripts/finish.verify.mjs --mode=x11::0 --arm=both [--force]
  *   node scripts/finish.verify.mjs --arm=compute --stage=1 --settle=240000
  *   node scripts/finish.verify.mjs --scene=escape4 --stage=1
- *   node scripts/finish.verify.mjs --scene=all --arm=both --stage=1
  *
  * THE FRAME CACHE (wired 2026-10-02, scripts/lib/frame-cache-gate.mjs,
  * docs/gate-velocity.md): each leg's captures are exact-key entries (the
@@ -187,9 +186,10 @@
  *   --url       app origin (default https://localhost:4173)
  *   --mode      sw (default) | x11:<display>
  *   --arm       compute | webgl | both (default both)
- *   --scene     lens3 (default) | escape4 | all. escape4 permits only the
+ *   --scene     lens3 | escape4 | all (default). escape4 permits only the
  *               compute arm; `--scene=escape4 --arm=both` therefore runs
- *               its one compute route, while `--arm=webgl` is rejected.
+ *               its one compute route, while `--arm=webgl` wants
+ *               `--scene=lens3`.
  *   --viewport  WxH (default 640x360)
  *   --settle    per-leg budget in ms for reaching the target stage (default
  *               300000). The authored leg's budget stretches to twice the
@@ -240,7 +240,7 @@
  * changed 10468/107320 central-region pixels structurally — 9.754% against
  * the 1.5% floor — and 4.972% of the full canvas, max delta 188. Identical
  * geometry work plus an object-shaped diff is the material-wire verdict;
- * the optional 4D row is also far cheaper than the lens3 gate's default
+ * the 4D row is also far cheaper than the lens3 gate's default
  * SwiftShader pair.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -337,7 +337,7 @@ function parseArgs(argv) {
     url: "https://localhost:4173",
     mode: "sw",
     arm: "both",
-    scene: "lens3",
+    scene: "all",
     viewport: "640x360",
     settle: 300_000,
     stage: SETTLE_SAMPLES,

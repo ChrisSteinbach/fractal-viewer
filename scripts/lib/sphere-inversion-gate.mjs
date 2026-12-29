@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import { build } from "esbuild";
 import { REPO_ROOT } from "./dist-freshness.mjs";
-import { pollSurfaceState } from "./surface-browser-runner.mjs";
+import { PINNED_GRID, pollSurfaceState } from "./surface-browser-runner.mjs";
 
 /**
  * The Sphere inversion menu group's presets, read from the checkout's own
@@ -179,7 +179,7 @@ export async function openApp(browser, options) {
       errors.push(m.text().slice(0, 200));
   });
   page.on("pageerror", (e) => errors.push(`pageerror ${String(e)}`));
-  const q = query ? `?surfacestate&${query}` : "?surfacestate";
+  const q = `?surfacestate&${PINNED_GRID.join("=")}${query && `&${query}`}`;
   await page.goto(`${url}/${q}${hash}`, { waitUntil: "load" });
   // The live site cannot send the isolation headers, so it reloads a first
   // visit once (register-sw.ts). A check starts on the page that stays.
@@ -201,6 +201,15 @@ export async function loadPreset(page, key) {
   await page.waitForFunction((h) => location.hash !== h, before, {
     timeout: 15_000,
   });
+}
+
+/** Turn the wheel until the object is `times` as far away: the pixels it covers
+ * are what a software renderer spends its time on. */
+export async function stepBack(page, times) {
+  const box = await page.locator("#container canvas").first().boundingBox();
+  await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2);
+  // One notch is a tenth further, however far the wheel says it turned.
+  for (let away = 1; away < times; away *= 1.1) await page.mouse.wheel(0, 240);
 }
 
 /** The settle latch, held for a second. */
@@ -466,7 +475,8 @@ export async function coverageAgreement(page, a, b, delta = 16) {
 }
 
 /** Coarse content measures of one PNG: distinct 5-bit colours and the
- * luminance standard deviation. A flat or near-flat image scores low. */
+ * luminance standard deviation, both low in a flat or near-flat image, and the
+ * hard edges, of which an upscaled image has none. */
 export async function imageContent(page, a) {
   return page.evaluate(
     async ([aB64, decodeSrc]) => {
@@ -475,9 +485,13 @@ export async function imageContent(page, a) {
       const seen = new Set();
       let s = 0;
       let s2 = 0;
+      let hardEdges = 0;
       const px = x.width * x.height;
       for (let i = 0; i < px; i++) {
         const o = i * 4;
+        const step = (c) => Math.abs(x.data[o + c] - x.data[o + 4 + c]);
+        if ((i + 1) % x.width && Math.max(step(0), step(1), step(2)) > 24)
+          hardEdges++;
         seen.add(
           ((x.data[o] >> 3) << 10) |
             ((x.data[o + 1] >> 3) << 5) |
@@ -493,6 +507,7 @@ export async function imageContent(page, a) {
         width: x.width,
         height: x.height,
         distinctColors: seen.size,
+        hardEdges,
         lumaStd: Math.sqrt(Math.max(0, s2 / px - mean * mean)),
       };
     },

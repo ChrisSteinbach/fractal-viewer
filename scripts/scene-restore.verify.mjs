@@ -100,7 +100,7 @@ async function open(browser, reducedMotion = "no-preference", ...initScripts) {
     },
     initScripts: initScripts.map((script) => [script]),
   });
-  app.page.setDefaultTimeout(20_000);
+  app.page.setDefaultTimeout(60_000);
   // It covers half of a picture this small, and a drag there turns nothing.
   await app.page.evaluate(() => {
     document.getElementById("help").style.display = "none";
@@ -116,16 +116,31 @@ const turnless = ({ camera: { theta: _theta, ...camera }, fourD }) => ({
 });
 const view = ({ camera, fourD }) => ({ camera, fourD: fourD ?? null });
 
-/** Wait until no load or camera glide moves the framing any more. */
+/** Wait until the chosen scene has landed with all its points, it morphs in
+ * with fewer, and no camera glide moves the framing any more. */
 async function atRest(page) {
+  const started = Date.now();
   let last = null;
   for (let still = 0; still < 3;) {
+    assert(Date.now() - started < 60_000, "the scene does not come to rest");
+    // Nothing moves on a page that draws nothing.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     await page.waitForTimeout(200);
-    const { camera } = turnless(await documentNow(page));
-    still = sameJson(camera, last) ? still + 1 : 0;
+    const document = await documentNow(page);
+    const { camera } = turnless(document);
+    const landed = await allPointsShown(page, document.numPoints);
+    still = landed && sameJson(camera, last) ? still + 1 : 0;
     last = camera;
   }
 }
+
+const allPointsShown = (page, count) =>
+  page.evaluate(
+    (count) =>
+      document.getElementById("pointCount").textContent ===
+      `${count.toLocaleString()} pts`,
+    count,
+  );
 
 /** Load a preset and wait until its cloud, morphed in, has landed. */
 async function preset(page, key) {
@@ -387,7 +402,7 @@ async function makeLinks(page) {
 const paste = (page, hash) => page.goto(page.url().replace(/#.*/, "") + hash);
 
 /** The scene has landed, and its document, the view included, is `expected`,
- * on screen and in the address. */
+ * on screen and in the address, and stays that. */
 async function assertShows(page, expected, where) {
   await page
     .waitForFunction(
@@ -395,6 +410,7 @@ async function assertShows(page, expected, where) {
         document.getElementById("pointCount").textContent ===
         `${count.toLocaleString()} pts`,
       expected.numPoints,
+      { polling: 100 },
     )
     .catch(async () => {
       const found = await page.evaluate(
@@ -402,15 +418,27 @@ async function assertShows(page, expected, where) {
       );
       assert.fail(`${where}: ${expected.numPoints} points, not "${found}"`);
     });
+  const wrongIn = (found) =>
+    Object.keys({ ...expected, ...found }).filter(
+      (key) => !sameJson(found?.[key] ?? null, expected[key] ?? null),
+    );
+  const addressed = () => page.evaluate(READ_DOCUMENT);
+  // The address is written a moment after the scene has landed.
+  const deadline = Date.now() + 20_000;
+  while (wrongIn(await addressed()).length > 0 && Date.now() < deadline)
+    await page.waitForTimeout(100);
   await page.waitForTimeout(500);
   for (const [what, found] of [
     ["picture", await documentNow(page)],
-    ["address", await page.evaluate(READ_DOCUMENT)],
+    ["address", await addressed()],
   ]) {
-    const wrong = Object.keys({ ...expected, ...found }).filter(
-      (key) => !sameJson(found?.[key] ?? null, expected[key] ?? null),
+    const only = (from) =>
+      Object.fromEntries(wrongIn(found).map((key) => [key, from?.[key]]));
+    assert.deepEqual(
+      only(found),
+      only(expected),
+      `${where}: the ${what} differs`,
     );
-    assert.deepEqual(wrong, [], `${where}: the ${what} differs`);
   }
   assert.equal(await modeNow(page), expected.openIn ?? "points", where);
 }

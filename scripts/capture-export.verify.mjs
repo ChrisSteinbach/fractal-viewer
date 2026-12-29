@@ -302,9 +302,14 @@ async function main() {
       if (m.type() === "error") errors.push(t);
     });
     page.setDefaultTimeout(90_000);
-    await page.goto(`${BASE}/?surfacestate&surfacegl&surfperf`, {
-      waitUntil: "load",
-    });
+    // One sample for each pixel: the strips and both drains are the same, and an
+    // export of all eight takes more than four minutes on four processors.
+    await page.goto(
+      `${BASE}/?surfacestate&surfacegl&surfperf&surfacesamples=1`,
+      {
+        waitUntil: "load",
+      },
+    );
     await page.waitForFunction(() => window.__surfaceState !== undefined, {
       timeout: 60_000,
     });

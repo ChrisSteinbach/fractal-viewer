@@ -79,7 +79,7 @@
  *
  *   --url       app origin (default https://localhost:4173)
  *   --mode      sw (default) | x11:<display>
- *   --scene     lens3 (default) | escape3 | ifs4plane | escape4 | all
+ *   --scene     lens3 | escape3 | ifs4plane | escape4 | all (default)
  *   --viewport  WxH (default 640x360)
  *   --settle    per-leg budget in ms for reaching the target stage
  *               (default 300000)
@@ -215,7 +215,7 @@ function parseArgs(argv) {
   const args = {
     url: "https://localhost:4173",
     mode: "sw",
-    scene: "lens3",
+    scene: "all",
     viewport: "640x360",
     settle: 300_000,
     stage: 1,
