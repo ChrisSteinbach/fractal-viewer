@@ -115,7 +115,10 @@ import { isIdentityAffine } from "./affine";
 import { composeAffine4, toTransform4 } from "./affine4";
 import { effectiveSymmetryOrder } from "./chaos-game";
 import { transformSigmas4 } from "./surface-de-4d";
-import { activeExactFlam3VariationTypes } from "./variations";
+import {
+  activeExactFlam3VariationTypes,
+  isActiveVariation,
+} from "./variations";
 import type { SymmetryParams, Transform, Variation, Vec4 } from "./types";
 
 /**
@@ -194,9 +197,7 @@ export interface QJuliaDE {
  * exact flam3 warps are not quaternion squares and are refused by name
  * through {@link exactFlam3QJuliaRefusal}. */
 function pureQSquareVariation(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = (t.variations ?? []).filter(isActiveVariation);
   if (active.length !== 1) return null;
   return active[0].type === "qsquare" ? active[0] : null;
 }
@@ -231,8 +232,7 @@ export function systemHasActiveQSquare(
 ): boolean {
   const hasQSquare = (t: Transform): boolean =>
     (t.variations ?? []).some(
-      (v) =>
-        v.type === "qsquare" && Number.isFinite(v.weight) && v.weight !== 0,
+      (v) => v.type === "qsquare" && isActiveVariation(v),
     );
   return (
     transforms.some((t) => (t.weight ?? 1) > 0 && hasQSquare(t)) ||

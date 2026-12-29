@@ -87,6 +87,7 @@ import {
   resolveWedgeJuliaParams,
   resolveAugerParams,
   resolveMobiusParams,
+  isActiveVariation,
 } from "../fractal/variations";
 import type { ParametricVariationType } from "../fractal/variations";
 import { attrNumber, fmt } from "./flame-file-xml";
@@ -635,7 +636,7 @@ export const KNOWN_XFORM_ATTRS: ReadonlySet<string> = new Set([
 export function mergedVariations(t: Transform): Map<VariationType, number> {
   const merged = new Map<VariationType, number>();
   for (const v of t.variations ?? []) {
-    if (!Number.isFinite(v.weight) || v.weight === 0) continue;
+    if (!isActiveVariation(v)) continue;
     merged.set(v.type, (merged.get(v.type) ?? 0) + v.weight);
   }
   for (const [type, weight] of merged) if (weight === 0) merged.delete(type);

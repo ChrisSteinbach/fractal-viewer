@@ -233,8 +233,7 @@ export function activeExactFlam3VariationTypes(
   for (const v of variations ?? []) {
     if (
       isExactFlam3VariationType(v.type) &&
-      Number.isFinite(v.weight) &&
-      v.weight !== 0 &&
+      isActiveVariation(v) &&
       !out.includes(v.type)
     ) {
       out.push(v.type);
@@ -246,7 +245,8 @@ export function activeExactFlam3VariationTypes(
 /**
  * Whether one list entry takes part in a blend: a finite, nonzero weight.
  * The ONE filter {@link composeVariations} and `variations4.ts`'s
- * `composeVariations4` apply. A list with no such entry composes to `null`
+ * `composeVariations4` apply, and what every reader of a list (the packers,
+ * the Surface and escape-time gates, the codecs) asks. A list with no such entry composes to `null`
  * and its map stays AFFINE, which renders as an implicit `[linear 1]`, not
  * as "no output". `morph.ts`'s variation lerp relies on that reading when it
  * fades a one-sided list in or out.

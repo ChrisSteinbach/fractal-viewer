@@ -50,6 +50,7 @@ import {
   fan2Dx,
   preBlurWeight,
   rings2Dx,
+  isActiveVariation,
 } from "./variations";
 import {
   KERNEL_VARIATION_INDEX,
@@ -269,7 +270,7 @@ export function variationLaneParams(v: Variation): number[] {
  * dropped too: it is the slot's preBlurWeight stage, never a summed lane. */
 function activeVariations(variations: Transform["variations"]): Variation[] {
   return (variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0 && v.type !== "pre_blur",
+    (v) => isActiveVariation(v) && v.type !== "pre_blur",
   );
 }
 

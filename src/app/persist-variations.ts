@@ -2,6 +2,7 @@
  * encoding of each family's optional parameters. */
 
 import { VARIATION_TYPES } from "../fractal/types";
+import { isActiveVariation } from "../fractal/variations";
 import type { Variation, VariationType } from "../fractal/types";
 import { clamp } from "../fractal/vec";
 
@@ -501,7 +502,7 @@ export function encodeVariations(
 ): EncodedVariation[] | undefined {
   if (!variations || variations.length === 0) return undefined;
   const active: EncodedVariation[] = variations
-    .filter((v) => Number.isFinite(v.weight) && v.weight !== 0)
+    .filter(isActiveVariation)
     .map((v) => {
       const ev: EncodedVariation = {
         type: v.type,
