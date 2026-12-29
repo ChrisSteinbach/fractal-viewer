@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import {
   ROSTER_FILE,
   SELECTION_MACHINERY,
+  checksFor,
   dependencyClosure,
-  fullMatrix,
-  shardMinutes,
   imports,
+  reasonsToCompare,
   scenarioRoster,
-  selectImpact,
+  shardMinutes,
 } from "./gpu-ci-impact";
-import type { Check, SourceTree } from "./gpu-ci-impact";
+import type { Check, Compared, SourceTree } from "./gpu-ci-impact";
 import { applyScenarioShard } from "../src/app/gpu-bench/shard";
 
 const roots = ["src/bench.ts"];
@@ -44,39 +44,53 @@ function tree(changes: Record<string, string | null> = {}): SourceTree {
   };
 }
 
+/** Whether something that begins at these files is compared after this change. */
+const compared = (
+  base: SourceTree,
+  head: SourceTree,
+  changed: string[],
+  from: string[],
+) => reasonsToCompare(base, head, changed, from).length > 0;
+
 describe("GPU impact policy", () => {
   it("allows an existing independent panel edit without GPU work", () => {
     expect(
-      selectImpact(
+      compared(
         tree(),
         tree({ "src/panel.ts": "export const label = 'world';" }),
         ["src/panel.ts"],
         roots,
-      ).full,
+      ),
     ).toBe(false);
   });
   it.each(["src/gpu.ts", "src/gpu4.ts", "src/math.ts", "src/wire.ts"])(
-    "covers both halves for %s, including transitive type dependencies",
+    "covers %s, including transitive type dependencies",
     (file) => {
-      expect(selectImpact(tree(), tree(), [file], roots).groups).toEqual([
-        "flame-3d",
-        "flame-4d",
-      ]);
+      expect(compared(tree(), tree(), [file], roots)).toBe(true);
     },
   );
+  it("asks of each renderer only what its own page is made of", () => {
+    const graph = tree({ "src/glass-page.ts": 'import "./wire";' });
+    const reached = (file: string) =>
+      [roots, ["src/glass-page.ts"]].map((from) =>
+        compared(graph, graph, [file], from),
+      );
+    expect(reached("src/math.ts")).toEqual([true, false]);
+    expect(reached("src/wire.ts")).toEqual([true, true]);
+  });
   it("retains dependencies removed in the head graph", () => {
     expect(
-      selectImpact(
+      compared(
         tree(),
         tree({ "src/math.ts": "", "src/gpu4.ts": "" }),
         ["src/wire.ts"],
         roots,
-      ).full,
+      ),
     ).toBe(true);
   });
   it("refuses ambiguous JavaScript/TypeScript resolution instead of dropping a possible dependency", () => {
     const graph = tree({ "src/gpu.js": 'export * from "./wire";' });
-    expect(selectImpact(graph, graph, ["src/panel.ts"], roots).full).toBe(true);
+    expect(compared(graph, graph, ["src/panel.ts"], roots)).toBe(true);
   });
   it("follows literal dynamic imports, re-exports and URL assets", () => {
     const graph = tree({
@@ -106,12 +120,12 @@ describe("GPU impact policy", () => {
     const worker =
       'const worker = new Worker(new URL("./wire.ts", import.meta.url), { type: "module" });';
     expect(
-      selectImpact(
+      compared(
         tree({ "src/panel.ts": worker }),
         tree({ "src/panel.ts": `${worker} void (0);` }),
         ["src/panel.ts"],
         roots,
-      ).full,
+      ),
     ).toBe(false);
   });
   it("analyses the app's real worker idiom instead of refusing the file", () => {
@@ -148,9 +162,7 @@ describe("GPU impact policy", () => {
         'new URL("https://example.test/asset.json");',
     });
     expect(dependencyClosure(graph, roots)).toContain("src/wire.ts");
-    expect(selectImpact(graph, graph, ["src/panel.ts"], roots).full).toBe(
-      false,
-    );
+    expect(compared(graph, graph, ["src/panel.ts"], roots)).toBe(false);
   });
   it("still refuses a dynamic specifier that DOES sit beside a base", () => {
     // Two arguments, so it is the module-reference form, and the first is not
@@ -160,7 +172,7 @@ describe("GPU impact policy", () => {
         'export * from "./gpu"; const n = "a"; ' +
         "new URL(`./${n}.json`, import.meta.url);",
     });
-    expect(selectImpact(graph, graph, ["src/panel.ts"], roots).full).toBe(true);
+    expect(compared(graph, graph, ["src/panel.ts"], roots)).toBe(true);
   });
   it("lets a gate outside the bench's closure skip the sweep", () => {
     // A browser gate cannot reach the kernels: nothing the bench imports
@@ -168,7 +180,7 @@ describe("GPU impact policy", () => {
     // configuration/asset" and one gate edit cost the whole 36-shard sweep.
     const graph = tree();
     const changed = ["scripts/gate.verify.mjs", "scripts/sheet.harness.ts"];
-    expect(selectImpact(graph, graph, changed, roots).full).toBe(false);
+    expect(compared(graph, graph, changed, roots)).toBe(false);
   });
 
   it("decides a scripts/ file on CLOSURE MEMBERSHIP, never on parsing it", () => {
@@ -183,20 +195,20 @@ describe("GPU impact policy", () => {
       ),
     ).toThrow(/unknown loader/);
     const graph = tree();
-    expect(
-      selectImpact(graph, graph, ["scripts/gate.verify.mjs"], roots).full,
-    ).toBe(false);
+    expect(compared(graph, graph, ["scripts/gate.verify.mjs"], roots)).toBe(
+      false,
+    );
   });
 
   it("still sweeps for a scripts/ file the bench DOES reach", () => {
     const graph = tree();
     expect(
-      selectImpact(
+      compared(
         graph,
         graph,
         ["scripts/driver.mjs"],
         [...roots, "scripts/driver.mjs"],
-      ).full,
+      ),
     ).toBe(true);
   });
 
@@ -205,12 +217,12 @@ describe("GPU impact policy", () => {
     // import-edge check of the script itself is needed.
     const head = tree({ "src/bench.ts": 'import "./gpu"; import "./gpu4";' });
     expect(
-      selectImpact(
+      compared(
         tree(),
         head,
         ["scripts/sheet.harness.ts"],
         [...roots, "scripts/sheet.harness.ts"],
-      ).full,
+      ),
     ).toBe(true);
   });
 
@@ -220,17 +232,17 @@ describe("GPU impact policy", () => {
     // authority.
     for (const file of SELECTION_MACHINERY) {
       const graph = tree();
-      const result = selectImpact(graph, graph, [file], roots);
-      expect(result.full).toBe(true);
-      expect(result.reasons[0]).toMatch(/selection's own machinery/);
+      expect(reasonsToCompare(graph, graph, [file], roots)).toEqual([
+        `the selection itself changed: ${file}`,
+      ]);
     }
   });
 
   it("keeps a non-module scripts/ file conservative", () => {
     const graph = tree();
-    const result = selectImpact(graph, graph, ["scripts/tsconfig.json"], roots);
-    expect(result.full).toBe(true);
-    expect(result.reasons[0]).toMatch(/unclassified configuration\/asset/);
+    expect(
+      reasonsToCompare(graph, graph, ["scripts/tsconfig.json"], roots),
+    ).toEqual(["not only reached by imports: scripts/tsconfig.json"]);
   });
 
   it.each<Record<string, string | null>>([
@@ -241,9 +253,9 @@ describe("GPU impact policy", () => {
     { "src/app/gpu-bench/index.html": "<canvas>" },
     { "src/vite-env.d.ts": "declare const x: number;" },
   ])("fails closed for a file imports cannot account for: %j", (changes) => {
-    expect(
-      selectImpact(tree(), tree(changes), Object.keys(changes), roots).full,
-    ).toBe(true);
+    expect(compared(tree(), tree(changes), Object.keys(changes), roots)).toBe(
+      true,
+    );
   });
   it.each<[string, Record<string, string | null>]>([
     ["a new module", { "src/new.ts": "export const x = 1;" }],
@@ -252,9 +264,9 @@ describe("GPU impact policy", () => {
     ["a stylesheet", { "src/app/style.css": "body {}" }],
     ["the app page", { "src/app/index.html": "<main></main>" }],
   ])("skips %s outside the bench's closure", (_label, changes) => {
-    expect(
-      selectImpact(tree(), tree(changes), Object.keys(changes), roots).full,
-    ).toBe(false);
+    expect(compared(tree(), tree(changes), Object.keys(changes), roots)).toBe(
+      false,
+    );
   });
   it("sweeps for a new module the bench has started importing", () => {
     const head = tree({
@@ -262,14 +274,14 @@ describe("GPU impact policy", () => {
       "src/gpu.ts": 'export * from "./math"; export * from "./new";',
     });
 
-    expect(
-      selectImpact(tree(), head, ["src/new.ts", "src/gpu.ts"], roots).full,
-    ).toBe(true);
+    expect(compared(tree(), head, ["src/new.ts", "src/gpu.ts"], roots)).toBe(
+      true,
+    );
   });
   it("sweeps for a dependency the bench has stopped importing and deleted", () => {
     const head = tree({ "src/math.ts": null, "src/gpu.ts": "export {};" });
 
-    expect(selectImpact(tree(), head, ["src/math.ts"], roots).full).toBe(true);
+    expect(compared(tree(), head, ["src/math.ts"], roots)).toBe(true);
   });
   it("reads a file read inside the closure as data, never as an edge or an unknown loader", () => {
     // machine-quiet.mjs reads /proc fdinfo from inside the bench's closure;
@@ -286,9 +298,7 @@ describe("GPU impact policy", () => {
     });
     expect(imports("src/gpu.ts", graph.read("src/gpu.ts"))).toEqual(["./math"]);
     expect(dependencyClosure(graph, roots)).not.toContain("src/panel.ts");
-    expect(selectImpact(graph, graph, ["src/panel.ts"], roots).full).toBe(
-      false,
-    );
+    expect(compared(graph, graph, ["src/panel.ts"], roots)).toBe(false);
   });
   it.each([
     "import(name)",
@@ -307,36 +317,27 @@ describe("GPU impact policy", () => {
     "export const = ;",
   ])("fails closed when a dependency cannot be established: %s", (source) => {
     expect(
-      selectImpact(
-        tree(),
-        tree({ "src/gpu.ts": source }),
-        ["src/panel.ts"],
-        roots,
-      ).full,
+      compared(tree(), tree({ "src/gpu.ts": source }), ["src/panel.ts"], roots),
     ).toBe(true);
   });
   it("skips ordinary documentation but follows imported documentation", () => {
-    expect(selectImpact(tree(), tree(), ["docs/guide.md"], roots).full).toBe(
-      false,
-    );
+    expect(compared(tree(), tree(), ["docs/guide.md"], roots)).toBe(false);
     const imported = tree({ "src/bench.ts": 'import "../docs/guide.md?raw";' });
-    expect(
-      selectImpact(imported, imported, ["docs/guide.md"], roots).full,
-    ).toBe(true);
+    expect(compared(imported, imported, ["docs/guide.md"], roots)).toBe(true);
   });
   it("rejects a missing root even for an otherwise inert change", () => {
     expect(
-      selectImpact(
+      compared(
         tree(),
         tree({ "src/bench.ts": null }),
         ["docs/guide.md"],
         roots,
-      ).full,
+      ),
     ).toBe(true);
   });
 });
 
-describe("full scenario union", () => {
+describe("the jobs", () => {
   const source = readFileSync(
     new URL(`../${ROSTER_FILE}`, import.meta.url),
     "utf8",
@@ -349,23 +350,31 @@ describe("full scenario union", () => {
   const shards = (matrix: Check[]) =>
     matrix.filter(({ check }) => check.startsWith("shard"));
 
+  const all: Compared[] = ["flame", "glass", "real-light"];
+
   it("gives each scenario of the actual roster a job of its own", () => {
     const roster = scenarioRoster(source);
-    const rows = shards(fullMatrix(roster)).map((row) => ran(roster, row));
+    const rows = shards(checksFor(all, roster)).map((row) => ran(roster, row));
     expect(rows.every((names) => names.length === 1)).toBe(true);
     expect(rows.flat().sort()).toEqual(roster.map((s) => s.name).sort());
   });
   it("gives Glass and Real light a job each", () => {
-    expect(fullMatrix([{ name: "a" }])).toEqual([
+    expect(checksFor(all, [{ name: "a" }])).toEqual([
       { check: "shard 1", args: "--shard=1/1" },
       { check: "glass", args: "--glass-only" },
       { check: "real-light", args: "--real-light-only" },
     ]);
   });
+  it("has jobs only for what is compared", () => {
+    const names = (of: Compared[]) =>
+      checksFor(of, [{ name: "a" }]).map((row) => row.check);
+    expect(names(["glass"])).toEqual(["glass"]);
+    expect(names([])).toEqual([]);
+  });
   it("starts the heaviest measured one first", () => {
     const roster = [{ name: "light" }, { name: "heavy" }];
 
-    const order = fullMatrix(roster, {
+    const order = checksFor(all, roster, {
       light: 9,
       heavy: 23,
       glass: 15,
@@ -382,14 +391,18 @@ describe("full scenario union", () => {
   it("starts an unmeasured one before every measured one", () => {
     const roster = [{ name: "heavy" }, { name: "new-scenario" }];
 
-    const order = fullMatrix(roster, { heavy: 23, glass: 1, "real-light": 1 });
+    const order = checksFor(all, roster, {
+      heavy: 23,
+      glass: 1,
+      "real-light": 1,
+    });
 
     expect(ran(roster, order[0])).toEqual(["new-scenario"]);
   });
   it("keeps roster order between equal costs", () => {
     const roster = [{ name: "a" }, { name: "b" }, { name: "c" }];
 
-    const order = fullMatrix(roster, { a: 10, b: 10, c: 10 });
+    const order = checksFor(all, roster, { a: 10, b: 10, c: 10 });
 
     expect(shards(order).map((row) => row.check)).toEqual([
       "shard 1",

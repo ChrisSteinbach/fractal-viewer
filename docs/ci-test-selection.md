@@ -92,9 +92,9 @@ the run that a merge started on `main`.
 
 ## The GPU sweep
 
-Not on a pull request, but after the merge, and all-or-nothing, since every scenario
-loads one bench page. It skips when the diff is outside the bench's import closure.
-Policy: `docs/gpu-agreement-ci.md`.
+Not on a pull request, but after the merge, renderer by renderer: Flame, Glass and Real
+light have a page each, and one is compared when the diff is in its page's import
+closure. Policy: `docs/gpu-agreement-ci.md`.
 
 ## Not covered
 

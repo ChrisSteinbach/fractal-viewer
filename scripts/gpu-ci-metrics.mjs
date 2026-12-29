@@ -8,7 +8,12 @@
  * run's own commit (which must be in the local clone), and Glass's and Real
  * light's under their own names. */
 import { execFileSync } from "node:child_process";
-import { ROSTER_FILE, fullMatrix, scenarioRoster } from "./gpu-ci-impact.ts";
+import {
+  COMPARED,
+  ROSTER_FILE,
+  checksFor,
+  scenarioRoster,
+} from "./gpu-ci-impact.ts";
 const runId = process.argv[2];
 if (!/^\d+$/.test(runId ?? ""))
   throw new Error("Pass a numeric Actions run ID");
@@ -64,7 +69,7 @@ if (minutesMode) {
     if (!name) throw new Error(`${row.name} is outside the roster`);
     minutes[name] = Math.round(row.benchSeconds / 6) / 10;
   }
-  const expected = fullMatrix(roster).length;
+  const expected = checksFor(Object.keys(COMPARED), roster).length;
   if (Object.keys(minutes).length !== expected)
     throw new Error(
       `${Object.keys(minutes).length} successful jobs of ${expected}; measure a complete green sweep`,
