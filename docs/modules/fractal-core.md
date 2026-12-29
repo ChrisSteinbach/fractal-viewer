@@ -106,7 +106,8 @@ they say more.
   `buildColorModeLUT`/`writePaletteRampColor` is the ONE ramp definition the
   explorer, solid render, and legend share (4D radius mode included).
   `writePositionColor` is the ONE custom-position definition `buildColors`
-  and `accumulateVoxels` share.
+  and `accumulateVoxels` share. `fourDRenderColor` is the ONE dispatch from a
+  Flame or Solid worker's palette and 4D color mode to its render color.
 - `depth-lift.ts` — the depth lift's ONE definition (`types.ts`'s
   `DepthLift`, scene-level `{z?, w?}`): plot-time offsets that pop a planar
   flame into 3D/4D EXACTLY. z adds `z·(c − ½)`, `c` the flam3 color

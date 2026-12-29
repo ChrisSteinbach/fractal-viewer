@@ -11,11 +11,13 @@ import {
   isLegacyPositionAxisColors,
   fourDColorModeUsesGamma,
   fourDColorModeUsesRampPalette,
+  fourDRenderColor,
   sameFlatRenderColorInputs,
   transformColors,
   wRampColor,
 } from "./color";
 import type {
+  FourDRenderColorInputs,
   PointColorSource3D,
   PointColorSource4D,
   PositionAxisColors,
@@ -1593,3 +1595,81 @@ function bandedRamp(): RgbStop[] {
     return [0, 0, 0];
   });
 }
+
+describe("fourDRenderColor", () => {
+  const inputs = (
+    over: Partial<FourDRenderColorInputs>,
+  ): FourDRenderColorInputs => ({
+    colorLUT: null,
+    colorMode: "uniform",
+    colorGamma: 1,
+    rampPalette: "legacy",
+    positionAxisColors: undefined,
+    center: [1, 2, 3, 4],
+    halfExtents: [0.5, 1, 1.5, 2],
+    radiusMin: 0.25,
+    radiusMax: 3,
+    baseTransforms: [{ colorIndex: 0.1 }, { colorIndex: 0.7 }],
+    baseTransformCount: 2,
+    ...over,
+  });
+
+  it("lets a palette win over the color mode", () => {
+    const lut = buildPaletteLUT("spectrum")!;
+
+    expect(
+      fourDRenderColor(inputs({ colorLUT: lut, colorMode: "height" })),
+    ).toEqual({ kind: "structural", lut });
+  });
+
+  it("gives each w mode its own pair of sides", () => {
+    for (const mode of [
+      "wBlueOrange",
+      "wPurpleGreen",
+      "wCyanMagenta",
+    ] as const) {
+      expect(fourDRenderColor(inputs({ colorMode: mode }))).toEqual({
+        kind: "wRamp",
+        side: W_SIDE_PALETTES[mode],
+      });
+    }
+  });
+
+  it("colors by the base maps' own color indexes", () => {
+    expect(fourDRenderColor(inputs({ colorMode: "transform" }))).toEqual({
+      kind: "transform",
+      palette: transformColors(2, [0.1, 0.7]),
+    });
+  });
+
+  it("spans the entry cloud's height", () => {
+    expect(
+      fourDRenderColor(inputs({ colorMode: "height", colorGamma: 2 })),
+    ).toEqual({
+      kind: "height",
+      lut: buildColorModeLUT("height", 2, "legacy"),
+      minY: 1,
+      maxY: 3,
+    });
+  });
+
+  it("spans the entry cloud's 4D distances", () => {
+    expect(fourDRenderColor(inputs({ colorMode: "radius" }))).toEqual({
+      kind: "radius",
+      lut: buildColorModeLUT("radius", 1, "legacy"),
+      center: [1, 2, 3, 4],
+      minD: 0.25,
+      maxD: 3,
+    });
+  });
+
+  it("spans the entry cloud's box, w aside", () => {
+    expect(fourDRenderColor(inputs({ colorMode: "position" }))).toEqual({
+      kind: "position",
+      min: [0.5, 1, 1.5],
+      max: [1.5, 3, 4.5],
+      colorGamma: 1,
+      axisColors: undefined,
+    });
+  });
+});

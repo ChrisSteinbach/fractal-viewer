@@ -21,12 +21,10 @@ import type { PreparedChaosGame4 } from "../fractal/chaos-game-4d";
 import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
 import type { SlotCapacityOverflow } from "../fractal/flame-gpu";
 import {
-  buildColorModeLUT,
   fourDColorNeedsAttribute,
   sameFourDRenderColorInputs,
   transformColors,
-  UNIFORM_POINT_COLOR,
-  W_SIDE_PALETTES,
+  fourDRenderColor,
 } from "../fractal/color";
 import type {
   FourDRenderColor,
@@ -507,83 +505,23 @@ export class FlameWorkerScene {
       : this.prepared !== null && this.projection !== null;
   }
 
-  /**
-   * Build this session's {@link FourDRenderColor} from the CURRENT
-   * `paletteSpec`/`colorLUT` and the `start` command's `fourD` block —
-   * called once per accumulation (never per chunk), so a live
-   * `setPalette` rebuilds it fresh on every restart. A non-`"legacy"`
-   * `paletteSpec` always wins (structural coloring, exactly mirroring the
-   * 3D path's own `colorLUT !== null` precedence); `"legacy"` dispatches on
-   * the explorer's own 4D color mode — see `color.ts`'s `FourDRenderColor`
-   * doc for what each variant reproduces.
-   */
+  /** This session's 4D render color, from its CURRENT palette and color mode:
+   * called once per accumulation, never per chunk, so a live palette change
+   * takes effect on the restart it causes. */
   private buildFourDColor(): FourDRenderColor {
-    if (this.colorLUT !== null) {
-      return { kind: "structural", lut: this.colorLUT };
-    }
-    switch (this.fourDColorMode) {
-      case "wBlueOrange":
-      case "wPurpleGreen":
-      case "wCyanMagenta":
-        return { kind: "wRamp", side: W_SIDE_PALETTES[this.fourDColorMode] };
-      case "transform":
-        return {
-          kind: "transform",
-          // BASE maps, not the symmetry-EXPANDED slot count:
-          // `accumulateFlame4` (and the GPU kernel) index this by
-          // `idx % baseTransformCount`, so every kaleidoscope copy takes the
-          // color of the map it copies — and the hues stay put when the
-          // kaleidoscope's order changes. colorIndexes come from
-          // the same `baseTransforms4` the structural walk already resolves
-          // its own colorIndex/colorSpeed pair from — no second wire channel
-          // needed.
-          palette: transformColors(
-            this.prepared4?.baseTransformCount ?? 0,
-            this.baseTransforms4.map((t) => t.colorIndex),
-          ),
-        };
-      case "height":
-        return {
-          kind: "height",
-          lut: buildColorModeLUT(
-            "height",
-            this.fourDColorGamma,
-            this.fourDRampPalette,
-          ),
-          minY: this.fourDColorCenter[1] - this.fourDColorHalfExtents[1],
-          maxY: this.fourDColorCenter[1] + this.fourDColorHalfExtents[1],
-        };
-      case "radius":
-        return {
-          kind: "radius",
-          lut: buildColorModeLUT(
-            "radius",
-            this.fourDColorGamma,
-            this.fourDRampPalette,
-          ),
-          center: this.fourDColorCenter,
-          minD: this.fourDRadiusMin,
-          maxD: this.fourDRadiusMax,
-        };
-      case "position":
-        return {
-          kind: "position",
-          min: [
-            this.fourDColorCenter[0] - this.fourDColorHalfExtents[0],
-            this.fourDColorCenter[1] - this.fourDColorHalfExtents[1],
-            this.fourDColorCenter[2] - this.fourDColorHalfExtents[2],
-          ],
-          max: [
-            this.fourDColorCenter[0] + this.fourDColorHalfExtents[0],
-            this.fourDColorCenter[1] + this.fourDColorHalfExtents[1],
-            this.fourDColorCenter[2] + this.fourDColorHalfExtents[2],
-          ],
-          colorGamma: this.fourDColorGamma,
-          axisColors: this.fourDPositionAxisColors,
-        };
-      case "uniform":
-        return { kind: "uniform", color: UNIFORM_POINT_COLOR };
-    }
+    return fourDRenderColor({
+      colorLUT: this.colorLUT,
+      colorMode: this.fourDColorMode,
+      colorGamma: this.fourDColorGamma,
+      rampPalette: this.fourDRampPalette,
+      positionAxisColors: this.fourDPositionAxisColors,
+      center: this.fourDColorCenter,
+      halfExtents: this.fourDColorHalfExtents,
+      radiusMin: this.fourDRadiusMin,
+      radiusMax: this.fourDRadiusMax,
+      baseTransforms: this.baseTransforms4,
+      baseTransformCount: this.prepared4?.baseTransformCount ?? 0,
+    });
   }
 
   /** Rebuild the 4D color dispatch from the CURRENT palette and color mode,
