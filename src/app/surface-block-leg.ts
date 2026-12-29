@@ -89,12 +89,13 @@
 
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import { canonicalJson, lerpSystem, setAdmissibleEnds } from "../fractal/morph";
+import { canonicalJson, lerpSystem } from "../fractal/morph";
 import type {
-  MorphSystem,
   SetAdmissibleEnds,
   SetPathBounds,
-} from "../fractal/morph";
+} from "../fractal/morph-set-path";
+import { setAdmissibleEnds } from "../fractal/morph-set-path";
+import type { MorphSystem } from "../fractal/morph";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import { transformHasEmitter } from "../fractal/chaos-game";
 import {

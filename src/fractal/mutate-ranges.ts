@@ -6,7 +6,7 @@ import { clamp } from "./vec";
 /**
  * Every mutation jitter range and clamp that more than one rule reads, and the
  * two primitives those rules share. A change to any of them is a jitter-rule
- * change (`mutate-system.ts`'s `SEEDED_MUTATION_ALGORITHM_VERSION`).
+ * change (`mutate-streams.ts`'s `SEEDED_MUTATION_ALGORITHM_VERSION`).
  */
 
 /**

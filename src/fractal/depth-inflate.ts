@@ -35,10 +35,15 @@
  * Measurements: `scripts/flame-inflate.harness.ts`.
  */
 import { composeAffine4, liftPostToPost4, multiply4x4 } from "./affine4";
-import type { Affine4 } from "./affine4";
-import type { Affine } from "./affine";
 import { affine4IsWFlat, resolveDepthLift } from "./depth-lift";
-import type { DepthLift, Transform, Transform4, Variation } from "./types";
+import type {
+  DepthLift,
+  Transform,
+  Transform4,
+  Variation,
+  Affine,
+  Affine4,
+} from "./types";
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 

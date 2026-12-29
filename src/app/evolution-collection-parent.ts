@@ -8,16 +8,14 @@
  * request is stale must invoke it.
  */
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
-import {
-  ownEvolutionSceneSnapshot,
-  type ImmutableSceneSnapshot,
-} from "./evolution-candidate";
+import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import type { EvolutionExternalComparisonEndpointInput } from "./evolution-comparison";
 import {
   evolutionSceneContentDigest,
   type SceneContentDigest,
 } from "./evolution-identity";
-import { decodeScene, type SceneSnapshot } from "./persist";
+import { decodeScene } from "./persist";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

@@ -125,7 +125,9 @@ they say more.
   palette clears the previous one and extra keys cannot change the session.
   Save compacts Glass and preserves the historical distinction between an
   omitted block and an own key set to `undefined` for exact Evolution digests.
-  The public imports through `persist.ts` still work. The field policies and
+  `ImmutableSceneSnapshot` is one that nobody may change, as the Evolution Lab
+  keeps them. The public imports through `persist.ts` still work. The field
+  policies and
   their tests are described in [Scene persistence](../architecture.md#scene-persistence).
 - `persist-*.ts` — the scene wire by document domain, each block's decoder
   beside its encoder: `-wire` (shared number rules), `-variations`,

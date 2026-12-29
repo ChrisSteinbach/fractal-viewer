@@ -157,7 +157,13 @@
  *
  * Pure: no Three.js, no DOM, no imports outside `src/fractal/`.
  */
-import type { Vec3 } from "./types";
+import type {
+  ShapePart,
+  ShapePose,
+  ShapePrimitive,
+  ShapeSpec,
+  Vec3,
+} from "./types";
 import { rotationMatrixXYZ } from "./affine";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
@@ -172,6 +178,8 @@ import {
 } from "./mesh-shapes";
 import type { MeshAssetId } from "./mesh-shapes";
 
+export type { ShapePart, ShapePose, ShapePrimitive, ShapeSpec } from "./types";
+
 /** Most parts one spec may hold — the future GPU packers' fixed block size,
  * `MAX_TRANSFORMS`'s role one vocabulary over. */
 export const MAX_SHAPE_PARTS = 8;
@@ -185,60 +193,6 @@ export const MAX_SHAPE_PARTS = 8;
  * The margin covers the gear seam's float-rounded hairline and GPU f32.
  */
 export const SHAPE_MARCH_SAFETY = 0.9;
-
-/** A primitive in its own frame, tagged on `kind`. */
-export type ShapePrimitive =
-  | { kind: "sphere"; radius: number }
-  | { kind: "box"; half: Vec3 }
-  /** Circle of radius `major` in the xy plane (axis z), tube radius
-   * `minor`. `minor <= major` is the supported domain; a spindle torus
-   * still evaluates but its sampler covers only the `major + ρcosφ > 0`
-   * sheet. */
-  | { kind: "torus"; major: number; minor: number }
-  | { kind: "capsule"; a: Vec3; b: Vec3; radius: number }
-  /** A stable built-in triangle mesh id. The document carries this id only;
-   * geometry, sampler CDF and conservative SDF bake share the catalog entry
-   * in `mesh-registry.ts`. */
-  | { kind: "mesh"; meshId: MeshAssetId }
-  /** The brief's parametric gear: `teeth` boxes of half-size
-   * `tooth = [halfRadial, halfTangential]` centered at distance `radius`
-   * (the root circle) on a body disc of the same radius, axle `hole`
-   * (0 = none), extruded to `±halfHeight`. Outer radius is
-   * `radius + tooth[0]`. */
-  | {
-      kind: "gear";
-      teeth: number;
-      radius: number;
-      tooth: [number, number];
-      hole: number;
-      halfHeight: number;
-    };
-
-/** A part's similarity pose. Absent fields are the identity. The posed
- * field is the exact conjugation `scale * sd(Rᵀ(p - offset) / scale)`,
- * with `R` = `affine.ts`'s `rotationMatrixXYZ` (orthonormal, so the
- * inverse is the transpose). */
-export interface ShapePose {
-  offset?: Vec3;
-  /** Intrinsic Euler XYZ, radians — the `Transform.rotation` convention. */
-  rotate?: Vec3;
-  /** Uniform scale, `> 0`; non-finite or `<= 0` resolves to 1 (module
-   * doc's pose-domain rule). */
-  scale?: number;
-}
-
-export interface ShapePart {
-  primitive: ShapePrimitive;
-  /** How this part folds into the running distance: `min` / `max`.
-   * Part 0 must be `"union"`. */
-  combine: "union" | "intersect";
-  pose?: ShapePose;
-}
-
-/** The document-facing shape: a flat posed-part list (module doc). */
-export interface ShapeSpec {
-  parts: ShapePart[];
-}
 
 /** Mesh ids used by one spec, de-duplicated in first-appearance order. */
 export function shapeMeshIds(spec: ShapeSpec): MeshAssetId[] {

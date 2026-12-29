@@ -359,7 +359,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
   `flame-*`, `glass-*`,
   `voxel-*`, `render-session`, `renderer-*`, `scalar-edit`, `thumbnail-patch`, `four-d-view`,
-  `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-notes`,
+  `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-rate`, `clip-notes`,
   `isolation-handoff`, `register-sw`, `sw/sw`.
 
 A module with no entry has only its own header comment. When you add a

@@ -1,4 +1,4 @@
-import type { KernelContext, KernelCore } from "./surface-de-gpu-core";
+import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
 export function buildFold({
   settings,

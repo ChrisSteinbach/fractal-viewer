@@ -5,7 +5,7 @@ import {
   EDISC_DIVISOR,
   modulusAxis,
 } from "./flam3-variations";
-import type { Variation } from "./types";
+import type { Variation, VariationFn4 } from "./types";
 import { TWO_PI, EPS, FLAM3_EPS } from "./variation-constants";
 import type { ParametricVariationType } from "./variation-families";
 import {
@@ -60,7 +60,6 @@ import type {
   AugerParams,
   MobiusParams,
 } from "./variation-params";
-import type { VariationFn4 } from "./variations4";
 import { clamp } from "./vec";
 
 /**

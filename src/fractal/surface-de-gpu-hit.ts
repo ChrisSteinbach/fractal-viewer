@@ -2,7 +2,7 @@ import { LATTICE_TILING_CODE } from "./tiling";
 
 import type { SettingsSource } from "./surface-de-gpu-settings";
 import type { VariantsSource } from "./surface-de-gpu-variants";
-import type { KernelCore } from "./surface-de-gpu-core";
+import type { KernelCore } from "./surface-de-gpu-context";
 import type { LensHitSource } from "./surface-de-gpu-lens-hit";
 import type { CoverSource } from "./surface-de-gpu-cover";
 

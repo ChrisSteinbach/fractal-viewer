@@ -45,7 +45,7 @@ import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
 import { evolutionSceneLooks } from "./evolution-identity";
 import { deriveEvolutionSeed } from "./evolution-seed";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
-import type { SceneSnapshot } from "./persist";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import { surfaceShows } from "./surface-picture-frame";
 
 /** Version boundary for the app-layer probe derivation and acceptance rule.
@@ -54,16 +54,6 @@ import { surfaceShows } from "./surface-picture-frame";
  * parents' kind, and refuses copies of a parent. */
 export const EVOLUTION_CANDIDATE_QUALITY_VERSION = 3 as const;
 export const EVOLUTION_CANDIDATE_QUALITY_PROBES = 2 as const;
-
-export type DeepReadonly<T> = T extends (...args: never[]) => unknown
-  ? T
-  : T extends readonly (infer Entry)[]
-    ? readonly DeepReadonly<Entry>[]
-    : T extends object
-      ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
-      : T;
-
-export type ImmutableSceneSnapshot = DeepReadonly<SceneSnapshot>;
 
 /** Canonical profile metadata: defaults made explicit and locks in domain
  * declaration order, independent of caller array ordering or duplicates. */

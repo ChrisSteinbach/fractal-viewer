@@ -7,11 +7,10 @@ import {
   evolutionSceneContentDigest,
   type SceneContentDigest,
 } from "./evolution-identity";
-import type { ImmutableSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import type { EvolutionComparisonEndpoint } from "./evolution-comparison";
 import type { EvolutionLineage } from "./evolution-lineage";
 import type { EvolutionWorkspaceSelection } from "./evolution-workspace";
-import type { SceneSnapshot } from "./persist";
 
 const AUTHORITY_PREFIX = "evolution-scene\0";
 

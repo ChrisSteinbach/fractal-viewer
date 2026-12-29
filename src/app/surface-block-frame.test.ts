@@ -1,6 +1,7 @@
 import { balloonBall, balloonBall4 } from "../fractal/balloon-de";
 import { buildEscapeDE } from "../fractal/escape-de";
-import { lerpSystem, setAdmissibleEnds } from "../fractal/morph";
+import { lerpSystem } from "../fractal/morph";
+import { setAdmissibleEnds } from "../fractal/morph-set-path";
 import {
   appendTransform,
   defaultTransforms,

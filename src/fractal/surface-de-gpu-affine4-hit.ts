@@ -1,4 +1,4 @@
-import type { KernelContext } from "./surface-de-gpu-core";
+import type { KernelContext } from "./surface-de-gpu-context";
 
 export function buildAffine4Hit({
   settings,

@@ -11,7 +11,7 @@ import {
 } from "../fractal/mesh-shapes";
 import { shapeMeshIds, type ShapeSpec } from "../fractal/shapes";
 import type { Transform } from "../fractal/types";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 
 function transformShapes(transforms: readonly Transform[]): ShapeSpec[] {
   return transforms.flatMap((transform) =>

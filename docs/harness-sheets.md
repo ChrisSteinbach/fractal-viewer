@@ -441,7 +441,7 @@ MEASURED VERDICT (2026-12-06, CPU-side only):
   first version chose between each frame's two bound candidates and only
   halved the 3D jumps (edits at 0.5: 17 -> 8 legs, worst 22.2% -> 15.7%),
   because the Ritter fit's own jumps survive any choice between them.
-- SET PATH (2026-12-07; `morph.ts`'s `setAdmissibleEnds` through
+- SET PATH (2026-12-07; `morph-set-path.ts`'s `setAdmissibleEnds` through
   `surfaceBlockLegPath`, the ifs and ifs4 kinds only): the preset pairs
   drawn in place go from 20 to 79 on compute and from 15 to 67 on WebGL,
   and no pair admitted classically is lost. Every lift is a map-count

@@ -50,15 +50,10 @@
  * transport error <= 5.8e-16 over 48 probes per row. This qualifies the
  * composition's measured preservation, not a new proof of the core's DE.
  */
-import {
-  runChaosGame,
-  runChaosGameTiledPoints,
-  symmetryRotation,
-} from "../src/fractal/chaos-game";
-import {
-  runChaosGame4,
-  runChaosGame4TiledPoints,
-} from "../src/fractal/chaos-game-4d";
+import { runChaosGame, symmetryRotation } from "../src/fractal/chaos-game";
+import { runChaosGameTiledPoints } from "../src/fractal/chaos-game-tiled";
+import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
+import { runChaosGame4TiledPoints } from "../src/fractal/chaos-game-tiled-4d";
 import { symmetryRotation4, toTransform4 } from "../src/fractal/affine4";
 import { pentatope, sierpinskiTetrahedron } from "../src/fractal/presets";
 import { mulberry32 } from "../src/fractal/rng";

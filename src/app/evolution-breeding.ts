@@ -7,7 +7,7 @@
  * those two and back.
  */
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
-import type { ImmutableSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import type {
   EvolutionComparisonSession,
   EvolutionComparisonSlot,
@@ -35,7 +35,6 @@ import type {
 } from "./evolution-lineage";
 import { evolutionTopology } from "./evolution-provenance";
 import { deriveEvolutionSeed } from "./evolution-seed";
-import type { SceneSnapshot } from "./persist";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 
 /** The pair in the order they breed, and which child of theirs this is. */

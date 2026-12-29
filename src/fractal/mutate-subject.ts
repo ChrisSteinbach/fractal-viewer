@@ -3,7 +3,7 @@ import { jitterFinish } from "./mutate-fields";
 import { WILDCARD_SPREAD, MUTATION_MAX_ATTEMPTS } from "./mutate-ranges";
 import { derivedMutationRng } from "./mutate-streams";
 import type { SeededMutationContext } from "./mutate-streams";
-import type { MutationDomain } from "./mutate-system";
+import type { MutationDomain } from "./mutate-streams";
 import type { Rng } from "./rng";
 import { resolveSphereInversion } from "./sphere-inversion";
 import type {

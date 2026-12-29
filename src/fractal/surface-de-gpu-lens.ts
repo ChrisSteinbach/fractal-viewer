@@ -3,7 +3,7 @@ import { swirlLensShaderSource } from "./swirl-lens-shader";
 
 import type { SettingsSource } from "./surface-de-gpu-settings";
 import type { VariantsSource } from "./surface-de-gpu-variants";
-import type { KernelCore } from "./surface-de-gpu-core";
+import type { KernelCore } from "./surface-de-gpu-context";
 import type { CoverSource } from "./surface-de-gpu-cover";
 
 export type LensSource = ReturnType<typeof buildLens>;

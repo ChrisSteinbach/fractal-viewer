@@ -10,7 +10,6 @@ import {
   symmetryIsNonFlat,
   symmetryRotation4,
   toTransform4,
-  type Affine4,
 } from "./affine4";
 import { prepareEmitters } from "./chaos-game-emitters";
 import {
@@ -40,6 +39,7 @@ import type {
   SymmetryParams,
   Transform4,
   Vec3,
+  Affine4,
 } from "./types";
 import {
   composeVariations4,

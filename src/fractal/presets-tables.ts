@@ -1,5 +1,5 @@
 /**
- * The typed side tables of the preset catalog (`presets.ts`): what the app
+ * The typed side tables of the preset catalog (`presets-catalog.ts`): what the app
  * installs beside a preset's maps — the renderer it opens in, its lens, palettes,
  * composition blocks, replaced subject and saved view. Each table states what its
  * absence means.
@@ -8,7 +8,7 @@
 import type { GlassSettings } from "./glass";
 import type { MengerTwistAuthored } from "./menger-twist";
 import type { FlamePaletteId, PaletteSelection } from "./palette";
-import type { Preset } from "./presets";
+import type { Preset } from "./presets-catalog";
 import { spongeOfFernsSchedule } from "./presets-compositions";
 import {
   juliaPinwheelLens,

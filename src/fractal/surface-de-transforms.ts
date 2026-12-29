@@ -1,5 +1,4 @@
 import { composeAffine, isIdentityAffine, multiply3x3 } from "./affine";
-import type { Affine } from "./affine";
 import {
   effectiveSymmetryOrder,
   prepareSchedule,
@@ -9,7 +8,7 @@ import {
 import { resolveCondensationDepthBand } from "./condensation-de";
 import type { CondensationDepthBand } from "./condensation-de";
 import { transformHidesAtRoot } from "./surface-opacity";
-import type { HybridSchedule, Transform, Variation } from "./types";
+import type { HybridSchedule, Transform, Variation, Affine } from "./types";
 import {
   activeExactFlam3VariationTypes,
   isFoldVariationType,

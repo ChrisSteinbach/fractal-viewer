@@ -2,7 +2,7 @@
  * What a mesh reference IS: the stable ids, the input budgets and the one
  * immutable {@link PreparedMeshAsset} that sampling and baking share.
  */
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Authored documents stay small; runtime caches hold two disjoint scenes so
  * a load or morph can overlap its current and target dependencies. */

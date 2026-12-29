@@ -12,7 +12,7 @@
  * pictures took. Whatever ends the show ends the recording.
  */
 import type { FlameMotionBlock } from "./flame-motion-block";
-import { clipRate, MOTION_EXPORT_FPS } from "./motion-export";
+import { clipRate, MOTION_EXPORT_FPS } from "./clip-rate";
 import type { ClipMaker, ClipSource } from "./offline-export";
 import {
   formatElapsed,

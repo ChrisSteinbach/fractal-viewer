@@ -26,7 +26,7 @@ import {
 } from "../fractal/surface-sphere-inversion-gpu";
 import type { TilingSpec } from "../fractal/tiling";
 import type { ShapeTrap, SymmetryParams, Transform } from "../fractal/types";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import type {
   SurfaceEligibilityResult,
   SurfaceEligibilityOptions,

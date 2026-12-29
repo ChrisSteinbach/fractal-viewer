@@ -480,7 +480,7 @@ they say more.
   dips, and the lever left is a better near-flat render, not the bridge.
   THE SET PATH
   (`surfaceBlockLegPath`, the owner's accepted look) replaces that pop for
-  the union kinds (ifs, ifs4): `morph.ts`'s `setAdmissibleEnds` grows an
+  the union kinds (ifs, ifs4): `morph-set-path.ts`'s `setAdmissibleEnds` grows an
   arriving map out of a duplicate of its nearest departing one, and holds
   a fold that appears from its neutral lengths. An escape chain composes
   its maps rather than uniting them, and a bulb has none, so they stay

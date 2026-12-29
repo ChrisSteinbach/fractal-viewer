@@ -47,7 +47,8 @@ import type { MengerDE } from "../fractal/menger-de";
 import { buildMengerDE4 } from "../fractal/menger-de-4d";
 import type { MengerDE4 } from "../fractal/menger-de-4d";
 import { resolveMengerTwist } from "../fractal/menger-twist";
-import type { MorphSystem, SetAdmissibleEnds } from "../fractal/morph";
+import type { MorphSystem } from "../fractal/morph";
+import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
@@ -209,7 +210,7 @@ function descentSlotShade(
 
 /**
  * A built end's attractor bound about the ORIGIN, the bound a set path
- * prices its neutral fold walls from (`morph.ts`'s `SetPathBounds`): a 3D
+ * prices its neutral fold walls from (`morph-set-path.ts`'s `SetPathBounds`): a 3D
  * IFS's raw bound is a ball about `boundCenter`, so its centre's distance
  * adds to the radius; a 4D one is origin-centred already. Only the union
  * kinds take a set path; a forward kind's own ball is returned for

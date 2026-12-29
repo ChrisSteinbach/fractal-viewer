@@ -24,7 +24,6 @@ import { SurfaceCaptureCostError } from "./capture-cost";
 import type { BackgroundGradient, BackgroundShape } from "./background";
 import type { SolidParams } from "./state";
 import type { SurfaceGroundPlaneSpec } from "./surface-material";
-import type { SurfaceLight } from "../fractal/surface-exposure";
 import { unmaskedWebglRenderer } from "./render-backend";
 import { type TraceBackgroundImage } from "../fractal/surface-background-layer";
 import type { FlameBackdropImage } from "./flame-backdrop-generator";
@@ -50,16 +49,6 @@ const EXPORT_MAX_LONG_SIDE = 8192;
 export type { ExportImage } from "./scene-image";
 
 export type { PointsInteractionView } from "./points-scene-views";
-/** One compute-export band. `layers` is Surface's retained background
- * sidecar; when present the scene composes it against the capture-frozen live
- * source before bands are assembled. */
-export interface SurfaceComputeCaptureBand {
-  pixels: Uint8Array;
-  layers?: Uint8Array;
-  /** A lit band's averaged light, which a camera exposure develops. */
-  light?: SurfaceLight;
-}
-
 /** Owns the live camera, renderer and capture overrides. Each drawing
  * owner sees those same objects even while a save centers the projection.
  * The application talks to this facade to coordinate the active renderer. */

@@ -1,4 +1,4 @@
-import type { KernelContext, KernelCore } from "./surface-de-gpu-core";
+import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 import { sphereInvSource } from "./surface-de-gpu-sphere-inv";
 
 export function buildSphereInv4(context: KernelContext): KernelCore {

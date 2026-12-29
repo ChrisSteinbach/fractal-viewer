@@ -19,9 +19,8 @@ import { symmetryRotation } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { defaultFinalTransform, defaultTransforms } from "./presets";
 import { mulberry32 } from "./rng";
-import type { Affine4 } from "./affine4";
 import { SYMMETRY_PLANES } from "./types";
-import type { SymmetryParams, Transform, Transform4 } from "./types";
+import type { SymmetryParams, Transform, Transform4, Affine4 } from "./types";
 
 const HALF_PI = Math.PI / 2;
 

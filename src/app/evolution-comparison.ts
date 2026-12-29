@@ -8,10 +8,8 @@
  * is deliberately independent from graph selection.
  */
 import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
-import {
-  ownEvolutionSceneSnapshot,
-  type ImmutableSceneSnapshot,
-} from "./evolution-candidate";
+import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import {
   evolutionSceneContentDigest,
   type SceneContentDigest,
@@ -21,7 +19,6 @@ import type {
   LineageNode,
   LineageNodeId,
 } from "./evolution-lineage";
-import type { SceneSnapshot } from "./persist";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

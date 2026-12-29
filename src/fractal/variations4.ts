@@ -57,7 +57,7 @@ import {
   parametricVariationFn4,
 } from "./flam3-variations4";
 import type { Rng } from "./rng";
-import type { Vec4, VariationType, Variation } from "./types";
+import type { Vec4, VariationFn4, VariationType, Variation } from "./types";
 import { EPS, TWO_PI, FLAM3_EPS } from "./variation-constants";
 import {
   isActiveVariation,
@@ -200,14 +200,6 @@ import type { PreAffineCoupling } from "./variation-params";
  * exact (not merely close) for all sixty-four; the tests pin `toEqual`. That is what makes an
  * embedded 3D system's `w = 0` slice warp bit-for-bit like the native 3D path.
  */
-export type VariationFn4 = (
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  rng: Rng,
-) => Vec4;
-
 /** `variations.ts`'s {@link PreAffineCoupling} read off a composed 4D affine
  * (row-major 4x4 `m`, translation `t`): the same xy-plane coefficients, at
  * the 4x4's own row stride. `chaos-game-4d.ts`'s one call shape. */

@@ -37,7 +37,8 @@
  */
 
 import { canonicalJson } from "../fractal/morph";
-import type { MorphSystem, SetAdmissibleEnds } from "../fractal/morph";
+import type { MorphSystem } from "../fractal/morph";
+import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import {
   admitSurfaceBlockLeg,
@@ -293,7 +294,7 @@ function frameRefusal(
 }
 
 /** Whether the set path gives a fold to a departing map or final lens that
- * has none (`morph.ts`'s `setAdmissibleEnds`). A duplicated map brings its
+ * has none (`morph-set-path.ts`'s `setAdmissibleEnds`). A duplicated map brings its
  * source's own. */
 function pathFoldsTheDeparture(
   from: MorphSystem,

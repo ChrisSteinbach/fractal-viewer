@@ -57,7 +57,7 @@ import {
   parametricVariationFn,
 } from "./flam3-variations";
 import type { Rng } from "./rng";
-import type { Vec3, VariationType, Variation } from "./types";
+import type { Vec3, VariationFn, VariationType, Variation } from "./types";
 import { EPS, TWO_PI, FLAM3_EPS } from "./variation-constants";
 import {
   isActiveVariation,
@@ -152,37 +152,6 @@ export * from "./variation-folds";
 export * from "./variation-params";
 
 /**
- * A nonlinear variation: it maps the point produced by a transform's affine
- * part to a warped point. Borrowed from Draves & Reckase's fractal flame
- * algorithm, where a "variation" is a fixed function `V(x, y)` applied after the
- * affine map. Most ignore the {@link Rng}; the stochastic ones (e.g. `julia`)
- * draw from it, so every variation takes it for a uniform signature.
- *
- * The classic variations are planar. Here each is generalised to 3-D under a
- * consistent scheme: the *radial* warps (`spherical`, `bubble`) and `swirl` use
- * the full 3-D radius `x²+y²+z²`, so depth genuinely participates; the *angular*
- * warps (`polar`, `handkerchief`, `heart`, `disc`, `spiral`, `julia`, plus the
- * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch, batch 1's
- * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder` and batch
- * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
- * `exponential`, batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
- * `cross`, batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
- * `secant2`/`arch`, batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
- * `pie`, batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
- * `bent2`/`wedge_sph`, batch 7's complex-function family `exp` … `coth`
- * batch 8's `square`/`boarders`/`butterfly`/`edisc`/`elliptic`/
- * `foci`/`loonie`/`polar2`/`scry` and batch 9's `cell`/`escher`/
- * `modulus`/`splits`/`stripes`/`whorl`/`flux`) act in the
- * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
- * through unchanged, warping every z-slice the same way. The *fold* warps
- * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
- * reflections and a full-3D-radius ball inversion, the Mandelbox's two
- * moves — the Mandelbox itself due to Tom Lowe ("tglad"), who introduced it
- * on fractalforums in 2010.
- */
-export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
-
-/**
  * The White/Nylander triplex 8th power — the Mandelbulb's map.
  * The "triplex" product is the spherical-coordinate one, `(r, θ, φ) · (r',
  * θ', φ') = (r·r', θ+θ', φ+φ')` with `z` as the polar axis, so the 8th power
@@ -253,6 +222,28 @@ export function triplexPow8(x: number, y: number, z: number): Vec3 {
  * The variation registry: every {@link VariationType} mapped to its warp. Typed
  * as a total `Record`, so adding a name to `VARIATION_TYPES` without an
  * implementation here (or vice versa) fails to compile.
+ *
+ * The classic variations are planar. Here each is generalised to 3-D under a
+ * consistent scheme: the *radial* warps (`spherical`, `bubble`) and `swirl` use
+ * the full 3-D radius `x²+y²+z²`, so depth genuinely participates; the *angular*
+ * warps (`polar`, `handkerchief`, `heart`, `disc`, `spiral`, `julia`, plus the
+ * exact flam3 `bipolar`/`diamond`/`ex`/`pdj`/`rings` batch, batch 1's
+ * `fisheye`/`waves`/`gaussian_blur`/`rectangles`/`blur`/`cylinder` and batch
+ * 2's `hyperbolic`/`rings2`/`eyefish`/`radial_blur`/`perspective`/
+ * `exponential`, batch 3's `noise`/`super_shape`/`fan`/`power`/`bent`/
+ * `cross`, batch 5's `cosine`/`popcorn`/`parabola`/`waves2`/`disc2`/
+ * `secant2`/`arch`, batch 4's `flower`/`blob`/`pre_blur`/`ngon`/`fan2`/
+ * `pie`, batch 6's `rays`/`tangent`/`blade`/`conic`/`split`/`twintrian`/
+ * `bent2`/`wedge_sph`, batch 7's complex-function family `exp` … `coth`
+ * batch 8's `square`/`boarders`/`butterfly`/`edisc`/`elliptic`/
+ * `foci`/`loonie`/`polar2`/`scry` and batch 9's `cell`/`escher`/
+ * `modulus`/`splits`/`stripes`/`whorl`/`flux`) act in the
+ * xy-plane — with each warp retaining flam3's own angle convention — and carry `z`
+ * through unchanged, warping every z-slice the same way. The *fold* warps
+ * (`boxfold`, `spherefold`, `mandelbox`) are natively 3-D: per-axis plane
+ * reflections and a full-3D-radius ball inversion, the Mandelbox's two
+ * moves — the Mandelbox itself due to Tom Lowe ("tglad"), who introduced it
+ * on fractalforums in 2010.
  */
 const VARIATIONS: Record<VariationType, VariationFn> = {
   // The affine result, untouched — lets a map blend a linear component in with

@@ -5,7 +5,7 @@
  */
 import type { DialogFocus } from "./dialog-focus";
 import { aboutTime, type ExportProgressInit } from "./export-progress";
-import { MOTION_CLIP_MAX_FPS, MOTION_CLIP_MIN_FPS } from "./motion-export";
+import { MOTION_CLIP_MAX_FPS, MOTION_CLIP_MIN_FPS } from "./clip-rate";
 import {
   enhanceRangeWithNumber,
   type RangeNumberControl,

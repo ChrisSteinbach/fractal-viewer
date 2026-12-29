@@ -16,7 +16,7 @@
  * node, allowing an integration layer to retire its picture or custom-mesh
  * leases without this pure model importing those systems.
  */
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import {
   evolutionSceneContentDigest,
   type SceneContentDigest,

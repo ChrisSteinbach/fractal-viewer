@@ -22,9 +22,9 @@ import {
   plotPoint4,
   prepareChaosGame4,
   runChaosGame4,
-  runChaosGame4TiledPoints,
   stepOrbit4,
 } from "./chaos-game-4d";
+import { runChaosGame4TiledPoints } from "./chaos-game-tiled-4d";
 import type { PreparedChaosGame4 } from "./chaos-game-4d";
 import {
   fernSpongeIsolated,

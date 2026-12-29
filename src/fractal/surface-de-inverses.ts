@@ -1,5 +1,4 @@
 import { composeAffine, inverse3x3, isIdentityAffine } from "./affine";
-import type { Affine } from "./affine";
 import {
   buildChaosSelection,
   effectiveSymmetryOrder,
@@ -48,7 +47,13 @@ import {
   swirlPreRadius,
   swirlRadiusRefusal,
 } from "./swirl-lens";
-import type { HybridSchedule, SymmetryParams, Transform, Vec3 } from "./types";
+import type {
+  HybridSchedule,
+  SymmetryParams,
+  Transform,
+  Vec3,
+  Affine,
+} from "./types";
 
 /**
  * The inverse records a 3D Surface build prepares from the document: the

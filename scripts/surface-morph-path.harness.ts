@@ -108,7 +108,7 @@ import { buildEscapeDE } from "../src/fractal/escape-de";
 import type { EscapeDE } from "../src/fractal/escape-de";
 import { buildEscapeDE4 } from "../src/fractal/escape-de-4d";
 import type { EscapeDE4 } from "../src/fractal/escape-de-4d";
-import type { SetAdmissibleEnds } from "../src/fractal/morph";
+import type { SetAdmissibleEnds } from "../src/fractal/morph-set-path";
 import {
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,

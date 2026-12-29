@@ -23,6 +23,7 @@ The suffixes below all follow `surface-de-gpu-`.
   `shade` packs shade, material and optics inputs. `helpers` includes the
   seed pass and shader fragments shared by several emitters.
 - `core` selects one distance function and its matching hit attribution.
+  `context` says what each of them is built from and hands back.
   `fold`, `affine`, `escape`, `menger`, `sphaira`, `sphere-inv` and their
   `4` twins own those pairs. `bulb` uses the 3D triplex product.
   `fold4-hit` and `affine4-hit` hold the longer 4D attribution sweeps.

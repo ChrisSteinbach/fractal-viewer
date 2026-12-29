@@ -1,7 +1,7 @@
 import { BULB_POWER } from "./bulb-de";
 
 import { bulbPow8Text } from "./surface-de-gpu-helpers";
-import type { KernelContext, KernelCore } from "./surface-de-gpu-core";
+import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
 export function buildBulb({ settings }: KernelContext): KernelCore {
   const {

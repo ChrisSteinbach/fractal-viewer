@@ -1,6 +1,6 @@
 import { isClassicFoldRadii } from "./variation-folds";
 import type { FoldRadii } from "./variation-folds";
-import type { VariationFn4 } from "./variations4";
+import type { VariationFn4 } from "./types";
 import { clamp } from "./vec";
 
 /**
