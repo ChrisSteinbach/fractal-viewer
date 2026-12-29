@@ -189,7 +189,7 @@
  * Solid and 171 in Points/Flame/Surface — with no measured advantage to
  * offset it (L1 flat across carriers; fewer, sharper copies is a
  * presentation preference against an already-qualified shared window, and
- * would re-qualify every `lattice-presentation.verify.mjs` row per
+ * would re-qualify every `lattice-presentation.probe.mjs` row per
  * renderer). Raising the authored resolution cannot reach the floor it is
  * raised for: 32 voxels per content diameter at 10R needs 320^3 (~131 MiB
  * RGBA8 texture, ~524 MiB working set), past both predeclared memory caps,

@@ -809,5 +809,5 @@ they say more.
   suppressions, the repair's doubled `input`, and the refuted
   "`preventDefault()` on pointerdown" claim are in the module's own
   header; verified on real Chromium via
-  `scripts/panel-touch-scroll.verify.mjs`. Not verified on WebKit or
+  `scripts/panel-touch-scroll.probe.mjs`. Not verified on WebKit or
   Firefox Android.

@@ -14,7 +14,7 @@
  *
  * Rendering goes through the same headless-Chromium recipe scripts/*.verify.mjs
  * already uses (playwright-core's bundled Chromium — see e.g.
- * scripts/balloon-real-driver.verify.mjs). No WebGL/WebGPU is needed here,
+ * scripts/balloon-real-driver.probe.mjs). No WebGL/WebGPU is needed here,
  * just an ordinary <canvas> 2D raster of an SVG, so plain headless mode is
  * fine (unlike webgl-smoke.mjs's SwiftShader dance, which exists for a real
  * GL context).

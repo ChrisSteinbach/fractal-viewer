@@ -512,7 +512,7 @@ deposited about 32.24 billion weighted units of visible mass, matching to
 density TV 0.00298.
 
 The reusable instrument is
-`node scripts/flame-tiling-symmetry-noise.verify.mjs --scenario=tiling-balloon-3d --seeds=4`.
+`node scripts/flame-tiling-symmetry-noise.probe.mjs --scenario=tiling-balloon-3d --seeds=4`.
 Its default symmetry calibration is preserved. Results include source
 digests, full-budget counters, raw RGB/mass totals and all seed-pair metrics
 under `scripts/out/finite-balloon-flame-noise-3d/` and
@@ -614,7 +614,7 @@ X11 cookie and accelerated renderer verified before launch:
 The first complete Flame sweep passed all 32 existing scenarios and the new
 3D case (MAE 0.642), but the new 4D lattice case exceeded the uncalibrated
 default image bar (MAE 2.131, normalized density TV 0.05281). The independent
-`scripts/flame-tiling-symmetry-noise.verify.mjs` then ran the exact production
+`scripts/flame-tiling-symmetry-noise.probe.mjs` then ran the exact production
 CPU benchmark twice at 50,331,648 iterations, seeds `0xc0ffee` and `0xbadcafe`,
 through the unchanged camera, chunks, filter and tone mapper. Its CPU/CPU
 noise was MAE 2.13117 and TV 0.05288, essentially the CPU/GPU difference.
@@ -975,7 +975,7 @@ status flag. Neither multiplier is document state. Query-only
 `latticefade`/`latticewindow` diagnostics exist solely for the executable
 candidate sheet.
 
-MEASURED (`scripts/lattice-presentation.verify.mjs`, 800x500, verified Mesa
+MEASURED (`scripts/lattice-presentation.probe.mjs`, 800x500, verified Mesa
 Intel Iris Xe): hard windows at 8/10/12R covered 45.17/47.99/49.02% in WebGL
 and 45.16/47.99/49.02% in compute. Fade starts at 6/8/9R against the 10R
 carrier covered 45.47/46.10/47.63%, making 6R nearly the 8R truncation and 9R
@@ -1037,7 +1037,7 @@ that lifecycle rather than building a second monolith:
 | Save-PNG readiness and tiled export classification for Points, Flame and Sampled Solid                       | `scripts/tiling-ui.verify.mjs --scope=export`                                                                 | 2026-09-02: all three legs green on both engines through the app's own export flow at 1x — downloads completed behind each renderer's own readiness wait, tiled/untiled exports differ 5.62% (Points) / 24.97% (Solid) / 20.01% (Flame) on Iris                                                                                                                                                                                                                                               |
 | Flame GPU→CPU ladder's terminal arm with tiling                                                              | `scripts/tiling-ui.verify.mjs --scope=flame-cpu`                                                              | 2026-09-02: WebGPU disabled by launch flags on SwiftShader and on the real Iris display — the worker reported `backend: "cpu"` for the tiled 1M/1x accumulation, which completed and differed from its same-seed Off frame by 32.35%/31.92%                                                                                                                                                                                                                                                   |
 | Minimal inverse affine/fold and forward, 3D/4D, WebGL/compute, clip, plane, progress and structural controls | `scripts/surface-lattice.verify.mjs` and `scripts/surface-tiling.verify.mjs`                                  | Both real-Iris route matrices passed (re-run 2026-09-02: surface-lattice 21/21, surface-tiling all rows including the 4D WebGL row the slower SwiftShader box of the day could not settle inside 180s)                                                                                                                                                                                                                                                                                        |
-| Carrier choice, cross-engine fade, fog/DoF/radial background and completed Save PNG                          | `scripts/lattice-presentation.verify.mjs`                                                                     | 22/22 scene rows and ten capture comparisons passed (re-run 2026-09-02: 36 printed checks, exit 0)                                                                                                                                                                                                                                                                                                                                                                                            |
+| Carrier choice, cross-engine fade, fog/DoF/radial background and completed Save PNG                          | `scripts/lattice-presentation.probe.mjs`                                                                      | 22/22 scene rows and ten capture comparisons passed (re-run 2026-09-02: 36 printed checks, exit 0)                                                                                                                                                                                                                                                                                                                                                                                            |
 | Completed export, mid-drain cancellation, interaction and collection encoding with authored tiling           | `scripts/capture-export.verify.mjs --tiling=a3`                                                               | 15/15 (2026-08-31; re-run 2026-09-02 at a 480s download bound — the slower SwiftShader of the day measured the untiled first save at 209.8s and the tiled A3 export at 332.3s, past the old 240s budget, which aborted healthy drains; the assertion is unchanged)                                                                                                                                                                                                                            |
 | Renderer teardown during submitted compute work                                                              | `scripts/surface-teardown.verify.mjs --lens --tiling=a3 --toggleId=__modeExit --toggles=20 --toggleGapMs=900` | 20/20 on real Firefox/Iris compute; exact A3 and hardware backend retained (re-run 2026-09-02)                                                                                                                                                                                                                                                                                                                                                                                                |
 | Flame teardown while a TILED accumulation is parked on submitted work                                        | `scripts/flame-teardown.verify.mjs --tiling=a3 --toggles=12`                                                  | 2026-09-02 on real Firefox/Iris: exit 0, gpu=true, restarts 11/12 (the equality-guard no-op slot), backend never flipped to CPU, exact `{group:"a3"}` read back before and after the storm — the palette storm drives the tiled binding-8 plot adapter through every teardown                                                                                                                                                                                                                 |
@@ -1527,7 +1527,7 @@ this contract exists to prevent, reopened in the dimension it most cares
 about — and the sweep's own numbers give it no evidence advantage: L1 is
 essentially flat across carriers (0.0875/0.0873/0.0791/0.0987), so 6R renders
 FEWER copies each sharper, a presentation preference against an
-already-qualified shared window (`lattice-presentation.verify.mjs`, 22/22
+already-qualified shared window (`lattice-presentation.probe.mjs`, 22/22
 rows), not a better object. Opening the policy per-renderer would also
 re-qualify every row of that gate per renderer and split
 `resolvePointTilingPlan`'s frozen-presentation refusal into per-renderer

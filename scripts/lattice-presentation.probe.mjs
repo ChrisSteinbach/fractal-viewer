@@ -5,7 +5,7 @@
  * renderer-only query diagnostic and never enters the #v1 document.
  *
  *   npm run build && npm run preview &
- *   node scripts/lattice-presentation.verify.mjs --display=:0 [--url=...]
+ *   node scripts/lattice-presentation.probe.mjs --display=:0 [--url=...]
  *
  * The candidate sheet uses one camera outside the largest carrier so every
  * frame contains ordinary long chords and grazing silhouette rays. It screens

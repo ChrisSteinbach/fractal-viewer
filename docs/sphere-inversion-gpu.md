@@ -426,7 +426,7 @@ no rediscovery:
 - a `SURFACE4_SPHERE_INV` define resolved JS-side through `surfaceFragmentFor`
   (the 3D directive name inside the source, as the balloon and plane arms do);
 - the same shared emitter's GLSL 4D dialect;
-- the gate: `scripts/surface-4d.verify.mjs`-style compute-vs-WebGL IoU on the
+- the gate: `scripts/surface-engines.verify.mjs`, compute against WebGL, on the
   vault and medallion.
 
 Its cost on the fragment path (about 260–790 square roots per eval inside the

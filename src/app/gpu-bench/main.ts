@@ -2371,7 +2371,7 @@ const SCENARIOS: ScenarioDef[] = [
     // the shared signed-bias bar stays 0.3. Same-camera missing-echo and
     // missing-tiling controls measure MAE 12.19080 / 8.65134 and density TV
     // 0.13180 / 0.18016, so both features remain independently detectable.
-    // Reproduce: flame-tiling-symmetry-noise.verify.mjs
+    // Reproduce: flame-tiling-symmetry-noise.probe.mjs
     // --scenario=tiling-balloon-3d --seeds=4.
     maeThreshold: 4.0,
     densityTvThreshold: 0.04,
@@ -3119,7 +3119,7 @@ const SCENARIOS: ScenarioDef[] = [
     // 0.05288; removing symmetry at the SAME camera measures 12.849 /
     // 0.31071. Both bars exceed twice the measured sampling noise while
     // rejecting that missing-geometry control. The global bias bar stays.
-    // Reproduce: scripts/flame-tiling-symmetry-noise.verify.mjs.
+    // Reproduce: scripts/flame-tiling-symmetry-noise.probe.mjs.
     maeThreshold: 4.5,
     densityTvThreshold: 0.12,
   },
@@ -6717,7 +6717,7 @@ function surfaceFoldParameterizedPair(): Transform[] {
 }
 
 /** M0 (a): the sierpinski-shaped 4-map affine base
- * `scripts/surface-fold.verify.mjs`'s LENS_HASH is built on — no fold
+ * `scripts/surface-fold.probe.mjs`'s LENS_HASH is built on — no fold
  * anywhere, so `deHasFolds` routes it to the AFFINE core and its refined
  * oracle. Deliberately the lens archetype's BASE: stage B wraps this exact
  * system in a fold FINAL, and an M0 row that already agrees isolates the
@@ -6800,7 +6800,7 @@ function surfaceAffineTwistFinal(): Transform {
 }
 
 /** Stage B (M1a): the LENS_HASH archetype's FINAL —
- * scripts/surface-fold.verify.mjs:52's pure-fold lens affine/fold fields
+ * scripts/surface-fold.probe.mjs:52's pure-fold lens affine/fold fields
  * verbatim (boxfold weight 0.55 over a rotated, offset, shrunk affine part),
  * plus {@link SURFACE_BENCH_POST} to keep the final post stage live. Sits over
  * {@link surfaceAffineTetra}, so the M1 row pins the lens wrapper around
@@ -6866,7 +6866,7 @@ function surfaceLensMandelboxFinal(): Transform {
 }
 
 /** Stage B (M1c)'s BASE: the pure-fold branch sweep's two-map boxfold pair
- * (scripts/surface-fold.verify.mjs's BOXFOLD_HASH shape, also
+ * (scripts/surface-fold.probe.mjs's BOXFOLD_HASH shape, also
  * surface-de-gpu.test.ts's `foldSystemTransforms`) — a minimal eligible
  * FOLD base, so the lens leg pins the wrapper around the fold core too. */
 function surfaceFoldBoxfoldPair(): Transform[] {

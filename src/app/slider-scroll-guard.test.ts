@@ -389,7 +389,7 @@ describe("installSliderScrollGuard", () => {
     // Wiring pin only: jsdom implements no slider touchstart default action,
     // so this cannot prove B's tap-jump was suppressed — the disabled-flip
     // test below pins that side, and the real proof is
-    // scripts/panel-touch-scroll.verify.mjs on real Chromium.
+    // scripts/panel-touch-scroll.probe.mjs on real Chromium.
     expect(second.value).toBe("5");
   });
 

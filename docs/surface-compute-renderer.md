@@ -60,8 +60,8 @@ MEASURED, real Iris Xe at 1024x640, identity rotor, both arms forced,
 on that scene and 12x this cell's, with a ~5% run-to-run spread against a 4x
 one — no longer a null result in either magnitude or repeatability. First
 frame moves the same way, 0.21s against 4.86s. The two arms agree on the
-picture: `scripts/surface-4d.verify.mjs` step (e) holds them to an
-object-mask IoU on both scenes (plain 4D measured 0.996 at the 4D cut), and
+picture: plain 4D measured an object-mask IoU of 0.996 at the 4D cut, and
+`scripts/surface-engines.verify.mjs` compares them pixel by pixel every night;
 both settle the same 8 supersampling passes at `subPixelSample`'s offsets,
 which the strip pump and this module share by import.
 
@@ -261,7 +261,7 @@ followed by teardown with allocation still outstanding.
 
 ### Frame comparison on the RX 7900 XTX
 
-Three quiet Chrome runs of `scripts/surface-fence-cost.verify.mjs` per
+Three quiet Chrome runs of `scripts/surface-fence-cost.probe.mjs` per
 build and dimension on 27 December 2026, 1280×720, one sample, default
 grouping, with `--cover4` for the nonlinear 4D fixture. These are the
 settle frame's own durations. The before build is `cf16a390`.
@@ -434,7 +434,7 @@ probe-width verdict already cut 23.8x, re-paid by every one of the 8 passes
 touches. That last clause did not survive its own instrument: see "The hit
 half is not work either" below.
 
-Proven output-identical rather than argued: `scripts/surface-repro.verify.mjs
+Proven output-identical rather than argued: `scripts/surface-repro.probe.mjs
 --scenario=all --runs=2 --mode=x11::0` was run against BOTH builds, and
 every settled PNG is byte-identical across them — boxfold3 (fold core),
 lens3 (lens wrapper, hit 60912 both sides, the figure that script's own
@@ -496,7 +496,7 @@ is 2434 fewer command encoders, `writeBuffer` uploads and
 whole-frame present readbacks that used to fire inside the free drain.
 Accounted GPU time fell 7.2 s; the settle fell 10.0 s.
 
-`scripts/surface-repro.verify.mjs --scenario=all --runs=2 --mode=x11::0`
+`scripts/surface-repro.probe.mjs --scenario=all --runs=2 --mode=x11::0`
 against both builds measured the same thing a second way, at 1280x720,
 per SETTLE, and across five scenes rather than one — and its numbers are
 the ones that say who the change is FOR:
@@ -831,7 +831,7 @@ this record quoted, and it happened to land on the probe-width A/B's 4.5
 ms/hit, which made it look like a confirmation of the model rather than a
 symptom of the lever.
 
-`scripts/surface-repro.verify.mjs --scenario=all --runs=2 --mode=x11::0`
+`scripts/surface-repro.probe.mjs --scenario=all --runs=2 --mode=x11::0`
 is DETERMINISTIC on all five scenarios with 0 differing pixels, and all
 ten settled PNGs are byte-identical BETWEEN the two arms — a sizing
 change may not move a pixel, and a ray's shading does not depend on which
@@ -919,7 +919,7 @@ rays never crossed — can still land one bad dispatch, priced at the same
 Verified end to end on the raised cap (real driver, compute, 8 AA
 samples): the owner-flow document's immersed settles fall 9.4-9.6 s →
 3.4-3.5 s (533 → 58 passes) and its non-immersed azimuth settles
-3.0-3.2 s → 1.6-1.7 s; `scripts/surface-repro.verify.mjs
+3.0-3.2 s → 1.6-1.7 s; `scripts/surface-repro.probe.mjs
 --scenario=all --runs=2 --mode=x11::0` reports DETERMINISTIC with 0
 differing pixels on all five scenarios (boxfold3, pentatope4,
 pentatope4direct, lens3, sierpinski3 as the WebGL control) — a sizing
@@ -1095,7 +1095,7 @@ than the pivot's: predicted total 2000 ms, measured 2056.5, a 2.8% model
 error, and 3.6x under the ~7.5 s i915 watchdog where the cost model's 1731
 ms was 4.3x under.
 
-REGRESSION, `scripts/surface-repro.verify.mjs --scenario=all --runs=2
+REGRESSION, `scripts/surface-repro.probe.mjs --scenario=all --runs=2
 --mode=x11::0`, 1280x720, against the cost model's own recorded figures for
 the same scenes: boxfold3 8.6/8.7 s (was 9.2/9.4), pentatope4 7.7/7.7
 (7.8/7.7), pentatope4direct 7.6/7.6 (7.6/7.6), lens3 21.3/21.3 (21.7/21.4),
@@ -1482,7 +1482,7 @@ the next subsection found was not yet true of the probes actually being
 minimized, and fixed.
 
 MEASURED before/after, same machine on `DISPLAY=:0`, production build, the
-`scripts/surface-fence-cost.verify.mjs` fixture (a Sierpinski tetra under a
+`scripts/surface-fence-cost.probe.mjs` fixture (a Sierpinski tetra under a
 pure-mandelbox fold FINAL), one antialiasing pass, settle frame's own
 duration read off the trace:
 
@@ -1496,7 +1496,7 @@ duration read off the trace:
 
 So Firefox's LIT settle is **20.3x** faster and its unlit one **2.44x**,
 while Chrome is unmoved — its round-trip is 2.4 ms and the calibration
-costs ~12 ms once per session. `scripts/surface-fence-cost.verify.mjs` is
+costs ~12 ms once per session. `scripts/surface-fence-cost.probe.mjs` is
 the gate; its LIT arm is the discriminating one, and its verdict is the
 pinning's machine-independent signature (a pinned ladder carries exactly
 one workgroup per dispatch however fast the GPU is) rather than a
@@ -1541,7 +1541,7 @@ predicate instead of by a browser's name.
 #### The first probe was a different population
 
 **A SECOND DEFECT IN THE SAME CALIBRATION, found after the fix above
-shipped and measured live.** Nine runs of `scripts/surface-fence-cost.verify.mjs`
+shipped and measured live.** Nine runs of `scripts/surface-fence-cost.probe.mjs`
 on this machine (real AMD RX 7900 XTX, `DISPLAY=:0`, production build)
 traced calibrated round-trips of 56.94, 70.60, 41.84, 94.40, 84.18, 91.18,
 88.46, 16.42 and 55.84 ms — scattered across most of the ~100 ms tick
@@ -1675,7 +1675,7 @@ x 500, in the ordinary light:
 | 24-Cell Flake (4D)  |                |       4.1 s |  3.6 s |
 | Hyper-Menger Sponge |                |      15.2 s | 14.4 s |
 
-`scripts/surface-fence-cost.verify.mjs` holds each browser to its round-trip and
+`scripts/surface-fence-cost.probe.mjs` holds each browser to its round-trip and
 its clock. In Firefox its lit picture at 640 x 360 went from 4,644 ms to 880, and
 the one at 1280 x 720, which was not finished after 300 s, takes 1.6 s.
 
@@ -1955,7 +1955,7 @@ GPU durations stay their own.
 `?surfacefencegroup=N` PINS THE GROUP COUNT outright, and `=1` is the
 pre-grouping loop value for value — which is how the rows below were taken:
 ONE build, the two arms back to back,
-`scripts/surface-fence-cost.verify.mjs --fencegroup=1` against the same
+`scripts/surface-fence-cost.probe.mjs --fencegroup=1` against the same
 script with no flag. Against a remembered number from another checkout they
 would not be comparable, because the thing being measured moves (the
 calibration caveat at the end of this section).
@@ -2584,7 +2584,7 @@ loop plus one add per visibility step. Main without the trace read 3.7,
 visibility marches. The control's lit width still stops at 49,984 hits, the
 cathedral's own figure, bound by the target branch as before. The fence
 gate's lit arm
-(`scripts/surface-fence-cost.verify.mjs --lighting --display=:0`) passes in
+(`scripts/surface-fence-cost.probe.mjs --lighting --display=:0`) passes in
 Chrome and Firefox, at 4,350 and 3,536 hits per lit dispatch.
 
 WHAT IS LEFT. The fixed-cost branch's width is `K·PIVOT` = 3584 at most

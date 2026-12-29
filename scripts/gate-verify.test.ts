@@ -1,17 +1,10 @@
-/**
- * Unit tests for the warm gate runner's pure layer: orchestrator argument
- * parsing (scripts/lib/verify-plan.mjs), the gate registry's per-gate CLI
- * conventions (scripts/lib/gate-registry.mjs), and the browser signature
- * the shared-session handoff compares (surface-browser-runner.mjs —
- * imported for its pure function only; nothing here launches a browser).
- *
- * The executable side — build, server, browser, watch loop — is verified
- * by running gates through `npm run verify`; the measured accounting is in
- * docs/gate-velocity.md.
- */
+/** The warm runner's rules (scripts/lib/verify-plan.mjs), the table of browser
+ * checks (scripts/lib/gate-registry.mjs) and the choice that `gate:affected` makes
+ * (scripts/lib/affected-checks.mjs). Nothing here launches a browser. */
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREVIEW_URL, GATES } from "./lib/gate-registry.mjs";
+import { affectedChecks, madeOf } from "./lib/affected-checks.mjs";
+import { checksThatRun, GATES } from "./lib/gate-registry.mjs";
 import {
   formatGateResult,
   formatUsageError,
@@ -25,8 +18,7 @@ import {
   SHARED_BROWSER_CDP_ENV,
   SHARED_BROWSER_SIG_ENV,
 } from "./lib/surface-browser-runner.mjs";
-import { handoffCommands } from "./lib/gate-handoff.mjs";
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 
 vi.mock("./lib/browser.mjs", () => ({
@@ -49,7 +41,8 @@ function fakeBrowser(whose: "shared" | "own") {
   });
 }
 
-const SCRIPTS_DIR = path.dirname(new URL(import.meta.url).pathname);
+const SCRIPTS_DIR = import.meta.dirname;
+const URL = "https://localhost:4999";
 
 describe("parseVerifyArgs", () => {
   it("defaults to the x11::0 mode, port 4173, no watch, no fresh", () => {
@@ -100,111 +93,71 @@ describe("parseVerifyArgs", () => {
   });
 });
 
+describe("a whole set", () => {
+  it("--night is every night check, on SwiftShader", () => {
+    const args = parseVerifyArgs(["--night"]);
+    expect(args.mode).toBe("sw");
+    expect(args.targets).toEqual(checksThatRun("night"));
+  });
+
+  it("--card is every check for a real graphics card, on one", () => {
+    const args = parseVerifyArgs(["--card"]);
+    expect(args.mode).toBe("x11::0");
+    expect(args.targets).toEqual(checksThatRun("card"));
+  });
+
+  it.each([
+    ["night", "sw"],
+    ["card", "x11::0"],
+  ] as const)("no %s check is left out of its own run", (runs, mode) => {
+    for (const name of checksThatRun(runs))
+      expect(gateInvocation(name, mode, URL).skipped, name).toBeNull();
+  });
+});
+
 describe("gateInvocation", () => {
-  it("passes --mode verbatim to a --mode gate", () => {
-    const step = gateInvocation("surface-chaos", "x11::0", DEFAULT_PREVIEW_URL);
-    expect(step.skipped).toBeNull();
-    expect(step.script).toBe("scripts/surface-chaos.verify.mjs");
-    expect(step.args).toContain("--mode=x11::0");
-    expect(step.args).toContain(`--url=${DEFAULT_PREVIEW_URL}`);
+  it("tells a check its browser and its address", () => {
+    expect(gateInvocation("surface-chaos", "x11::0", URL)).toEqual({
+      target: "surface-chaos",
+      script: "scripts/surface-chaos.verify.mjs",
+      args: ["--mode=x11::0", `--url=${URL}`],
+      skipped: null,
+    });
   });
 
-  it("maps sw onto NO flag for a --display gate (omit = SwiftShader default)", () => {
-    const step = gateInvocation("tiling-symmetry", "sw", DEFAULT_PREVIEW_URL);
-    expect(step.args.some((a) => a.startsWith("--display"))).toBe(false);
-    expect(step.args).toContain(`--url=${DEFAULT_PREVIEW_URL}`);
-  });
-
-  it("splits x11:<display> onto --display for a --display gate", () => {
-    const step = gateInvocation(
-      "tiling-symmetry",
-      "x11:1",
-      DEFAULT_PREVIEW_URL,
-    );
-    expect(step.args).toContain("--display=1");
-    expect(step.args.some((a) => a.startsWith("--mode"))).toBe(false);
-  });
-
-  it("skips a pinned-mode gate under a contradicting --mode", () => {
-    const step = gateInvocation(
-      "surface-light-guides",
-      "x11::0",
-      DEFAULT_PREVIEW_URL,
-    );
-    expect(step.skipped).toMatch(/pins its own mode \(sw\)/);
-    const sw = gateInvocation(
-      "surface-light-guides",
-      "sw",
-      DEFAULT_PREVIEW_URL,
-    );
-    expect(sw.skipped).toBeNull();
-    expect(sw.args).toEqual([DEFAULT_PREVIEW_URL]); // positional URL
-  });
-
-  it("skips a hardcoded-URL gate when the preview server is elsewhere", () => {
-    const step = gateInvocation(
-      "sphere-inversion-family",
-      "sw",
-      "https://localhost:5000",
-    );
-    expect(step.skipped).toMatch(/hardcoded default URL/);
-    const atDefault = gateInvocation(
-      "sphere-inversion-family",
-      "sw",
-      DEFAULT_PREVIEW_URL,
-    );
-    expect(atDefault.skipped).toBeNull();
-    expect(atDefault.args).toEqual(["--mode=sw"]);
-  });
-
-  it("a self-contained page gate runs at any preview URL", () => {
-    const step = gateInvocation(
-      "swirl-glsl",
-      "x11::0",
-      "https://localhost:5000",
-    );
-    expect(step.skipped).toBeNull();
-    expect(step.args).toEqual(["--display=:0"]);
-  });
-
-  it("an unregistered script path is skipped under a real-driver mode", () => {
-    const step = gateInvocation(
-      "scripts/surface-repro.verify.mjs",
-      "x11::0",
-      DEFAULT_PREVIEW_URL,
-    );
-    expect(step.skipped).toMatch(/not in the registry/);
-    expect(step.args).toEqual([]);
-  });
-
-  it("a registered gate's script path gets its registry flags", () => {
-    const step = gateInvocation(
-      "scripts/finish.verify.mjs",
-      "x11::0",
-      "https://localhost:4999",
-    );
-    expect(step.skipped).toBeNull();
-    expect(step.args).toEqual([
-      "--mode=x11::0",
-      "--url=https://localhost:4999",
+  it("asks a --display check for a real card only", () => {
+    expect(gateInvocation("tiling-symmetry", "x11:1", URL).args).toEqual([
+      "--display=1",
+      `--url=${URL}`,
+    ]);
+    expect(gateInvocation("tiling-symmetry", "sw", URL).args).toEqual([
+      `--url=${URL}`,
     ]);
   });
 
-  it("unregistered script paths run with no forwarded flags under sw", () => {
-    const step = gateInvocation(
-      "scripts/surface-repro.verify.mjs",
-      "sw",
-      DEFAULT_PREVIEW_URL,
+  it("leaves a check out of a run on the other kind of device", () => {
+    expect(
+      gateInvocation("surface-light-guides", "x11::0", URL).skipped,
+    ).toMatch(/only on SwiftShader/);
+    expect(gateInvocation("surface-light-guides", "sw", URL).args).toEqual([
+      URL,
+    ]);
+    expect(gateInvocation("surface-teardown", "sw", URL).skipped).toMatch(
+      /only on a real graphics card/,
     );
-    expect(step.skipped).toBeNull();
-    expect(step.args).toEqual([]);
-    expect(step.script).toBe("scripts/surface-repro.verify.mjs");
   });
 
-  it("a bare non-registry name is an error naming the registry", () => {
-    expect(() =>
-      gateInvocation("no-such-gate", "sw", DEFAULT_PREVIEW_URL),
-    ).toThrow(/unknown gate "no-such-gate"/);
+  it("starts a check on SwiftShader with what is asked of it there", () => {
+    const onSw = gateInvocation("timeline-motion-block", "sw", URL).args;
+    const onCard = gateInvocation("timeline-motion-block", "x11::0", URL).args;
+    expect(onSw).toContain("--only=flame");
+    expect(onCard).not.toContain("--only=flame");
+  });
+
+  it("gives no address to a check that serves its own pages", () => {
+    expect(gateInvocation("isolation-reload", "x11::0", URL).args).toEqual([
+      "--mode=x11::0",
+    ]);
   });
 });
 
@@ -271,64 +224,76 @@ describe("the browser that the runner shares", () => {
   });
 });
 
-describe("registry hygiene", () => {
-  it("every entry names a script that exists", () => {
-    for (const [name, spec] of Object.entries(GATES)) {
-      expect(spec.script, name).toMatch(/\.verify\.mjs$/);
-      expect(existsSync(path.join(SCRIPTS_DIR, spec.script)), name).toBe(true);
-    }
+describe("the table of checks", () => {
+  const sources = readdirSync(path.join(SCRIPTS_DIR, "../src"), {
+    encoding: "utf8",
+    recursive: true,
+  }).filter((file) => !file.endsWith(".test.ts"));
+
+  it("has an entry for every script that checks, and no other", () => {
+    const scripts = readdirSync(SCRIPTS_DIR)
+      .filter((file) => file.endsWith(".verify.mjs"))
+      .map((file) => file.slice(0, -".verify.mjs".length));
+    expect(
+      Object.keys(GATES).sort(),
+      "A check needs an entry in scripts/lib/gate-registry.mjs that says when " +
+        "it runs. A script that only measures is named <name>.probe.mjs.",
+    ).toEqual(scripts.sort());
   });
 
-  it("a modeFlag entry carries no pinnedMode and vice versa", () => {
-    for (const [name, spec] of Object.entries(GATES)) {
-      if (spec.modeFlag === null) {
-        expect(spec.pinnedMode, name).toBeTruthy();
-      } else {
-        expect(spec.pinnedMode, name).toBeUndefined();
-      }
-    }
+  it("covers only files that exist", () => {
+    const gone = Object.entries(GATES).flatMap(([name, check]) =>
+      check.covers
+        .filter((prefix) => !sources.some((file) => file.startsWith(prefix)))
+        .map((prefix) => `${name}: ${prefix}`),
+    );
+    expect(gone).toEqual([]);
   });
 });
 
-describe("gate:affected hand-off", () => {
-  const onDisk = new Map(
-    readdirSync(SCRIPTS_DIR)
-      .filter((file) => file.endsWith(".verify.mjs"))
-      .map((file) => [
-        file.slice(0, -".verify.mjs".length),
-        { path: `scripts/${file}` },
-      ]),
-  );
-  const everyGate = [...onDisk.keys()].map((name) => ({
-    name,
-    kind: "gate" as const,
-  }));
+describe("the checks that a change reaches", () => {
+  const sources = ["src/app/glass-view.ts", "src/app/glass-room.ts"];
+  const none = () => new Set<string>();
 
-  it("every hand-off name resolves; only a pinned-mode gate skips", () => {
-    const { verifyGates } = handoffCommands(everyGate, onDisk);
-    expect(verifyGates.length).toBeGreaterThan(0);
-    for (const name of verifyGates) {
-      const step = gateInvocation(name, "x11::0", DEFAULT_PREVIEW_URL);
-      if (GATES[name].modeFlag === null) {
-        expect(step.skipped, name).toMatch(/pins its own mode/);
-      } else {
-        expect(step.skipped, name).toBeNull();
-      }
-    }
-  });
-
-  it("every affected gate lands on the hand-off or a standalone line", () => {
-    const { verifyGates, standalone } = handoffCommands(everyGate, onDisk);
-    expect(verifyGates.length + standalone.length).toBe(onDisk.size);
-  });
-
-  it("an unregistered gate gets a standalone command, not a hand-off name", () => {
-    const { verifyGates, standalone } = handoffCommands(
-      [{ name: "surface-repro", kind: "gate" }],
-      onDisk,
+  it("come with their reason, the narrowest first", () => {
+    const named = affectedChecks(
+      "card",
+      ["src/app/glass-room.ts"],
+      sources,
+      none,
     );
-    expect(verifyGates).toEqual([]);
-    expect(standalone).toEqual(["node scripts/surface-repro.verify.mjs"]);
+    expect(named.map(({ name }) => name)).toEqual([
+      "scene-floor",
+      "glass",
+      "glass-controls",
+    ]);
+    expect(named[0].because).toEqual(["src/app/glass-room.ts"]);
+  });
+
+  it("follow a script to the helpers it is made of", () => {
+    const files: Record<string, string> = {
+      "scripts/a.verify.mjs": `import { b } from "./lib/b.mjs";\nimport fs from "node:fs";`,
+      "scripts/lib/b.mjs": `import { a } from "../a.verify.mjs";\nimport { c } from "../../src/c.ts";`,
+    };
+    expect([...madeOf("scripts/a.verify.mjs", (file) => files[file])]).toEqual(
+      Object.keys(files),
+    );
+  });
+
+  it("include a check whose own script changed", () => {
+    const helper = "scripts/lib/picture-shift.mjs";
+    const named = affectedChecks(
+      "night",
+      [helper],
+      sources,
+      (name) => new Set(name === "guides" ? [helper] : []),
+    );
+    expect(named.map(({ name }) => name)).toEqual(["guides"]);
+  });
+
+  it("are none for a change to the docs or the unit tests", () => {
+    const changed = ["docs/gates.md", "src/app/glass-room.test.ts"];
+    expect(affectedChecks("card", changed, sources, none)).toEqual([]);
   });
 });
 

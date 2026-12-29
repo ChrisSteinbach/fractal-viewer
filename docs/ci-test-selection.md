@@ -96,5 +96,6 @@ newest fully swept commit so a skipped sweep does not return there. Policy:
 
 ## Not covered
 
-The browser gates run by hand are still mapped by `npm run gate:affected`. A
-change that does reach the kernels still runs the whole matrix.
+The browser checks (`docs/gates.md`): one in three runs every night on SwiftShader,
+and most of the others need a graphics card, which CI has not. A change that does
+reach the kernels still runs the whole matrix.

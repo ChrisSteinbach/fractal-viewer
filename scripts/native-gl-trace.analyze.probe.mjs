@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Offline analyzer behavior checks: no browser, driver or GL library is loaded.
- * node scripts/native-gl-trace.analyze.verify.mjs [--source=EXACT_GENERATED_C]
+ * node scripts/native-gl-trace.analyze.probe.mjs [--source=EXACT_GENERATED_C]
  *      [--outdir=scripts/out/native-gl-trace-analyzer-check]
  * Fixtures assert observable fence identity/status/count contracts, not golden
  * copies of the report or the recorder's sampling implementation.

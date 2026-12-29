@@ -8,7 +8,30 @@
  *   node scripts/glass-controls.verify.mjs --mode=x11::0 [--only=lamps,…]
  *
  * Each check opens its own page, so any one runs alone. Pictures go to
- * scripts/out/glass-controls/.
+ * scripts/out/glass-controls/. Record: docs/rounded-glass.md.
+ *
+ *   lamps     Glass Pearls and Glass Cross Pearls (4D) with placed lights enter
+ *             Glass without a warning, on WebGPU, as the same picture as without;
+ *   light     Light Angle, Light Height, Ambient and Environment each change the
+ *             picture and come back, last through a reload, and rest beside a
+ *             reason in the studio and once no floor catches them;
+ *   backdrop  the studio's sky and the scene's own, and Auto, which takes the
+ *             palette that colors the glass, as Surface does;
+ *   fog       Fog and Tint on the scene's own floor and glass, resting in the
+ *             studio;
+ *   focus     Depth of Field, sharp where a click picked and blurred elsewhere, a
+ *             click on the backdrop, Esc, the distance and the way back;
+ *   quality   Refinement for the rounded skin, Antialiasing for exact spheres;
+ *   formula   the chain twist, a shape trap as color (one with a formula, one from
+ *             a mesh) and as geometry on Mandelbox, Mandelbox Brick (4D) and
+ *             Mandelbulb, still drawn from the formula, each resting beside the
+ *             other;
+ *   lift      the Depth lift moves a skin that is grown on points, and rests on a
+ *             formula and on exact spheres with its value kept;
+ *   previews  a drag with and without Quick previews.
+ *
+ * fog, focus, quality and formula also compare Save PNG, a turn in Surface and a
+ * page that loads the scene anew with the picture on screen.
  */
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";

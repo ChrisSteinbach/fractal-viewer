@@ -71,7 +71,7 @@ export const SURFACE_COMPUTE_FENCE_PROBES = 5;
  * random-phase draw rather than a stable platform constant — CONFIRMED
  * both app-free (`scripts/webgpu-fence-phase.repro.mjs`: probe #1 was the
  * minimum of the first five probes in 20/20 reps) and in-app
- * (`scripts/surface-fence-cost.verify.mjs`: probe #1 was the reported
+ * (`scripts/surface-fence-cost.probe.mjs`: probe #1 was the reported
  * minimum in all 9 runs, including one calibration of
  * 16.42 ms against four neighboring probes at 100.1-100.6 ms whose
  * under-subtraction pinned a lit capacity ladder at the one-workgroup

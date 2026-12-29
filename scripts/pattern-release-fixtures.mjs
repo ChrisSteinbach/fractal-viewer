@@ -392,7 +392,7 @@ export const FIXTURES = deepFreeze({
     routeId: "affine3",
     sourceHash: AUDITED_SOURCE_HASHES.affine3,
     provenance:
-      "surface-repro.verify.mjs sierpinski3 pose pin; radius 4.1747 is canonical but not a 64x hero calibration",
+      "surface-repro.probe.mjs sierpinski3 pose pin; radius 4.1747 is canonical but not a 64x hero calibration",
   }),
   fold3: declareFixture({
     id: "fold3",
@@ -427,14 +427,14 @@ export const FIXTURES = deepFreeze({
     routeId: "affine4",
     sourceHash: AUDITED_SOURCE_HASHES.affine4,
     provenance:
-      "surface-4d.verify.mjs PLAIN4_HASH; exact three-map affine4 scene, pose-less",
+      "slice-cliff.probe.mjs plain4; exact three-map affine4 scene, pose-less",
   }),
   kaleido4: declareFixture({
     id: "kaleido4",
     routeId: "kaleido4",
     sourceHash: AUDITED_SOURCE_HASHES.kaleido4,
     provenance:
-      "surface-4d.verify.mjs KALEIDO4_HASH; exact order-6 twist-1 scene, pose-less",
+      "slice-cliff.probe.mjs kaleido4; exact order-6 twist-1 scene, pose-less",
   }),
   fold4: declareFixture({
     id: "fold4",

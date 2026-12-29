@@ -44,7 +44,7 @@
  * actually scroll" stays a fair question instead of an artifact of where
  * the control happens to sit in the panel.
  *
- * Usage: node scripts/panel-touch-scroll.verify.mjs [url]
+ * Usage: node scripts/panel-touch-scroll.probe.mjs [url]
  * (url defaults to https://localhost:5173 — start `npm run dev` first.)
  * Screenshots land in .playwright-mcp/ (gitignored) for eyeballing.
  *

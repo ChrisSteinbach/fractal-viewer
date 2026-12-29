@@ -297,7 +297,6 @@ async function runIteration(steps, session, label) {
       });
       continue;
     }
-    if (step.note) console.error(`[verify] NOTE ${step.target} — ${step.note}`);
     console.error(
       `[verify] --- ${step.target} ${step.args.join(" ")}`.trimEnd(),
     );
@@ -363,7 +362,7 @@ async function main() {
   if (args.targets.length === 0) {
     console.error(
       formatUsageError(
-        "name at least one gate (registry name or scripts/*.mjs path)",
+        "name a check of scripts/lib/gate-registry.mjs, or a set: --night, --card",
       ),
     );
     process.exit(2);

@@ -237,7 +237,7 @@ they say more.
   device (`scripts/webgpu-job-watchdog.repro.mjs`). A GROUP MEASURES ONCE
   FOR N PIECES, so its attribution is FIXED per lane and no reader may
   invent another. `?surfacefencegroup=1` is that old loop.
-  Gate: `scripts/surface-fence-cost.verify.mjs`. Presents are
+  Gate: `scripts/surface-fence-cost.probe.mjs`. Presents are
   progressive; shading probes ride
   `surfaceComputeShadeDeWidth` (4 on sparse fold systems, 1 on dense, part
   of the session's plan and so of its shape); unresolved rays keep that seed.

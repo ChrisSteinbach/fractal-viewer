@@ -2,7 +2,7 @@
 /**
  * CPU noise calibration for exact finite-tiling GPU-bench scenarios.
  *
- * Run: node scripts/flame-tiling-symmetry-noise.verify.mjs
+ * Run: node scripts/flame-tiling-symmetry-noise.probe.mjs
  * Optional: --url=https://localhost:5173 --chrome=/path/to/chrome --out=DIR
  * --scenario=tiling-balloon-3d|tiling-balloon-4d selects a Balloon fixture;
  * the default remains tiling-symmetry-4d. --controls=NAME,NAME selects from

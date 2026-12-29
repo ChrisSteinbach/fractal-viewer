@@ -136,8 +136,7 @@ const args = Object.fromEntries(
     return m ? [m[1], m[2] ?? true] : [a, true];
   }),
 );
-// The dev server's port, matching surface-preview-completion.verify.mjs. This
-// gate exercises renderer LIFECYCLE, not built output, so `npm run dev` is the
+// The dev server's port. This gate exercises renderer LIFECYCLE, not built output, so `npm run dev` is the
 // cheaper and equally valid host; pass --url to point it anywhere else.
 const BASE = args.url ?? "https://localhost:5173";
 const DISPLAY = args.display ?? ":0";

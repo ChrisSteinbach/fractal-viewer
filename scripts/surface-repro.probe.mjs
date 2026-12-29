@@ -117,9 +117,9 @@
  * is asserted identical across runs, so a moved overlay cannot hide a diff.
  *
  * Usage (build + `npm run preview` first — this measures a real build):
- *   node scripts/surface-repro.verify.mjs --url=https://localhost:4173 \
+ *   node scripts/surface-repro.probe.mjs --url=https://localhost:4173 \
  *     --mode=x11::0 --scenario=boxfold3 --runs=3
- *   node scripts/surface-repro.verify.mjs --scenario=pentatope4 \
+ *   node scripts/surface-repro.probe.mjs --scenario=pentatope4 \
  *     --query=surfacegl --mode=x11::0
  *
  *   --scenario  boxfold3    = the boxfold PAIR (3D fold, cheap; prefers the
@@ -170,7 +170,7 @@
  *               (fragment tracer) where compute would otherwise win.
  *               `?surfacestate` is always appended by this script.
  *   --mode      x11:<display> = headed on that X display (REAL driver — the
- *               only route to Iris/WebGPU here, per surface-4d.verify.mjs);
+ *               only route to its WebGPU);
  *               sw = headless SwiftShader (cheap smoke of the harness
  *               itself, NOT a verdict about the real driver).
  *   --pose      pinned (default) = the minted, pose-carrying hash: the
@@ -244,13 +244,13 @@ const DEFAULT_OUT_DIR = path.resolve(__dirname, "..", ".playwright-mcp");
 // either {preset} (a #presetSelect value) or {hash} (a pose-less deep link).
 // ---------------------------------------------------------------------------
 
-/** The boxfold pair, verbatim from surface-fold.verify.mjs's
+/** The boxfold pair, verbatim from surface-fold.probe.mjs's
  * BOXFOLD_HASH: two single-variation boxfold maps, `deHasFolds` true,
  * eligibility "eligible". Pose-less — the --mint input, not a scenario. */
 const BOXFOLD_BASE_HASH =
   "#v1=eyJ0cmFuc2Zvcm1zIjpbeyJwb3NpdGlvbiI6WzAuNCwwLjEsMF0sInJvdGF0aW9uIjpbMC4zLDAuMiwwXSwic2NhbGUiOlswLjQ1LDAuNDUsMC40NV0sInZhcmlhdGlvbnMiOlt7InR5cGUiOiJib3hmb2xkIiwid2VpZ2h0IjoxfV19LHsicG9zaXRpb24iOlstMC4zNSwtMC4yLDAuM10sInJvdGF0aW9uIjpbMCwwLjUsMC4xXSwic2NhbGUiOlswLjUsMC41LDAuNV0sInZhcmlhdGlvbnMiOlt7InR5cGUiOiJib3hmb2xkIiwid2VpZ2h0IjowLjl9XX1dLCJudW1Qb2ludHMiOjEwMDAwMCwicG9pbnRTaXplIjoxLCJjb2xvck1vZGUiOiJ0cmFuc2Zvcm0iLCJjb2xvckdhbW1hIjoxLCJyYW1wUGFsZXR0ZUlkIjoibGVnYWN5IiwiZm91ckRDb2xvciI6IndCbHVlT3JhbmdlIiwiZm91ckREZXB0aEZhZGUiOmZhbHNlLCJyZW5kZXJTdHlsZSI6ImRlcHRoRmFkZSIsInNob3dHdWlkZXMiOnRydWUsImZsYW1lIjp7ImV4cG9zdXJlIjoxLCJpdGVyYXRpb25zIjoyMDAwMDAwMCwiZ2FtbWEiOjIuNCwidmlicmFuY3kiOjEsInN1cGVyc2FtcGxlIjoyLCJlc3RpbWF0b3JSYWRpdXMiOjYsImVzdGltYXRvck1pbmltdW1SYWRpdXMiOjAsImVzdGltYXRvckN1cnZlIjowLjQsInBhbGV0dGVJZCI6InNwZWN0cnVtIn0sInNvbGlkIjp7InJlc29sdXRpb24iOjE5MiwiaXRlcmF0aW9ucyI6MjAwMDAwMDAsInRocmVzaG9sZCI6MC4zLCJsaWdodEF6aW11dGgiOjEzNSwibGlnaHRFbGV2YXRpb24iOjUwLCJhbWJpZW50IjowLjI1LCJwYWxldHRlSWQiOiJzcGVjdHJ1bSJ9LCJzdXJmYWNlIjp7ImxpZ2h0QXppbXV0aCI6MTM1LCJsaWdodEVsZXZhdGlvbiI6NTAsImFtYmllbnQiOjAuMjUsImNvbG9yU291cmNlIjoidHJhbnNmb3JtIiwicGFsZXR0ZUlkIjoic3BlY3RydW0iLCJjb2xvclNwZWVkIjowLjV9LCJzeW1tZXRyeSI6eyJvcmRlciI6MSwiYXhpcyI6InkifSwiZ2xvd0JyaWdodG5lc3MiOjF9";
 
-/** The fold-FINAL lens archetype, verbatim from surface-fold.verify.mjs's
+/** The fold-FINAL lens archetype, verbatim from surface-fold.probe.mjs's
  * LENS_HASH: a Sierpinski-shaped 4-map affine base under a boxfold FINAL
  * transform, so the compute path takes the `lens:true` wrapper over the
  * affine core and the WebGL arm compiles SURFACE_FOLD_LENS. Its render
@@ -391,8 +391,8 @@ function parseArgs(argv) {
 function launchOptions(mode) {
   const env = { ...process.env };
   if (mode.startsWith("x11:")) {
-    // Real driver (surface-4d.verify.mjs's idiom): a headed window on a live
-    // X display is the only route to Iris here, and WebGPU reaches it
+    // Real driver: a headed window on a live X display is the only route to
+    // Iris here, and WebGPU reaches it
     // through Vulkan. Deliberately NO SwiftShader/ANGLE flags.
     env.DISPLAY = mode.slice(4);
     return {
@@ -590,7 +590,7 @@ async function captureCanvas(page, filePath) {
 
 /**
  * Pixel diff between two canvas PNGs, computed INSIDE a page (no new npm
- * dependency — the surface-4d.verify.mjs precedent): decode both onto a
+ * dependency): decode both onto a
  * canvas, skip the masked overlay boxes, and count differing pixels. Also
  * returns a red-marked diff PNG when anything differs.
  */

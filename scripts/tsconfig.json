@@ -38,6 +38,7 @@
     "./**/*.ts",
     "./frame-cache.mjs",
     "./gpu-ci-swept.mjs",
+    "./lib/affected-checks.mjs",
     "./lib/dist-freshness.mjs",
     "./lib/fast-tier.mjs",
     "./lib/frame-cache.mjs",

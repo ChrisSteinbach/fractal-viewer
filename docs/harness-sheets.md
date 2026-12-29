@@ -628,7 +628,7 @@ requires a fresh blinded semantic verdict.
 
 ### pattern-release production-browser gate
 
-`scripts/pattern-release.verify.mjs` is the production proof that follows the
+`scripts/pattern-release.probe.mjs` is the production proof that follows the
 CPU refusal gate. It reuses a healthy preview on port 4173 or starts and owns
 one when needed, drives persisted `#v1` documents through the real app at
 960×540/DSF 1, waits only for the eight-pass settled latch, and reads the
@@ -1843,7 +1843,7 @@ enters/settles/draws its unchanged hash with diagnostic instrumentation.
 ### lattice-presentation
 
 The production-browser edge sheet
-(`scripts/lattice-presentation.verify.mjs`) fixes one camera outside the
+(`scripts/lattice-presentation.probe.mjs`) fixes one camera outside the
 largest candidate carrier, classifies ordinary and grazing ray chords from
 the analytic sphere intersection, and sweeps hard 8/10/12R windows plus
 6/8/9R smoothstep onsets against a 10R carrier. Query-only diagnostics install

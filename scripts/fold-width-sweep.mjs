@@ -16,7 +16,7 @@
  *   3. Serve the build with `vite preview` on a fixed `--strictPort` (killed
  *      between widths, and on every failure path).
  *   4. Drive it with the SAME launch/scenario mechanics as
- *      `scripts/surface-fold.verify.mjs`'s x11 "preset" scenario (open the
+ *      `scripts/surface-fold.probe.mjs`'s x11 "preset" scenario (open the
  *      app, select "Mandelbox KIFS" from the preset menu — whose render
  *      hint auto-enters Surface mode, src/fractal/presets.ts's
  *      `PRESET_RENDER_HINTS`), with the `?surfperf` query param appended
@@ -361,7 +361,7 @@ function pollUntilUp(url, timeoutMs) {
 
 // ---------------------------------------------------------------------------
 // Browser driving — launch mechanics copied verbatim from
-// scripts/surface-fold.verify.mjs; scenario mechanics (preset select +
+// scripts/surface-fold.probe.mjs; scenario mechanics (preset select +
 // Surface button) copied from its "preset" scenario.
 // ---------------------------------------------------------------------------
 

@@ -4,9 +4,8 @@ The epic's question: why does the edit-to-verdict loop cost minutes of
 orchestration around work the machine barely spends rendering, and what can be
 amortized once instead of per gate? This doc owns the warm gate runner
 (`npm run verify`) — its design, its registry, and the measured accounting of
-what the shared session actually saves. The frame cache, fast tier, parallel
-previews and the affected-gate map are later children of the same epic and
-will be recorded here (or in their own docs) as they land.
+what the shared session actually saves. Which checks there are, and which must
+pass when, is `docs/gates.md`.
 
 ## The problem, measured
 
@@ -111,23 +110,14 @@ checkout's week-old build without a word.
 
 ### The registry
 
-`scripts/lib/gate-registry.mjs` is the side table naming which gates the
-orchestrator can drive and how each one wants to be told the mode and URL.
-The update rule is the preset side tables' rule: adding a gate means adding
-its entry in the SAME change. A registered gate given by its script path
-resolves to its entry and gets its flags. An UNREGISTERED path gets no
-flags, so it runs only under `--mode=sw` (on its own default URL) and is
-SKIPPED under any other mode. It used to run anyway, and with no mode flag
-it declined the runner's x11 browser and launched its own SwiftShader one:
-a run that printed `x11::0` and `quiet=YES` reported `WebGPU (software)`
-progress rows and timed out legs the real driver finishes. A skip with a
-reason is honest; a silent backend swap is not.
+`scripts/lib/gate-registry.mjs` has an entry for every browser check: when it
+runs, what it covers and how it is started. The runner takes no other name, and a
+test holds that no check is without an entry. `docs/gates.md` has the rule that
+the table serves. `--night` and `--card` run a whole set.
 
-Registry entries for the shared-runner gates are in; gates that launch their
-own dev server (the teardown gates), pin private launch options
-(surface-repro's ANGLE-GL SwiftShader), or hardcode non-default URLs are
-deliberately absent — they work standalone exactly as before and skip under a
-contradicting orchestrator mode.
+A check that runs on one kind of device only is SKIPPED on the other, with the
+reason, never started: it would launch a browser of its own and report a software
+verdict under a run that printed `x11::0`.
 
 ### The edit loop: `--watch`
 
@@ -702,101 +692,18 @@ bench would even finish booting. It replaces nothing: a scratch number is a
 diagnostic with its conditions printed, and every claim this repo ships still
 goes out through the pinned gates.
 
-## gate:affected — the local roster
+## gate:affected
 
-The seventh child answers the local question the CI selector answers for CI:
-"which gates and sheets does my dirty tree actually affect?" — so an edit
-cycle runs the ten entries that can flip instead of the hundred and forty
-that exist. `npm run gate:affected` (scripts/gate-affected.mjs, dry-run by
-default; `--run` hands the affected REGISTERED gates to `npm run verify --`
-and prints a standalone `node scripts/<gate>.verify.mjs` line for each
-unregistered gate and the sheets' vitest commands) diffs the working tree against its base's
-merge-base (committed + uncommitted + untracked — what will land in the PR;
-`--base`/`--head` diff two commits instead, which is how the validation
-below was run), computes the per-entry import closures, and maps.
+`npm run gate:affected` names the checks to run by hand for a branch (`--base` and
+`--head` take any two commits). `covers` in the registry says which files a check
+speaks for, because the import graph cannot: a browser check imports none of `src/`.
+A change to a script reaches the checks that are made of it. The choice is
+`scripts/lib/affected-checks.mjs`: the narrowest first, five at most, the ones for a
+graphics card apart from those that the night run does by itself.
 
-The hand-off line names REGISTERED gates only (`scripts/lib/gate-handoff.mjs`;
-`scripts/gate-verify.test.ts` checks that every name it can emit resolves).
-The warm runner resolves bare names only through its registry, so a line of
-every affected name died at its first unregistered one: a dirty
-`surface-compute.ts` listed 43 gates and the pasted line refused at `finish`
-before running anything. Registering a gate moves it from the standalone list
-onto the hand-off line.
-
-### The mapping's two halves
-
-The import graph cannot see a browser gate's coverage — a gate imports none
-of `src/`, its verdict lives or dies on modules the BUILT APP loads at
-runtime — so the mapping is deliberately two halves
-(`scripts/gate-map.ts`, pure and unit-tested):
-
-- **GATE_MAP**, the hand table: one entry per gate and sheet, each with the
-  modules whose change can flip its verdict (its drives, its asserts, the
-  renderers its scenarios run), errs INCLUSIVE within that. The UPDATE RULE
-  is the preset side tables' discipline, enforced by test
-  (`gate-map.test.ts` fails naming any on-disk script without an entry):
-  **adding a gate or sheet means adding its entry in the same change**, and
-  a gate wired to the frame cache or given a fast tier graduates to
-  `cache-eligible` in the wiring commit. An on-disk script that is somehow
-  missing from the table is reported as an `unmapped` warning and counts as
-  affected whenever any code changed — conservative by construction, never a
-  silent skip.
-- **The import closure**, computed per entry over the diff's head tree with
-  the CI selector's own walker (`gpu-ci-impact.ts`), memoized to one TS
-  parse per file: scripts-side helpers (frame-cache-gate, machine-quiet,
-  surface-browser-runner) and the sheets' `src/fractal/*` reach come free,
-  so the table only carries what closures cannot see. A closure that cannot
-  be computed falls to TABLE-ONLY for that entry — an unparseable helper
-  must never read as "no script-side dependency". The walker's
-  parse-validity guard moved from a transpileModule pass to the parse's own
-  diagnostics in this change — verified equivalent across all 689
-  module-shaped files (zero verdict differences), ~3x cheaper, and it stops
-  transpileModule's outright crash on `.d.mts` declaration inputs.
-
-Two rules make the whole answer conservative in the direction of MORE
-affected: a change to the map's or runner's own MACHINERY
-(`gate-map.ts`, `gate-affected.mjs`, `verify.mjs`, the registry) marks every
-entry, and a change to the APP SPINE (`main.ts`, `scene.ts`, `state.ts`,
-`persist.ts`, `register-sw.ts`, `render-backend.ts`, `constants.ts`,
-`render-session.ts`, `interactions.ts`, `sw/sw.ts`, `index.html`,
-`style.css`) marks every GATE — every browser gate boots the app through
-those, which a per-entry `src/app/` prefix would otherwise state sixty-five
-times. Docs/markdown/beads paths are inert. The roster's namespace is
-(kind, name): three names are legitimately both a gate and a sheet
-(cinematic-lighting, sphere-inversion-glass, tiling-symmetry).
-
-Each entry carries a COST CLASS the runner conventions consume:
-`cache-eligible` (the frame cache's wired gates and the fast tier's — the
-class a background pre-warm could legally take, CPU/SwiftShader-class work
-only), `full-render`, and `lifecycle` (timings, teardown, trusted
-interaction, the deployed origin — never cached, never backgrounded; the
-machine-quiet rule's own class). `live-site` is deliberately mapped to
-nothing: its subject is the deployed origin, not this tree, and no local
-module flips its verdict. Because the frame cache keys on bundle bytes, an
-"affected" answer does NOT promise a cache hit on any of it — every `src/`
-edit re-renders every gate's frames, which is the cache's invalidation
-cadence, not this roster's question; the roster answers "whose VERDICT can
-my tree flip".
-
-### The validation — three past commits
-
-| commit                               | diff                                 | roster                                                                                                                                                                                                                                                |
-| ------------------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `09d82687` (the state-ball fallback) | `surface-de.ts` + `surface-de-4d.ts` | the 4D gates (`surface-4d`, `surface-4d-lift`, `surface-slab-4d`, `surface-tiled-slab`…) BESIDE the 3D descent gates and the surface sheets — both dimensions, the shared algebra's real shape (2.3s)                                                 |
-| `51d7d938` (panel copy discipline)   | `ui.ts`, `control-spec.ts`, spine    | the panel gates (`panel-contrast`, `panel-numeric-control`, `panel-touch-scroll`, `pattern-ui`, `tiling-ui`, `surface-lighting-ui`) plus every other gate honestly — the commit touched `main.ts`/`index.html`/`style.css`, which IS the spine (2.3s) |
-| `51b9cff3` (the fast-tier record)    | `docs/gate-velocity.md` only         | 0 affected — docs are inert (2.2s)                                                                                                                                                                                                                    |
-
-Runs measure 1.3s dirty-tree (memoized closures over the working tree) to
-2.3s commit-diff (two `git ls-tree` reads); the <5s budget holds with room
-for slower machines.
-
-### The deliberately-guarded stretch, not shipped
-
-The bead's stretch — a background pre-warm daemon running CPU/SwiftShader-class
-affected gates while you edit — stays unshipped, with its reason on record:
-on an interactive box it competes with the editing session for CPU (the
-sheets' own 4.1x came from 16 workers), and the real-driver measurement
-gates it must exclude are exactly the ones whose exclusions need per-gate
-knowledge that the quiet-machine rule already polices by hand. The cost
-classes are the hook it would consume; `UNKNOWN NEVER READS AS QUIET` is the
-rule it would have to obey.
+It answered another question until 2026-12-29: which of 77 gates and 70 harness
+sheets COULD a change flip, on the side of too many. That took a hand-kept table of
+1,800 lines, which every file split had to correct, and named all 77 gates for five
+of twelve recent changes. Nobody ran them. The night run and the health check are
+what misses nothing now. A harness sheet is a record of a measurement, so it is not
+named any more.

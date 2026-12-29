@@ -47,7 +47,7 @@ describe("surfaceComputeFenceRoundTripMs", () => {
     // of the ~100 ms poll, every later one a whole tick. The old
     // min-of-five read 16.42, which pinned the lit capacity ladder at the
     // one-workgroup floor for a 121,519 ms settle
-    // (`scripts/surface-fence-cost.verify.mjs`, exit 3) where the same
+    // (`scripts/surface-fence-cost.probe.mjs`, exit 3) where the same
     // build's other lit runs settled in 4,534-5,150 ms.
     expect(
       surfaceComputeFenceRoundTripMs([

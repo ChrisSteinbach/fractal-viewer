@@ -335,7 +335,7 @@ number is recorded here rather than used to justify the call.
 
 A headless SwiftShader A/B of the SHIPPED whole-lit-term form
 (`scripts/tmp-envlight-ab.mjs`, a throwaway harness modeled on
-`surface-repro.verify.mjs`; deleted after this measurement, numbers kept
+`surface-repro.probe.mjs`; deleted after this measurement, numbers kept
 here) confirms the tint reads now: the boxfold PAIR (two single-variation
 boxfold maps — the same fold-lens fragment fallback arm `mandelboxKifs`
 would take, but settling on headless SwiftShader's software rasterizer at
@@ -1654,9 +1654,10 @@ coverage-0 pixel with nonzero RGB composites as `canvas_rgb + page_bg · (1 −
 0)` — the page's own background ADDED to the pane. The app's page background
 is `--bg: #0f1018` = (15, 16, 24).
 
-MEASURED, on the settled PNGs of `scripts/surface-4d.verify.mjs`'s two IoU
-scenes (real Iris, 1024x640, identity rotor, centred slice — the frames
-behind the gate's IoU 0.240/0.354 FAIL): the `?surfacegl` arm's miss pixels
+MEASURED, on the settled PNGs of the two 4D scenes that a gate then drew on
+both engines, as `scripts/surface-engines.verify.mjs` does now (real Iris,
+1024x640, identity rotor, centred slice — the frames behind the gate's IoU
+0.240/0.354 FAIL): the `?surfacegl` arm's miss pixels
 read exactly `DARK backdrop + (15, 16, 24)` — the delta was (15, 16, 24) on
 98.3-98.9% of 146,414 clean background samples per channel on plain4 (the
 stragglers one count lower, quantization), the same on kaleido4,

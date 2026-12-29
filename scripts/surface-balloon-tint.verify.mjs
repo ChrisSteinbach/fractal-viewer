@@ -108,7 +108,7 @@
  * there through a region where the inverted query sits near the ball
  * centre — so `DE(I(p))` is tiny, the union takes it, and the step length
  * collapses in exactly the directions that have nothing in them.
- * (`scripts/balloon-real-driver.verify.mjs` is the instrument for this
+ * (`scripts/balloon-real-driver.probe.mjs` is the instrument for this
  * number on a REAL driver, where it is deliberately an on/off RATIO on one
  * machine state rather than an absolute; read the two together rather than
  * re-deriving either.) So on software the gate shrinks the RAY COUNT rather
@@ -254,7 +254,7 @@ const S_MIN_INTERIOR_FRACTION = 0.05;
 const DEFAULT_SETTLE_MS = 420_000;
 
 /** The 3D system: `harness-profiles`' foldBoxfoldPair, the light
- * fold-frontier pair `scripts/balloon-real-driver.verify.mjs` also drives.
+ * fold-frontier pair `scripts/balloon-real-driver.probe.mjs` also drives.
  * TWO boxfolds and nothing else, because `deHasFolds(de)` is what routes a
  * 3D session to the compute arm (a plain-affine 3D IFS prefers WebGL and
  * would never reach claim (i)), and because every extra map is another
@@ -307,7 +307,7 @@ const SYSTEM_4D = [
   },
 ];
 
-/** `persist.ts`'s encoder, the way `balloon-real-driver.verify.mjs` writes
+/** `persist.ts`'s encoder, the way `balloon-real-driver.probe.mjs` writes
  * scenes: a plain object through `JSON.stringify` + base64url. Far better
  * than pasting a base64 blob — the tint fields are readable in the diff,
  * and nothing here can be a hand-edited payload. */

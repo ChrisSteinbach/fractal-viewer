@@ -1075,7 +1075,7 @@ async function main() {
     return;
   }
   // This gate SERVES the build (startOwnedPreview) but never makes it, so a
-  // direct `node scripts/pattern-release.verify.mjs` can measure the previous
+  // direct `node scripts/pattern-release.probe.mjs` can measure the previous
   // bundle. `npm run verify:pattern-release` builds first; the guard is what
   // makes that the only way through.
   await guardFreshDist({ url: args.url });
