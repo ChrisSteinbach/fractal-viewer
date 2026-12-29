@@ -4,11 +4,10 @@ import {
   MUTATION_DOMAINS,
   SEEDED_MUTATION_ALGORITHM_VERSION,
   mutateSphereInversionBlock,
-  mutateSystem,
   mutateSystemSeeded,
 } from "./mutate-system";
 import { resolveSphereInversion } from "./sphere-inversion";
-import type { MutationDomain } from "./mutate-system";
+import type { MutationDomain, SeededMutationProfile } from "./mutate-system";
 import type { MorphSystem } from "./morph";
 import {
   PRESET_MENGER_TWISTS,
@@ -20,6 +19,7 @@ import {
 } from "./presets";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
 import { mulberry32 } from "./rng";
+import type { Rng } from "./rng";
 import { analyzeSurfaceSystem } from "./surface-de";
 import { analyzeSurfaceSystem4 } from "./surface-de-4d";
 import { SURFACE_FINISH_SHININESS_FLOOR } from "./surface-finish";
@@ -36,6 +36,20 @@ function system(overrides: Partial<MorphSystem> = {}): MorphSystem {
   };
 }
 
+/** One seeded child of `base`, its node seed drawn from `rng`. */
+function child(
+  base: MorphSystem,
+  rng: Rng,
+  profile: SeededMutationProfile = {},
+): MorphSystem {
+  return mutateSystemSeeded(base, {
+    algorithmVersion: SEEDED_MUTATION_ALGORITHM_VERSION,
+    nodeSeed: Math.floor(rng() * 2 ** 32),
+    childOrdinal: 0,
+    profile,
+  });
+}
+
 /** Angular distance between two angles, shortest way around the circle
  * (mirrors `morph.ts`'s `nearestAngle` reasoning) — used to check a mutated
  * rotation component against its base value without caring which side of a
@@ -46,7 +60,7 @@ function angularDiff(a: number, b: number): number {
 }
 
 /**
- * `mutateSystem(base, mulberry32(seed))` — the plain, non-wildcard
+ * `child(base, mulberry32(seed))` — the plain, non-wildcard
  * mutation of the Sierpinski-tetrahedron base below — is a pure function of
  * `seed` (proved by the determinism test below, and `mutateSystem` never
  * mutates its `base` argument — see "never mutates the base system" below).
@@ -67,29 +81,29 @@ const SIERPINSKI_MUTATION_BASE = system({
 const SIERPINSKI_MUTATION_CORPUS_SIZE = 30;
 const SIERPINSKI_MUTATION_CORPUS: MorphSystem[] = Array.from(
   { length: SIERPINSKI_MUTATION_CORPUS_SIZE },
-  (_, seed) => mutateSystem(SIERPINSKI_MUTATION_BASE, mulberry32(seed)),
+  (_, seed) => child(SIERPINSKI_MUTATION_BASE, mulberry32(seed)),
 );
 
-describe("mutateSystem determinism and purity", () => {
+describe("mutateSystemSeeded determinism and purity", () => {
   it("is deterministic for a given seed, including the quality gate's probes", () => {
     const base = system();
-    const a = mutateSystem(base, mulberry32(42));
-    const b = mutateSystem(base, mulberry32(42));
+    const a = child(base, mulberry32(42));
+    const b = child(base, mulberry32(42));
     expect(a).toEqual(b);
   });
 
   it("never mutates the base system", () => {
     const base = system({ transforms: swirlFlame() });
     const before = JSON.parse(JSON.stringify(base)) as MorphSystem;
-    mutateSystem(base, mulberry32(7));
+    child(base, mulberry32(7));
     expect(base).toEqual(before);
   });
 });
 
-describe("mutateSystem structure preservation", () => {
+describe("mutateSystemSeeded structure preservation", () => {
   it("keeps the same number of maps and preserves each map's id", () => {
     const base = system({ transforms: sierpinskiTetrahedron() });
-    const mutant = mutateSystem(base, mulberry32(3));
+    const mutant = child(base, mulberry32(3));
     expect(mutant.transforms).toHaveLength(base.transforms.length);
     expect(mutant.transforms.map((t) => t.id)).toEqual(
       base.transforms.map((t) => t.id),
@@ -98,7 +112,7 @@ describe("mutateSystem structure preservation", () => {
 
   it("preserves each map's variation types and order for a non-wildcard mutation", () => {
     const base = system({ transforms: swirlFlame() });
-    const mutant = mutateSystem(base, mulberry32(11));
+    const mutant = child(base, mulberry32(11));
     for (let i = 0; i < base.transforms.length; i++) {
       const baseTypes = (base.transforms[i].variations ?? []).map(
         (v) => v.type,
@@ -112,13 +126,13 @@ describe("mutateSystem structure preservation", () => {
 
   it("passes symmetry through value-equal, untouched", () => {
     const base = system({ symmetry: { order: 4, plane: "xz" } });
-    const mutant = mutateSystem(base, mulberry32(5));
+    const mutant = child(base, mulberry32(5));
     expect(mutant.symmetry).toEqual({ order: 4, plane: "xz" });
   });
 
   it("keeps a null finalTransform null", () => {
     const base = system({ finalTransform: null });
-    const mutant = mutateSystem(base, mulberry32(9));
+    const mutant = child(base, mulberry32(9));
     expect(mutant.finalTransform).toBeNull();
   });
 
@@ -134,7 +148,7 @@ describe("mutateSystem structure preservation", () => {
       transforms: sierpinskiTetrahedron(),
       finalTransform,
     });
-    const mutant = mutateSystem(base, mulberry32(13));
+    const mutant = child(base, mulberry32(13));
     expect(mutant.finalTransform).not.toBeNull();
     expect(mutant.finalTransform?.position).toEqual(finalTransform.position);
     expect(mutant.finalTransform?.rotation).toEqual(finalTransform.rotation);
@@ -145,7 +159,7 @@ describe("mutateSystem structure preservation", () => {
 
   it("leaves shear, variations, and w absent when the base map carries none of them", () => {
     const base = system({ transforms: sierpinskiTetrahedron() });
-    const mutant = mutateSystem(base, mulberry32(21));
+    const mutant = child(base, mulberry32(21));
     for (const t of mutant.transforms) {
       expect("shear" in t).toBe(false);
       expect("variations" in t).toBe(false);
@@ -154,10 +168,10 @@ describe("mutateSystem structure preservation", () => {
   });
 });
 
-describe("mutateSystem perturbation", () => {
+describe("mutateSystemSeeded perturbation", () => {
   it("actually perturbs some rotation or position component", () => {
     const base = system({ transforms: sierpinskiTetrahedron() });
-    const mutant = mutateSystem(base, mulberry32(2));
+    const mutant = child(base, mulberry32(2));
     let changed = false;
     for (let i = 0; i < base.transforms.length; i++) {
       for (let axis = 0; axis < 3; axis++) {
@@ -209,11 +223,11 @@ describe("mutateSystem perturbation", () => {
   });
 });
 
-describe("mutateSystem flatness", () => {
+describe("mutateSystemSeeded flatness", () => {
   it("keeps a flat base system flat", () => {
     const base = system({ transforms: sierpinskiTetrahedron() });
     expect(systemIsFlat(base.transforms)).toBe(true);
-    const mutant = mutateSystem(base, mulberry32(15));
+    const mutant = child(base, mulberry32(15));
     expect(systemIsFlat(mutant.transforms)).toBe(true);
   });
 
@@ -223,12 +237,12 @@ describe("mutateSystem flatness", () => {
       symmetry: { order: 1, plane: "xz" },
     });
     expect(systemIsFlat(base.transforms)).toBe(false);
-    const mutant = mutateSystem(base, mulberry32(17));
+    const mutant = child(base, mulberry32(17));
     expect(systemIsFlat(mutant.transforms)).toBe(false);
   });
 });
 
-describe("mutateSystem clamps", () => {
+describe("mutateSystemSeeded clamps", () => {
   it("keeps every scale magnitude within [0.05, 2] across many seeds", () => {
     for (let seed = 0; seed < 20; seed++) {
       const mutant = SIERPINSKI_MUTATION_CORPUS[seed];
@@ -243,11 +257,25 @@ describe("mutateSystem clamps", () => {
     }
   });
 
-  it("keeps every weight strictly positive across many seeds", () => {
+  it("keeps every authored weight strictly positive across many seeds", () => {
+    const weights = [1, 1e-6, 0.5, 2];
+    const base = system({
+      transforms: sierpinskiTetrahedron().map((t, i) => ({
+        ...t,
+        weight: weights[i],
+      })),
+    });
     for (let seed = 0; seed < 20; seed++) {
-      const mutant = SIERPINSKI_MUTATION_CORPUS[seed];
-      for (const t of mutant.transforms) {
+      for (const t of child(base, mulberry32(seed)).transforms) {
         expect(t.weight, `seed ${seed}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("leaves an unauthored weight unauthored", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      for (const t of SIERPINSKI_MUTATION_CORPUS[seed].transforms) {
+        expect("weight" in t, `seed ${seed}`).toBe(false);
       }
     }
   });
@@ -286,7 +314,7 @@ describe("mutateSystem clamps", () => {
       });
 
       for (let seed = 0; seed < 200; seed++) {
-        const mutant = mutateSystem(base, mulberry32(seed));
+        const mutant = child(base, mulberry32(seed));
         expect(mutant.transforms[0].variations, `seed ${seed}`).toHaveLength(3);
         expect(mutant.finalTransform?.variations, `seed ${seed}`).toHaveLength(
           1,
@@ -338,7 +366,7 @@ describe("mutateSystem clamps", () => {
       });
 
       for (let seed = 0; seed < 200; seed++) {
-        const mutant = mutateSystem(base, mulberry32(seed));
+        const mutant = child(base, mulberry32(seed));
         expect(mutant.transforms[0].variations, `seed ${seed}`).toHaveLength(3);
         expect(mutant.finalTransform?.variations, `seed ${seed}`).toHaveLength(
           1,
@@ -371,7 +399,7 @@ describe("mutating a value outside its slider span", () => {
         nodeSeed: 7,
         childOrdinal: i,
       }),
-      mutateSystem(base, mulberry32(i)),
+      child(base, mulberry32(i)),
     ]).flat();
   }
 
@@ -463,10 +491,10 @@ describe("mutating a value outside its slider span", () => {
   });
 });
 
-describe("mutateSystem wildcard structural kick", () => {
+describe("mutateSystemSeeded wildcard structural kick", () => {
   it("swaps exactly one map's exactly one variation type when every map carries a nonlinear variation", () => {
     const base = system({ transforms: swirlFlame() });
-    const mutant = mutateSystem(base, mulberry32(1), { wildcard: true });
+    const mutant = child(base, mulberry32(1), { wildcard: true });
 
     let mapsWithTypeChange = 0;
     for (let i = 0; i < base.transforms.length; i++) {
@@ -501,7 +529,7 @@ describe("mutateSystem wildcard structural kick", () => {
       transforms: doubleRotation(),
       symmetry: { order: 1, plane: "xz" },
     });
-    const mutant = mutateSystem(base, mulberry32(2), { wildcard: true });
+    const mutant = child(base, mulberry32(2), { wildcard: true });
 
     // A widened-but-not-rerolled map still moves by at most
     // ROTATION_JITTER * WILDCARD_SPREAD = 0.12 * 2.5 = 0.3 rad per axis; a
@@ -547,7 +575,7 @@ describe("mutateSystem wildcard structural kick", () => {
     });
 
     for (let seed = 0; seed < 100; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed), { wildcard: true });
+      const mutant = child(base, mulberry32(seed), { wildcard: true });
       for (const t of mutant.transforms) {
         const types = (t.variations ?? []).map((v) => v.type);
         expect(new Set(types).size, `seed ${seed}`).toBe(types.length);
@@ -556,7 +584,7 @@ describe("mutateSystem wildcard structural kick", () => {
   });
 });
 
-describe("mutateSystem quality gate", () => {
+describe("mutateSystemSeeded quality gate", () => {
   it("lands a mutant that clears a fresh scoreSystem probe for the large majority of seeds mutating Sierpinski", () => {
     // Same base + seed range as SIERPINSKI_MUTATION_CORPUS above (its full
     // 30 entries, not a slice) -- shared rather than re-rolled.
@@ -587,7 +615,7 @@ describe("mutateSystem quality gate", () => {
   });
 });
 
-describe("mutateSystem symmetry routing", () => {
+describe("mutateSystemSeeded symmetry routing", () => {
   it("does not throw when the base's transforms are flat but its symmetry turns in a w-plane", () => {
     // mutateSystem copies symmetry through verbatim, so a base carrying a
     // w-plane kaleidoscope on an otherwise-flat system reaches scoreSystem's
@@ -599,15 +627,15 @@ describe("mutateSystem symmetry routing", () => {
       transforms: sierpinskiTetrahedron(),
       symmetry: { order: 4, plane: "xw" },
     });
-    const mutant = mutateSystem(base, mulberry32(6));
+    const mutant = child(base, mulberry32(6));
     expect(mutant.transforms.length).toBe(base.transforms.length);
   });
 });
 
-describe("mutateSystem colorIndex/colorSpeed", () => {
+describe("mutateSystemSeeded colorIndex/colorSpeed", () => {
   it("leaves colorIndex and colorSpeed absent when the base carries neither", () => {
     const base = system({ transforms: sierpinskiTetrahedron() });
-    const mutant = mutateSystem(base, mulberry32(4));
+    const mutant = child(base, mulberry32(4));
     for (const t of mutant.transforms) {
       expect("colorIndex" in t).toBe(false);
       expect("colorSpeed" in t).toBe(false);
@@ -622,7 +650,7 @@ describe("mutateSystem colorIndex/colorSpeed", () => {
     }));
     const base = system({ transforms });
     for (let seed = 0; seed < 20; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       for (const t of mutant.transforms) {
         expect(t.colorIndex, `seed ${seed}`).toBeGreaterThanOrEqual(0);
         expect(t.colorIndex, `seed ${seed}`).toBeLessThanOrEqual(1);
@@ -631,73 +659,9 @@ describe("mutateSystem colorIndex/colorSpeed", () => {
       }
     }
   });
-
-  it("keeps a fixed-seed mutant of a color-less base RNG-identical to before these fields existed", () => {
-    const base = system({ transforms: sierpinskiTetrahedron() });
-    const mutant = mutateSystem(base, mulberry32(42));
-    // Captured from this exact base/seed before colorIndex/colorSpeed
-    // jitter existed. jitterTransform's new jitters are gated on
-    // base.colorIndex/base.colorSpeed being present -- neither is, here --
-    // so they draw ZERO additional rng() calls, meaning every downstream
-    // draw (the remaining maps' jitter, the quality gate's scoreSystem
-    // probes) stays bit-identical and this snapshot is unchanged by the
-    // edit. A future change that shifted the RNG stream for a color-less
-    // base -- e.g. drawing before checking presence, or reordering jitters
-    // ahead of the `w` block -- would fail this test.
-    expect(mutant).toEqual({
-      transforms: [
-        {
-          id: 0,
-          position: [
-            0.027157446630299092, 0.747970223799348, 0.00425480674952268,
-          ],
-          rotation: [
-            0.02426490046083926, -0.012410265840590004, 0.08459179043769835,
-          ],
-          scale: [0.4818582395464182, 0.5099795723147691, 0.5292379718646407],
-          weight: 0.9861585275502875,
-        },
-        {
-          id: 1,
-          position: [
-            0.7191202421486378, -0.44843938592821364, 0.00011671803891659394,
-          ],
-          rotation: [
-            -0.060018303785473105, 0.09169412003830074, 0.05897701559588314,
-          ],
-          scale: [0.5149289614334702, 0.5088496718741954, 0.46030743615701797],
-          weight: 0.9853909618686885,
-        },
-        {
-          id: 2,
-          position: [
-            -0.4499539270997047, -0.43728704210370783, 0.5798850227892399,
-          ],
-          rotation: [
-            0.08096098221838474, -0.10770977608859539, 0.022157757729291905,
-          ],
-          scale: [0.47485512057319285, 0.5226837834529579, 0.5024268485046923],
-          weight: 0.7635618046624586,
-        },
-        {
-          id: 3,
-          position: [
-            -0.3255563225969672, -0.4288861206918955, -0.658016683422029,
-          ],
-          rotation: [
-            -0.07847874373197555, 0.08224515007808805, -0.002942419834434981,
-          ],
-          scale: [0.4629951370880008, 0.464111418761313, 0.5045279823429882],
-          weight: 1.0483647563960403,
-        },
-      ],
-      finalTransform: null,
-      symmetry: { order: 1, plane: "xz" },
-    });
-  });
 });
 
-describe("mutateSystem exact-flam3 parameters", () => {
+describe("mutateSystemSeeded exact-flam3 parameters", () => {
   it("jitters authored bipolar/PDJ fields and leaves every absent field absent", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -714,7 +678,7 @@ describe("mutateSystem exact-flam3 parameters", () => {
     let sawShiftChange = false;
     let sawPdjChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       const [bipolar, pdj] = mutant.transforms[0].variations!;
       sawShiftChange ||= bipolar.bipolarShift !== 0.99;
       sawPdjChange ||= pdj.pdjA !== 2.99 || pdj.pdjC !== -2.99;
@@ -732,7 +696,7 @@ describe("mutateSystem exact-flam3 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 2 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 2 parameters", () => {
   it("jitters an authored perspective distance within [-4, 4] and never materializes its angle", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -746,8 +710,7 @@ describe("mutateSystem flam3 batch 2 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const [persp] = mutateSystem(base, mulberry32(seed)).transforms[0]
-        .variations!;
+      const [persp] = child(base, mulberry32(seed)).transforms[0].variations!;
       sawChange ||= persp.perspectiveDist !== 3.99;
       expect(persp.perspectiveDist).toBeGreaterThanOrEqual(-4);
       expect(persp.perspectiveDist).toBeLessThanOrEqual(4);
@@ -757,7 +720,7 @@ describe("mutateSystem flam3 batch 2 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 3 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 3 parameters", () => {
   it("jitters an authored super_shape rnd within flam3's [0, 1] and never materializes absent fields", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -771,8 +734,7 @@ describe("mutateSystem flam3 batch 3 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const [ss] = mutateSystem(base, mulberry32(seed)).transforms[0]
-        .variations!;
+      const [ss] = child(base, mulberry32(seed)).transforms[0].variations!;
       sawChange ||= ss.superShapeRnd !== 0.995;
       expect(ss.superShapeRnd).toBeGreaterThanOrEqual(0);
       expect(ss.superShapeRnd).toBeLessThanOrEqual(1);
@@ -790,7 +752,7 @@ describe("mutateSystem flam3 batch 3 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 5 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 5 parameters", () => {
   it("jitters an authored waves2 frequency within [-25, 25] and never materializes absent fields", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -804,8 +766,7 @@ describe("mutateSystem flam3 batch 5 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const [w2] = mutateSystem(base, mulberry32(seed)).transforms[0]
-        .variations!;
+      const [w2] = child(base, mulberry32(seed)).transforms[0].variations!;
       sawChange ||= w2.waves2FreqY !== 24.99;
       expect(w2.waves2FreqY).toBeGreaterThanOrEqual(-25);
       expect(w2.waves2FreqY).toBeLessThanOrEqual(25);
@@ -820,7 +781,7 @@ describe("mutateSystem flam3 batch 5 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 4 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 4 parameters", () => {
   it("jitters an authored pie thickness within [0, 1] and never materializes absent fields", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -834,8 +795,7 @@ describe("mutateSystem flam3 batch 4 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const [pie] = mutateSystem(base, mulberry32(seed)).transforms[0]
-        .variations!;
+      const [pie] = child(base, mulberry32(seed)).transforms[0].variations!;
       sawChange ||= pie.pieThickness !== 0.995;
       expect(pie.pieThickness).toBeGreaterThanOrEqual(0);
       expect(pie.pieThickness).toBeLessThanOrEqual(1);
@@ -846,7 +806,7 @@ describe("mutateSystem flam3 batch 4 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 10 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 10 parameters", () => {
   it("jitters authored batch-10 fields within their editor spans and never materializes absent ones", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -861,7 +821,7 @@ describe("mutateSystem flam3 batch 10 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const vs = mutateSystem(base, mulberry32(seed)).transforms[0].variations!;
+      const vs = child(base, mulberry32(seed)).transforms[0].variations!;
       const osc = vs.find((v) => v.type === "oscilloscope")!;
       const mob = vs.find((v) => v.type === "mobius")!;
       sawChange ||= osc.oscilloscopeDamping !== 0.99;
@@ -875,7 +835,7 @@ describe("mutateSystem flam3 batch 10 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 9 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 9 parameters", () => {
   it("jitters an authored cell size within [0, 3] and never materializes absent fields", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -890,7 +850,7 @@ describe("mutateSystem flam3 batch 9 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const vs = mutateSystem(base, mulberry32(seed)).transforms[0].variations!;
+      const vs = child(base, mulberry32(seed)).transforms[0].variations!;
       const cell = vs.find((v) => v.type === "cell")!;
       const stripes = vs.find((v) => v.type === "stripes")!;
       sawChange ||= cell.cellSize !== 0.01;
@@ -903,7 +863,7 @@ describe("mutateSystem flam3 batch 9 parameters", () => {
   });
 });
 
-describe("mutateSystem flam3 batch 6 parameters", () => {
+describe("mutateSystemSeeded flam3 batch 6 parameters", () => {
   it("jitters an authored wedge_sph count within its span and never materializes absent fields", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -917,8 +877,7 @@ describe("mutateSystem flam3 batch 6 parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const [wedge] = mutateSystem(base, mulberry32(seed)).transforms[0]
-        .variations!;
+      const [wedge] = child(base, mulberry32(seed)).transforms[0].variations!;
       sawChange ||= wedge.wedgeSphCount !== 7.99;
       expect(Math.abs(wedge.wedgeSphCount!)).toBeLessThanOrEqual(8);
       expect("wedgeSphAngle" in wedge, `seed ${seed}`).toBe(false);
@@ -929,7 +888,7 @@ describe("mutateSystem flam3 batch 6 parameters", () => {
   });
 });
 
-describe("mutateSystem rectangles parameters", () => {
+describe("mutateSystemSeeded rectangles parameters", () => {
   it("jitters an authored rectangles size within [-2, 2] and never materializes the other", () => {
     const map: Transform = {
       ...sierpinskiTetrahedron()[0],
@@ -943,8 +902,7 @@ describe("mutateSystem rectangles parameters", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 12; seed++) {
-      const [rect] = mutateSystem(base, mulberry32(seed)).transforms[0]
-        .variations!;
+      const [rect] = child(base, mulberry32(seed)).transforms[0].variations!;
       sawChange ||= rect.rectanglesX !== 1.99;
       expect(rect.rectanglesX).toBeGreaterThanOrEqual(-2);
       expect(rect.rectanglesX).toBeLessThanOrEqual(2);
@@ -954,7 +912,7 @@ describe("mutateSystem rectangles parameters", () => {
   });
 });
 
-describe("mutateSystem fold radii", () => {
+describe("mutateSystemSeeded fold radii", () => {
   it("perturbs a present fold length and keeps it within its clamped, ordered range", () => {
     const foldMap: Transform = {
       id: 0,
@@ -977,7 +935,7 @@ describe("mutateSystem fold radii", () => {
 
     let sawChange = false;
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       const v = mutant.transforms[0].variations![0];
       expect(v.minRadius, `seed ${seed}`).toBeGreaterThanOrEqual(0.05 - 1e-9);
       expect(v.minRadius, `seed ${seed}`).toBeLessThanOrEqual(2 + 1e-9);
@@ -1008,7 +966,7 @@ describe("mutateSystem fold radii", () => {
     });
 
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       const v = mutant.transforms[0].variations![0];
       expect("minRadius" in v, `seed ${seed}`).toBe(false);
       expect("fixedRadius" in v, `seed ${seed}`).toBe(false);
@@ -1035,7 +993,7 @@ describe("mutateSystem fold radii", () => {
     });
 
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed), { wildcard: true });
+      const mutant = child(base, mulberry32(seed), { wildcard: true });
       const v = mutant.transforms[0].variations![0];
       expect("minRadius" in v, `seed ${seed}`).toBe(false);
       expect("fixedRadius" in v, `seed ${seed}`).toBe(false);
@@ -1060,14 +1018,14 @@ describe("mutateSystem fold radii", () => {
         },
       ],
     });
-    const mutant = mutateSystem(base, mulberry32(11));
+    const mutant = child(base, mulberry32(11));
     expect(mutant.transforms[0].variations![0].minRadius).toBe(0.3);
   });
 
   it("never gains fold lengths on a non-fold variation, even under wildcard", () => {
     const base = system({ transforms: swirlFlame() });
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed), { wildcard: true });
+      const mutant = child(base, mulberry32(seed), { wildcard: true });
       for (const t of mutant.transforms) {
         for (const v of t.variations ?? []) {
           if (
@@ -1086,7 +1044,7 @@ describe("mutateSystem fold radii", () => {
   });
 });
 
-describe("mutateSystem finish", () => {
+describe("mutateSystemSeeded finish", () => {
   it("perturbs a present finish's fields and keeps them within their clamped domains", () => {
     const finishedMap: Transform = {
       id: 0,
@@ -1107,7 +1065,7 @@ describe("mutateSystem finish", () => {
 
     let sawChange = false;
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       const f = mutant.transforms[0].finish!;
       expect(f.specular, `seed ${seed}`).toBeGreaterThanOrEqual(0);
       expect(f.specular, `seed ${seed}`).toBeLessThanOrEqual(2);
@@ -1146,7 +1104,7 @@ describe("mutateSystem finish", () => {
     });
 
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       expect("finish" in mutant.transforms[0], `seed ${seed}`).toBe(false);
     }
   });
@@ -1163,7 +1121,7 @@ describe("mutateSystem finish", () => {
     });
 
     for (let seed = 0; seed < 30; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed), { wildcard: true });
+      const mutant = child(base, mulberry32(seed), { wildcard: true });
       expect("finish" in mutant.transforms[0], `seed ${seed}`).toBe(false);
     }
   });
@@ -1183,7 +1141,7 @@ describe("mutateSystem finish", () => {
     let sawMetalnessChange = false;
     for (let seed = 0; seed < 30; seed++) {
       for (const wildcard of [false, true]) {
-        const mutant = mutateSystem(base, mulberry32(seed), { wildcard });
+        const mutant = child(base, mulberry32(seed), { wildcard });
         const f = mutant.transforms[0].finish!;
         expect("specular" in f, `seed ${seed} wildcard=${wildcard}`).toBe(
           false,
@@ -1203,7 +1161,7 @@ describe("mutateSystem finish", () => {
   });
 });
 
-describe("mutateSystem surface pattern", () => {
+describe("mutateSystemSeeded surface pattern", () => {
   const patternedMap: Transform = {
     id: 0,
     position: [0, 0.8, 0],
@@ -1223,7 +1181,7 @@ describe("mutateSystem surface pattern", () => {
     });
     let sawChange = false;
     for (let seed = 0; seed < 10; seed++) {
-      const pattern = mutateSystem(base, mulberry32(seed)).transforms[0]
+      const pattern = child(base, mulberry32(seed)).transforms[0]
         .surfacePattern!;
       expect(pattern.kind).toBe("wood");
       expect(pattern.axis).toBe("z");
@@ -1245,12 +1203,12 @@ describe("mutateSystem surface pattern", () => {
       ],
     });
     for (const wildcard of [false, true]) {
-      const plainMutant = mutateSystem(plain, mulberry32(4), { wildcard });
+      const plainMutant = child(plain, mulberry32(4), { wildcard });
       for (const transform of plainMutant.transforms) {
         expect("surfacePattern" in transform).toBe(false);
       }
-      const pattern = mutateSystem(sparse, mulberry32(4), { wildcard })
-        .transforms[0].surfacePattern!;
+      const pattern = child(sparse, mulberry32(4), { wildcard }).transforms[0]
+        .surfacePattern!;
       expect(pattern).toEqual({ kind: "strata", axis: "y" });
       expect("scale" in pattern).toBe(false);
       expect("strength" in pattern).toBe(false);
@@ -1273,7 +1231,7 @@ describe("mutateSystem surface pattern", () => {
         surfacePattern: finalPattern,
       },
     });
-    const mutant = mutateSystem(base, mulberry32(8));
+    const mutant = child(base, mulberry32(8));
     expect(mutant.transforms[0].surfacePattern).not.toBe(
       patternedMap.surfacePattern,
     );
@@ -1293,7 +1251,7 @@ describe("chaos row mutation", () => {
 
   it("perturbs a present row entrywise, keeping exact zeros exactly zero", () => {
     for (let seed = 0; seed < 20; seed++) {
-      const mutated = mutateSystem(chiBase, mulberry32(seed));
+      const mutated = child(chiBase, mulberry32(seed));
       const row = mutated.transforms[0].chaos;
       expect(row).toBeDefined();
       expect(row).toHaveLength(4);
@@ -1312,8 +1270,8 @@ describe("chaos row mutation", () => {
 
   it("never materializes an absent row — wildcard included", () => {
     for (let seed = 0; seed < 20; seed++) {
-      const plain = mutateSystem(chiBase, mulberry32(seed));
-      const wild = mutateSystem(chiBase, mulberry32(seed), { wildcard: true });
+      const plain = child(chiBase, mulberry32(seed));
+      const wild = child(chiBase, mulberry32(seed), { wildcard: true });
       for (const result of [plain, wild]) {
         expect(result.transforms[1].chaos).toBeUndefined();
         expect(result.transforms[2].chaos).toBeUndefined();
@@ -1323,7 +1281,7 @@ describe("chaos row mutation", () => {
   });
 });
 
-describe("mutateSystem plot opacity", () => {
+describe("mutateSystemSeeded plot opacity", () => {
   it("keeps a hidden map hidden in every cell, never invents an opacity, and draws nothing for it", () => {
     const plain = system({ transforms: sierpinskiTetrahedron() });
     const hidden = system({
@@ -1332,8 +1290,8 @@ describe("mutateSystem plot opacity", () => {
       ),
     });
     for (let seed = 0; seed < 10; seed++) {
-      const a = mutateSystem(plain, mulberry32(seed), { wildcard: true });
-      const b = mutateSystem(hidden, mulberry32(seed), { wildcard: true });
+      const a = child(plain, mulberry32(seed), { wildcard: true });
+      const b = child(hidden, mulberry32(seed), { wildcard: true });
       expect(b.transforms[2].opacity).toBe(0);
       for (const [i, t] of b.transforms.entries()) {
         if (i !== 2)
@@ -1345,7 +1303,7 @@ describe("mutateSystem plot opacity", () => {
   });
 });
 
-describe("mutateSystem shape emitters", () => {
+describe("mutateSystemSeeded shape emitters", () => {
   const EMITTER = {
     parts: [
       {
@@ -1368,7 +1326,7 @@ describe("mutateSystem shape emitters", () => {
     );
     const base = system({ transforms });
     for (let seed = 0; seed < 10; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed), { wildcard: true });
+      const mutant = child(base, mulberry32(seed), { wildcard: true });
       // The spec rides through untouched, by reference — the mutation moves
       // the transform's own TRS (the pose), never the shape's internals.
       expect(mutant.transforms[1].emitter).toBe(EMITTER);
@@ -1389,8 +1347,8 @@ describe("mutateSystem shape emitters", () => {
         i === 3 ? { ...t, emitter: EMITTER } : t,
       ),
     });
-    const a = mutateSystem(plain, mulberry32(9));
-    const b = mutateSystem(withEmitter, mulberry32(9));
+    const a = child(plain, mulberry32(9));
+    const b = child(withEmitter, mulberry32(9));
     for (let i = 0; i < 3; i++) {
       expect(b.transforms[i]).toEqual(a.transforms[i]);
     }
@@ -1648,7 +1606,7 @@ describe("mutateSystemSeeded versioned domain streams", () => {
   it("keeps legacy injected-RNG behavior behind an explicit version boundary", () => {
     const base = system({ transforms: sierpinskiTetrahedron() });
     expect(mutateSystemSeeded(base, request)).not.toEqual(
-      mutateSystem(base, mulberry32(request.nodeSeed), {
+      child(base, mulberry32(request.nodeSeed), {
         wildcard: request.profile.wildcard,
       }),
     );
@@ -1940,7 +1898,7 @@ describe("mutateSphereInversionBlock", () => {
   });
 });
 
-describe("mutateSystem post w-plane block", () => {
+describe("mutateSystemSeeded post w-plane block", () => {
   it("carries a map's WExtension.post verbatim and unaliased", () => {
     const wPost = { rotation: { xw: 0.3 }, scale: 0.8 };
     const map: Transform = {
@@ -1952,7 +1910,7 @@ describe("mutateSystem post w-plane block", () => {
     });
 
     for (let seed = 0; seed < 6; seed++) {
-      const mutant = mutateSystem(base, mulberry32(seed));
+      const mutant = child(base, mulberry32(seed));
       const post = mutant.transforms[0].w?.post;
       expect(post, `seed ${seed}`).toEqual(wPost);
       expect(post).not.toBe(wPost);

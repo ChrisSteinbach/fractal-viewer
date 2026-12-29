@@ -48,7 +48,7 @@ function carriesShapeFormula(map: Transform): boolean {
 }
 
 /**
- * The wildcard cell's structural kick (see {@link MutationOptions.wildcard}
+ * The wildcard cell's structural kick (see `SeededMutationProfile.wildcard`
  * and {@link WILDCARD_SPREAD}), applied to one uniformly-chosen map ON TOP
  * OF its already-widened field jitter:
  *

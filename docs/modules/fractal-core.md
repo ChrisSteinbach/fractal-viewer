@@ -226,7 +226,7 @@ they say more.
   `canonicalJson`.
 - `morph-set-path.ts` — `setAdmissibleEnds`, the set path above.
 - `morph-lerp.ts` — the scalar, vector and nearest-turn primitives.
-- `mutate-system.ts` — mutation grid perturbation (`mutateSystem`): seeded
+- `mutate-system.ts` — one mutation child (`mutateSystemSeeded`): seeded
   nudge of every field, optional keys preserved; `wildcard` adds a structural
   kick: another warp in place of one, but a TURN of a map whose formula is the
   shape itself (the folds, `bulb`, `qsquare`). Clamps mirror slider spans, and a span WIDENS to include the source
@@ -240,7 +240,7 @@ they say more.
   Quality-gated by `scoreSystem`. Drift and breeding never call it. Of a scene
   that is a Menger carve or a sphairahedron it varies the block, not the maps
   behind it (`subject-variation.ts`). The file is the seeded child (version,
-  lockable domains, attempt gate) and re-exports `mutateSystem` and
+  lockable domains, attempt gate) and re-exports
   `mutateSphereInversionBlock`. The modules below hold the rules; a change to
   any of them is a jitter-rule change.
 - `mutate-ranges.ts` — the jitter ranges and clamps that more than one rule
@@ -257,8 +257,6 @@ they say more.
   share one draw sequence; the w block only adds `fourDExtension`'s stream.
 - `mutate-subject.ts` — the carve and sphairahedron child, and the unseeded
   sphere-inversion block.
-- `mutate-legacy.ts` — the injected-`Rng` `mutateSystem`, one stream drawn map
-  by map. It claims no algorithm version.
 - `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
   its parent's kind of shape: strength 1 for a lone Mandelbulb, even scales
   where a shape trap has geometry, and maps that shrink space go on shrinking it
