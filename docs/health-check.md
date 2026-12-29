@@ -29,15 +29,22 @@ knows why it is the way it is, and no longer sees what that costs.
    tested, the most tangled. Read the code and its history. Has each part one job?
    Does it know only what it needs? Can it be changed and tested without the others?
    How many files did the last changes there have to touch?
-3. **All browser checks for a graphics card**: `npm run verify -- --card`, about 70
+3. **Planted mistakes.** `node scripts/planted-mistakes.ts` changes one small thing at
+   each of 60 random places, in memory only, and lists those that no unit test
+   notices. That takes six minutes with nothing else at work on the computer; beside
+   other work a slow test can look like a failed one. Read the list: a mistake
+   without any effect does not count. A test is worth writing where one like it would
+   reach a visitor or damage a saved scene. With `--at=<file>:<line>` the tool says
+   whether the new test holds the line.
+4. **All browser checks for a graphics card**: `npm run verify -- --card`, about 70
    minutes with nothing else on the card ([browser checks](gates.md)).
-4. **What piles up**: security updates, red nightly runs, the time that a pull request
+5. **What piles up**: security updates, red nightly runs, the time that a pull request
    waits, and in the tracker the issues that are settled, double or no longer wanted.
-5. **The result is at most three pieces of work**, the most worthwhile for the whole
+6. **The result is at most three pieces of work**, the most worthwhile for the whole
    project. The owner agrees to them, and they go ahead of new features. Everything
    else goes under [Accepted](#accepted) with its reason, so that nobody raises it
    again.
-6. The new column goes into the table, with the numbers that only the health check
+7. The new column goes into the table, with the numbers that only the health check
    itself can give. The older columns stay as they are.
 
 ## Results
@@ -57,6 +64,7 @@ knows why it is the way it is, and no longer sees what that costs.
 | Of the fractal core, the unit tests run              |                    95% |
 | Of the app                                           |                    85% |
 | Of the files with Three.js                           |                    68% |
+| Planted mistakes that the unit tests notice          |               43 of 59 |
 | Browser checks that pass on a graphics card          |               39 of 39 |
 | Nightly runs that were green                         |               56 of 60 |
 | Minutes that a pull request waits for its checks     |                     30 |
@@ -72,6 +80,7 @@ What some of them mean:
   `Pick<FractalScene, …>` would say what it uses.
 - **Exports that only tests use** are partly the reference that the graphics kernels
   are compared with, and partly what an earlier change left behind.
+- **Planted mistakes** in code that no unit test runs count as not noticed.
 
 `scripts/source-measures.ts` says how the code is counted, `scripts/health.ts` where
 the other numbers come from.
