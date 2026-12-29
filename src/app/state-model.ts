@@ -699,7 +699,7 @@ export interface AppState {
    * Whether the explorer's "Balloon echo" is showing: a second
    * point cloud sharing the main cloud's own geometry, sphere-inverted
    * about the one sphere every renderer shares (`fractal/balloon-ball.ts`)
-   * — see `scene.ts`'s `syncBalloonEchoUniforms` and `fractal/balloon-de.ts`'s module doc for the inversion math.
+   * — see `scene.ts`'s `syncBalloonEchoUniforms` and `fractal/balloon.ts` for the inversion math.
    * Persisted scene content (the balloon epic's "mode
    * persists" acceptance) — the same treatment as {@link background}/
    * {@link renderStyle}, NOT session-only like {@link adaptiveResolution}:
@@ -712,7 +712,7 @@ export interface AppState {
   /**
    * The balloon echo's radius, as a NORMALIZED multiple of the cloud's own
    * enclosing-ball radius (`rMult = 1` touches the attractor's extent —
-   * see `fractal/balloon-de.ts`'s `buildBalloon`, whose `rMult` carries the
+   * see `fractal/balloon-ball.ts`'s `buildBalloon`, whose `rMult` carries the
    * same meaning). Persisted alongside {@link balloonEcho}
    * — a shared link carries the cave at the size it was authored — and
    * still live per-frame-updatable exactly as before: the "Inflate" replay

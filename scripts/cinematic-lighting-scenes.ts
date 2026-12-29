@@ -11,11 +11,9 @@
  * Coordinates, palettes and rigs are explicit so the owner sheet can be
  * reproduced without a live editor or a remembered camera gesture.
  */
-import {
-  BALLOON_FAR_CAP_RHO,
-  buildBalloon,
-  estimateBalloonDistance,
-} from "../src/fractal/balloon-de";
+import { estimateBalloonDistance } from "../src/fractal/balloon-de";
+import { buildBalloon } from "../src/fractal/balloon-ball";
+import { BALLOON_FAR_CAP_RHO } from "../src/fractal/balloon";
 import { systemIsFlat } from "../src/fractal/affine4";
 import {
   buildSurfaceDE,

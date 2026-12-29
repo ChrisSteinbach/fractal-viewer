@@ -14,10 +14,7 @@ import { emitterSamplerCapability } from "../fractal/chaos-game";
 import { pentatope, sierpinskiTetrahedron } from "../fractal/presets";
 import { toTransform4 } from "../fractal/affine4";
 import { surfaceBalloonBall } from "../fractal/balloon-ball";
-import {
-  BALLOON_RHO_MARGIN,
-  buildBalloonFromBall,
-} from "../fractal/balloon-de";
+import { BALLOON_RHO_MARGIN, buildBalloonFromBall } from "../fractal/balloon";
 import {
   buildSurfaceDE,
   surfaceOriginVisibleRadius,

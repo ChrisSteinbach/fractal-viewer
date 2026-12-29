@@ -9,7 +9,7 @@
  * dark placeholder. Sphere inversions have no picture: nothing asks for one.
  */
 import { backgroundRadialScale } from "../fractal/background-shape";
-import { balloonMarch } from "../fractal/balloon-de";
+import { balloonMarch } from "../fractal/balloon";
 import { BULB_ITERATIONS } from "../fractal/bulb-de";
 import {
   chamberContentFit,
@@ -23,10 +23,8 @@ import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
 import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
-import {
-  surfaceOriginVisibleRadius,
-  type SurfaceBall,
-} from "../fractal/surface-de";
+import { surfaceOriginVisibleRadius } from "../fractal/surface-de";
+import { type Ball } from "../fractal/types";
 import { slabSupported4 } from "../fractal/surface-de-4d";
 import {
   surfaceLightingAmbientLevel,
@@ -271,7 +269,7 @@ let rampsMade = 0;
 interface Subject {
   system: SurfaceComputeSessionSystem;
   /** What it is framed by, and stands on the floor with. */
-  ball: SurfaceBall;
+  ball: Ball;
   /** The radius that its estimator is certified for. */
   radius: number;
   /** How deep a distance is looked for, and at least. */
@@ -461,7 +459,7 @@ function slicedView(
   };
 }
 
-const ballBounds = ({ center: [x, y, z], radius: r }: SurfaceBall) => ({
+const ballBounds = ({ center: [x, y, z], radius: r }: Ball) => ({
   minX: x - r,
   maxX: x + r,
   minY: y - r,

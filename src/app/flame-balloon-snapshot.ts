@@ -4,7 +4,7 @@
  * with. All read one state decision.
  */
 import { symmetryIsNonFlat } from "../fractal/affine4";
-import { buildBalloonFromBall } from "../fractal/balloon-de";
+import { buildBalloonFromBall } from "../fractal/balloon";
 import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
 import type { FlameBalloonEcho } from "../fractal/flame";
 import { buildPaletteLUT } from "../fractal/palette";

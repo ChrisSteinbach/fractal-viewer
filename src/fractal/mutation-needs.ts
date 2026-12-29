@@ -15,11 +15,16 @@ import {
   CONTRACTION_LIMIT,
   DEPTH_RESOLUTION,
   MAX_DESCENT_DEPTH,
+} from "./surface-de-state";
+import {
   foldLipschitz,
   hasActiveVariations,
   pureFoldVariation,
-} from "./surface-de";
-import { transformSeparatedSigmas4, transformSigmas4 } from "./surface-de-4d";
+} from "./surface-de-transforms";
+import {
+  transformSeparatedSigmas4,
+  transformSigmas4,
+} from "./surface-de-transforms-4d";
 import type { Transform, Vec3 } from "./types";
 
 export interface MutationNeeds {

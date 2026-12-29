@@ -1,4 +1,5 @@
-import { buildBalloon, estimateBalloonDistance } from "../fractal/balloon-de";
+import { estimateBalloonDistance } from "../fractal/balloon-de";
+import { buildBalloon } from "../fractal/balloon-ball";
 import { buildSurfaceDE, estimateDistanceRefined } from "../fractal/surface-de";
 import {
   buildSurfaceDE4,

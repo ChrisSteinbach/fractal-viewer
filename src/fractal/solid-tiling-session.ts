@@ -1,11 +1,11 @@
 import { chamberContentFit, poseTilingForContent } from "./chamber-content";
 import { shapeMeshIds } from "./shapes";
+import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  surfaceOriginVisibleRadius,
-} from "./surface-de";
-import { analyzeSurfaceSystem4, buildSurfaceDE4 } from "./surface-de-4d";
+  analyzeSurfaceSystem4,
+  prepareSurface4,
+} from "./surface-de-prepare-4d";
+import { surfaceOriginVisibleRadius } from "./surface-de-state";
 import {
   isLatticeTilingSpec,
   resolveTiling,
@@ -63,7 +63,7 @@ function refused(
  * explicit `application` discriminator prevents a 4D result from ever being
  * installed as the rejected post-projection material fold.
  *
- * Document incompatibilities are classified before estimator construction,
+ * Document incompatibilities are classified before the system is prepared,
  * mirroring `point-tiling-session.ts`'s order. The volume already contains
  * the kaleidoscope, whose intersection with the chamber is the canonical
  * content. Both its bound and content probe include symmetry. Finite tiling
@@ -128,10 +128,10 @@ export function resolveSolidTilingSession(
     );
   }
 
-  const de = nonFlat
-    ? buildSurfaceDE4(transforms, finalTransform, symmetry, { schedule })
-    : buildSurfaceDE(transforms, finalTransform, symmetry, { schedule });
-  const originVisibleRadius = surfaceOriginVisibleRadius(de);
+  const surface = nonFlat
+    ? prepareSurface4(transforms, finalTransform, symmetry, { schedule })
+    : prepareSurface(transforms, finalTransform, symmetry, { schedule });
+  const originVisibleRadius = surfaceOriginVisibleRadius(surface);
   const rawResolved = resolveTiling(tiling, originVisibleRadius);
   if (!rawResolved) {
     throw new Error("solid tiling session: live tiling resolved to null");

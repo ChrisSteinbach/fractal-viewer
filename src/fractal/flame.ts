@@ -35,7 +35,7 @@
  * mass ratio was 0.987449 / 0.115876 / 1.000000, erasing 88.4% of the fern's
  * still-on-screen cave wall. With no later bounds fit to protect, that is lost
  * feature rather than safety. CPU inversion goes through
- * `balloon-de.ts`'s {@link invertBalloon}, retaining its float64
+ * `balloon.ts`'s {@link invertBalloon}, retaining its float64
  * `BALLOON_CENTER_FLOOR` rather than restating the algebra or borrowing the
  * GPU's coarser float32 floor.
  *
@@ -56,8 +56,8 @@ import {
 } from "./chaos-game";
 import type { PreparedChaosGame } from "./chaos-game";
 import { depthOffsetZ } from "./depth-lift";
-import { balloonPaletteCoordinate, invertBalloon } from "./balloon-de";
-import type { Balloon } from "./balloon-de";
+import { balloonPaletteCoordinate, invertBalloon } from "./balloon";
+import type { Balloon } from "./balloon";
 import {
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   createPointTilingCursorState,

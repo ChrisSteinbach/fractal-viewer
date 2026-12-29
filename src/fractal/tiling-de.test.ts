@@ -1,13 +1,12 @@
 import { rotationMatrix4 } from "./affine4";
 import {
-  balloonBall,
-  buildBalloonFromBall,
   estimateBalloonDistance,
   estimateBalloonDistance4,
   estimateBalloonDistanceSample,
   estimateBalloonDistance4Sample,
-  invertBalloon,
 } from "./balloon-de";
+import { balloonBall } from "./balloon-ball";
+import { buildBalloonFromBall, invertBalloon } from "./balloon";
 import { mulberry32 } from "./rng";
 import { shapeSdf } from "./shapes";
 import type { ShapeSpec } from "./shapes";

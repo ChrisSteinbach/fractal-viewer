@@ -12,19 +12,16 @@ import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 import type { Vec3 } from "./types";
 
 export { SURFACE_LENS_SWIRL } from "./swirl-lens";
-export { fitEnclosingBall } from "./surface-de-bounds";
-export { analyzeSurfaceSystem, buildSurfaceDE } from "./surface-de-build";
+
+export { buildSurfaceDE } from "./surface-de-build";
+export { analyzeSurfaceSystem } from "./surface-de-prepare";
 export { buildSurfaceChaosDE } from "./surface-de-inverses";
-export { surfaceRootHides, deHasFolds } from "./surface-de-query";
+export { deHasFolds } from "./surface-de-query";
 export {
   CONTRACTION_LIMIT,
   NEAR_SINGULAR_SIGMA,
-  NEAR_ZERO_FOLD_WEIGHT,
-  PROBE_POINTS,
-  RADIUS_PAD,
   ESCAPE_FACTOR,
   FOOTPRINT_DEPTH_FLOOR,
-  DEPTH_RESOLUTION,
   MAX_DESCENT_DEPTH,
   SPHEREFOLD_LIPSCHITZ,
   SPHEREFOLD_MID_MIN_R,
@@ -41,13 +38,11 @@ export {
 export type {
   SurfaceEligibilityStatus,
   SurfaceDEMap,
-  SurfaceBall,
   SurfaceDE,
   SurfaceDEBuildOptions,
   SurfaceDistanceSample,
 } from "./surface-de-state";
 export {
-  hasActiveVariations,
   pureFoldVariation,
   foldLipschitz,
   singularValues3,

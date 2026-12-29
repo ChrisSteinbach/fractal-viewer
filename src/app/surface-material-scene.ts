@@ -29,7 +29,7 @@ import { materialSurfaceTiling } from "./surface-material-tiling-install";
 import { surfaceFragmentFor } from "./surface-material-assembler";
 
 export interface SurfaceBalloonSpec {
-  /** The DE ball's center (balloon-de.ts's balloonBall convention). */
+  /** The DE ball's center (balloon-ball.ts's balloonBall). */
   center: Vec3;
   /** MARGINED radius — buildBalloon's divisor
    * (`ball.radius * BALLOON_RHO_MARGIN`). */
@@ -160,7 +160,7 @@ export function packSurfaceBalloonPalette(
 }
 
 /** The ground plane's uniform payload, built by scene.ts from the session
- * ball (fractal/balloon-de.ts's balloonBall convention for IFS systems,
+ * ball (fractal/balloon-ball.ts's balloonBall for IFS systems,
  * the origin bailout ball for escape) — see
  * {@link setSurfaceGroundPlane}. All quantities in world units. */
 export interface SurfaceGroundPlaneSpec {

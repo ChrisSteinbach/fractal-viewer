@@ -1001,7 +1001,7 @@ describe("the 4D tracer's variant arms", () => {
     expect(glsl).toContain("#define surfaceDE surfaceDEFractal");
     expect(glsl).toContain("#undef surfaceDE");
     expect(glsl).toContain("vec3 balloonInvert(vec3 p, out float scale) {");
-    // fractal/balloon-de.ts's invertBalloon, with the f32 centre floor.
+    // fractal/balloon.ts's invertBalloon, with the f32 centre floor.
     expect(glsl).toContain("float fl = 1.0e-6 * uBalloonRho;");
     expect(glsl).toContain("scale = r / uBalloonRho;");
     // The union and its cutoff scaling (the cutoff contract through the

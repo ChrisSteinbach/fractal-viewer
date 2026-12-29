@@ -3,7 +3,7 @@ import {
   estimateDistance,
   estimateDistanceRefined,
 } from "./surface-de";
-import type { Balloon } from "./balloon-de";
+import type { Balloon } from "./balloon";
 import type { SurfaceDE } from "./surface-de";
 import type { Vec3 } from "./types";
 

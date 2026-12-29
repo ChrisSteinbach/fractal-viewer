@@ -127,9 +127,10 @@ import {
   balloonBall,
   balloonBall4,
   balloonEnclosure,
-} from "../src/fractal/balloon-de";
+} from "../src/fractal/balloon-ball";
 import { buildSurfaceDE } from "../src/fractal/surface-de";
-import type { SurfaceBall, SurfaceDE } from "../src/fractal/surface-de";
+import type { SurfaceDE } from "../src/fractal/surface-de";
+import type { Ball } from "../src/fractal/types";
 import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
 import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
 import type { Transform, Vec3 } from "../src/fractal/types";
@@ -546,7 +547,7 @@ function judgeLeg(
 }
 
 /** The ball a session install places for a frame, from its DE alone. */
-function sessionBall(built: BuiltDE): SurfaceBall {
+function sessionBall(built: BuiltDE): Ball {
   switch (built.kind) {
     case "ifs":
       return balloonBall(built.de);
@@ -565,7 +566,7 @@ function frameBall(
   kind: SurfaceRouteKind,
   built: BuiltDE,
   center: Vec3,
-): SurfaceBall {
+): Ball {
   if (
     built.kind === "ifs" &&
     built.de.final === null &&
@@ -611,8 +612,8 @@ function placementStat(
   const placed = frames.map((frame, k) =>
     surfaceLegPlacementBall(departure, arrival, frame, k / n),
   );
-  const bottom = (b: SurfaceBall): number => b.center[1] - b.radius;
-  const maxStep = (balls: SurfaceBall[]): number => {
+  const bottom = (b: Ball): number => b.center[1] - b.radius;
+  const maxStep = (balls: Ball[]): number => {
     let step = 0;
     for (let k = 1; k <= n; k++) {
       step = Math.max(step, Math.abs(bottom(balls[k]) - bottom(balls[k - 1])));

@@ -83,13 +83,12 @@ import {
 } from "./background-shape";
 import { dielectricOpticsSource } from "./surface-dielectric";
 import {
-  BALLOON_FAR_CAP_RHO,
-  BALLOON_RHO_MARGIN,
   balloonBall,
   balloonBall4,
   buildBalloon,
   buildBalloon4,
-} from "./balloon-de";
+} from "./balloon-ball";
+import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "./balloon";
 import type {
   SurfaceGpu4View,
   SurfaceGpuGroundPlane,

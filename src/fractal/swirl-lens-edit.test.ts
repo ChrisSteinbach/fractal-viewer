@@ -2,8 +2,8 @@ import { applyAffine, composeAffine } from "./affine";
 import { applyAffine4, composeAffine4, toTransform4 } from "./affine4";
 import { pentatope, sierpinskiTetrahedron } from "./presets";
 import { mulberry32 } from "./rng";
-import * as surface3 from "./surface-de";
-import { buildSurfaceDE4 } from "./surface-de-4d";
+import * as prepare3 from "./surface-de-prepare";
+import { prepareSurface4 } from "./surface-de-prepare-4d";
 import {
   analyzeSwirlLensRadius,
   setSwirlLensRadius,
@@ -76,8 +76,8 @@ describe("derived swirl radius authoring", () => {
         ],
       };
       const expected = fourD
-        ? buildSurfaceDE4(transforms, final, symmetry, { schedule })
-        : surface3.buildSurfaceDE(transforms, final, symmetry, { schedule });
+        ? prepareSurface4(transforms, final, symmetry, { schedule })
+        : prepare3.prepareSurface(transforms, final, symmetry, { schedule });
       expect(
         radius(analyzeSwirlLensRadius(transforms, final, symmetry, schedule)),
       ).toBe(expected.foldFinal!.swirlRadius);
@@ -92,12 +92,12 @@ describe("derived swirl radius authoring", () => {
     const transforms = sierpinskiTetrahedron();
     const final4 = lens(true);
     expect(radius(analyzeSwirlLensRadius(transforms, final4))).toBe(
-      buildSurfaceDE4(transforms, final4).foldFinal!.swirlRadius,
+      prepareSurface4(transforms, final4).foldFinal!.swirlRadius,
     );
     const symmetry: SymmetryParams = { order: 3, plane: "xw", twist: 1 };
     const final = lens();
     expect(radius(analyzeSwirlLensRadius(transforms, final, symmetry))).toBe(
-      buildSurfaceDE4(transforms, final, symmetry).foldFinal!.swirlRadius,
+      prepareSurface4(transforms, final, symmetry).foldFinal!.swirlRadius,
     );
     const schedule: HybridSchedule = {
       depth: 1,
@@ -140,8 +140,8 @@ describe("derived swirl radius authoring", () => {
         expect(next).toBeLessThanOrEqual(SWIRL_LENS_MAX_RADIUS);
         expect(next).toBeCloseTo(SWIRL_LENS_MAX_RADIUS, 8);
         const de = fourD
-          ? buildSurfaceDE4(transforms, change)
-          : surface3.buildSurfaceDE(transforms, change);
+          ? prepareSurface4(transforms, change)
+          : prepare3.prepareSurface(transforms, change);
         expect(de.foldFinal!.swirlRadius).toBe(next);
         const larger = edited(setSwirlLensRadius(change, next, 1.25));
         expect(radius(analyzeSwirlLensRadius(transforms, larger))).toBeCloseTo(
@@ -211,7 +211,7 @@ describe("derived swirl radius authoring", () => {
     }
     const failure = new Error("unexpected raw calibration failure");
     const build = vi
-      .spyOn(surface3, "buildSurfaceDE")
+      .spyOn(prepare3, "prepareSurface")
       .mockImplementationOnce(() => {
         throw failure;
       });

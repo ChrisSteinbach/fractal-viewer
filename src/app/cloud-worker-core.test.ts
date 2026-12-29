@@ -23,7 +23,7 @@ import type {
 import { emitterSamplerCapability, runChaosGame } from "../fractal/chaos-game";
 import { runChaosGame4 } from "../fractal/chaos-game-4d";
 import { toTransform4 } from "../fractal/affine4";
-import { balloonBall, balloonBall4 } from "../fractal/balloon-de";
+import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
 import { buildSurfaceDE } from "../fractal/surface-de";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import { buildColors } from "../fractal/color";

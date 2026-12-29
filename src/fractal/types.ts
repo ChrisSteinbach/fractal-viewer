@@ -18,6 +18,12 @@ export interface Affine {
   t: Vec3;
 }
 
+/** A ball that encloses something: a set, a cloud of points, a scene. */
+export interface Ball {
+  center: Vec3;
+  radius: number;
+}
+
 /**
  * A composed 4D affine map, stored as a row-major 4x4 linear part
  * (rotation scaled per column) plus a translation. Applying it to a point `p`

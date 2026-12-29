@@ -1,27 +1,12 @@
 import {
-  BALLOON_CENTER_FLOOR,
-  BALLOON_FAR_CAP_RHO,
-  BALLOON_RHO_MARGIN,
-  balloonPaletteCoordinate,
-  balloonBall,
-  balloonBall4,
-  balloonEnclosure,
-  balloonMarch,
-  buildBalloon,
-  buildBalloon4,
-  buildBalloonFromBall,
   estimateBalloonDistance,
   estimateBalloonDistance4,
-  invertBalloon,
 } from "./balloon-de";
-import type {
-  Balloon,
-  BalloonEstimator,
-  BalloonEstimator4,
-} from "./balloon-de";
-import { toTransform4 } from "./affine4";
+import { buildBalloon, buildBalloon4 } from "./balloon-ball";
+import { BALLOON_CENTER_FLOOR, invertBalloon } from "./balloon";
+import type { BalloonEstimator, BalloonEstimator4 } from "./balloon-de";
+import type { Balloon } from "./balloon";
 import { runChaosGame } from "./chaos-game";
-import { runChaosGame4 } from "./chaos-game-4d";
 import type { ChaosGameResult } from "./chaos-game";
 import { defaultTransforms, gearworks, pentatope } from "./presets";
 import { mulberry32 } from "./rng";
@@ -32,24 +17,6 @@ import {
 } from "./surface-de";
 import { buildSurfaceDE4, estimateDistance4Refined } from "./surface-de-4d";
 import type { Transform, Vec3, Vec4 } from "./types";
-
-describe("balloon palette coordinate", () => {
-  const balloon: Balloon = { center: [1, -2, 3], rho: 4, R: 9 };
-
-  it("normalizes the pre-inversion source radius by rho", () => {
-    expect(balloonPaletteCoordinate(balloon, [1, -2, 3])).toBe(0);
-    expect(balloonPaletteCoordinate(balloon, [3, -2, 3])).toBe(0.5);
-    expect(balloonPaletteCoordinate(balloon, [1, 2, 3])).toBe(1);
-  });
-
-  it("clamps source-ball slack and is independent of the inversion radius", () => {
-    const source: Vec3 = [7, -2, 3];
-    expect(balloonPaletteCoordinate(balloon, source)).toBe(1);
-    expect(
-      balloonPaletteCoordinate({ ...balloon, R: balloon.R * 100 }, source),
-    ).toBe(1);
-  });
-});
 
 describe("condensation composition", () => {
   it("admits a 3D condensation DE through the unchanged public-estimator wrapper", () => {
@@ -288,150 +255,6 @@ function foldBoxfoldPair(): Transform[] {
 }
 
 describe("balloon-de", () => {
-  describe("inversion identity + involution", () => {
-    it("writes into an optional caller-owned tuple without changing the inversion", () => {
-      const b: Balloon = { center: [0.3, -0.2, 0.1], rho: 1.7, R: 2.3 };
-      const p: Vec3 = [0.8, -0.4, 1.2];
-      const expected = invertBalloon(b, p);
-      const out: Vec3 = [99, 98, 97];
-
-      expect(invertBalloon(b, p, out)).toBe(out);
-      expect(out).toEqual(expected);
-      expect(p).toEqual([0.8, -0.4, 1.2]);
-    });
-
-    it("holds the |p-I(s)| = |p-c|*|I(p)-s|/|s-c| identity and is self-inverse, to f64 roundoff", () => {
-      // Ported from balloon-inversion.harness.ts's section (0), at reduced
-      // scale (2000 pairs instead of 20000). The reference scan below
-      // (nearestShell, identity form) and the wrapper under test
-      // (estimateBalloonDistance, direct form) both reduce to a single
-      // invertBalloon call — this pins THAT implementation against the
-      // mathematical identity itself, so the two call sites cannot share a
-      // bug in it.
-      const b: Balloon = { center: [0.3, -0.2, 0.1], rho: 1.7, R: 2.3 };
-      const rng = mulberry32(42);
-      let worstIdentity = 0;
-      let worstInvolution = 0;
-      for (let i = 0; i < 2000; i++) {
-        const dp = unitDir(rng);
-        const ds = unitDir(rng);
-        const rp = Math.pow(10, -4 + 5 * rng()) * b.rho;
-        const rs = Math.pow(10, -4 + 5 * rng()) * b.rho;
-        const p: Vec3 = [
-          b.center[0] + dp[0] * rp,
-          b.center[1] + dp[1] * rp,
-          b.center[2] + dp[2] * rp,
-        ];
-        const s: Vec3 = [
-          b.center[0] + ds[0] * rs,
-          b.center[1] + ds[1] * rs,
-          b.center[2] + ds[2] * rs,
-        ];
-        const is = invertBalloon(b, s);
-        const direct = Math.hypot(p[0] - is[0], p[1] - is[1], p[2] - is[2]);
-        const a = invertBalloon(b, p);
-        const viaIdentity =
-          (rp * Math.hypot(a[0] - s[0], a[1] - s[1], a[2] - s[2])) / rs;
-        const scale = Math.max(direct, viaIdentity, 1e-300);
-        worstIdentity = Math.max(
-          worstIdentity,
-          Math.abs(direct - viaIdentity) / scale,
-        );
-        const back = invertBalloon(b, invertBalloon(b, p));
-        worstInvolution = Math.max(
-          worstInvolution,
-          Math.hypot(back[0] - p[0], back[1] - p[1], back[2] - p[2]) /
-            Math.max(rp, 1e-300),
-        );
-      }
-      expect(worstIdentity).toBeLessThan(1e-9);
-      expect(worstInvolution).toBeLessThan(1e-9);
-    });
-  });
-
-  describe("balloonBall / buildBalloon", () => {
-    it("uses the DE's probe-fit ball for a plain system", () => {
-      const de = buildSurfaceDE(defaultTransforms(), null, {
-        order: 1,
-        plane: "xz",
-      });
-      const ball = balloonBall(de);
-      expect(ball.center).toEqual(de.boundCenter);
-      expect(ball.radius).toBe(de.boundingRadius);
-    });
-
-    it("uses the analytic origin-centered visible ball for a lens system", () => {
-      // Shape copied from balloon-inversion.harness.ts's lensArchetype().
-      const final: Transform = {
-        id: 99,
-        position: [0.15, -0.1, 0.05],
-        rotation: [0.25, 0.4, 0.1],
-        scale: [0.85, 0.85, 0.85],
-        variations: [{ type: "boxfold", weight: 1 }],
-      };
-      const de = buildSurfaceDE(defaultTransforms(), final, {
-        order: 1,
-        plane: "xz",
-      });
-      const ball = balloonBall(de);
-      expect(ball.center).toEqual([0, 0, 0]);
-      expect(ball.radius).toBe(de.visibleBoundingRadius);
-    });
-
-    it("encloses a plain frame with the build's enclosure", () => {
-      const de = buildSurfaceDE(
-        defaultTransforms(),
-        null,
-        { order: 1, plane: "xz" },
-        { enclosureCenter: [0.1, 0.2, -0.1] },
-      );
-
-      expect(de.enclosure).toBeDefined();
-      expect(balloonEnclosure(de)).toBe(de.enclosure);
-    });
-
-    it("keeps a lens system's visible ball even when the build certified an enclosure", () => {
-      // The enclosure certifies the RAW attractor; the lens shows its image.
-      const final: Transform = {
-        id: 99,
-        position: [0.15, -0.1, 0.05],
-        rotation: [0.25, 0.4, 0.1],
-        scale: [0.85, 0.85, 0.85],
-        variations: [{ type: "boxfold", weight: 1 }],
-      };
-      const de = buildSurfaceDE(
-        defaultTransforms(),
-        final,
-        { order: 1, plane: "xz" },
-        { enclosureCenter: [0.1, 0.2, -0.1] },
-      );
-
-      expect(de.enclosure).toBeDefined();
-      expect(balloonEnclosure(de)).toEqual(balloonBall(de));
-    });
-
-    it("falls back to the balloon's own ball when the build certified none", () => {
-      const de = buildSurfaceDE(defaultTransforms(), null, {
-        order: 1,
-        plane: "xz",
-      });
-
-      expect(balloonEnclosure(de)).toEqual(balloonBall(de));
-    });
-
-    it("margins the raw radius into rho and scales it by rMult into R", () => {
-      const de = buildSurfaceDE(defaultTransforms(), null, {
-        order: 1,
-        plane: "xz",
-      });
-      const ball = balloonBall(de);
-      const b = buildBalloon(de, 1.6);
-      expect(b.center).toEqual(ball.center);
-      expect(b.rho).toBe(ball.radius * BALLOON_RHO_MARGIN);
-      expect(b.R).toBe(1.6 * ball.radius);
-    });
-  });
-
   describe("conservativeness against the sampled union", () => {
     it("stays under the sampled union on an affine system across R regimes (refined estimator)", () => {
       const transforms = defaultTransforms();
@@ -791,112 +614,6 @@ describe("balloon-de", () => {
       );
       expect(resultB.shell).toBe(true);
     });
-  });
-});
-
-/**
- * The 4D lift's entry points -- balloonBall4/buildBalloon4/
- * estimateBalloonDistance4, one dimension up from the describes above.
- * Mirrors their structure closely; see each block for what changes (and
- * what deliberately does not) crossing into 4D.
- */
-
-describe("balloonBall4", () => {
-  it("returns the origin and visibleBoundingRadius with or without a final transform -- the 3D final-transform fork is absent because 4D's ball is origin-anchored by construction", () => {
-    const transforms = pentatope();
-    const plain = buildSurfaceDE4(transforms);
-    const finalTransform: Transform = {
-      id: 99,
-      position: [0.2, -0.1, 0.05],
-      rotation: [0.25, 0.4, 0.1],
-      scale: [0.85, 0.85, 0.85],
-    };
-    const lensed = buildSurfaceDE4(transforms, finalTransform);
-    expect(plain.final).toBeNull();
-    expect(lensed.final).not.toBeNull();
-    // The two systems' visible radii genuinely differ (a real final
-    // transform moves the visible set), so the "same formula either way"
-    // checks below are not vacuous.
-    expect(lensed.visibleBoundingRadius).not.toBe(plain.visibleBoundingRadius);
-
-    const ballPlain = balloonBall4(plain);
-    expect(ballPlain.center).toEqual([0, 0, 0]);
-    expect(ballPlain.radius).toBe(plain.visibleBoundingRadius);
-
-    const ballLensed = balloonBall4(lensed);
-    expect(ballLensed.center).toEqual([0, 0, 0]);
-    expect(ballLensed.radius).toBe(lensed.visibleBoundingRadius);
-  });
-
-  it("bounds EVERY w-slice about the origin, which is the one new precondition the 4D shell bound has", () => {
-    // The shell term DIVIDES by rho, so rho under-covering the drawn set
-    // inflates the bound into genuine overshoot -- and in 4D the drawn set
-    // is a SLICE. The transfer argument on estimateBalloonDistance4 says
-    // the slice sits inside ball(0, R4) because |q| <= |(q, w0)| <= R4;
-    // this is that inequality measured, on the set the chaos game plots
-    // rather than on the claim.
-    const de4 = buildSurfaceDE4(pentatope());
-    const radius = balloonBall4(de4).radius;
-    const cloud = runChaosGame4(
-      pentatope().map(toTransform4),
-      40000,
-      mulberry32(0x5b1c4),
-    );
-    // NOTE the storage: `runChaosGame4` keeps xyz at stride 3 and `w` in
-    // its OWN array (the cloud uploads them as separate attributes), so a
-    // stride-4 read here silently mixes coordinates from three different
-    // points — which is exactly what a first cut of this test did, and it
-    // "found" a 6.8% ball violation that does not exist.
-    let worst4 = 0;
-    let worst3 = 0;
-    for (let i = 0; i < cloud.count; i++) {
-      const x = cloud.positions[i * 3];
-      const y = cloud.positions[i * 3 + 1];
-      const z = cloud.positions[i * 3 + 2];
-      const w = cloud.w[i];
-      worst4 = Math.max(worst4, Math.hypot(x, y, z, w));
-      worst3 = Math.max(worst3, Math.hypot(x, y, z));
-    }
-    // The 4D ball covers the 4D set...
-    expect(worst4).toBeLessThanOrEqual(radius);
-    // ...and therefore every slice's 3D projection, with room to spare
-    // (the projection drops |w|, so this is the strictly easier bound —
-    // asserted separately because it is the one the shell term uses).
-    expect(worst3).toBeLessThanOrEqual(radius);
-    expect(worst3).toBeLessThanOrEqual(worst4);
-  });
-});
-
-describe("buildBalloonFromBall", () => {
-  it("shares the DE arms' raw-radius and margined-rho convention without aliasing the source center", () => {
-    const center: Vec3 = [1, -2, 3];
-    const balloon = buildBalloonFromBall({ center, radius: 4 }, 1.6);
-    expect(balloon).toEqual({
-      center: [1, -2, 3],
-      rho: 4 * BALLOON_RHO_MARGIN,
-      R: 6.4,
-    });
-    center[0] = 99;
-    expect(balloon.center).toEqual([1, -2, 3]);
-  });
-
-  it("is what both Surface tracers march, together with how far out", () => {
-    const ball = { center: [1, -2, 3] as Vec3, radius: 4 };
-    expect(balloonMarch(ball, 1.6)).toEqual({
-      ...buildBalloonFromBall(ball, 1.6),
-      far: 4 * BALLOON_FAR_CAP_RHO,
-    });
-  });
-});
-
-describe("buildBalloon4", () => {
-  it("margins the raw radius into rho and scales it by rMult into R, exactly as buildBalloon does", () => {
-    const de4 = buildSurfaceDE4(pentatope());
-    const ball = balloonBall4(de4);
-    const b = buildBalloon4(de4, 1.6);
-    expect(b.center).toEqual(ball.center);
-    expect(b.rho).toBe(ball.radius * BALLOON_RHO_MARGIN);
-    expect(b.R).toBe(1.6 * ball.radius);
   });
 });
 

@@ -34,7 +34,7 @@ import {
   balloonPaletteCoordinate,
   buildBalloonFromBall,
   invertBalloon,
-} from "./balloon-de";
+} from "./balloon";
 import { mulberry32 } from "./rng";
 import { sierpinskiTetrahedron } from "./presets";
 import { resolvePointTilingPlan } from "./point-tiling";

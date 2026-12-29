@@ -91,19 +91,24 @@ import {
   toTransform4,
 } from "../../fractal/affine4";
 import {
-  BALLOON_FAR_CAP_RHO,
-  balloonBall,
-  balloonBall4,
-  buildBalloon,
-  buildBalloon4,
-  buildBalloonFromBall,
   estimateBalloonDistance,
   estimateBalloonDistance4,
   estimateBalloonDistanceSample,
   estimateBalloonDistance4Sample,
-  invertBalloon,
 } from "../../fractal/balloon-de";
-import type { Balloon, BalloonDistance } from "../../fractal/balloon-de";
+import {
+  balloonBall,
+  balloonBall4,
+  buildBalloon,
+  buildBalloon4,
+} from "../../fractal/balloon-ball";
+import {
+  BALLOON_FAR_CAP_RHO,
+  buildBalloonFromBall,
+  invertBalloon,
+} from "../../fractal/balloon";
+import type { BalloonDistance } from "../../fractal/balloon-de";
+import type { Balloon } from "../../fractal/balloon";
 import { prepareChaosGame, runChaosGame } from "../../fractal/chaos-game";
 import type { PreparedChaosGame } from "../../fractal/chaos-game";
 import { runChaosGame4, prepareChaosGame4 } from "../../fractal/chaos-game-4d";

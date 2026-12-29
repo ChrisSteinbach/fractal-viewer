@@ -44,10 +44,8 @@ import {
   escapeSetContains,
   estimateEscapeDistance,
 } from "../src/fractal/escape-de";
-import {
-  buildBalloon,
-  estimateBalloonDistance,
-} from "../src/fractal/balloon-de";
+import { estimateBalloonDistance } from "../src/fractal/balloon-de";
+import { buildBalloon } from "../src/fractal/balloon-ball";
 import {
   mandelboxCube,
   mengerSponge,

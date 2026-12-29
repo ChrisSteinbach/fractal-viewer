@@ -2,10 +2,7 @@ import { sceneWithSurface } from "./scene-surface.fixture";
 import { describe, expect, it, vi } from "vitest";
 import { defaultTransforms, pentatope } from "../fractal/presets";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
-import {
-  buildBalloonFromBall,
-  BALLOON_FAR_CAP_RHO,
-} from "../fractal/balloon-de";
+import { buildBalloonFromBall, BALLOON_FAR_CAP_RHO } from "../fractal/balloon";
 import {
   buildSurfaceDE,
   surfaceOriginVisibleRadius,

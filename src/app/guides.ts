@@ -16,7 +16,7 @@
  * asks for {@link Guides.refresh}. The light's markers are `light-guides.ts`.
  */
 import { polytopeOf } from "../fractal/polytopes";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { Vec4 } from "../fractal/types";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state";
@@ -120,7 +120,7 @@ export class Guides {
   /** The ball around the spheres and walls of the scene, or null where it has
    * none. An infinite construction draws no points, so this is all there is to
    * look at. */
-  subjectBall(): SurfaceBall | null {
+  subjectBall(): Ball | null {
     const frame = this.construction()?.frame;
     if (!frame) return null;
     const [x, y, z] = frame.center;

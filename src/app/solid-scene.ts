@@ -8,7 +8,7 @@ import {
   DEFAULT_BACKGROUND_SHAPE_CENTER,
 } from "../fractal/background-shape";
 import type { BackgroundShapeSpec } from "../fractal/background-shape";
-import { buildBalloonFromBall } from "../fractal/balloon-de";
+import { buildBalloonFromBall } from "../fractal/balloon";
 import type { Vec3 } from "../fractal/types";
 import {
   presentationFloorSpec,
@@ -35,7 +35,7 @@ import {
   solidBalloonCenterIsEmpty,
   updateVoxelMaxHierarchyTexture,
 } from "./voxel-material";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import { sampleSolidTiledVoxelAlpha } from "../fractal/solid-tiling-density";
 import {
   isResolvedLatticeTiling,
@@ -50,7 +50,7 @@ interface SolidHost {
   readonly balloonEchoEnabled: boolean;
   readonly balloonEchoRadius: number;
   readonly balloonBallIs4D: boolean;
-  balloonSphere(): SurfaceBall | null;
+  balloonSphere(): Ball | null;
   overlay(): void;
   capture(
     scale: number,
@@ -60,7 +60,7 @@ interface SolidHost {
 }
 
 export class SolidScene {
-  private floorBall: SurfaceBall | null = null;
+  private floorBall: Ball | null = null;
   /** Where the INSTALLED 4D grid displays the 4D origin. It arrives with the
    * grid, because the grid keeps the pose it was accumulated at while the
    * live rotor moves on. Null for a 3D grid. */
@@ -220,7 +220,7 @@ export class SolidScene {
     );
     this.voxelQuad = new FullScreenQuad(this.voxelMaterial);
   }
-  landCloud(ball: SurfaceBall | null, finiteRadius?: number) {
+  landCloud(ball: Ball | null, finiteRadius?: number) {
     this.floorBall = solidFloorBall(ball, finiteRadius);
     this.applySolidPresentation();
     // The old grid's center density says nothing about the incoming subject.
@@ -292,7 +292,7 @@ export class SolidScene {
 
   /** The sphere Solid inverts through: a live finite clip's own certified
    * origin ball, else the shared one placed where the grid displays it. */
-  private solidBalloonBall(): SurfaceBall | null {
+  private solidBalloonBall(): Ball | null {
     return solidEchoBall(
       this.solidTilingOriginRadius,
       () => this.host.balloonSphere(),

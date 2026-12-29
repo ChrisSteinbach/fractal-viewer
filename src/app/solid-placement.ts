@@ -1,23 +1,23 @@
 /** The floor follows the displayed cloud. Balloon inversion follows the
  * installed voxel grid. A finite tiling supplies its own origin ball. */
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { Vec3 } from "../fractal/types";
-function origin(radius: number): SurfaceBall {
+function origin(radius: number): Ball {
   return { center: [0, 0, 0], radius };
 }
 export function solidFloorBall(
-  cloud: SurfaceBall | null,
+  cloud: Ball | null,
   finiteRadius?: number,
-): SurfaceBall | null {
+): Ball | null {
   if (!cloud) return null;
   const ball = finiteRadius === undefined ? cloud : origin(finiteRadius);
   return ball.radius > 0 ? ball : null;
 }
 export function solidEchoBall(
   finiteRadius: number | null,
-  shared: () => SurfaceBall | null,
+  shared: () => Ball | null,
   gridOrigin: Vec3 | null,
-): SurfaceBall | null {
+): Ball | null {
   if (finiteRadius !== null) return origin(finiteRadius);
   const ball = shared();
   return ball && gridOrigin

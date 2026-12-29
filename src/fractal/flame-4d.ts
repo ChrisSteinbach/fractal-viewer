@@ -70,7 +70,7 @@ import {
 } from "./chaos-game";
 import { pickIndex4, stepOrbit4 } from "./chaos-game-4d";
 import type { PreparedChaosGame4 } from "./chaos-game-4d";
-import { balloonPaletteCoordinate, invertBalloon } from "./balloon-de";
+import { balloonPaletteCoordinate, invertBalloon } from "./balloon";
 import { createFlameHistogram } from "./flame";
 import type { FlameBalloonEcho, FlameHistogram, Mat4 } from "./flame";
 import {

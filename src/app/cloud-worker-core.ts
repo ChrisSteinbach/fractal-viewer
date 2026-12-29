@@ -98,7 +98,7 @@ import type {
   Vec4,
 } from "../fractal/types";
 import { framingBounds, framingPivot4, framingRadius4 } from "./framing-bounds";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { PointTilingOutcome } from "./point-tiling-outcome";
 
 /**
@@ -253,7 +253,7 @@ export interface CloudResult3D extends ChaosGameResult {
   tilingOriginRadius?: number;
   /** The sphere this cloud's balloon echo inverts through, baked worker-side
    * when the request had the echo on ({@link cloudResultBalloonBall}). */
-  balloonBall?: SurfaceBall;
+  balloonBall?: Ball;
 }
 
 /** The 4D result: the 4D chaos-game output as-is. No baked colors — the 4D
@@ -289,7 +289,7 @@ export interface CloudResult4D extends ChaosGame4Result {
   generationCount?: number;
   tilingOriginRadius?: number;
   /** {@link CloudResult3D.balloonBall}'s 4D twin, centred on the 4D origin. */
-  balloonBall?: SurfaceBall;
+  balloonBall?: Ball;
 }
 
 /** Worker → main thread: the generated cloud, tagged with the request's id. */
@@ -518,7 +518,7 @@ function subjectCloudResult(
 export function cloudResultBalloonBall(
   request: CloudRequest,
   result: CloudResult,
-): SurfaceBall | null {
+): Ball | null {
   if (result.balloonBall) return result.balloonBall;
   if (result.count === 0 || result.generationCount !== undefined) return null;
   if (result.pointTiling?.availability === "active") {

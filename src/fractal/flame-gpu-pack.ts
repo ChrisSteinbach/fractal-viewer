@@ -12,7 +12,7 @@ import type {
   Transform,
   Vec3,
 } from "./types";
-import type { Balloon } from "./balloon-de";
+import type { Balloon } from "./balloon";
 import type { Mat4 } from "./flame";
 import type { PaletteSpec } from "./palette";
 import {

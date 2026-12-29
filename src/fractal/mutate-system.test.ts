@@ -20,8 +20,8 @@ import {
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
-import { analyzeSurfaceSystem } from "./surface-de";
-import { analyzeSurfaceSystem4 } from "./surface-de-4d";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
+import { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
 import { SURFACE_FINISH_SHININESS_FLOOR } from "./surface-finish";
 
 import { VARIATION_TYPES } from "./types";

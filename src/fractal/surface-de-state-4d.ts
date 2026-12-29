@@ -263,11 +263,16 @@ export interface SurfaceDE4 {
   } | null;
 }
 
-export interface SurfaceDE4BuildOptions {
+/** `SurfacePrepareOptions`' 4D twin. The ball is the origin's, so there is no
+ * other centre to ask for. */
+export interface SurfacePrepareOptions4 {
   condensationDepthBand?: CondensationDepthBand;
   schedule?: HybridSchedule | null;
-  /** `SurfaceDEBuildOptions.boundsOnly`'s 4D twin. */
-  boundsOnly?: boolean;
+}
+
+export interface SurfaceDE4BuildOptions extends SurfacePrepareOptions4 {
+  /** `SurfaceDEBuildOptions.patternless`'s 4D twin. */
+  patternless?: boolean;
 }
 
 export interface SurfaceScheduleDE4 {

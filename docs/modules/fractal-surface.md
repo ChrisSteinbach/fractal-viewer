@@ -47,6 +47,10 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   Full measurement record (byte sizes, the two-token dialect divergence,
   the viewport-vs-canvas scale distinction) in
   `docs/surface-glsl-tracers.md`.
+- `balloon.ts` — THE BALLOON: the sphere a scene is mirrored in, for every
+  renderer, in 3D and 4D: the inversion, the margin on the radius, how far out a
+  ray is followed, and the coordinate of the balloon's own palette. It needs
+  nothing but points; which ball a scene has is `balloon-ball.ts`'s to say.
 - `balloon-de.ts` — the balloon inverted-union DE: the scene as
   the UNION of the attractor and its sphere-inverted echo
   `I(p) = c + R²(p−c)/|p−c|²`, bounded by
@@ -145,7 +149,7 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   What it saves: `docs/surface-real-light.md`.
 - `balloon-ball.ts` — THE ONE BALLOON SPHERE. Points, Flame and Solid
   invert through Surface's own ball (`surfaceBalloonBall`: `balloonBall` /
-  `balloonBall4` of a `boundsOnly` estimator build), never through the
+  `balloonBall4` of the prepared system), never through the
   landed cloud's bounding sphere. An echo's shape IS its inversion centre:
   three.js's sphere is centred on the bounding BOX, which on the Sierpinski
   tetrahedron lies 0.09 from the set where the true centre lies 0.44 from
@@ -157,8 +161,9 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   the renderers that tumble about the cloud's pivot display at
   `project4.ts`'s `projectedOrigin4`: Points re-poses it per tumble tick,
   the Flame worker per settled view, and each Solid grid reports its own.
-  `boundsOnly` skips the native-pattern pilot, which is nearly all of a
-  build's cost (about 175 ms on hyperkifs). Solid's centre-density refusal
+  Asking `prepareSurface` instead of building the estimator leaves out the
+  native-pattern pilot, which is nearly all of a build's cost (about 175 ms on
+  hyperkifs), and the estimator itself. Solid's centre-density refusal
   reads this centre too, so it can admit or refuse a system the box centre
   answered the other way.
 - `surface-de.ts` — surface render's CPU oracle: `analyzeSurfaceSystem`
@@ -317,16 +322,20 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   still refuses. Proof:
   `docs/surface-slice-thickness.md`.
 - `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
-  `surface-de-inverses.ts`, `surface-de-build.ts`, `surface-de-query.ts` —
-  the parts of `surface-de.ts`, which stays the import path and re-exports
+  `surface-de-inverses.ts`, `surface-de-prepare.ts`, `surface-de-build.ts`,
+  `surface-de-query.ts` — the parts of `surface-de.ts`, which stays the import path and re-exports
   the names imported through it. State: the prepared descriptor, the fold radii and the
   constants the 4D twin imports. Transforms: singular values, fold and
   variation classification and the whole-system refusals. Bounds: probe
   windows, fitted and origin balls, the analytic closure, component frames,
   schedule depth bounds and the enclosure. Inverses: recursive, schedule and
-  emitter records, chaos masks and the final lens. Build: eligibility and
-  `buildSurfaceDE`, together because a swirl lens's eligibility builds a raw
-  descriptor. Query: the rules every descent asks. The 4D twins carry the
+  emitter records, chaos masks and the final lens. Prepare: eligibility and
+  `prepareSurface`, together because a swirl lens's eligibility measures the raw
+  system. Up to here nothing knows the estimator, so Points, Flame, Solid and
+  Glass ask it for the ball (`balloon-ball.ts`, the two tiling sessions,
+  `glassOrbitFrame`). Build: `buildSurfaceDE`, the prepared system and the
+  calibration of the patterns that follow its orbit, which takes the descent;
+  `patternless` leaves that out. Query: the rules every descent asks. The 4D twins carry the
   same names with `-4d`, import what has one definition in both dimensions,
   and keep the 4D arithmetic and its reduction order.
 - `surface-de-carriers.ts`, `surface-de-stamps.ts`, `surface-de-lens.ts` and
