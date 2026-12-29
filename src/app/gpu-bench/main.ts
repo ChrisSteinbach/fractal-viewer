@@ -12139,9 +12139,6 @@ async function runSurfaceTransportAgreementLegs(
             );
           }
         }
-        // The failing query's own state and (the chainDump legs') the
-        // kernel walk's consumed endpoints, shared by the kind/reason/t
-        // fails so the offline replay can rebuild any of them exactly.
         // Both arms pin the GPU/CPU AGREEMENT (kind, reason, t, normal).
         // The camera-marched probes' unanchored arm does usually report a
         // boundary (it starts 1% of the radius past a real hit and

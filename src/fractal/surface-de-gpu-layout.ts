@@ -283,8 +283,8 @@
  *                  merely declare it, so one options object builds a
  *                  session's pair); only the shade hit-info orbits do.
  *
- * Maps storage — {@link SURFACE_GPU_MAP_VEC4} vec4f per map ({@link
- * SURFACE_GPU_MAP_STRIDE_BYTES} bytes), matching WGSL `struct GpuMap`:
+ * Maps storage — {@link SURFACE_GPU_MAP_VEC4} vec4f per map
+ * (160 bytes), matching WGSL `struct GpuMap`:
  *   r0  = invM row0 xyz, invT.x        r1 = invM row1 xyz, invT.y
  *   r2  = invM row2 xyz, invT.z
  *   p0  = sigmaMin, foldInvW, foldSigma, foldKind (0/1/2/3 as f32)
@@ -684,14 +684,12 @@ export const SURFACE_GPU_PARAMS4_TILING_BYTES =
   SURFACE_GPU_PARAMS4_BYTES + SURFACE_GPU_TILING_BYTES;
 export const SURFACE_GPU_PARAMS4_ESCAPE_TILING_BYTES =
   SURFACE_GPU_PARAMS4_ESCAPE_BYTES + SURFACE_GPU_TILING_BYTES;
+/** vec4f slots per 3D map. The last three are the POST-AFFINE-inverse tail
+ * (`postI0..2`): the per-map post's inverse 3x3 with its translation in the
+ * rows' `.w` lanes — identity/zero packed for every map that authors none (the
+ * unconditional apply is value-exact). APPENDED at the struct's end, the fold
+ * lane's own growth discipline, so every pre-post offset is unchanged. */
 export const SURFACE_GPU_MAP_VEC4 = 10;
-/** vec4f slots of the 3D map's POST-AFFINE-inverse tail (`postI0..2`): the
- * per-map post's inverse 3x3 with its translation in the rows' `.w`
- * lanes — identity/zero packed for every map that authors none (the
- * unconditional apply is value-exact). APPENDED at the struct's end, the
- * fold lane's own growth discipline, so every pre-post offset is
- * unchanged. */
-export const SURFACE_GPU_MAP_POST_VEC4 = 3;
 /** vec4f slots of the OPTIONAL per-map STATE-BOUND lane (`stateBound`),
  * appended after the post tail when {@link SurfaceGpuKernelOptions.stateBounds}
  * is on and packed by {@link packSurfaceGpuMaps} under the same option:
@@ -700,21 +698,18 @@ export const SURFACE_GPU_MAP_POST_VEC4 = 3;
  * affine ladders read it in place of the global ball wherever the CPU's
  * `descend`/`refinedCertValue` do; no other core declares it. */
 export const SURFACE_GPU_MAP_STATE_VEC4 = 1;
-export const SURFACE_GPU_MAP_STRIDE_BYTES = SURFACE_GPU_MAP_VEC4 * 16;
 /** Under an explicit state-bounds pack: one appended lane. */
 export const SURFACE_GPU_MAP_STATE_STRIDE_VEC4 =
   SURFACE_GPU_MAP_VEC4 + SURFACE_GPU_MAP_STATE_VEC4;
 /** vec4f slots per 4D map (`struct GpuMap4`): four invM rows, invT, and
  * the three parameter lanes p0/bnb/p1 (the 4D fold-branch sweep grew it
  * from 6 — the fold lanes the fold4 core decodes, plus the stage-2 lanes
- * only the covered fold4 body's group skip reads). The field layout is its
- * own contract; nothing shares sizing math with the 3D
+ * only the covered fold4 body's group skip reads). The last five are the
+ * POST-AFFINE-inverse tail: the inverse 4x4 rows (4 vec4f) plus the inverse
+ * translation (1 vec4f), appended at the struct's end like the 3D tail. The
+ * field layout is its own contract; nothing shares sizing math with the 3D
  * {@link SURFACE_GPU_MAP_VEC4}. */
 export const SURFACE_GPU_MAP4_VEC4 = 14;
-/** vec4f slots of the 4D map's POST-AFFINE-inverse tail: the inverse 4x4
- * rows (4 vec4f) plus the inverse translation (1 vec4f), appended at the
- * struct's end like the 3D tail. */
-export const SURFACE_GPU_MAP4_POST_VEC4 = 5;
 /** Under an explicit state-bounds pack: one appended lane, the 3D
  * {@link SURFACE_GPU_MAP_STATE_VEC4} one dimension up — except the 4D
  * fit centre is itself four components, so the lane pair carries the
@@ -860,38 +855,24 @@ export const SURFACE_GPU_TRANSPORT_INVALID = 4;
  * hit-info. */
 export const SURFACE_GPU_TRANSPORT_SKIPPED = 5;
 
-/** Failure kinds riding the record's second word (the oracle's
- * `DielectricTraceFailureKind`, enumerated for the f32 wire). */
 /** Bisection steps of the sphere-inversion glass query's membership-crossed
  * branch (the query's doc): the bracket starts at one march stride and halves
  * each step, locating the crossing to a stride/4096 — far below the crossing
  * scale. Shared with the f64 twin, which imports it. */
 export const SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS = 12;
 
-export const SURFACE_GPU_TRANSPORT_FAILURE_NONE = 0;
+/** Failure kinds riding the record's second word (the oracle's
+ * `DielectricTraceFailureKind`, enumerated for the f32 wire). 0 is none. */
 export const SURFACE_GPU_TRANSPORT_FAILURE_PROCESSED = 1;
 export const SURFACE_GPU_TRANSPORT_FAILURE_INTERFACES = 2;
 export const SURFACE_GPU_TRANSPORT_FAILURE_STACK = 3;
 export const SURFACE_GPU_TRANSPORT_FAILURE_TRAVERSAL = 4;
 export const SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS = 5;
 
-/** The chain dump's ring cap per dispatch slot
- * (opts.transportChainDump): past it the trace keeps walking but stops
- * recording — a cycled chain reports its first events, which is the
- * divergence's window (the cycle's period is a handful of events; 64
- * covers entry plus two periods, and keeps the bench's padded dispatch
- * buffer under ~1 MB). */
-export const SURFACE_GPU_TRANSPORT_CHAIN_CAP = 64;
-/** The chain record's vec4f count per event: the query state (origin,
- * dir, claim, the full anchor, interfaces, bound), the answer's
- * kind/reason/t/normal + media transition, and the anchor out. */
-export const SURFACE_GPU_TRANSPORT_CHAIN_RECORD_VECS = 12;
-
 /** Boundary-query refusal reasons riding the record's third word (the
  * oracle's refusal vocabulary, enumerated). STATE_MISMATCH belongs to the
  * closed-solid backend: the signed field's membership contradicts the
- * caller-carried medium beyond the anchor envelope. */
-export const SURFACE_GPU_TRANSPORT_REASON_NONE = 0;
+ * caller-carried medium beyond the anchor envelope. 0 is none. */
 export const SURFACE_GPU_TRANSPORT_REASON_VISIT_CAP = 1;
 export const SURFACE_GPU_TRANSPORT_REASON_INVALID_INPUT = 2;
 export const SURFACE_GPU_TRANSPORT_REASON_STATE_MISMATCH = 3;

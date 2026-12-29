@@ -196,10 +196,7 @@ export {
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
 } from "./surface-compute-pins";
-export {
-  SurfaceComputeUnavailableError,
-  type SurfaceComputeRendererInit,
-} from "./surface-compute-setup";
+export { SurfaceComputeUnavailableError } from "./surface-compute-setup";
 export { meshSdfTexture } from "./surface-compute-tables";
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`

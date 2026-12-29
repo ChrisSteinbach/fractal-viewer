@@ -72,7 +72,6 @@ import {
 
 export type {
   SurfaceEligibilityDocument,
-  SurfaceEligibilityOptions,
   SurfaceEligibilityRecovery,
   SurfaceEligibilityResult,
   SurfaceRouteKind,

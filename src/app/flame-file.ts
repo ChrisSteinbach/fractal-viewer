@@ -91,7 +91,6 @@ export { decodeFlameFile } from "./flame-file-import";
 export { encodeFlameFile } from "./flame-file-export";
 export { KNOWN_XFORM_ATTRS } from "./flame-file-vocabulary";
 export {
-  FLAM3_BRIGHTNESS_AREA_GAIN,
   FLAM3_BRIGHTNESS_KAPPA_FALLBACK,
   flam3CameraFromPose,
   flam3CameraPose,

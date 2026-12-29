@@ -29,7 +29,6 @@ import {
 } from "./transform-editor";
 import { surfaceForwardSlot } from "./surface-slots";
 export type { EvolutionWorkspaceView } from "./evolution-panel";
-export type { FinalSwirlRadiusState } from "./transform-editor";
 
 import { ColorPanel } from "./color-panel";
 import { ShapeComposerPanel } from "./shape-composer-panel";
@@ -95,8 +94,6 @@ import {
   BUNDLED_TRAP_SHAPES,
   bundledShapeEntry,
 } from "./bundled-shapes";
-
-export type { SurfaceSessionKind } from "./panel-applicability";
 
 /**
  * Whether the primary input is a mouse, so the help box can show mouse verbs
