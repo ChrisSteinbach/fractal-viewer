@@ -429,6 +429,87 @@ export function generateCloud(request: CloudRequest): CloudResult {
   return result;
 }
 
+/** What a subject block's sampler hands back, `slots` being each point's color
+ * slot. */
+interface SubjectSample {
+  count: number;
+  positions: Float32Array;
+  slots: Uint8Array;
+  w?: Float32Array | null;
+}
+
+/**
+ * A subject block's sample shaped exactly like a chaos-game result, so every
+ * downstream consumer (upload, framing, 4D projection) is unchanged. No sample
+ * (a refused block) is an EMPTY cloud of the request's dimension, and an
+ * authored tiling block is disclosed as refused with `tilingNote`.
+ */
+function subjectCloudResult(
+  request: CloudRequest,
+  sample: SubjectSample | null,
+  generationCount: number,
+  tilingNote: string,
+): CloudResult {
+  const count = sample?.count ?? 0;
+  const positions = sample?.positions ?? new Float32Array(0);
+  const transformIndices = sample?.slots ?? new Uint8Array(0);
+  const disclosure = request.tiling
+    ? {
+        pointTiling: {
+          availability: "refused",
+          note: tilingNote,
+        } satisfies PointTilingOutcome,
+      }
+    : {};
+  if (request.fourD) {
+    const w = sample?.w ?? new Float32Array(0);
+    const { bounds, center, radius, originRadius } = sampledBounds4(
+      positions,
+      w,
+      count,
+    );
+    return {
+      id: request.id,
+      fourD: true,
+      positions,
+      w,
+      transformIndices,
+      count,
+      bounds,
+      center,
+      pivot: center,
+      radius,
+      originRadius,
+      frameRadius: framingRadius4(positions, w, count, center),
+      generationCount,
+      ...disclosure,
+    };
+  }
+  const result: ChaosGameResult = {
+    positions,
+    transformIndices,
+    count,
+    bounds: sampledBounds3(positions, count),
+  };
+  const colors = buildColors(
+    result,
+    sphereInversionColorSlots(generationCount),
+    request.colorMode,
+    request.colorGamma,
+    request.rampPalette,
+    request.positionAxisColors,
+  );
+  return {
+    id: request.id,
+    fourD: false,
+    ...result,
+    colors,
+    frameBounds: framingBounds(positions, count),
+    generationCount,
+    ...disclosure,
+  };
+}
+
 /**
  * The balloon sphere of a landed cloud: Surface's own ball for the system
  * that generated it (`balloon-ball.ts`). The worker bakes it while the echo
@@ -898,64 +979,12 @@ function generateSphereInversionCloud(
         mulberry32(request.seed),
       )
     : null;
-  const count = cloud?.count ?? 0;
-  const positions = cloud?.positions ?? new Float32Array(0);
-  const transformIndices = cloud?.generations ?? new Uint8Array(0);
-  const disclosure = request.tiling
-    ? {
-        pointTiling: {
-          availability: "refused",
-          note: SPHERE_INVERSION_POINT_TILING_NOTE,
-        } satisfies PointTilingOutcome,
-      }
-    : {};
-  if (request.fourD) {
-    const w = cloud?.w ?? new Float32Array(0);
-    const { bounds, center, radius, originRadius } = sampledBounds4(
-      positions,
-      w,
-      count,
-    );
-    return {
-      id: request.id,
-      fourD: true,
-      positions,
-      w,
-      transformIndices,
-      count,
-      bounds,
-      center,
-      pivot: center,
-      radius,
-      originRadius,
-      frameRadius: framingRadius4(positions, w, count, center),
-      generationCount,
-      ...disclosure,
-    };
-  }
-  const result: ChaosGameResult = {
-    positions,
-    transformIndices,
-    count,
-    bounds: sampledBounds3(positions, count),
-  };
-  const colors = buildColors(
-    result,
-    sphereInversionColorSlots(generationCount),
-    request.colorMode,
-    request.colorGamma,
-    request.rampPalette,
-    request.positionAxisColors,
-  );
-  return {
-    id: request.id,
-    fourD: false,
-    ...result,
-    colors,
-    frameBounds: framingBounds(positions, count),
+  return subjectCloudResult(
+    request,
+    cloud && { ...cloud, slots: cloud.generations },
     generationCount,
-    ...disclosure,
-  };
+    SPHERE_INVERSION_POINT_TILING_NOTE,
+  );
 }
 
 /**
@@ -990,65 +1019,12 @@ function generateMengerCloud(
       ? sampleMengerCloud4(buildMengerDE4(construction), cap, rng)
       : sampleMengerCloud(buildMengerDE(construction), cap, rng)
     : null;
-  const count = cloud?.count ?? 0;
-  const positions = cloud?.positions ?? new Float32Array(0);
-  const transformIndices = cloud?.levels ?? new Uint8Array(0);
-  const disclosure = request.tiling
-    ? {
-        pointTiling: {
-          availability: "refused",
-          note: MENGER_POINT_TILING_NOTE,
-        } satisfies PointTilingOutcome,
-      }
-    : {};
-  if (request.fourD) {
-    const w =
-      cloud && "w" in cloud ? (cloud.w as Float32Array) : new Float32Array(0);
-    const { bounds, center, radius, originRadius } = sampledBounds4(
-      positions,
-      w,
-      count,
-    );
-    return {
-      id: request.id,
-      fourD: true,
-      positions,
-      w,
-      transformIndices,
-      count,
-      bounds,
-      center,
-      pivot: center,
-      radius,
-      originRadius,
-      frameRadius: framingRadius4(positions, w, count, center),
-      generationCount,
-      ...disclosure,
-    };
-  }
-  const result: ChaosGameResult = {
-    positions,
-    transformIndices,
-    count,
-    bounds: sampledBounds3(positions, count),
-  };
-  const colors = buildColors(
-    result,
-    sphereInversionColorSlots(generationCount),
-    request.colorMode,
-    request.colorGamma,
-    request.rampPalette,
-    request.positionAxisColors,
-  );
-  return {
-    id: request.id,
-    fourD: false,
-    ...result,
-    colors,
-    frameBounds: framingBounds(positions, count),
+  return subjectCloudResult(
+    request,
+    cloud && { ...cloud, slots: cloud.levels },
     generationCount,
-    ...disclosure,
-  };
+    MENGER_POINT_TILING_NOTE,
+  );
 }
 
 /** The tiling refusal a Menger-carve Points cloud discloses
@@ -1148,65 +1124,12 @@ function generateSphairahedronCloud(
   const cloud = construction
     ? sampleSphairahedronCloud(construction, cap, rng)
     : null;
-  const count = cloud?.count ?? 0;
-  const positions = cloud?.positions ?? new Float32Array(0);
-  const transformIndices = cloud?.faces ?? new Uint8Array(0);
-  const disclosure = request.tiling
-    ? {
-        pointTiling: {
-          availability: "refused",
-          note: SPHAIRAHEDRON_POINT_TILING_NOTE,
-        } satisfies PointTilingOutcome,
-      }
-    : {};
-  if (request.fourD) {
-    const w =
-      cloud && "w" in cloud ? (cloud.w as Float32Array) : new Float32Array(0);
-    const { bounds, center, radius, originRadius } = sampledBounds4(
-      positions,
-      w,
-      count,
-    );
-    return {
-      id: request.id,
-      fourD: true,
-      positions,
-      w,
-      transformIndices,
-      count,
-      bounds,
-      center,
-      pivot: center,
-      radius,
-      originRadius,
-      frameRadius: framingRadius4(positions, w, count, center),
-      generationCount,
-      ...disclosure,
-    };
-  }
-  const result: ChaosGameResult = {
-    positions,
-    transformIndices,
-    count,
-    bounds: sampledBounds3(positions, count),
-  };
-  const colors = buildColors(
-    result,
-    sphereInversionColorSlots(generationCount),
-    request.colorMode,
-    request.colorGamma,
-    request.rampPalette,
-    request.positionAxisColors,
-  );
-  return {
-    id: request.id,
-    fourD: false,
-    ...result,
-    colors,
-    frameBounds: framingBounds(positions, count),
+  return subjectCloudResult(
+    request,
+    cloud && { ...cloud, slots: cloud.faces },
     generationCount,
-    ...disclosure,
-  };
+    SPHAIRAHEDRON_POINT_TILING_NOTE,
+  );
 }
 
 /**
