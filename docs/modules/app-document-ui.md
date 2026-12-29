@@ -16,7 +16,7 @@ they say more.
   the palette-linked backdrop: `autoBackground` darkens two
   `buildPaletteLUT` samples into disjoint luminance bands
   (`AUTO_BACKGROUND_TUNING` pins the curve; legacy/no-gradient palettes
-  keep dark), `state.ts`'s `activeScenePalette`/`resolveSceneBackground`
+  keep dark), `on-screen.ts`'s `activeScenePalette`/`resolveSceneBackground`
   pick the tracked palette per render mode (coarse on purpose), and
   scene-backdrop.ts's `trackAutoBackground` re-derives on palette edits and
   render-mode landings — persisted as the MODE alone, never baked colors.
@@ -47,10 +47,17 @@ they say more.
 - `state-xaos.ts` owns block and matrix edits. Mutual-1 chi connectivity
   defines blocks. The isolated-block gesture writes structure, leak dials
   summarize uniform cross-weights and the matrix supports fine edits.
-- `state-view.ts` owns selection, display preferences and the dimension
-  queries used to choose the displayed subject. Glass takes the
-  dimension from the scene subject, including native 4D subject blocks
-  carried over flat placeholder maps.
+- `state-view.ts` owns selection, display preferences and the dimension of the
+  transforms and of the scene.
+- `on-screen.ts` says what the renderer in front shows of the document: its
+  palette, its backdrop, the floor's tint, and whether the picture is 4D. It stands
+  above the settings and is not passed on by `state.ts`, because the answer depends
+  on what a renderer can draw: Glass takes Surface's palette and dimension for a
+  scene that it draws from its formula. When these stood among the settings, every
+  file that read a setting loaded Surface's eligibility and the distance estimate
+  with it. Glass takes the dimension from the scene subject, including native 4D
+  subject blocks carried over flat placeholder maps. `setBackgroundMode` stands
+  here too: Custom starts as a copy of what the screen shows.
 
 - `state-floor.ts` gives Solid, Surface and Glass one scene floor
   (`SceneFloor`): on/off, pattern, tile size, floor light, the Penrose

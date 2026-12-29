@@ -9,11 +9,8 @@ import {
 } from "./flame-backdrop-generator";
 import type { FractalScene } from "./scene";
 
-import {
-  resolveFloorPaletteAlbedo,
-  resolveFlameBackdropPalette,
-  resolveSceneBackground,
-} from "./state";
+import { resolveFlameBackdropPalette } from "./state";
+import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
 import type { AppState } from "./state";
 import type { MorphTween } from "./morph-tween";
 import { MORPH_TWEEN_MS } from "./morph-tween";

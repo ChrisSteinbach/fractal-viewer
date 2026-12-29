@@ -82,7 +82,7 @@ export interface DescribeInputs {
   readonly state: AppState;
   /**
    * Whether the displayed system is non-flat — the caller's already-computed
-   * `displayedIsNonFlat(state)` (`state.ts`: the scene's dimension in Surface
+   * `displayedIsNonFlat(state)` (`on-screen.ts`: the scene's dimension in Surface
    * and Points, the transforms' in Flame and Solid), so the description and
    * the rest of the panel can never read a different dimension.
    */

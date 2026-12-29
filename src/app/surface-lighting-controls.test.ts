@@ -8,7 +8,6 @@ import {
   SurfaceLightingControls,
 } from "./surface-lighting-controls";
 import {
-  displayedIsNonFlat,
   initialState,
   setGlass,
   setRenderMode,
@@ -16,6 +15,7 @@ import {
   setSurfaceRealLight,
   type AppState,
 } from "./state";
+import { displayedIsNonFlat } from "./on-screen";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import type { GlassSettings } from "../fractal/glass";
 import { pentatope, type Preset } from "../fractal/presets";

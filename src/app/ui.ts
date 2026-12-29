@@ -61,7 +61,7 @@ import type {
   PointsAxisProjection,
   PointsViewLayout,
 } from "./points-view-layout";
-import { displayedIsNonFlat } from "./state";
+import { displayedIsNonFlat } from "./on-screen";
 import { XaosPanel } from "./xaos-panel";
 
 import { shapeTrapSelectValue } from "./control-spec";

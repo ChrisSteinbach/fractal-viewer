@@ -7,12 +7,8 @@ import { mulberry32 } from "../fractal/rng";
 import { describeScene } from "./describe";
 import type { PanelDialogsHandlers } from "./panel-dialogs";
 import type { ShortenOutcome } from "./shorten-url";
-import {
-  displayedIsNonFlat,
-  RENDERER_NAMES,
-  type AppState,
-  type RenderMode,
-} from "./state";
+import { RENDERER_NAMES, type AppState, type RenderMode } from "./state";
+import { displayedIsNonFlat } from "./on-screen";
 import type { Ui } from "./ui";
 
 export interface DescribeSessionDeps {

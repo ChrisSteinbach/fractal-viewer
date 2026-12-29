@@ -832,7 +832,7 @@ Routed through it:
 
 - `surface-eligibility.ts` (the route kind's dimension);
 - the Surface session's plan (`surface-plan.ts`);
-- `state.ts`'s `sceneIsNonFlat`, and `displayedIsNonFlat`, which the panel's
+- `state.ts`'s `sceneIsNonFlat`, and `on-screen.ts`'s `displayedIsNonFlat`, which the panel's
   dimensional gating in `ui.ts` (4D view rows, 4D color, legend, title) now
   reads;
 - evolution crossover's child 4D pose.
@@ -959,7 +959,7 @@ distance test can see. The cloud worker (`cloud-worker-core.ts`) runs the
 sampler instead of the chaos game whenever the document carries a block; a
 refused block draws an empty cloud (the Surface note says why), an authored
 tiling block is disclosed as refused, and Points follows the block's
-dimension (`state.ts`'s `displayedIsNonFlat` now reads the scene in Points as
+dimension (`on-screen.ts`'s `displayedIsNonFlat` now reads the scene in Points as
 in Surface). "By Transform" colours by GENERATION over
 `sphereInversionGenerationSlots(D) = D + 3` slots, the count the Surface route
 will pack, so one generation wears one hue in both modes.
