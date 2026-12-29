@@ -4,21 +4,17 @@
  * camera drag does not generate another cloud. See docs/rounded-glass.md.
  */
 import { WARMUP_ITERATIONS, WORKGROUP_SIZE } from "../fractal/flame-gpu";
-import {
-  glassCloud,
-  glassGrid,
-  glassPalette,
-  GLASS_SAMPLES,
-} from "../fractal/glass";
+import { glassCloud, glassGrid, glassPalette } from "../fractal/glass";
+import { GLASS_SAMPLES } from "../fractal/glass-settings";
 import type {
   GlassBall,
   GlassGrid,
   GlassOrbit,
   GlassPose,
   GlassRamp,
-  GlassSettings,
   GlassSystem,
 } from "../fractal/glass";
+import type { GlassSettings } from "../fractal/glass-settings";
 import {
   glassCore,
   glassCoreZoom,

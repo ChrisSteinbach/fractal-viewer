@@ -5,7 +5,7 @@ import { initialState, setGlass, setRenderMode } from "./state";
 import type { AppState } from "./state";
 import { presetLoadState } from "./preset-load";
 import type { Preset } from "../fractal/presets";
-import type { GlassSettings } from "../fractal/glass";
+import type { GlassSettings } from "../fractal/glass-settings";
 import indexHtml from "./index.html?raw";
 
 /** Glass's part of the panel, driven through the real markup

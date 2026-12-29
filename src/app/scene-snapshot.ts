@@ -39,7 +39,7 @@ import type { CameraPose } from "./orbit";
 import type { BackgroundParams } from "./background";
 import type { FourDPose } from "./four-d-view";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { compactGlass, type GlassSettings } from "../fractal/glass";
+import { compactGlass, type GlassSettings } from "../fractal/glass-settings";
 import type { TwistAuthored } from "../fractal/twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";

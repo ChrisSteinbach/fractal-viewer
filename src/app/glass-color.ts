@@ -6,7 +6,7 @@
  * color source and tables. See docs/rounded-glass.md.
  */
 import { transformColors } from "../fractal/color";
-import { resolveGlass } from "../fractal/glass";
+import { resolveGlass } from "../fractal/glass-settings";
 import type { GlassFamily } from "../fractal/glass-formula";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { resolveSphairahedron } from "../fractal/sphairahedron";

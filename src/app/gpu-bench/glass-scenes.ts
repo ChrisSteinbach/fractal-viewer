@@ -8,14 +8,10 @@ import {
   glassGrid,
   glassMeasure,
   glassOrbitFrame,
-  glassTint,
 } from "../../fractal/glass";
-import type {
-  GlassColorSource,
-  GlassLook,
-  GlassPose,
-  GlassSystem,
-} from "../../fractal/glass";
+import { glassTint } from "../../fractal/glass-settings";
+import type { GlassPose, GlassSystem } from "../../fractal/glass";
+import type { GlassColorSource, GlassLook } from "../../fractal/glass-settings";
 import {
   GLASS_STUDIO,
   glassAdvance,

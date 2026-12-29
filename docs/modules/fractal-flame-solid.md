@@ -350,9 +350,13 @@ they say more.
   `glassMeasure` returns the fit with the Height and Radius ramps from the
   same cloud, in the object's frame (Points' definitions: raw Y; radius
   from the origin in 3D, from the 4D bounding-box center in 4D). A ramp
-  label is a 256-entry table index in the map-number bits; absent
-  `colorSource` is By Transform. `samples` is one of `GLASS_SAMPLE_CHOICES`,
-  absent at the usual 64.
+  label is a 256-entry table index in the map-number bits.
+- `glass-settings.ts` — what a scene says about its glass, for the editor and the
+  saved scene: `resolveGlass` fills in the defaults, `compactGlass` leaves them
+  out again. Absent `colorSource` is By Transform. `samples` is one of
+  `GLASS_SAMPLE_CHOICES`, absent at the usual 64. It stands apart from `glass.ts`
+  so that a file that only reads a setting does not load the skin, and with it
+  the chaos games and Surface's bounds.
 - `glass-core.ts` — the Sealed inclusion in both dimensions. Lattice sites
   retain the maximum of the spatial footprint weighted by distance to the
   slice, packed as eight four-bit values per word. A settled close-up places

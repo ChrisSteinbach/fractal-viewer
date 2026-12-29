@@ -451,7 +451,7 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   of the lens. Their tests and the bench alone
   call them: change a pass on both sides. One light for both dimensions, because
   the copy of a 4D slice is a 3D grid. Record: `docs/surface-real-light.md`.
-- `glass.ts` owns settings, the intrinsic fit, projection, cost offers,
+- `glass.ts` owns the intrinsic fit, projection, cost offers,
   and the separable minimum and blur passes.
   `glass-optics.ts` traces the rounded field and studio, with a hook for
   the sharp core. `glass-core.ts` mirrors the occupancy and tracing

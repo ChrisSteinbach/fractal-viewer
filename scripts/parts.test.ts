@@ -22,7 +22,6 @@ const LEFT = `
   mutation-needs <- bulb-de, surface-de, surface-de-4d
   point-tiling-session <- surface-de, surface-de-4d
   points-scene <- guide-scene, picture-scene, solid-scene, state
-  presets-tables <- glass
   project4 <- flame
   solid-scene <- state
   solid-tiling-session <- surface-de, surface-de-4d

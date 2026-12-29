@@ -12,9 +12,9 @@ import {
   GLASS_EMPTY,
   GLASS_LABEL_BITS,
   type GlassGrid,
-  type GlassLook,
   type GlassPose,
 } from "./glass";
+import { type GlassLook } from "./glass-settings";
 import { GLASS_CORE_SHADE } from "./glass-core";
 import { GLASS_PARAMS, GLASS_OFFER } from "./glass-gpu";
 import { glassAdvance, glassUnit } from "./glass-optics";

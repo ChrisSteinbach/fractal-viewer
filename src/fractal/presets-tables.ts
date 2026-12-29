@@ -5,7 +5,7 @@
  * absence means.
  */
 
-import type { GlassSettings } from "./glass";
+import type { GlassSettings } from "./glass-settings";
 import type { MengerTwistAuthored } from "./menger-twist";
 import type { FlamePaletteId, PaletteSelection } from "./palette";
 import type { Preset } from "./presets-catalog";

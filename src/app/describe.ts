@@ -1,4 +1,4 @@
-import { resolveGlass } from "../fractal/glass";
+import { resolveGlass } from "../fractal/glass-settings";
 import { isActiveVariation } from "../fractal/variations";
 /**
  * The scene description as PROSE: a short, share-ready paragraph describing

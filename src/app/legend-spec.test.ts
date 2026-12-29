@@ -20,7 +20,7 @@ import {
 } from "./state";
 import { presetLoadState } from "./preset-load";
 import type { Preset } from "../fractal/presets";
-import type { GlassSettings } from "../fractal/glass";
+import type { GlassSettings } from "../fractal/glass-settings";
 import { PRESET_SPHAIRAHEDRONS } from "../fractal/presets";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { to255 } from "../fractal/vec";

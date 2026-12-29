@@ -6,7 +6,7 @@ import {
   GLASS_RANGES,
   GLASS_SURROUNDINGS,
   type GlassSettings,
-} from "../fractal/glass";
+} from "../fractal/glass-settings";
 import {
   SURFACE_LIGHTING_MAX_LIGHTS,
   type SurfaceDiskLight,
