@@ -4,17 +4,6 @@ import { DIELECTRIC_MAX_STACK } from "./surface-dielectric";
  * the same LIFO work list at the same replay threshold. No scene field. */
 export const FINITE_TRANSPORT_CHUNK_PATHS = 2048;
 
-/** The GENERAL word tree's scheduling quantum (a `{level}` document's own
- * maps). One processed path there is not a grid DDA step but a pruned tree
- * walk per boundary query — up to thousands of box clips at depth 3–4 —
- * so the shaped grid's whole-trace quantum above made one submission
- * outrun the RX 7900 XTX's ~2 s job cut (the Menger maps at depth 4 lost
- * the device on their first transport submission; depth 3's full-trace
- * batches ran ~1.1 s each). It takes the sphere-inversion lane's shape
- * instead: a small base that bounds ONE WORKGROUP's submission, every
- * chunk judged per submission against the transport ceiling. */
-export const FINITE_GENERAL_TRANSPORT_CHUNK_PATHS = 32;
-
 /** Internal status only: it must never reach a completed frame's census or
  * advance the outer refinement pass. Existing transport statuses stay frozen. */
 export const FINITE_TRANSPORT_RUNNING = 6;
@@ -29,17 +18,11 @@ export const FINITE_TRANSPORT_BUFFER_HEADER_BYTES = 32;
 export const FINITE_TRANSPORT_QUANTUM_OFFSET = 16;
 export const FINITE_TRANSPORT_RUNNING_OFFSET = 4;
 
-/** The existing finite path, including its complete canonical anchor. */
-export const FINITE_TRANSPORT_PATH_BYTES = 112;
-
 /** Per-slot header (48 bytes, followed by the unchanged 24-entry path stack):
  * 0: radiance vec3f; 12: residual f32; 16: stack size; 20: processed paths;
  * 24: done; 28: pixel; 32: replay pass; 36: generation; 40: padding vec2u.
  * Integer identity/counters and every f32 payload survive a pause verbatim. */
 export const FINITE_TRANSPORT_WORK_HEADER_BYTES = 48;
-export const FINITE_TRANSPORT_WORK_BYTES =
-  FINITE_TRANSPORT_WORK_HEADER_BYTES +
-  DIELECTRIC_MAX_STACK * FINITE_TRANSPORT_PATH_BYTES;
 
 /** The generic `TransportPath` (every non-finite backend): origin, dir and
  * energy vec3f pairs through 56, the displayed anchor vec3f at 64, flags at
@@ -64,10 +47,6 @@ export function transportWorkSlotBytes(pathBytes: number): number {
  * docs/sphere-inversion-family.md's glass envelope and transport-cost
  * sections. */
 export const SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS = 32;
-
-export function finiteTransportWorkBytes(capacity: number): number {
-  return transportWorkBytes(capacity, FINITE_TRANSPORT_PATH_BYTES);
-}
 
 /** Batch header plus `capacity` slots of the given path stride. */
 export function transportWorkBytes(

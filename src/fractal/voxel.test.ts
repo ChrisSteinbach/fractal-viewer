@@ -1,7 +1,5 @@
 import {
-  VOXEL_RESOLUTION_STEP,
   accumulateVoxels,
-  clampVoxelResolution,
   computeVoxelBounds,
   createVoxelGrid,
   voxelTextureData,
@@ -1060,24 +1058,6 @@ describe("voxelTextureData", () => {
     const data = voxelTextureData(grid);
 
     expect(Array.from(data)).toEqual([128, 64, 255, 255]);
-  });
-});
-
-describe("clampVoxelResolution", () => {
-  it("returns the requested resolution when it fits the voxel budget", () => {
-    expect(clampVoxelResolution(192, 256 ** 3)).toBe(192);
-  });
-
-  it("steps down to the largest resolution that fits", () => {
-    expect(clampVoxelResolution(256, 192 ** 3)).toBe(192);
-  });
-
-  it("floors a non-multiple request to the resolution step", () => {
-    expect(clampVoxelResolution(200, 256 ** 3)).toBe(192);
-  });
-
-  it("never goes below one resolution step, even when nothing fits", () => {
-    expect(clampVoxelResolution(256, 10)).toBe(VOXEL_RESOLUTION_STEP);
   });
 });
 

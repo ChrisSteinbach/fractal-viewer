@@ -304,32 +304,6 @@ export function createVoxelGrid(size: number, bounds: VoxelBounds): VoxelGrid {
  * clamp, and the OOM fallback all step through the same sizes. */
 export const VOXEL_RESOLUTION_STEP = 32;
 
-/**
- * Largest multiple-of-{@link VOXEL_RESOLUTION_STEP} resolution `<= requested`
- * (and always `>= VOXEL_RESOLUTION_STEP`) whose voxel count fits within
- * `maxVoxels` — the proactive memory guard, mirroring the flame's
- * `clampSupersampleToBudget`: grid memory is O(resolution^3), so an
- * unclamped slider value can demand hundreds of MB in one allocation on a
- * memory-constrained phone.
- */
-export function clampVoxelResolution(
-  requested: number,
-  maxVoxels: number,
-): number {
-  const start = Math.max(
-    VOXEL_RESOLUTION_STEP,
-    Math.floor(requested / VOXEL_RESOLUTION_STEP) * VOXEL_RESOLUTION_STEP,
-  );
-  for (
-    let size = start;
-    size > VOXEL_RESOLUTION_STEP;
-    size -= VOXEL_RESOLUTION_STEP
-  ) {
-    if (size * size * size <= maxVoxels) return size;
-  }
-  return VOXEL_RESOLUTION_STEP;
-}
-
 /** Color for a transform index outside `palette` — shouldn't happen; mirrors
  * `accumulateFlame`'s fallback. */
 const FALLBACK_R = 1;

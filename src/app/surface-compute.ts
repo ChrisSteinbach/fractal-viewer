@@ -194,7 +194,6 @@ export {
   encodeSurfaceComputeHdr,
   encodeSurfaceComputeLayerMean,
   foldSurfaceComputeLayerSample,
-  resampleSurfacePixels,
   subPixelSample,
   surfaceComputeLightingVisibility,
 } from "./surface-compute-samples";

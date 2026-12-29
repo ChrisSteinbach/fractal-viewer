@@ -11,7 +11,6 @@ import {
   CLASSIC_JULIA_PARAMS,
   CLASSIC_CURL_PARAMS,
   isParametricVariationType,
-  activeParametricVariationTypes,
   activeExactFlam3VariationTypes,
   resolveBipolarShift,
   resolvePdjParams,
@@ -616,19 +615,6 @@ describe("parametric julia/curl resolvers", () => {
     expect(isParametricVariationType("julia")).toBe(false);
     expect(isParametricVariationType("mandelbox")).toBe(false);
     expect(isParametricVariationType("linear")).toBe(false);
-  });
-
-  it("activeParametricVariationTypes returns the active entries' types in order, ignoring zero-weight and non-parametric", () => {
-    expect(
-      activeParametricVariationTypes([
-        { type: "swirl", weight: 1 },
-        { type: "julian", weight: 0.5 },
-        { type: "curl", weight: 0 },
-        { type: "juliascope", weight: 1 },
-        { type: "julian", weight: NaN },
-      ]),
-    ).toEqual(["julian", "juliascope"]);
-    expect(activeParametricVariationTypes(undefined)).toEqual([]);
   });
 });
 

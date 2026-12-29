@@ -24,33 +24,6 @@ export function isParametricVariationType(
   return type === "julian" || type === "juliascope" || type === "curl";
 }
 
-/**
- * The ACTIVE parametric entries' types, in list order — the eligibility
- * gates' named-refusal helper. Each Surface/escape/bulb analyzer keeps its
- * own private whitelist of estimable warps, so a parametric one is refused
- * by default; this helper lets each refusal NAME what it refuses
- * (`surface-eligibility-forward.ts`'s qsquare-hint precedent) instead of the
- * generic "uses variations" that leaves the reader guessing which warp.
- * "Active" is `composeVariations`' filter (finite, nonzero weight), the
- * same criterion the analyzers already apply.
- */
-export function activeParametricVariationTypes(
-  variations: Variation[] | undefined,
-): ParametricVariationType[] {
-  const out: ParametricVariationType[] = [];
-  for (const v of variations ?? []) {
-    if (
-      isParametricVariationType(v.type) &&
-      Number.isFinite(v.weight) &&
-      v.weight !== 0 &&
-      !out.includes(v.type)
-    ) {
-      out.push(v.type);
-    }
-  }
-  return out;
-}
-
 /** The whole measured exact-flam3 vocabulary: the parametric family, the
  * bipolar/diamond/ex/pdj/rings batch and batches 1 to 7. Surface-family refusals
  * use this broader set rather than the parameter-only guard so every one of

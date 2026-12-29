@@ -145,13 +145,6 @@ export function bundledShapeEntry(kind: string): BundledShape | undefined {
   return BUNDLED_SHAPES.find((entry) => entry.kind === kind);
 }
 
-/** Resolve a typed bundled kind to its canonical document ShapeSpec. */
-export function bundledShapeSpec(kind: BundledShapeKind): ShapeSpec {
-  const entry = bundledShapeEntry(kind);
-  if (!entry) throw new Error(`Unknown bundled shape: ${kind}`);
-  return entry.shape;
-}
-
 /** Resolve an emitter-eligible kind to its canonical document ShapeSpec. */
 export function bundledEmitterShape(kind: BundledEmitterKind): ShapeSpec {
   const entry = bundledShapeEntry(kind);

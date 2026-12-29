@@ -6,7 +6,6 @@ import {
   bundledEmitterForShape,
   bundledShapeEntry,
   bundledShapeOptionLabel,
-  bundledShapeSpec,
   bundledTrapForShape,
 } from "./bundled-shapes";
 import {
@@ -54,7 +53,6 @@ describe("bundled shape registry", () => {
       new Set(BUNDLED_SHAPES.map((entry) => JSON.stringify(entry.shape))).size,
     ).toBe(BUNDLED_SHAPES.length);
     for (const [kind, shape] of EXPECTED_SHAPES) {
-      expect(bundledShapeSpec(kind)).toBe(shape);
       expect(bundledEmitterShape(kind)).toBe(shape);
     }
     expect(bundledShapeEntry("not-shipped")).toBeUndefined();

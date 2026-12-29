@@ -16,10 +16,7 @@ import {
   type MengerTwistAuthored,
   MENGER_TWIST_DEFAULTS,
 } from "../fractal/menger-twist";
-import {
-  type SphairahedronAuthored,
-  SPHAIRAHEDRON_INVERSION_FIELDS,
-} from "../fractal/sphairahedron";
+import { type SphairahedronAuthored } from "../fractal/sphairahedron";
 
 /**
  * Install/replace the shape-trap color/geometry block, or clear it with `null` —
@@ -229,51 +226,6 @@ export function setSphairahedron(
 ): AppState {
   if (!sphairahedron) return { ...state, sphairahedron: undefined };
   return { ...state, sphairahedron };
-}
-
-/** One sphairahedron field's merge edit — {@link setMengerTwistField}'s
- * dotted-path merge shape. The moduli are SCALARS, so a merge is a plain
- * write: an absent modulus stays absent (still the family default) while
- * another moves, exactly the absent-means-default stability the menger
- * vector fills deliver there. An inversion-sphere component merges into
- * the authored sphere object the block carries, creating it when absent —
- * the sphere is authored explicitly (module doc), so the first component
- * moved authors the object mid-drag; the panel's picker action remains the
- * way a sphere is CHOSEN. Sliders write only when the block is present
- * (the enabled checkbox authors it), so a missing block is a no-op. No
- * collapse: presence is the checkbox's (see {@link setSphairahedron}).
- * `field` is the dotted path ("za", "zb", "z2", "inversion.cx",
- * "inversion.r"). Refused drafts are kept for the panel to show — the
- * merge never resolves, so an out-of-region modulus is still exactly what
- * the gate's note describes. */
-export function setSphairahedronField(
-  state: AppState,
-  field: string,
-  value: number,
-): AppState {
-  if (!Number.isFinite(value)) return state;
-  if (!state.sphairahedron) return state;
-  const base: SphairahedronAuthored = { ...state.sphairahedron };
-  const [head, leaf] = field.split(".");
-  if (leaf === undefined) {
-    if (head === "za" || head === "zb" || head === "z2") {
-      return { ...state, sphairahedron: { ...base, [head]: value } };
-    }
-    return state;
-  }
-  if (head === "inversion" && SPHAIRAHEDRON_INVERSION_FIELDS.includes(leaf)) {
-    // Copy the sphere object: the reducer contract is immutability, and the
-    // block is stored AS AUTHORED — mutating the previous state's inversion
-    // in place would corrupt an undo checkpoint's document.
-    const raw: unknown = base.inversion;
-    const inv: Record<string, unknown> =
-      typeof raw === "object" && raw !== null && !Array.isArray(raw)
-        ? { ...(raw as Record<string, unknown>) }
-        : {};
-    inv[leaf] = value;
-    return { ...state, sphairahedron: { ...base, inversion: inv } };
-  }
-  return state;
 }
 
 /** One Menger-carve field's merge edit — {@link setChainTwistField}'s

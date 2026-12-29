@@ -100,6 +100,24 @@ describe("sphairahedron-controls: the write rules", () => {
     expect(finished.inversion).toEqual({ cx: 0.25, r: 0.8 });
   });
 
+  it("leaves an absent sibling absent, and keeps a key moved back onto the family default", () => {
+    // Presence is the checkbox's: a modulus the block does not name keeps
+    // rendering the family default rather than pinning a stale value.
+    const moved = withSphairahedronField({ family: "cube1" }, "za", 0.6);
+    expect(moved).toEqual({ family: "cube1", za: 0.6 });
+    expect(withSphairahedronField(moved, "za", 0.5)).toEqual({
+      family: "cube1",
+      za: 0.5,
+    });
+  });
+
+  it("returns the block itself for a value that is not finite", () => {
+    const block: SphairahedronAuthored = { family: "cube1", za: 0.6 };
+    expect(withSphairahedronField(block, "inversion.cy", Number.NaN)).toBe(
+      block,
+    );
+  });
+
   it("keeps unread moduli across a family switch and drops a 4D-only w on the way back", () => {
     const block: SphairahedronAuthored = {
       family: "cube1",
