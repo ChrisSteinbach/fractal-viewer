@@ -41,29 +41,22 @@ describe("GPU planner against real git history", () => {
     git("commit", "-qam", "panel edit");
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
-  function plan(args: string[] = [], eventName = "", event = {}) {
-    write("event.json", JSON.stringify(event));
+  function plan(...args: string[]) {
     execFileSync(process.execPath, [script, ...args], {
       cwd: dir,
-      env: {
-        ...process.env,
-        GITHUB_EVENT_NAME: eventName,
-        GITHUB_EVENT_PATH: join(dir, "event.json"),
-        GITHUB_OUTPUT: "",
-        GITHUB_STEP_SUMMARY: "",
-      },
+      env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" },
       stdio: "pipe",
     });
     return JSON.parse(
       readFileSync(join(dir, "gpu-ci-plan.json"), "utf8"),
     ) as Record<string, any>;
   }
-  it("skips a UI edit using the complete PR baseline", () => {
-    expect(
-      plan([], "pull_request", { pull_request: { base: { sha: base } } }).full,
-    ).toBe(false);
+  it("compares nothing for a UI edit", () => {
+    const { full, matrix } = plan(`--base=${base}`);
+    expect(full).toBe(false);
+    expect(matrix.include).toEqual([]);
   });
-  it("does not forget sensitive work when a later push edits only UI", () => {
+  it("does not forget sensitive work when a later commit edits only UI", () => {
     write(
       "src/app/gpu-bench/main.ts",
       'const SCENARIOS = [{name:"new-a",kind:"3d"},{name:"b",kind:"4d"}];',
@@ -71,12 +64,7 @@ describe("GPU planner against real git history", () => {
     git("commit", "-qam", "sensitive edit");
     write("src/app/panel.ts", 'export const title = "Third title";');
     git("commit", "-qam", "later UI edit");
-    expect(
-      plan([], "pull_request", { pull_request: { base: { sha: base } } }).full,
-    ).toBe(true);
-  });
-  it("uses push.before, covering all commits in the push", () => {
-    expect(plan([], "push", { before: base }).full).toBe(false);
+    expect(plan(`--base=${base}`).full).toBe(true);
   });
   it("fails closed when an imported symlink could hide a transitive dependency", () => {
     symlinkSync("../panel.ts", join(dir, "src/app/gpu-bench/link.ts"));
@@ -89,18 +77,33 @@ describe("GPU planner against real git history", () => {
     const before = git("rev-parse", "HEAD");
     write("src/app/panel.ts", 'export const title = "Linked source changed";');
     git("commit", "-qam", "linked dependency edit");
-    expect(plan([`--base=${before}`]).full).toBe(true);
+    expect(plan(`--base=${before}`).full).toBe(true);
   });
-  it.each(["schedule", "workflow_dispatch"])(
-    "forces the full union on %s even with an independent diff",
-    (event) => {
-      expect(plan([`--base=${base}`], event).matrix.include).toHaveLength(2);
-    },
-  );
-  it("fails closed on a missing or zero baseline", () => {
-    expect(plan(["--base=0000000000000000000000000000000000000000"]).full).toBe(
-      true,
-    );
-    expect(plan().full).toBe(true);
+  it("compares everything without a base, or with one that is not there", () => {
+    expect(plan().matrix.include).toHaveLength(2);
+    expect(plan(`--base=${"0".repeat(40)}`).matrix.include).toHaveLength(2);
   });
+});
+
+describe("GPU planner against this checkout", () => {
+  // It walks everything that the comparison is made of: 4.6s on the development
+  // machine, against vitest's 5s.
+  it("can tell what an independent change is, and does not give up", () => {
+    // One file that the walker refuses, anywhere in there, and every change gets the
+    // whole comparison for "analysis uncertainty". That happened twice, and nobody saw
+    // it: nothing was wrong, only slow. No difference at all, never the last commit's,
+    // so that the answer hangs on the checkout alone.
+    const { reasons } = JSON.parse(
+      execFileSync(
+        process.execPath,
+        ["scripts/gpu-ci-plan.mjs", "--base=HEAD", "--head=HEAD"],
+        {
+          cwd: join(import.meta.dirname, ".."),
+          encoding: "utf8",
+          env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" },
+        },
+      ),
+    ) as { reasons: string[] };
+    expect(reasons).toEqual([]);
+  }, 60_000);
 });

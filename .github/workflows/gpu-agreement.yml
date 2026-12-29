@@ -1,44 +1,34 @@
 name: GPU agreement
 
-# Import-graph impact, not a kernel path allowlist. Configuration, assets,
-# missing history or analysis uncertainty run the entire 3D + 4D group. Source
-# modules outside both base/head closures can skip, new and deleted ones
-# included. The selector and mechanically checked roster union live
-# in scripts/gpu-ci-impact.ts; policy and measurements: docs/gpu-agreement-ci.md.
-# No workflow path filter: the aggregate reports even on documentation PRs.
+# The WebGPU kernels against the maths of src/fractal/, scenario by scenario on
+# SwiftShader: after every merge into main what the change can reach, at night
+# everything. Nothing waits for it, and `npm test` says when it is red. What has to
+# happen then is in docs/gates.md. What is compared, how a change that cannot reach
+# it is told, and every measurement: docs/gpu-agreement-ci.md.
+#
+# By hand, on any branch and always whole:
+#   gh workflow run gpu-agreement.yml --ref <branch>
 on:
   push:
     branches: [main]
-  pull_request:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
-  workflow_call:
-    # Deploy calls this same sweep at its own exact commit.
-    inputs:
-      since-swept:
-        description: >-
-          Sweep only if something since the newest full sweep can reach the
-          kernels.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
+# One at a time on main. Of the merges that come meanwhile only the newest is
+# compared, and that covers the others. The night has a place of its own, so that no
+# merge takes it away.
 concurrency:
-  # A deploy's reusable call must not cancel a PR, nightly or manual full run.
-  group: gpu-agreement-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  group: gpu-agreement-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   select:
     runs-on: ubuntu-latest
-    # Wide enough to hold the swept step's 45-minute wait budget (below) plus
-    # this job's own checkout/install/selection work, with headroom: expiry
-    # must be the SCRIPT's decision, reported and swept, never a killed job
-    # that reddens the aggregate over a reuse that should merely not happen.
-    timeout-minutes: 60
+    timeout-minutes: 10
     outputs:
       full: ${{ steps.plan.outputs.full }}
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -52,98 +42,18 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # PUSH ONLY. A rebase merge mints new SHAs on main, so this push's own
-      # checks start empty — but the tree it carries is byte-identical to the
-      # PR head's, whose full sweep is already green. scripts/gpu-ci-swept.mjs
-      # --tree asks that CONTENT question (candidates: this commit, the heads
-      # of its associated PRs, the push's `before`; tree equality decides, so a
-      # rebase onto a MOVED main produces a new tree and sweeps).
-      #
-      # NOT pull_request: a PR's own sweep is the result being ESTABLISHED, and
-      # a PR head has no swept twin to inherit from. NOT schedule or
-      # workflow_dispatch: those force full on purpose, and they are where
-      # environment liveness — does this content still pass on today's runner
-      # image — is actually measured. NOT workflow_call either, and it needs no
-      # exclusion of its own: inside a called workflow github.event_name is the
-      # CALLER's event, so deploy's reusable call reports `workflow_dispatch`
-      # here. Deploy asks the same tree question once, in its own preflight,
-      # and skips this whole call rather than entering it to skip two jobs.
-      #
-      # No `pull-requests: read` is added for the association call, and none
-      # may be: a reusable workflow cannot request more than its caller job
-      # grants, and deploy's `gpu-full` grants `contents: read` alone. It is
-      # not needed — the endpoints this reads (the commit, its pulls, its
-      # check runs, the workflow's runs and a run's jobs) answer 200 on this
-      # public repo with no token at all (verified 2026-09-10), the same basis
-      # deploy.yml's preflight records for check-runs. If one ever refuses,
-      # the script reports it and sweeps.
-      #
-      # --wait, because reuse otherwise depends on a human merging AFTER a
-      # ~33-minute sweep that no rule makes them wait for: `gpu-agreement` is
-      # not a required check, so the four that are go green in ~6 minutes and
-      # the merge button is live long before the PR's sweep is. Observed on
-      # the first real merge after tree keying landed — the twin carried no
-      # COMPLETED aggregate, and this run correctly swept byte-identical
-      # content a second time. So when a tree twin's sweep is IN FLIGHT, this
-      # step waits for it: ONE idle runner for at most the budget, against 36
-      # shard jobs of ~8 minutes each (~290 runner-minutes), and roughly the
-      # same wall-clock either way, since the wait ends when the twin's sweep
-      # ends. It polls the twin's WORKFLOW RUN rather than a check run: the
-      # aggregate job `needs` the shards, so mid-sweep there is no
-      # `gpu-agreement` check run at all and "absent" cannot tell "never ran"
-      # from "running now" apart.
-      #
-      # THIS RUN'S OWN SWEEP IS NEVER WAITED FOR. The target commit is the
-      # first candidate and the run in flight on it is THIS ONE, so the script
-      # excludes both the target SHA and GITHUB_RUN_ID (set for every job by
-      # Actions, hence not declared here) — without that it waits for itself
-      # to the budget and then sweeps, strictly worse than sweeping now.
-      - name: Reuse a full sweep already green on this tree
-        id: swept
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: node scripts/gpu-ci-swept.mjs --tree --wait --sha="$COMMIT_SHA"
-
-      # DEPLOY ONLY. Selection lets a change that cannot reach the kernels
-      # merge unswept, so a deployed commit often has no sweep of its own; this
-      # names the newest ancestor that does, and the planner asks the same
-      # reach question of everything since. No ancestor found means a full
-      # sweep, as does a failed lookup.
-      - name: Find the newest full sweep behind this commit
-        id: baseline
-        if: inputs.since-swept
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: node scripts/gpu-ci-swept.mjs --baseline --sha="$COMMIT_SHA"
-
-      # The reuse reaches the plan as an argument rather than a second
-      # skip condition, so `full=false` stays the ONE thing the GPU jobs and
-      # the stable aggregate read (the aggregate asserts both are `skipped`
-      # whenever it is false), and gpu-ci-plan.json still records why in its
-      # `reasons`. Built in shell from the step's outputs, never interpolated
-      # into the command line.
-      - name: Select agreement coverage
+      # After a merge what is new since the last commit that passed. Without such a
+      # commit, when GitHub does not say, at night and by hand: everything.
+      - name: Choose what to compare
         id: plan
         env:
-          SWEPT: ${{ steps.swept.outputs.swept }}
-          SWEPT_SHA: ${{ steps.swept.outputs.swept_sha }}
-          BASELINE: ${{ steps.baseline.outputs.baseline }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          args=""
-          # Both, never just the flag: an empty sha would reach the planner as
-          # `--swept=` and be refused as an unknown argument, failing selection
-          # and reddening the aggregate over a reuse that should merely not
-          # happen.
-          if [ "$SWEPT" = true ] && [ -n "$SWEPT_SHA" ]; then
-            args="--swept=$SWEPT_SHA"
+          base=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base=$(node scripts/last-passed.ts gpu-agreement.yml)
           fi
-          if [ -n "$BASELINE" ]; then
-            args="--since=$BASELINE"
-          fi
-          node scripts/gpu-ci-plan.mjs $args
+          node scripts/gpu-ci-plan.mjs ${base:+"--base=$base"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gpu-ci-plan
@@ -196,6 +106,9 @@ jobs:
     strategy:
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
       fail-fast: false
+      # GitHub runs 40 jobs of ours at once. The rest is for the browser checks (8) and
+      # for whoever waits: CI on a pull request or on main (5 jobs), and a deploy.
+      max-parallel: 26
     # The script's 45-minute whole-shard cap (SHARD_BENCH_TIMEOUT_MS in
     # src/app/gpu-bench/runner-wait.ts) trips before this looser 55-minute job
     # guard, so a hang names its active phase. The selector partitions the actual page roster;
@@ -235,14 +148,14 @@ jobs:
           retention-days: 30
 
   gpu-agreement:
-    # Stable optional required-check name; never require dynamic shard names.
-    # Existing lint/build/test/smoke protection remains unchanged.
+    # A run is green only when everything that was chosen passed. Without this one it
+    # would also be green when nothing was chosen by mistake: GitHub skips the jobs then.
     if: always()
     needs: [select, backend-smoke, agreement]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require the selected coverage to finish successfully
+      - name: Require that everything chosen passed
         env:
           SELECT: ${{ needs.select.result }}
           FULL: ${{ needs.select.outputs.full }}

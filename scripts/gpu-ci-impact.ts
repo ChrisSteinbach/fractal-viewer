@@ -22,7 +22,6 @@ export const GPU_ROOTS = [
 export const SELECTION_MACHINERY = [
   "scripts/gpu-ci-impact.ts",
   "scripts/gpu-ci-plan.mjs",
-  "scripts/gpu-ci-swept.mjs",
 ];
 
 const moduleFile = /\.(?:[cm]?[jt]sx?)$/;

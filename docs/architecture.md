@@ -1815,13 +1815,13 @@ same system on both backends from the same seed-class and check the CPU/GPU
 renders agree within measured thresholds, exiting non-zero if they don't —
 the same page also doubles as the phone-benchmarking path, since it works
 interactively over the LAN like any other dev page. The `gpu-agreement`
-workflow runs affected PRs and main pushes on SwiftShader, with conservative
-import-graph selection over both dimensional halves. Unknown changes fail
-closed; existing independent source edits avoid the sweep. A short production
-backend check precedes agreement. The complete scenario union runs nightly,
-on manual dispatch, and before every deployment. The selector, unchanged
-agreement thresholds, required-check behavior, partition history and timing
-measurements are documented in [GPU agreement CI](gpu-agreement-ci.md).
+workflow runs it on SwiftShader after every merge into `main` that can reach it,
+with conservative import-graph selection over both dimensional halves, and whole
+every night. A change that cannot be judged gets everything. A short production
+backend check precedes agreement. No merge and no deploy waits for it: whoever
+changes a kernel runs it on a real graphics card before. The selector, the
+agreement thresholds, partition history and timing measurements are documented in
+[GPU agreement CI](gpu-agreement-ci.md).
 
 The local unsharded runner keeps a 20-minute stall deadline per completed
 scenario; CI shards have a 45-minute whole-shard cap under a 55-minute job
@@ -1831,7 +1831,7 @@ empty shard cannot pass. The scenario list includes a
 "variation zoo" (3D and 4D) that enables all twelve classic variation types
 across three maps plus a final-transform lens, so every hand-written WGSL
 variation formula — not just the handful the showcase presets use — is
-compared against `variations.ts`/`variations4.ts` on every selected full sweep; a separate
+compared against `variations.ts`/`variations4.ts` every time; a separate
 "fold zoo" (3D and 4D) pins the three-member Mandelbox fold family
 (`boxfold`/`spherefold`/`mandelbox`) against the same oracles. vitest
 separately pins the WGSL switch's case numbering to `KERNEL_VARIATION_INDEX`

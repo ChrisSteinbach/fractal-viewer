@@ -37,7 +37,6 @@
     "../src",
     "./**/*.ts",
     "./frame-cache.mjs",
-    "./gpu-ci-swept.mjs",
     "./health-due.mjs",
     "./lib/affected-checks.mjs",
     "./lib/dist-freshness.mjs",

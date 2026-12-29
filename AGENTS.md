@@ -141,7 +141,7 @@ npm run dev           # Start Vite dev server (HTTPS, binds 0.0.0.0 for phones)
 npm run build         # Production build → dist/app/
 npm run smoke         # Headless WebGL smoke test (SwiftShader) — boots the app, asserts it renders
 npm run verify        # Browser checks by name, or --merge / --card for a whole set (docs/gates.md)
-npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*, glass-* or real-light-gpu kernels (CI runs it on SwiftShader)
+npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*, glass-* or real-light-gpu kernels, before the PR: `-- --chrome=bundled --display=:0 --duration=1`, 14 min for all of it (GitHub runs it on SwiftShader, after the merge)
 npm run bench:surface # WebGPU fold-DE kernel agreement/timing — pins surface-de-gpu.ts (all cores) to its CPU oracles; add --display=:0 for real-driver timing (WITHOUT it the run is headless SwiftShader). Run it QUIET (below), never beside the test suite: a contended software device corrupts mid-run readbacks; the canary reports verdict=device-unreliable (exit 2, rerun). JUDGE THE ESCAPE ROWS ON --display=:0 — escChainKaleido's known SwiftShader-only false failure is the realization-coin-flip class the forward legs' boundary rings exclude pre-hoc; the flip cap stays untouched. Fixtures, caps, rows: docs/gpu-bench-surface.md
 npm run gpu:scratch   # Seconds-scale kernel-edit loop (docs/gate-velocity.md): one scene, one production frame + eval probe; never a gate
 npm run bench:mesh-sdf # 64³ trefoil cold-bake vs its 2s budget, BVH-vs-exact agreement
@@ -398,11 +398,9 @@ tracked file not spelled as open work, and lint-staged runs
 Pages is manual only (`workflow_dispatch`) — not triggered by merges to `main`.
 
 **ONE OPEN PR PER SESSION: A NEW ITEM IS A COMMIT ON IT, NOT A SECOND PR.**
-Every PR pays the slow CI twice: on the PR and again on `main` after the
-merge. A second PR also leaves the first behind `main` once either one
-merges, and the rebase that follows changes its tree, which forces another
-full sweep. Open a new PR only when the open one is already merged, or when
-the owner asks for an item to ship separately.
+A second PR leaves the first behind `main` once either one merges: it is
+rebased and waits for CI again. Open a new PR only when the open one is
+already merged, or when the owner asks for an item to ship separately.
 
 **MERGE BY REBASE, NEVER BY SQUASH.** `gh pr merge <n> --rebase`, not
 `--squash`. Merge commits are disabled on the repo, so the two buttons GitHub
@@ -417,10 +415,9 @@ stops being a readable index of why the code is the way it is.
 DO NOT infer the method from recent PRs: most of `main` landed squashed,
 by mistake.
 
-**REBASE ONTO `main` BEFORE MERGING.** From behind, the branch replays onto a
-moved base: the merged tree is content no sweep has seen, so the push run
-pays a full GPU sweep. Rebased, it is a no-op replay, the tree survives and
-the sweep is REUSED: 36s vs 61min.
+**REBASE ONTO `main` BEFORE MERGING.** From behind, `main` gets a combination
+that no CI has seen: two changes that pass apart can fail together. Rebased,
+the PR's own run was on exactly what `main` gets.
 
 **A HEALTH CHECK IS DUE AFTER 25 MERGED PULL REQUESTS**, and `npm test` says when. A
 session that did not write the code does it, as `docs/health-check.md` says.
@@ -430,7 +427,8 @@ mints NEW SHAs, so the PR's green checks do not transfer: deploy.yml's gate
 asks for CI's own run on the dispatched commit, and a dispatch fired straight
 after `gh pr merge --rebase` is refused (measured at merge+14s). That is the
 gate working — watch main's CI on the new tip (`gh run watch`), then
-dispatch. The GPU sweep is keyed by TREE and does carry across.
+dispatch. It is all that a deploy waits for: the browser checks and the
+graphics comparison run meanwhile and hold up nothing.
 
 ## Session Completion
 

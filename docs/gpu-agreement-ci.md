@@ -1,11 +1,67 @@
 # GPU agreement CI
 
-## Selection policy
+## When it runs
 
-`gpu-agreement.yml` runs its selector on every pull request and main push,
-including documentation changes. It has no workflow path filter. The final
-`gpu-agreement` check reports either completed agreement or a proved independent
-change; failed analysis cannot silently disappear as a skipped workflow.
+| When                                | What is compared                                      |
+| ----------------------------------- | ----------------------------------------------------- |
+| after every merge into `main`       | everything if the change can reach it, nothing if not |
+| every night at 03:17 UTC, on `main` | everything                                            |
+| by hand, on any branch              | everything                                            |
+
+No merge and no deploy waits for it. `npm test` says when it is red, and then it is
+mended or reverted before other work (`docs/gates.md`).
+
+**A change to a kernel, to how its input is packed or to its CPU reference is compared
+on a real graphics card before its pull request:**
+
+```sh
+npm run bench:gpu -- --chrome=bundled --display=:0 --duration=1
+```
+
+All 63 scenarios passed there in 14 minutes (RX 7900 XTX, 2026-12-29), and
+`--scenarios=a,b` takes only those that the change is about. A new scenario, or one with
+a new budget or threshold, also runs with `--swiftshader` in place of `--display=:0`:
+that is what GitHub judges it on.
+
+### Why not before a merge
+
+Until 2026-12-29 it ran on every pull request, had to pass before a merge, and ran once
+more before a deploy unless an older run had covered the same content. From 29 November
+on, that came to this:
+
+- 141 runs on pull requests compared everything, in 33 minutes on average and with
+  about 650 runner-minutes each. 139 of them passed.
+- Five runs of any kind were red, first attempts and nights included: three ran out of
+  time, one job was called off by GitHub, and one had found a difference
+  (`flam3-batch-8` on SwiftShader, 0.029 where 0.02 is allowed; 0.0079 on the card).
+- 13 of the last 73 had no drawing code behind them. Twelve were updates of
+  dependencies.
+
+So every change waited half an hour, and one in 141 for a reason. That one would now be
+on `main`, and perhaps live, for half an hour.
+
+What spared `main` and the deploy a second run of the same content went with it: a
+search for an older run with the same git tree, and a wait of up to 45 minutes for one
+that was still going (`git log -- scripts/gpu-ci-swept.mjs`). Without a run before the
+merge there is nothing to reuse.
+
+### After a merge
+
+The change is what is new since the newest commit of `main` on which a run passed, not
+since the commit before the push. A run that was red or called off is thereby made up for
+by the next one. And no number of small changes adds up to a kernel that nobody compared:
+a run that compared nothing has shown that its commit has the same kernels as the one it
+started from. Without such a commit, or when GitHub does not answer, everything is
+compared.
+
+One run at a time. Of the merges that come meanwhile only the newest is compared, which
+covers the others. The night's run has a place of its own, so no merge takes it away.
+
+At most 26 shards run at once. GitHub gives this account 40 jobs, and neither CI on a
+pull request nor a deploy should queue behind this. With the measured minutes of each
+scenario the whole takes 29 minutes that way, and 21 with all 40.
+
+## What can reach it
 
 `scripts/gpu-ci-impact.ts` walks the TypeScript/JavaScript imports starting at
 the actual benchmark page and headless runner. Static imports, re-exports,
@@ -20,8 +76,7 @@ coupled through the same page. Module-level reachability therefore deliberately
 selects both groups for either half. There is no manually maintained list of
 kernel paths or scenario-to-feature assignments. Surface dependencies imported
 by the combined benchmark page conservatively select flame agreement too.
-Splitting that page into independent entry points could narrow this closure in
-future; it is not necessary for independent UI changes to benefit now.
+Splitting that page into independent entry points would narrow this closure.
 
 For each changed path, in order:
 
@@ -29,7 +84,7 @@ For each changed path, in order:
    imported documentation and raw assets.
 2. Otherwise `docs/**`, Markdown and `.beads/**` are inert, as under the old
    workflow policy.
-3. The selector's own three files select full agreement.
+3. The selector's own two files select full agreement.
 4. What the bench can only reach by importing it — a JavaScript or TypeScript
    module under `scripts/` or `src/`, and a stylesheet or page under `src/` —
    is decided by closure membership alone, **new, deleted and renamed files
@@ -61,34 +116,11 @@ red. Unsupported scenario-roster structure also makes it red because the union
 cannot then be established. New dependency syntax must earn support through
 tests before it can prove independence.
 
-PRs compare the event's base SHA with the checked-out merge tree, covering the
-whole PR after every push. Main pushes compare `before` with the checked-out
-commit, covering all pushed commits — and, before that, ask whether this push's
-TREE was already swept green on another commit, which is how a rebase merge's
-new SHAs inherit their PR's sweep (see _Tree identity_ below). That question is
-asked on `push` alone, and it WAITS up to 45 minutes for a twin whose sweep is
-still in flight rather than duplicating it. Schedule and manual dispatch force
-full agreement regardless of a baseline. Deploy reuses this workflow at the
-caller's exact commit. Inside a called workflow `github.event_name` is the
-CALLER's event, so the tree question is never asked there — deploy asks it once
-in its own preflight. A missing baseline is always full. `gpu-ci-plan.json` and
-the job summary record the reasons, roster and selected matrix.
+`gpu-ci-plan.json` and the job summary record the reasons, roster and selected matrix.
 
-### Deploy compares against the last full sweep
+## What it runs
 
-A change that selection skips on its PR leaves `main` with no sweep of its own,
-so a deploy asking only "was this tree swept?" would run the whole matrix for
-it, moving the cost instead of removing it. Deploy's call passes `since-swept`:
-`gpu-ci-swept.mjs --baseline` walks up to 30 first-parent ancestors for the
-newest whose content carries a full sweep, and the planner (`--since=`) asks
-the reach question of everything since. The diff is cumulative from a swept
-commit, never from the previous push, so no number of skipped changes can add
-up to an unswept kernel. No swept ancestor, or a failed lookup, sweeps. The
-nightly sweep keeps the ancestor close.
-
-## Gates and full cadence
-
-Relevant PRs first run `--backend-smoke`: the production 3D/4D plain/tiled
+First comes `--backend-smoke`: the production 3D/4D plain/tiled
 programs compile, warm up, accumulate, return nonempty staging readbacks, and
 run both GPU downsample passes. Display downsampling uses the existing CPU
 comparison and thresholds. The small 64×48 accumulation buffers and a single
@@ -98,8 +130,7 @@ The ordinary image/numeric agreement budgets, thresholds and ss=1 check are
 unchanged. A failed smoke prevents spending the entire agreement matrix on
 invalid WGSL or an unavailable GPU path.
 
-The full roster currently has 34 scenarios: 20 in 3D, 14 in 4D. The selector
-reads the literal `SCENARIOS` definitions from the page with the TypeScript
+The selector reads the literal `SCENARIOS` definitions from the page with the TypeScript
 parser. Names and dimensions follow any spread properties so their identity is
 statically checkable. It generates one shard per scenario, using the browser's
 existing round-robin partition with the roster length as its denominator; no
@@ -115,27 +146,18 @@ rounded-glass check, `docs/rounded-glass.md`, and Surface's real light,
 per sweep, in shard 1; every other shard records them as `delegated` (see
 "The standalone checks run once per sweep" below).
 
-The full union runs:
-
-- on affected or uncertain PRs and main pushes;
-- nightly at **03:17 UTC**, on the default branch;
-- on a **manual deployment**, before the deploy job can publish, when the
-  commit's tree has no full sweep of its own AND something since the newest
-  swept ancestor can reach the kernels (see below);
-- on manual dispatch of **GPU agreement** for investigation.
-
 Commands:
 
 ```sh
-# Entire union, one local browser (20-minute stall cap per completed scenario).
+# Everything in one local browser, in software (20-minute stall cap per completed scenario).
 npm run bench:gpu -- --chrome=bundled --swiftshader --duration=1
-# Explicit full hosted matrix, including backend smoke.
-gh workflow run gpu-agreement.yml
+# Everything on GitHub, including backend smoke.
+gh workflow run gpu-agreement.yml --ref BRANCH
 # Fast local backend check.
 npm run bench:gpu -- --chrome=bundled --swiftshader --backend-smoke
-# Inspect a committed delta or the full manifest, without running a GPU.
+# What a change would have compared, and the whole manifest, without running a GPU.
 node scripts/gpu-ci-plan.mjs --base=BASE_SHA --head=HEAD_SHA
-node scripts/gpu-ci-plan.mjs --full
+node scripts/gpu-ci-plan.mjs
 # Reproduce hosted timing evidence (completed runs only).
 node scripts/gpu-ci-metrics.mjs RUN_ID
 ```
@@ -145,293 +167,10 @@ inspecting another revision. The local browser may tire during a long software
 sweep; the hosted partition is the isolated full-matrix form. A surface bench
 remains its separate gate; this policy does not replace it.
 
-## Required checks and deployment
-
-The active main ruleset requires `lint`, `build`, `test`, `smoke` and
-**`gpu-agreement`**, all from GitHub Actions (integration 15368), with a PR and
-rebase-only merge. NO GPU SHARD IS REQUIRED AND NONE MAY BE: shard names carry
-the matrix index and change whenever the roster does, so requiring one would
-break the ruleset on the next scenario added. The stable aggregate is the only
-safe name.
-
-`gpu-agreement` became required on 2026-09-11, after the selector fix made it
-cheap: an independent change now reports green in about 30 seconds, so the
-requirement bites only on work that actually reaches the kernels — which is
-where the gate was wanted anyway. `strict_required_status_checks_policy` stays
-**false**, so a branch behind main can still merge; rebasing first is a choice
-made for the sweep reuse, not a rule the ruleset enforces. Bypass actors remain
-empty.
-
-The additional stable `gpu-agreement` aggregate runs with `if: always()`. It
-passes only when selection succeeded and either both GPU jobs succeeded, or a
-proved independent selection skipped both. Failure, cancellation, missing
-outputs and unexpected skips fail it — so requiring it is fail-closed in every
-direction, including a selector that cannot run at all. Tests execute the actual
-aggregate shell against these success/failure states and inspect the existing
-required-check events and deploy dependency.
-
-Deploy first runs the existing exact-SHA lint/build/test/smoke preflight, so a
-missing or red ordinary check refuses before spending the full GPU sweep. That
-gate stays an exact-commit question — it is cheap, and its early post-rebase
-refusal is deliberate. Before `deploy` starts, one of three things holds: the
-preflight found a full sweep recorded green on a commit carrying the same tree,
-and `gpu-full` skips; or the `gpu-full` call proved that nothing since the
-newest swept ancestor reaches the kernels; or it ran the full matrix and passed.
-
-Deploy's sweep is a **content gate, not an environment liveness check**, which
-is what admits the reuse. It runs on its own `ubuntu-latest` runner in a
-separate job from `deploy`, against source and CPU oracles; it never touches the
-built bundle or the publishing environment, so it cannot certify "the
-environment doing the publishing is healthy". Liveness — does this content still
-pass on today's runner image — is what the nightly 03:17 UTC full sweep on the
-default branch already measures, so a per-deploy re-run of the same matrix on
-the same content adds no liveness signal the nightly does not carry. A
-SwiftShader or runner-image regression is a CI signal; it is not a reason to
-block publishing a source-built bundle to users' real browsers.
-
-`backend-smoke` is the **full** discriminator. The stable `gpu-agreement`
-aggregate is green on both of its branches — a completed full sweep, and a
-proved-independent selection that skipped both GPU jobs — so aggregate-green
-alone would admit a commit whose kernels were never swept. On the full branch
-the aggregate has already asserted that `backend-smoke` **and** every
-`agreement` shard succeeded, while on the independent branch it asserts
-`backend-smoke` is `skipped`. Aggregate-green plus `backend-smoke`-green
-therefore proves the whole matrix ran and passed, with no shard counting.
-`scripts/gpu-ci-swept.mjs` is that predicate: it reads a commit's check runs
-(paginated, latest by id, counting the reusable call's prefixed
-`gpu-full / …` names), and any missing, pending, red or unreadable result
-resolves to "not swept" so the failure direction is always to sweep. It is
-plain dependency-free JavaScript because the preflight job has no `npm ci`. Its
-`--sha=X` mode asks that question of one exact commit; `--tree` asks it of the
-commit's **content**, walking a bounded candidate list and accepting only a
-commit whose tree matches byte for byte.
-
-A push's independence skip still never counts as a sweep: selection
-**skipped** the GPU jobs rather than running them, whatever tree it sat on. It
-is measured from that push's own base, which may itself be unswept; only the
-cumulative comparison above may skip at deploy. The "different SHA" refusal is superseded — not because the
-conclusion was wrong but because the **commit was the wrong key**; see _Tree
-identity_ below. Deployment stays manual. Rebase merges still need main CI to
-finish before dispatch, and the live-site verification remains after
-publication. PR/push cancellation groups are separate from nightly, manual and
-deployment full runs.
-
-## Tree identity: a sweep survives a rebase merge
-
-A rebase merge mints new commit SHAs, which is why a PR's green checks do not
-transfer to the merged commits. But git already records content identity
-separately from commit identity, as the **tree** object, and a rebase replays
-each patch onto the same base: only the parent and the committer date move.
-Measured on the 2026-09-10 staging-ceiling merge, PR 391's branch against main
-after `gh pr merge --rebase`:
-
-| PR branch commit | Main commit | Tree (shared) |
-| ---------------- | ----------- | ------------- |
-| `d721cc7`        | `616e4f3`   | `3c191a94…`   |
-| `e15e195`        | `2c7f121`   | `ebb08c3a…`   |
-| `cc24bf8`        | `3b3a138`   | `ed8ef5ea…`   |
-
-So `scripts/gpu-ci-swept.mjs --tree` asks the content question instead of the
-commit one: is there a commit with a **byte-identical tree** carrying a green
-full sweep? On that merge it collapses three full 36-shard sweeps into **one**.
-It also covers, for free, a commit that only changed its message, an empty
-rebase, a cherry-pick of an already-swept change, and a revert of a revert.
-
-**The chain closes to one sweep only if both halves ask the tree question.**
-The PR head sweeps; `gpu-agreement.yml`'s push-to-main run then finds the
-rebased tip's tree already swept on that head and plans `full=false`, which
-leaves main's tip carrying a green `gpu-agreement` aggregate with
-`backend-smoke` **skipped**. The exact-SHA question reads that (correctly) as
-"not swept", so a deploy still asking it would sweep a second time — net two
-sweeps, not one. Deploy's preflight therefore asks `--tree` too, finds the same
-twin, and skips: PR head sweeps → push skips → deploy skips.
-
-The reuse reaches the plan as `node scripts/gpu-ci-plan.mjs --swept=<sha>`
-rather than as a second skip condition beside `full`, so `full=false` stays the
-one signal both GPU jobs and the stable aggregate read — the aggregate's
-assertion that `full=false` implies both jobs `skipped` holds unchanged — and
-`gpu-ci-plan.json` still records the reuse, and the impact analysis's own
-reasons beneath it, in `reasons`, plus a structural `swept` field so a reader
-need not parse a sentence. The job summary headlines a reuse as a reuse: both
-outcomes end in no GPU jobs, but a reuse says this content already passed where
-independence says it was never touched, and those are not the same claim.
-
-### Propose versus decide
-
-Candidates come from `GET /repos/{owner}/{repo}/commits/{sha}/pulls`, and that
-association is a **heuristic**. It does not matter, which is the point of the
-design: **the API only PROPOSES a candidate; tree equality DECIDES.** Verified
-against this repo, all three merged commits propose the same PR head:
-
-```
-616e4f3 -> PR 391, head d721cc7
-2c7f121 -> PR 391, head d721cc7
-3b3a138 -> PR 391, head d721cc7
-```
-
-`616e4f3` and `d721cc7` share tree `3c191a94…`, so the tip's twin is found. The
-two intermediate commits propose the same head, its tree differs from theirs,
-and they sweep. A wrong proposal costs one tree comparison; it can never
-produce a wrong verdict.
-
-Trusting a twin is sound because **the tree IS the content**. If a full sweep
-passed green on a commit with this exact tree, this content was swept —
-including a fork PR's run, which executes in this repo's Actions on that
-content. The unsound version is trusting a _claim_ about the tree rather than
-the tree itself.
-
-The candidate list is bounded (`MAX_TREE_CANDIDATES`, 5) with the target
-commit itself **first**, so tree mode is a strict superset of the exact-SHA
-question at no extra API call, and a pathological association list cannot
-outrun the preflight job's `timeout-minutes: 2`. Every failure direction —
-an unreadable tree, an unreadable candidate, an API error, a mismatched tree,
-a candidate green only by an independence skip — resolves to "not swept" and
-spends the sweep.
-
-`commitTree` reads the tree from the API rather than `git rev-parse` on
-purpose: deploy's preflight checkout is shallow while `select`'s is full, so
-only one of the two callers could answer locally at all, and a candidate from
-another branch or a fork PR need not be in either checkout. The trust boundary
-is unchanged, since check runs already come from the same API. All three
-endpoints used (commit, its pulls, its check runs) answer 200 on this public
-repo with no token, so no `pull-requests: read` is added — and none may be, as
-a reusable workflow cannot request more than its caller job grants and deploy's
-`gpu-full` grants `contents: read` alone.
-
-### Waiting for a twin's sweep that is still running
-
-Tree reuse only pays when the twin's sweep has **finished**, and at the time
-this was written nothing made it finish first: `gpu-agreement` was not a
-required check, so the four that were — `lint`, `build`, `test`, `smoke` —
-went green in ~6 minutes and the merge button was live roughly 27 minutes
-before the PR's 36-shard sweep. Observed
-on the first real merge after tree keying landed: the push-to-main run asked
-the tree question, found the twin carrying no **completed** aggregate, and
-correctly started a second full sweep of byte-identical content. The verdict
-was right; the gap was that reuse depended on a human waiting for a sweep no
-rule made them wait for.
-
-MAKING `gpu-agreement` REQUIRED (2026-09-11) REMOVES THAT CAUSE, and the wait
-STAYS as the belt to its braces. A required check means a PR cannot merge
-before its own sweep concludes, so the push run should always find a completed
-twin. The wait costs nothing when there is nothing to wait for — it returns at
-once — and it still covers what the ruleset does not: a ruleset edited or
-disabled in an emergency, a sweep whose result lands late, and any path that
-reaches main without a PR. Deleting it would trade a free safety net for
-nothing.
-
-So `--wait` (push runs only) polls every 30s, up to a 45-minute budget, when a
-tree twin's sweep is **in flight**. The trade is **one idle `ubuntu-latest`
-runner for at most the budget, against 36 shard jobs of ~8 minutes each
-(~290 runner-minutes)**. Wall clock is roughly unchanged: the wait ends when
-the twin's sweep ends, which is about when a duplicate sweep started now would
-have ended anyway. What is saved is the shard fleet, not time.
-
-**Ask the workflow run, never the check run.** Measured on main's tip
-`9163d1c` mid-sweep (2026-09-10): `backend-smoke` is `completed/success` and
-there is **no `gpu-agreement` check run at all**, because that job carries
-`needs: [select, backend-smoke, agreement]` and its check run does not exist
-until the shards finish. "No aggregate check" is therefore ambiguous between
-"no sweep ever ran here" and "one is running right now", and only
-`GET /repos/{owner}/{repo}/actions/workflows/gpu-agreement.yml/runs?head_sha=…`
-separates them, through each run's `status` (`queued`/`in_progress`/
-`completed`) and `conclusion`.
-
-**The self-deadlock is the hazard.** `candidateShas` puts the target commit
-**first**, and the gpu-agreement run in flight on the target commit is _the run
-doing the waiting_. Left alone it waits for itself to the budget and then
-sweeps — strictly worse than sweeping at once. Both the target SHA and
-`GITHUB_RUN_ID` are excluded, deliberately both: the SHA is the real rule, the
-run id is insurance if candidate ordering ever changes, and each is pinned by
-its own test.
-
-Three more cases the poll handles, each a way to lose the budget:
-
-1. **A cancelled twin ends the wait.** `gh pr merge --delete-branch` deletes
-   the PR branch, and deleting a branch cancels its queued and in-progress
-   runs. The wait stops on **any** completed status, never on success alone.
-2. **An independence run is never waited for.** A run whose `backend-smoke` job
-   is `completed/skipped` proved the change independent (or reused a sweep
-   itself) and can never satisfy `fullSweepVerdict`. It is read from
-   `/actions/runs/{id}/jobs`, where a skipped job is listed the moment
-   selection decides (verified on run `34155886040`, the proved-independent
-   probe: `backend-smoke completed/skipped`).
-3. **A tree-mismatched twin is never waited for.** A sweep running on content
-   that is not ours is worth none of the budget — the propose-versus-decide
-   rule again, one poll further out.
-
-**No two runs can wait for each other.** The step is `push`-only, so a PR run
-never waits at all, and a push run's candidates — its own commit, its
-associated PR heads, the push's `before` — are all commits that already
-existed when it started. The wait graph therefore points strictly backwards in
-time and cannot close a cycle.
-
-Every failure direction stays "sweep": budget expiry, an API error, an
-unclassifiable run, a cancelled or red twin. `select`'s `timeout-minutes` rises
-to 60 to cover the budget and the job's own work, so expiry is always the
-script's reported verdict and never a killed job reddening the aggregate over a
-reuse that should merely not happen.
-
-`waitDecision` is pure over per-candidate state the caller has already fetched
-(`{sha, treeMatched, verdict, runs}`), so every rule above is tested without a
-network or a clock; `waitForFullSweep` is the thin async shell that fetches,
-decides and sleeps. Trees are read once per commit for the whole wait — a
-commit's tree cannot change — while check runs and workflow runs are re-read
-every poll, which is what turns a twin finishing green mid-wait into a reuse.
-
-**Deploy's preflight deliberately does NOT wait.** A dispatch is manual and
-re-dispatchable, so "wait, then dispatch again" is already the user's own call;
-that job's `timeout-minutes` is 2, sized for a question answered in seconds;
-and a deploy parked for half an hour holds the `pages` concurrency group that
-`cancel-in-progress: false` already makes precious — the documented rollback
-flow (revert through a PR, then dispatch fresh) would queue behind the parked
-run. A dispatch whose twin sweep is still running simply sweeps, as before.
-
-### What tree reuse deliberately does NOT cover
-
-**A rebase onto a MOVED main.** The patches replay onto a different base, so
-every tree is genuinely new content no run has ever seen — and that is exactly
-where a semantic conflict hides: each side passed alone, the combination has
-never been tested. A new tree sweeps. Nobody has to reason about which case
-they are in; the tree hashes answer it.
-
-Three caveats bound what a tree marker asserts:
-
-1. **Same tree is not the same artifact.** `vite.config.ts` bakes the short SHA
-   and the build date into `__BUILD_ID__` deliberately, so "same tree" never
-   means "same `dist/`". Harmless here: the sweep runs against source and CPU
-   oracles and never touches the built bundle.
-2. **Same tree is not the same environment.** A reused sweep asserts that this
-   content passed on a recent runner, never that it would pass now. Liveness is
-   the nightly 03:17 UTC full sweep's job, which is why `schedule` and
-   `workflow_dispatch` never consult the marker.
-3. **The marker must record FULL**, never merely that the aggregate was green.
-   `backend-smoke` is the discriminator, and it is what makes a green
-   independence-skip result unusable as evidence — including the one this
-   change itself creates on main's tip.
-
-### Refuted alternative: an Actions cache marker
-
-The first design wrote a `gpu-agreement-full-<tree>` entry through
-`actions/cache` and had `select` consult it, on the belief that cache scoping
-made the marker safe to trust. GitHub's dependency-caching reference (fetched
-2026-09-10) refutes the mechanism:
-
-> When a cache is created by a workflow run triggered on a pull request, the
-> cache is created for the merge ref (`refs/pull/.../merge`). Because of this,
-> the cache will have a limited scope and can only be restored by re-runs of
-> the pull request.
-
-> Workflow runs cannot restore caches created for child branches or sibling
-> branches.
-
-The scoping is real, and it **defeats** the mechanism rather than securing it:
-the marker would be written by the PR run and read by the main push run, which
-is precisely the direction the scoping forbids. The only case tree keying
-exists to serve is the one the cache cannot serve. Independently, a cache key
-is a _claim_ about a tree that an untrusted run could plant, where a check run
-on a commit whose tree the API confirms is the tree itself — a second reason
-the cache is the wrong store.
+The last job, `gpu-agreement`, passes only when the selection succeeded and either both
+GPU jobs passed or, with nothing to compare, both were skipped. Failure, cancellation,
+missing outputs and unexpected skips fail it. Without it a run would also be green when
+nothing was selected by mistake, because GitHub skips the jobs then.
 
 ## Measurement record
 
@@ -462,10 +201,10 @@ The bench's only runtime spawn is `npm run dev`; it loads no `scripts/` file
 by path (both `scripts/…` strings in it are comments, verified), so imports
 are the whole story.
 
-`SELECTION_MACHINERY` — `gpu-ci-impact.ts`, `gpu-ci-plan.mjs`,
-`gpu-ci-swept.mjs` — never takes the independence path. Nothing imports them
-from the bench, so closure membership would call them independent, and a gate
-must not narrow itself on its own authority. The sweep does not validate them
+`SELECTION_MACHINERY` — `gpu-ci-impact.ts` and `gpu-ci-plan.mjs` — never takes
+the independence path. Nothing imports them from the bench, so closure
+membership would call them independent, and a gate must not narrow itself on
+its own authority. The sweep does not validate them
 (their tests do), so this buys attention rather than proof.
 
 Measured on real commits:
@@ -568,8 +307,7 @@ genuinely touches the bench's runtime, so it sweeps — and the fix even
 improves the record, since the throw had been aborting the reasons loop
 mid-way, hiding files that had earned their own named reason. The sweep is
 now selected wholly by analysis; the uncertainty is no longer one of the
-reasons. Selection cost was an owner decision taken 2026-09-27, against the
-bead's drive-by warning.
+reasons.
 
 ### The selector was inert until 2026-09-10
 
@@ -603,67 +341,7 @@ Replayed over real commits after the fix, the selector discriminates:
 | `2c7f121` | touches `surface-compute.ts` | full   | full — `agreement dependency`             |
 | `616e4f3` | adds a repro script          | full   | full — `unclassified configuration/asset` |
 
-### Verified end to end in production, 2026-09-10/11
-
-Two rebase merges, both reusing the PR's own sweep rather than repeating it:
-
-| Merged commit      | Reused from | Elapsed | Shard jobs |
-| ------------------ | ----------- | ------: | ---------: |
-| `a36a10e` (PR 393) | `7e2e56d`   |     40s |    0 of 36 |
-| `53b4aff` (PR 394) | `207347d`   |     36s |    0 of 36 |
-
-Against PR 393's own sweep, which ran 20:11:58 to 21:12:45 — **61 minutes**.
-Both plans recorded `full=false`, `swept=<twin>` and the reuse reason; both
-runs skipped `backend-smoke` and every shard, with the aggregate green.
-
-The deploy half was confirmed on the same tip without dispatching a deploy.
-On `53b4aff` the two questions disagree exactly as designed:
-
-    --sha  : gpu-agreement is green but backend-smoke is completed/skipped
-             — a proved-independent selection, not a full sweep
-    --tree : tree 2df4a66 was already fully swept on commit 207347d
-
-That is the "both halves must ask the tree question" argument observed rather
-than reasoned: main's tip carries a green aggregate with `backend-smoke`
-skipped BECAUSE its push run reused, so only the tree question can see the
-sweep that actually happened.
-
-### REBASE BEFORE MERGING, or the reuse cannot fire
-
-A branch merged from behind replays onto a moved base, so every merged tree
-is content no run has swept — correct, and it costs a full sweep. Rebased
-onto the tip first, the merge is a no-op replay, the tree survives and the
-push run reuses the PR's own sweep. PR 393 hit the good case by accident
-(its branch happened to sit on the tip); PR 394 was rebased deliberately and
-reused. The rule is in `AGENTS.md`.
-
-### Duplicate sweeps on one tree, 2026-09-10
-
-The staging-ceiling merge ran the same full 36-shard sweep THREE times on one
-byte-identical tree:
-
-| Run                | Event           | Shards | Note                         |
-| ------------------ | --------------- | -----: | ---------------------------- |
-| PR 391             | `pull_request`  |     36 | head `d721cc7`               |
-| main tip `616e4f3` | `push`          |     36 | 17:30 → 18:03 (33 min)       |
-| deploy 34509745795 | `workflow_call` |     36 | dispatched 17:41, overlapped |
-
-The push and deploy sweeps were in flight together — 72 shard jobs for one
-tree — and the deploy sweep produced no information the push sweep had not
-already produced on the SAME SHA. It also lengthens the ROLLBACK path, which
-`deploy.yml`'s header documents as "land a revert through a PR, then dispatch
-a fresh run": that revert pays a push sweep and then a second full sweep at
-dispatch, half an hour of it while production is wrong.
-
-`scripts/gpu-ci-swept.mjs` was exercised against these real commits before
-shipping. Both `616e4f3` and PR head `d721cc7` report swept — reading
-`gpu-full / gpu-agreement` and `gpu-full / backend-smoke` as the latest
-matches while ignoring all 72 `gpu-agreement (shard N)` runs, which
-prefix-match the aggregate's name and must not satisfy it. Intermediate main
-commits, which carry no `gpu-agreement` run of their own, report not swept.
-Pagination is load-bearing and was observed to be: the same query without
-`--paginate` reports `backend-smoke` MISSING on `616e4f3`, because the default
-30-newest-first page truncates it behind the shard runs.
+### The first measurements, 2026-09-07
 
 The old broad trigger ran the same matrix for an independent UI source edit
 as for a kernel/CPU-oracle edit. The baseline below therefore measures the
@@ -969,10 +647,6 @@ completed=1`. Each time the scenario had completed and the trailing checks
   worst measured page work, about 31 minutes, with about 14 minutes of
   margin. The guard keeps the script tripping first (setup is about 2
   minutes). The equal-N budget again stays 50.3M, for the reason above.
-  Remaining cost: a twin push run's 45-minute wait for an in-flight sweep
-  (`scripts/gpu-ci-swept.mjs`, sized on a 33-minute sweep) can now expire
-  while shard 8 is still running. Expiry runs a duplicate sweep instead of
-  failing, so this costs runner minutes, never a red gate.
 
 ## The standalone checks run once per sweep (2026-12-03)
 

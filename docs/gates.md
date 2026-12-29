@@ -12,9 +12,11 @@ holds, how it is narrowed and what it has measured. Its entry in
 | every pull request         | what `ci.yml` runs                    | nobody                                         |
 | before a merge             | the card checks `gate:affected` names | you, on a real graphics card: five at most     |
 | after every merge, on main | the `"merge"` checks, on SwiftShader  | nobody: `.github/workflows/browser-checks.yml` |
+| after every merge, on main | the [graphics comparison]             | nobody: `.github/workflows/gpu-agreement.yml`  |
 | [health check]             | the `"card"` checks                   | you: `npm run verify -- --card`                |
 | every deploy               | the site itself                       | nobody: `deploy.yml`                           |
 
+[graphics comparison]: gpu-agreement-ci.md
 [health check]: health-check.md
 
 - **Before a merge or a deploy comes only what checks the change itself and is through

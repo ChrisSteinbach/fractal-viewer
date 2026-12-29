@@ -2,7 +2,8 @@
 
 A pull request or a push to `main` runs what its diff can reach. A nightly run
 on `main`'s tip runs everything. The rule for every part: **a change that cannot
-be shown independent runs the check.**
+be shown independent runs the check.** What takes longer than a few minutes is not
+here at all: it runs on `main` after the merge (`docs/gates.md`).
 
 ## Why
 
@@ -91,13 +92,11 @@ the run that a merge started on `main`.
 
 ## The GPU sweep
 
-All-or-nothing, since every scenario loads one bench page. It skips when the
-diff is outside the bench's import closure, and deploy compares against the
-newest fully swept commit so a skipped sweep does not return there. Policy:
-`docs/gpu-agreement-ci.md`.
+Not on a pull request, but after the merge, and all-or-nothing, since every scenario
+loads one bench page. It skips when the diff is outside the bench's import closure.
+Policy: `docs/gpu-agreement-ci.md`.
 
 ## Not covered
 
 The browser checks (`docs/gates.md`): one in three runs after every merge, on
-SwiftShader, and most of the others need a graphics card, which CI has not. A change that does
-reach the kernels still runs the whole matrix.
+SwiftShader, and most of the others need a graphics card, which CI has not.
