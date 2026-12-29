@@ -1,5 +1,5 @@
 import type { ExportRun } from "./export-progress";
-import type { ExportImage } from "./scene";
+import type { ExportImage } from "./scene-image";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameOptions,
@@ -10,7 +10,6 @@ import {
   SurfaceComputeFrames,
   type SurfaceComputeFramesDeps,
 } from "./surface-compute-frames";
-import { noSurfaceSession } from "./surface-session-facts";
 import { SurfaceSettle } from "./surface-settle";
 
 /** One picture that the renderer was asked for, and has not answered yet. */
@@ -119,7 +118,7 @@ function setUp(over: Partial<SurfaceComputeFramesDeps> = {}) {
   const shown: string[] = [];
   const onEmpty = vi.fn();
   const settle = new SurfaceSettle(onEmpty);
-  const facts = noSurfaceSession();
+  const facts = { sphereInversion: null, sphairahedron: null };
   const scene = {
     surface: {
       surfaceExposed: false,

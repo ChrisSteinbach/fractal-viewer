@@ -25,12 +25,39 @@ import type {
 } from "./color";
 import { buildPaletteLUT } from "./palette";
 import type { CustomPalette, PaletteSpec, RgbStop } from "./palette";
-import { runChaosGame } from "./chaos-game";
 import { mulberry32 } from "./rng";
 import { defaultTransforms } from "./presets";
-import type { ChaosGameResult } from "./chaos-game";
-import type { ChaosGame4Result } from "./chaos-game-4d";
 import type { Bounds, Bounds4, Transform } from "./types";
+
+type Cloud = Parameters<typeof buildColors>[0];
+type Cloud4 = Parameters<typeof buildColors4>[0];
+
+/** 300 points at random in a box, landed by the starting scene's maps. */
+function scatteredCloud(): Cloud {
+  const count = 300;
+  const rng = mulberry32(5);
+  const positions = Float32Array.from(
+    { length: count * 3 },
+    () => rng() * 2 - 1,
+  );
+  const span = (axis: number): [number, number] => {
+    const values = positions.filter((_, i) => i % 3 === axis);
+    return [Math.min(...values), Math.max(...values)];
+  };
+  const radii = Array.from({ length: count }, (_, i) =>
+    Math.hypot(...positions.subarray(i * 3, i * 3 + 3)),
+  );
+  const [[minX, maxX], [minY, maxY], [minZ, maxZ]] = [0, 1, 2].map(span);
+  const [minR, maxR] = [Math.min(...radii), Math.max(...radii)];
+  return {
+    positions,
+    transformIndices: Uint8Array.from({ length: count }, () =>
+      Math.floor(rng() * defaultTransforms().length),
+    ),
+    count,
+    bounds: { minX, maxX, minY, maxY, minZ, maxZ, minR, maxR },
+  };
+}
 
 function expectRgbClose(actual: number[], expected: number[]): void {
   expected.forEach((value, i) => expect(actual[i]).toBeCloseTo(value, 4));
@@ -104,7 +131,7 @@ describe("transformColors", () => {
 });
 
 describe("buildColors", () => {
-  const result = runChaosGame(defaultTransforms(), 300, mulberry32(5));
+  const result = scatteredCloud();
 
   it("produces three channels per point", () => {
     const colors = buildColors(result, defaultTransforms(), "transform");
@@ -130,7 +157,7 @@ describe("buildColors", () => {
   });
 
   it("recolors a fixed cloud: switching mode changes colors, not point count", () => {
-    // The app caches one ChaosGameResult and rebuilds colors over it when the
+    // The app caches one cloud and rebuilds colors over it when the
     // palette changes, so a color-mode switch must recolor the same cloud
     // without needing a fresh (re-rolled) run.
     const height = buildColors(result, defaultTransforms(), "height");
@@ -140,7 +167,7 @@ describe("buildColors", () => {
   });
 
   it("handles a degenerate cloud without dividing by zero", () => {
-    const flat: ChaosGameResult = {
+    const flat: Cloud = {
       positions: new Float32Array([1, 1, 1, 1, 1, 1]),
       transformIndices: new Uint8Array([0, 0]),
       count: 2,
@@ -163,7 +190,7 @@ describe("buildColors", () => {
       },
       { id: 2, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
     ];
-    const tiny: ChaosGameResult = {
+    const tiny: Cloud = {
       positions: new Float32Array([0, 0, 0, 1, 1, 1, 2, 2, 2]),
       transformIndices: new Uint8Array([0, 1, 2]),
       count: 3,
@@ -187,7 +214,7 @@ describe("buildColors", () => {
 
 describe("buildColors canonical source provenance", () => {
   const transforms = defaultTransforms().slice(0, 2);
-  const imageResult: ChaosGameResult = {
+  const imageResult: Cloud = {
     positions: new Float32Array([-8, 9, -7, 8, -9, 7, -6, -5, 9, 6, 5, -9]),
     transformIndices: new Uint8Array([0, 1, 0, 1]),
     count: 4,
@@ -234,7 +261,7 @@ describe("buildColors canonical source provenance", () => {
         axes,
         source,
       );
-      const canonicalResult: ChaosGameResult = {
+      const canonicalResult: Cloud = {
         ...imageResult,
         positions: source.positions,
         bounds: source.bounds,
@@ -293,13 +320,13 @@ describe("buildColors canonical source provenance", () => {
 });
 
 describe("buildColors color contrast", () => {
-  const result = runChaosGame(defaultTransforms(), 300, mulberry32(5));
+  const result = scatteredCloud();
 
   // A small hand-built cloud whose points span the full [0, 1] normalized
   // range on every axis and radius, so gamma's effect on the interior points
   // (0.5, 0.625, 0.75, …) is easy to tell apart from the endpoints (which
   // gamma always leaves fixed).
-  function spanningCloud(): ChaosGameResult {
+  function spanningCloud(): Cloud {
     return {
       // (0,0,0), (1,1,1), (-1,-1,-1), (0.5, 0.25, 0.75)
       positions: new Float32Array([
@@ -390,7 +417,7 @@ describe("buildColors color contrast", () => {
   // (t ** (1/gamma)) would pass every "output differs" test above but fail
   // this one.
   it("maps a normalized coordinate to exactly t ** gamma, not an inverted exponent", () => {
-    function pointAtHeight(py: number): ChaosGameResult {
+    function pointAtHeight(py: number): Cloud {
       return {
         positions: new Float32Array([0, py, 0]),
         transformIndices: new Uint8Array(1),
@@ -427,7 +454,7 @@ describe("buildColors position axis colors", () => {
   // A single point at tx=0.5, ty=1, tz=0.25 within a unit cube — distinct
   // normalized coordinates on every axis, so a wrong axis→channel wiring
   // (unlike a degenerate tx=ty=tz fixture) would show up as a wrong value.
-  function singlePointCloud(): ChaosGameResult {
+  function singlePointCloud(): Cloud {
     return {
       positions: new Float32Array([0.5, 1, 0.25]),
       transformIndices: new Uint8Array(1),
@@ -470,7 +497,7 @@ describe("buildColors position axis colors", () => {
   });
 
   it("reproduces the default position mapping exactly with explicit legacy axis colors", () => {
-    const result = runChaosGame(defaultTransforms(), 300, mulberry32(5));
+    const result = scatteredCloud();
     const explicit = buildColors(
       result,
       defaultTransforms(),
@@ -583,7 +610,7 @@ describe("buildColorModeLUT", () => {
     samples.forEach((i, n) => {
       positions[n * 3 + 1] = i / 255;
     });
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions,
       transformIndices: new Uint8Array(samples.length),
       count: samples.length,
@@ -605,7 +632,7 @@ describe("buildColorModeLUT", () => {
     samples.forEach((i, n) => {
       positions[n * 3] = i / 255; // r = x for points on the +x axis.
     });
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions,
       transformIndices: new Uint8Array(samples.length),
       count: samples.length,
@@ -722,7 +749,7 @@ describe("buildColors rampPalette", () => {
     heights.forEach((t, n) => {
       positions[n * 3 + 1] = t;
     });
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions,
       transformIndices: new Uint8Array(heights.length),
       count: heights.length,
@@ -756,7 +783,7 @@ describe("buildColors rampPalette", () => {
     const ember = buildPaletteLUT("ember");
     if (!ember) throw new Error("ember should have a LUT");
     const positions = new Float32Array([0, 0, 0, 1, 0, 0]); // r = 0, r = 1
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions,
       transformIndices: new Uint8Array(2),
       count: 2,
@@ -782,7 +809,7 @@ describe("buildColors rampPalette", () => {
   });
 
   it('treats an explicit "legacy" the same as omitting rampPalette, at a non-default gamma', () => {
-    const result = runChaosGame(defaultTransforms(), 300, mulberry32(5));
+    const result = scatteredCloud();
     const omitted = buildColors(result, defaultTransforms(), "height", 2);
     const explicit = buildColors(
       result,
@@ -823,7 +850,7 @@ describe("writePaletteRampColor clamps out-of-range t", () => {
     // Pre-fix, the unclamped low end indexed paletteLUT at a negative
     // offset — undefined — and writing undefined into a Float32Array stores
     // NaN in every channel.
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions: new Float32Array([0, -1, 0]),
       transformIndices: new Uint8Array(1),
       count: 1,
@@ -846,7 +873,7 @@ describe("writePaletteRampColor clamps out-of-range t", () => {
     // py = Infinity makes height's normalized t = Infinity. Pre-fix,
     // `(Infinity * 256) | 0` is 0 by ToInt32, so Math.min(255, 0) landed on
     // the LOW end — the wrong direction for a t that exceeds 1.
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions: new Float32Array([0, Infinity, 0]),
       transformIndices: new Uint8Array(1),
       count: 1,
@@ -869,7 +896,7 @@ describe("writePaletteRampColor clamps out-of-range t", () => {
     // comparisons (t <= 0 and t >= 1), so the ternary falls through to
     // (t * 256) | 0 — ToInt32(NaN) is 0, landing on the same low-end index
     // as t <= 0 rather than propagating NaN into the output.
-    const cloud: ChaosGameResult = {
+    const cloud: Cloud = {
       positions: new Float32Array([0, NaN, 0]),
       transformIndices: new Uint8Array(1),
       count: 1,
@@ -949,22 +976,20 @@ describe("buildColors4", () => {
       maxW: 10,
     };
     const positions = new Float32Array([0, -1, -2, 1, 0, -1, 2, 1, 0]);
-    const result4: ChaosGame4Result = {
+    const result4: Cloud4 = {
       positions,
       w: new Float32Array([9, -7, 3]),
       transformIndices: new Uint8Array(3),
       count: 3,
       bounds: bounds4,
       center: [1, 0, -1, 0],
-      radius: 10,
-      originRadius: 10,
     };
     const bounds3: Bounds = {
       ...bounds4,
       minR: 0,
       maxR: 1,
     };
-    const result3: ChaosGameResult = {
+    const result3: Cloud = {
       positions,
       transformIndices: new Uint8Array(3),
       count: 3,
@@ -985,15 +1010,13 @@ describe("buildColors4", () => {
   });
 
   it("uniform mode fills every point with the shared cyan", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([1, 2, 3, -4, -5, -6]),
       w: new Float32Array([7, 8]),
       transformIndices: new Uint8Array(2),
       count: 2,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 1,
-      originRadius: 1,
     };
     expect(Array.from(buildColors4(result, 1, "uniform"))).toEqual(
       [0.4, 0.8, 1, 0.4, 0.8, 1].map(Math.fround),
@@ -1001,15 +1024,13 @@ describe("buildColors4", () => {
   });
 
   it("transform mode colors each point by its producing transform", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 1, 1, 2, 2, 2]),
       w: new Float32Array([0, 0, 0]),
       transformIndices: new Uint8Array([0, 2, 1]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 1,
-      originRadius: 1,
     };
     const colors = buildColors4(result, 3, "transform");
     const palette = transformColors(3);
@@ -1023,15 +1044,13 @@ describe("buildColors4", () => {
   });
 
   it("transform mode falls back to white for an out-of-range index", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0]),
       w: new Float32Array([0]),
       transformIndices: new Uint8Array([7]),
       count: 1,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 1,
-      originRadius: 1,
     };
     const colors = buildColors4(result, 2, "transform");
     expect(colors[0]).toBeCloseTo(1, 5);
@@ -1040,15 +1059,13 @@ describe("buildColors4", () => {
   });
 
   it("transform mode: an authored colorIndex sets that map's identity hue", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 1, 1, 2, 2, 2]),
       w: new Float32Array([0, 0, 0]),
       transformIndices: new Uint8Array([0, 1, 2]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 1,
-      originRadius: 1,
     };
     // Map 1 authors 0.9 (its neighbours don't) — threaded through as the
     // parallel colorIndexes array, exactly like buildColors' own transform
@@ -1074,15 +1091,13 @@ describe("buildColors4", () => {
     // 1 unit away in x (d=1); point 2 is 2 units away in w ALONE (d=2) — a
     // pure-w offset, so this only comes out farthest if the distance is
     // genuinely 4D (a 3D-only radius would read it as 0).
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 0]),
       w: new Float32Array([0, 0, 2]),
       transformIndices: new Uint8Array([0, 0, 0]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 2,
-      originRadius: 2,
     };
     const colors = buildColors4(result, 1, "radius");
     const near = hslToRgb(0, 0.85, 0.55);
@@ -1096,15 +1111,13 @@ describe("buildColors4", () => {
   });
 
   it("radius mode applies the shared contrast exponent before its palette", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0]),
       w: new Float32Array(3),
       transformIndices: new Uint8Array(3),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 2,
-      originRadius: 2,
     };
     const colors = buildColors4(result, 1, "radius", "spectrum", undefined, 2);
     const lut = buildPaletteLUT("spectrum");
@@ -1116,15 +1129,13 @@ describe("buildColors4", () => {
   });
 
   it("radius mode is NaN-free when every point is equidistant", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([1, 0, 0, 0, 1, 0]),
       w: new Float32Array([0, 0]),
       transformIndices: new Uint8Array([0, 0]),
       count: 2,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 1,
-      originRadius: 1,
     };
     const colors = buildColors4(result, 1, "radius");
     expect(colors).toHaveLength(6);
@@ -1142,7 +1153,7 @@ describe("buildColors4", () => {
 });
 
 describe("buildColors4 canonical source provenance", () => {
-  const imageResult: ChaosGame4Result = {
+  const imageResult: Cloud4 = {
     positions: new Float32Array([-8, 9, -7, 8, -9, 7, -6, -5, 9, 6, 5, -9]),
     w: new Float32Array([-8, 8, -6, 6]),
     transformIndices: new Uint8Array([0, 1, 0, 1]),
@@ -1158,8 +1169,6 @@ describe("buildColors4 canonical source provenance", () => {
       maxW: 8,
     },
     center: [0, 0, 0, 0],
-    radius: 20,
-    originRadius: 20,
   };
   const source: PointColorSource4D = {
     // Two raw-4D images of each canonical source.
@@ -1196,7 +1205,7 @@ describe("buildColors4 canonical source provenance", () => {
         axes,
         source,
       );
-      const canonicalResult: ChaosGame4Result = {
+      const canonicalResult: Cloud4 = {
         ...imageResult,
         positions: source.positions,
         w: source.w,
@@ -1216,15 +1225,13 @@ describe("buildColors4 canonical source provenance", () => {
   );
 
   it("computes Radius from canonical w and center, not the image geometry", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 10, 0, 0]),
       w: new Float32Array([0, 0, 0]),
       transformIndices: new Uint8Array(3),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 10,
-      originRadius: 10,
     };
     const canonical: PointColorSource4D = {
       positions: new Float32Array([3, 0, 0, 3, 0, 0, 3, 0, 0]),
@@ -1251,7 +1258,7 @@ describe("buildColors4 canonical source provenance", () => {
       undefined,
       canonical,
     );
-    const expectedResult: ChaosGame4Result = {
+    const expectedResult: Cloud4 = {
       ...result,
       positions: canonical.positions,
       w: canonical.w,
@@ -1309,15 +1316,13 @@ describe("buildColors4 rampPalette", () => {
   it("radius mode samples the gradient palette over 4D distance from the center", () => {
     // Same 3-point fixture shape as the "radius mode spans the warm→cool
     // ramp" test above: center [0,0,0,0]; distances 0, 1, 2 → t = 0, 0.5, 1.
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 0]),
       w: new Float32Array([0, 0, 2]),
       transformIndices: new Uint8Array([0, 0, 0]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 2,
-      originRadius: 2,
     };
     const colors = buildColors4(result, 1, "radius", "ember");
     const lut = buildPaletteLUT("ember");
@@ -1337,15 +1342,13 @@ describe("buildColors4 rampPalette", () => {
   });
 
   it('treats an explicit "legacy" the same as omitting rampPalette', () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 0]),
       w: new Float32Array([0, 0, 2]),
       transformIndices: new Uint8Array([0, 0, 0]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 2,
-      originRadius: 2,
     };
     expect(buildColors4(result, 1, "radius", "legacy")).toEqual(
       buildColors4(result, 1, "radius"),
@@ -1353,15 +1356,13 @@ describe("buildColors4 rampPalette", () => {
   });
 
   it("a custom palette payload drives the ramp, from the first stop at the center to the last stop at the farthest point", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 0]),
       w: new Float32Array([0, 0, 2]),
       transformIndices: new Uint8Array([0, 0, 0]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 2,
-      originRadius: 2,
     };
     const redToBlue: CustomPalette = {
       stops: [
@@ -1384,15 +1385,13 @@ describe("buildColors4 rampPalette", () => {
   });
 
   it("transform mode ignores rampPalette", () => {
-    const result: ChaosGame4Result = {
+    const result: Cloud4 = {
       positions: new Float32Array([0, 0, 0, 1, 1, 1, 2, 2, 2]),
       w: new Float32Array([0, 0, 0]),
       transformIndices: new Uint8Array([0, 2, 1]),
       count: 3,
       bounds: zeroBounds4(),
       center: [0, 0, 0, 0],
-      radius: 1,
-      originRadius: 1,
     };
     expect(buildColors4(result, 3, "transform", "ember")).toEqual(
       buildColors4(result, 3, "transform"),

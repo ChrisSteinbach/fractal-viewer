@@ -2073,8 +2073,22 @@ says otherwise.
 that belong to Surface. It did not need Surface: the distance estimate describes
 the shape and only carried Surface's name, and the choice of a palette stood among
 the settings of the whole app. Sorted by what each file is, 58 of 4,078 links
-between source files crossed a border, and 25 of the test files did. The test names
-those that are left. None may be added.
+between source files crossed a border, and 25 of the test files did. All of them
+were sorted out within the day, in one of four ways, and a new one is best solved
+the same way:
+
+- What two parts need went down to the part that it describes. The palette choice
+  is about the look, the direction of the light and a 4×4 matrix are plain
+  geometry (`vec.ts`), the ball around the maps is a bound (`balloon-ball.ts`).
+- The settings of a renderer stand in a file of that renderer (`surface-params.ts`,
+  `solid-params.ts`, `points-style.ts`, `glass-settings.ts`), and `state.ts` puts
+  them together to the scene.
+- Where a renderer asks something of the app, it says what in a type of its own,
+  with only the fields that it reads, and the app hands it over.
+- A test case that needs two parts stands with the upper one. That is why the
+  ready-made scenes are tested in four files: `presets.test.ts` looks at what they
+  say, and `chaos-game-presets.test.ts`, `surface-de-presets.test.ts` and
+  `escape-de-presets.test.ts` at what each engine makes of them.
 
 ### What holds for the whole project
 
@@ -2086,17 +2100,17 @@ So these limits are held together, in every test run and in the linter. They jud
 the project, not the change: one that goes over a limit makes room in the same
 pull request, in the part it works on or in any other.
 
-| What                                                                     | On 29 December 2026 |      Limit | Held by                          |
-| ------------------------------------------------------------------------ | ------------------: | ---------: | -------------------------------- |
-| Lines of code in a file                                                  |     996 at the most |      1,000 | `scripts/source-size.test.ts`    |
-| What the fractal core takes from the app, a package or the page          |                none |       none | `eslint.config.mjs`              |
-| Files with Three.js that are not among the drawing files listed there    |                none |       none | `eslint.config.mjs`              |
-| Circles of files that load each other                                    |                none |       none | `scripts/project-limits.test.ts` |
-| Circles of files that import each other, types included                  |        one, 8 files |   that one | `scripts/project-limits.test.ts` |
-| Exports that nobody uses                                                 |                none |       none | `scripts/project-limits.test.ts` |
-| Links between parts that may not use each other, tests included          |             by name | only fewer | `scripts/parts.test.ts`          |
-| Code inside functions of more than 200 lines of code                     |               19.8% |      20.5% | `scripts/project-limits.test.ts` |
-| Code in blocks of ten lines that are in two places, 3D/4D twins left out |                8.3% |         9% | `scripts/project-limits.test.ts` |
+| What                                                                     | On 29 December 2026 |    Limit | Held by                          |
+| ------------------------------------------------------------------------ | ------------------: | -------: | -------------------------------- |
+| Lines of code in a file                                                  |     996 at the most |    1,000 | `scripts/source-size.test.ts`    |
+| What the fractal core takes from the app, a package or the page          |                none |     none | `eslint.config.mjs`              |
+| Files with Three.js that are not among the drawing files listed there    |                none |     none | `eslint.config.mjs`              |
+| Circles of files that load each other                                    |                none |     none | `scripts/project-limits.test.ts` |
+| Circles of files that import each other, types included                  |        one, 8 files | that one | `scripts/project-limits.test.ts` |
+| Exports that nobody uses                                                 |                none |     none | `scripts/project-limits.test.ts` |
+| Links between parts that may not use each other, tests included          |                none |     none | `scripts/parts.test.ts`          |
+| Code inside functions of more than 200 lines of code                     |               19.8% |    20.5% | `scripts/project-limits.test.ts` |
+| Code in blocks of ten lines that are in two places, 3D/4D twins left out |                8.3% |       9% | `scripts/project-limits.test.ts` |
 
 The two shares have some room, so that a small change rarely meets them. When one
 falls well below its limit, the test asks for a lower limit. Raising one is for the

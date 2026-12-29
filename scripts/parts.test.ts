@@ -1,34 +1,6 @@
 import { crossings, partOf, USES } from "./parts.ts";
 import { linksOf, readSources } from "./source-measures.ts";
 
-/** What still crosses a border, on the way to none: `file <- what it uses`. Only
- * tests do, and they are to move with the part they test. The list only gets
- * shorter. */
-const LEFT_IN_TESTS = `
-  affine4.test <- chaos-game-4d
-  cloud-worker-core.test <- state
-  color.test <- chaos-game, chaos-game-4d
-  depth-inflate.test <- chaos-game, chaos-game-4d
-  depth-lift.test <- chaos-game, chaos-game-4d, flame, flame-4d, voxel
-  flame-gpu-4d.test <- flame, flame-gpu-histogram
-  flame-gpu.test <- flame, flame-gpu-adaptive, flame-gpu-downsample, flame-gpu-histogram, morph, surface-de-gpu
-  presets.test <- chaos-game, chaos-game-4d, escape-de, escape-de-4d, surface-de, surface-de-4d
-  sphairahedron-sample.test <- sphairahedron-de, sphairahedron-de-4d
-  sphairahedron.test <- sphairahedron-sample
-  sphere-inversion-sample.test <- sphere-inversion-de, sphere-inversion-de-4d, sphere-inversion-oracle
-  surface-compute-frames.test <- scene, surface-session-facts
-  surface-lighting.test <- surface-de-gpu
-  surface-scene-pictures.test <- scene-surface.fixture
-  surface-slots.test <- surface-system-program-4d
-`;
-
-const rows = (list: string): string[] =>
-  list
-    .trim()
-    .split("\n")
-    .map((row) => row.trim())
-    .sort();
-
 // Here and not in a test, because it takes seconds and a test has a time limit.
 const found = crossings(linksOf(readSources()));
 
@@ -38,10 +10,10 @@ describe("the parts of the project", () => {
       found,
       "A part may use only what scripts/parts.ts allows it. A renderer uses no " +
         "other renderer and nothing of the app around it: put what both need into " +
-        "the shared part it belongs to, or let the app hand it over. Where a link " +
-        "is gone, take it out of the list in this test, so that it stays gone. " +
-        'The reasons are in docs/architecture.md, "The parts".',
-    ).toEqual(rows(LEFT_IN_TESTS));
+        "the shared part it belongs to, or let the app hand it over. A test that " +
+        "needs two parts belongs to the upper one. The reasons are in " +
+        'docs/architecture.md, "The parts".',
+    ).toEqual([]);
   });
 
   it("lie on top of each other, so that none needs itself through others", () => {

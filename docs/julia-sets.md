@@ -35,7 +35,7 @@ point's warm-up happened to land on, not at `0`.
 constants. Those are the BUILDER function names, which is how the rest of
 this document refers to them; the menu ids differ for one of the pair —
 `juliaSet` is selected as `julia` ("Julia Set" in the menu, `#v1=` documents
-and `<option value>` alike), while `juliaDust` is its own id — see below for why two, and `presets.test.ts` for the tests that
+and `<option value>` alike), while `juliaDust` is its own id — see below for why two, and `chaos-game-presets.test.ts` for the tests that
 pin the recipe (both the boundary-concentration property and the `z = 0`
 pin) so it cannot silently rot if `julia` or the affine application order
 ever changes.

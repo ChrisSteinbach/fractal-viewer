@@ -998,7 +998,7 @@ estimator's scan cost.
 - **Flame backdrop.** It draws the preserved transforms, so a flame backdrop
   holds its gradient placeholder while a block is present.
 
-### Set-identity evidence (`sphere-inversion-sample.test.ts`)
+### Set-identity evidence (`sphere-inversion-de-sample.test.ts`)
 
 - **On the orbit.** The oracle's true distance is `<= 1e-9` for every sample at
   D1–2: oct6 pearls, cube8 lace shell, ico12 vault, tess16 kissing ball, cell24
@@ -1016,7 +1016,7 @@ estimator's scan cost.
   sample within 0.05 (oct6, cube8 shell; 20k samples) or 0.12 (tess16; 40k).
 - The 4D cell600 vault's samples spread across `w` (range > 1), and a fixed
   caller seed reproduces the cloud exactly; the patch weights depend only on
-  the construction.
+  the construction (`sphere-inversion-sample.test.ts`).
 
 ### Cost and budget
 

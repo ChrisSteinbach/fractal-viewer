@@ -5,7 +5,7 @@
  * `juliaSet`/`juliaDust` are deliberately austere — ONE transform, weight 1,
  * no blend, `scale.z = 0` — because they exist to PROVE the Inverse
  * Iteration recipe (`docs/julia-sets.md`) and are pinned as such by
- * presets.test.ts. That is a demonstration, not an artwork, and it undersells
+ * chaos-game-presets.test.ts. That is a demonstration, not an artwork, and it undersells
  * the reference class that motivated the question: Apophysis/flam3 flames
  * built on the `julia` family, BLENDED. This sheet decides whether the gap
  * is the app's or the preset's, by rendering candidates through the SHIPPED

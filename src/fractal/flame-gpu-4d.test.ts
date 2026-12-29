@@ -11,10 +11,7 @@ import {
   packGpuParams4,
   packGpuSystem4,
 } from "./flame-gpu-4d";
-import {
-  convertGpuDisplayHistogram4,
-  convertGpuHistogram4,
-} from "./flame-gpu-histogram";
+
 import type { GpuFlameSystemSpec4, GpuParams4Fields } from "./flame-gpu-4d";
 import { composeAffine4, symmetryRotation4, toTransform4 } from "./affine4";
 import { prepareChaosGame4 } from "./chaos-game-4d";
@@ -22,12 +19,11 @@ import { MAX_TRANSFORMS } from "./chaos-game";
 import {
   COLOR_FIXED_POINT_SCALE,
   EMITTER_OVERLAP_ATTEMPTS,
-  HIST_U32_PER_BUCKET,
   KERNEL_VARIATION_INDEX,
   WORKGROUP_SIZE,
   packGpuSystem,
 } from "./flame-gpu";
-import { createFlameHistogram } from "./flame";
+
 import type { Mat4 } from "./vec";
 import { mulberry32 } from "./rng";
 import {
@@ -1798,121 +1794,6 @@ describe("packGpuParams4", () => {
     expect(() =>
       packGpuParams4(fields4({ projection: shortProjection })),
     ).toThrow(/\b16\b/);
-  });
-});
-
-describe("convertGpuHistogram4", () => {
-  function makeWords(
-    width: number,
-    height: number,
-    buckets: Record<number, number[]>,
-  ): Uint32Array {
-    const words = new Uint32Array(width * height * HIST_U32_PER_BUCKET);
-    for (const [bucket, values] of Object.entries(buckets)) {
-      const w = Number(bucket) * HIST_U32_PER_BUCKET;
-      values.forEach((v, i) => {
-        words[w + i] = v;
-      });
-    }
-    return words;
-  }
-
-  it("divides hits by WEIGHT_FIXED_POINT_SCALE and sumRGB by COLOR_FIXED_POINT_SCALE * WEIGHT_FIXED_POINT_SCALE", () => {
-    const words = makeWords(2, 1, {
-      0: [512, 0, 131072, 0, 65536, 0, 0, 1],
-    });
-    const hist = convertGpuHistogram4(words, 2, 1);
-    expect(hist.hits[0]).toBe(512 / WEIGHT_FIXED_POINT_SCALE);
-    expect(hist.sumRGB[0]).toBe(
-      131072 / (COLOR_FIXED_POINT_SCALE * WEIGHT_FIXED_POINT_SCALE),
-    );
-    expect(hist.sumRGB[1]).toBe(1);
-    expect(hist.sumRGB[2]).toBe(
-      2 ** 32 / (COLOR_FIXED_POINT_SCALE * WEIGHT_FIXED_POINT_SCALE),
-    );
-    expect(hist.maxHits).toBe(2);
-    expect(hist.hitMass).toBe(2); // the single bucket IS the sum.
-  });
-
-  it("combines the hi word into the hits count (hitsHi=1 -> 2^32 / WEIGHT_FIXED_POINT_SCALE)", () => {
-    const words = makeWords(1, 1, { 0: [0, 1, 0, 0, 0, 0, 0, 0] });
-    const hist = convertGpuHistogram4(words, 1, 1);
-    expect(hist.hits[0]).toBe(2 ** 32 / WEIGHT_FIXED_POINT_SCALE);
-    expect(hist.hitMass).toBe(2 ** 32 / WEIGHT_FIXED_POINT_SCALE);
-  });
-
-  it("throws RangeError on a words length mismatch", () => {
-    const words = new Uint32Array(10);
-    expect(() => convertGpuHistogram4(words, 4, 4)).toThrow(RangeError);
-  });
-
-  it("throws RangeError when out has different dimensions than requested", () => {
-    const out = createFlameHistogram(3, 3);
-    const words = new Uint32Array(2 * 2 * HIST_U32_PER_BUCKET);
-    expect(() => convertGpuHistogram4(words, 2, 2, out)).toThrow(RangeError);
-  });
-
-  it("fully overwrites a reused out histogram's stale nonzero buckets with an all-zero conversion, returning the same object", () => {
-    const out = createFlameHistogram(2, 1);
-    out.hits[0] = 12345;
-    out.hits[1] = 6789;
-    out.sumRGB.fill(42);
-    out.maxHits = 12345;
-
-    const words = new Uint32Array(2 * HIST_U32_PER_BUCKET); // all zero.
-    const hist = convertGpuHistogram4(words, 2, 1, out);
-
-    expect(hist).toBe(out); // reused, not reallocated.
-    expect(Array.from(hist.hits)).toEqual([0, 0]);
-    expect(Array.from(hist.sumRGB)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(hist.maxHits).toBe(0);
-    expect(hist.hitMass).toBe(0);
-  });
-});
-
-describe("convertGpuDisplayHistogram4", () => {
-  it("divides every channel by WEIGHT_FIXED_POINT_SCALE", () => {
-    const out = createFlameHistogram(1, 1);
-    const data = new Float32Array([256, 512, 768, 1024]);
-    const hist = convertGpuDisplayHistogram4(data, 1, 1, out);
-    expect(hist).toBe(out); // reused, not reallocated.
-    expect(hist.hits[0]).toBe(1);
-    expect(Array.from(hist.sumRGB)).toEqual([2, 3, 4]);
-    expect(hist.maxHits).toBe(1);
-    expect(hist.hitMass).toBe(1);
-  });
-
-  it("throws RangeError on a data length mismatch", () => {
-    const out = createFlameHistogram(2, 2);
-    const data = new Float32Array(10);
-    expect(() => convertGpuDisplayHistogram4(data, 2, 2, out)).toThrow(
-      RangeError,
-    );
-  });
-
-  it("throws RangeError when out has different dimensions than requested", () => {
-    const out = createFlameHistogram(3, 3);
-    const data = new Float32Array(2 * 2 * 4);
-    expect(() => convertGpuDisplayHistogram4(data, 2, 2, out)).toThrow(
-      RangeError,
-    );
-  });
-
-  it("fully overwrites a reused out histogram's stale nonzero buckets", () => {
-    const out = createFlameHistogram(2, 1);
-    out.hits[0] = 12345;
-    out.hits[1] = 6789;
-    out.sumRGB.fill(42);
-    out.maxHits = 12345;
-
-    const data = new Float32Array([7 * 256, 0, 0, 0, 0, 0, 0, 0]); // bucket 1 all-zero.
-    const hist = convertGpuDisplayHistogram4(data, 2, 1, out);
-
-    expect(hist.hits[0]).toBe(7);
-    expect(hist.hits[1]).toBe(0); // stale 6789 must not survive.
-    expect(Array.from(hist.sumRGB)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(hist.maxHits).toBe(7);
-    expect(hist.hitMass).toBe(7);
   });
 });
 
