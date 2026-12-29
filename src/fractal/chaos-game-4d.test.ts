@@ -1978,3 +1978,45 @@ describe("shape emitters in 4D (condensation at w = 0)", () => {
     expect(draws).toBe(4 + 2 * (WARMUP_ITERATIONS + numPoints));
   });
 });
+
+describe("toTransform4 end-to-end (runChaosGame4 equivalence)", () => {
+  it("runs identically to a hand-built Transform4 carrying the same params", () => {
+    // A transform with overrides on every w field, lifted, must compose and
+    // run exactly like a Transform4 written out by hand with the same
+    // numbers — the anchor property that makes toTransform4 a genuine 3D/4D
+    // unification rather than a separate code path.
+    const t: Transform = {
+      id: 0,
+      position: [0.2, -0.1, 0.3],
+      rotation: [0.1, 0.4, -0.2],
+      scale: [0.5, 0.5, 0.5],
+      w: {
+        position: 0.15,
+        scale: 0.45,
+        rotation: { xw: 0.2, yw: -0.1, zw: 0.05 },
+        shear: { xw: 0.1, yw: -0.05, zw: 0.02 },
+      },
+    };
+    const lifted = toTransform4(t);
+    // Hand-worked: embedTransform3 maps rotation [rx,ry,rz] = [0.1,0.4,-0.2]
+    // to { yz: rx, xz: -ry, xy: rz }, the mean contraction (0.5) is overridden
+    // by w.scale (0.45), and the w-column shear is created fresh (the 3D base
+    // carries no shear of its own).
+    const handBuilt: Transform4 = {
+      position: [0.2, -0.1, 0.3, 0.15],
+      scale: [0.5, 0.5, 0.5, 0.45],
+      rotation: { yz: 0.1, xz: -0.4, xy: -0.2, xw: 0.2, yw: -0.1, zw: 0.05 },
+      shear: { xw: 0.1, yw: -0.05, zw: 0.02 },
+    };
+    expect(lifted).toEqual(handBuilt);
+    expect(composeAffine4(lifted)).toEqual(composeAffine4(handBuilt));
+
+    const a = runChaosGame4([lifted], 500, mulberry32(13));
+    const b = runChaosGame4([handBuilt], 500, mulberry32(13));
+    expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
+    expect(Array.from(a.w)).toEqual(Array.from(b.w));
+    expect(Array.from(a.transformIndices)).toEqual(
+      Array.from(b.transformIndices),
+    );
+  });
+});

@@ -5,12 +5,12 @@ tracked TypeScript and JavaScript under `src/` and `scripts/` of 1,000 code
 lines or more, counted the same way, plus the panel's markup and stylesheet.
 It is a review. It changes no harness and no verdict.
 
-69 files reach 1,000 lines (counted 2026-12-29).
+68 files reach 1,000 lines (counted 2026-12-29).
 
 | Family         | Files |   Lines | Disposition                                 |
 | -------------- | ----: | ------: | ------------------------------------------- |
-| Unit tests     |    42 | 106,567 | Follow the module splits, one family a time |
-| Bench          |     7 |  16,124 | Cut the Surface section by kernel core      |
+| Unit tests     |    41 | 103,962 | Follow the module splits, one family a time |
+| Bench          |     7 |  16,121 | Cut the Surface section by kernel core      |
 | Browser gates  |     7 |  11,841 | Cut one; keep the others whole              |
 | Harness sheets |     9 |  14,194 | Keep whole                                  |
 | Other scripts  |     4 |   4,836 | Keep all four                               |
@@ -49,20 +49,20 @@ estimator files.
 
 | Test file                         | Lines | Seconds | Partition                                           |
 | --------------------------------- | ----: | ------: | --------------------------------------------------- |
-| `fractal/surface-de-gpu.test.ts`  | 9,993 |     3.6 | By WGSL core and packer, as `surface-de-gpu-*.ts`   |
+| `fractal/surface-de-gpu.test.ts`  | 9,992 |     3.6 | By WGSL core and packer, as `surface-de-gpu-*.ts`   |
 | `app/persist.test.ts`             | 7,920 |     2.2 | By document domain, as `persist-*.ts`               |
-| `app/surface-material.test.ts`    | 5,993 |     3.6 | By variant and install, as `surface-material-*.ts`  |
-| `fractal/surface-de-4d.test.ts`   | 5,477 |    17.0 | By analysis, fold frontier and queries              |
-| `fractal/surface-de.test.ts`      | 5,298 |    11.1 | The same cuts as its 4D twin                        |
+| `app/surface-material.test.ts`    | 5,989 |     3.6 | By variant and install, as `surface-material-*.ts`  |
 | `app/surface-compute.test.ts`     | 4,907 |     2.1 | Move plan, raster and sample cases to those modules |
-| `app/flame-worker-core.test.ts`   | 4,171 |     1.3 | By backend, 4D render, system swap and tiling       |
+| `fractal/surface-de-4d.test.ts`   | 4,650 |    17.0 | By analysis, fold frontier and queries              |
+| `fractal/surface-de.test.ts`      | 4,607 |    11.1 | The same cuts as its 4D twin                        |
+| `app/flame-worker-core.test.ts`   | 4,169 |     1.3 | By backend, 4D render, system swap and tiling       |
 | `fractal/flame.test.ts`           | 3,751 |     0.6 | Accumulation apart from display                     |
-| `fractal/flame-gpu.test.ts`       | 3,094 |     0.7 | Wire and packing apart from the kernels             |
-| `app/state.test.ts`               | 3,073 |     0.0 | By reducer domain, as `state-*.ts`                  |
+| `app/state.test.ts`               | 2,713 |     0.0 | By reducer domain, as `state-*.ts`                  |
 | `app/surface-eligibility.test.ts` | 2,703 |     1.0 | By route, as `surface-eligibility-*.ts`             |
-| `fractal/variations.test.ts`      | 2,665 |     0.1 | Catalog apart from parameters and folds             |
+| `fractal/variations.test.ts`      | 2,652 |     0.1 | Catalog apart from parameters and folds             |
+| `fractal/flame-gpu.test.ts`       | 2,585 |     0.7 | Wire and packing apart from the kernels             |
 
-The 30 other test files are between 1,000 and 2,500 lines, each about one
+The 29 other test files are between 1,000 and 2,500 lines, each about one
 module. Split one when work on its module makes the file hard to use.
 
 ## Bench

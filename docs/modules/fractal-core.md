@@ -123,7 +123,7 @@ they say more.
   couple it into xy and carried-z warps scale it by Σ|w| (Electric Sheep
   p90 2.68). So the head-on (xy) histogram is UNCHANGED hit for hit
   (asserted per genome by `flame-depth-lift.harness.ts` and by
-  `depth-lift.test.ts`). The w term is STATELESS (keyed on the base index)
+  `flame-depth-lift.test.ts`). The w term is STATELESS (keyed on the base index)
   because the 4D kernel's 32-byte Chain4 has no spare word for a carried
   address coordinate. THE W PIN: a w-flat system on the 4D path only
   because of its lift (`depthLiftPinsW`: every map, post and lens w-flat,

@@ -1,3 +1,8 @@
+import {
+  canonicalColorSourceByteCeiling,
+  MAX_CANONICAL_COLOR_SOURCE_BYTES,
+} from "./cloud-worker-core";
+import { MAX_NUM_POINTS } from "./state";
 import { pentatope, sierpinskiTetrahedron } from "../fractal/presets";
 import { cloudIsNonFlat, documentCloudParams } from "./cloud-request";
 import { presetLoadState } from "./preset-load";
@@ -39,5 +44,18 @@ describe("the cloud a scene asks for", () => {
     expect(request.transforms).toBe(sample.transforms);
     expect(request.depthLift).toBe(state.depthLift);
     expect(request.fourD).toBe(true);
+  });
+});
+
+describe("canonical color source memory ceiling", () => {
+  it("caps canonical provenance at 60 MB in 3D and 80 MB in 4D at the authored 5M maximum", () => {
+    expect(MAX_NUM_POINTS).toBe(5_000_000);
+    expect(MAX_CANONICAL_COLOR_SOURCE_BYTES).toBe(80_000_000);
+    expect(canonicalColorSourceByteCeiling(MAX_NUM_POINTS, false)).toBe(
+      60_000_000,
+    );
+    expect(canonicalColorSourceByteCeiling(MAX_NUM_POINTS, true)).toBe(
+      MAX_CANONICAL_COLOR_SOURCE_BYTES,
+    );
   });
 });

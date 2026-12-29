@@ -3,7 +3,6 @@ import {
   cloudResultTransfers,
   cloudResultBalloonBall,
   generateCloud,
-  MAX_CANONICAL_COLOR_SOURCE_BYTES,
   SPHERE_INVERSION_POINT_TILING_NOTE,
   sphereInversionColorSlots,
 } from "./cloud-worker-core";
@@ -47,7 +46,6 @@ import {
 } from "../fractal/lattice-march";
 import type { Transform, Vec3, Vec4 } from "../fractal/types";
 import { framingBounds, framingPivot4, framingRadius4 } from "./framing-bounds";
-import { MAX_NUM_POINTS } from "./state";
 import {
   hasMeshAsset,
   uninstallCustomMeshAsset,
@@ -1075,23 +1073,12 @@ describe("generateCloud point tiling integration", () => {
 });
 
 describe("canonical color source memory ceiling", () => {
-  it("caps canonical provenance at 60 MB in 3D and 80 MB in 4D at the authored 5M maximum", () => {
-    expect(MAX_NUM_POINTS).toBe(5_000_000);
-    expect(MAX_CANONICAL_COLOR_SOURCE_BYTES).toBe(80_000_000);
-    expect(canonicalColorSourceByteCeiling(MAX_NUM_POINTS, false)).toBe(
-      60_000_000,
-    );
-    expect(canonicalColorSourceByteCeiling(MAX_NUM_POINTS, true)).toBe(
-      MAX_CANONICAL_COLOR_SOURCE_BYTES,
-    );
-  });
-
   it("rejects an oversized active 4D tiled wire before reading transforms or allocating its cloud", () => {
     const request = cloudRequest({
       transforms: pentatope(),
       tiling: { group: "a4" },
       fourD: true,
-      numPoints: MAX_NUM_POINTS + 1,
+      numPoints: 5_000_001,
     });
     let transformsRead = false;
     Object.defineProperty(request, "transforms", {

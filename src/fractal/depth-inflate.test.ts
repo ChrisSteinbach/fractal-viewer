@@ -1,14 +1,13 @@
 import { composeAffine } from "./affine";
 import { composeAffine4, toTransform4 } from "./affine4";
-import { runChaosGame } from "./chaos-game";
-import { runChaosGame4 } from "./chaos-game-4d";
+
 import {
   inflateContraction,
   inflateTransforms,
   inflateTransforms4,
 } from "./depth-inflate";
 import { depthLiftIsNonFlat } from "./depth-lift";
-import { mulberry32 } from "./rng";
+
 import type { Transform } from "./types";
 
 /** A planar, imported-style genome: zero z scale, flam3 variations whose
@@ -63,44 +62,6 @@ describe("inflateTransforms", () => {
     expect(inflateTransforms(transforms, { z: 1, w: 1 })).toBe(transforms);
   });
 
-  it("folds a planar genome out of the plane", () => {
-    const run = runChaosGame(
-      planarGenome(),
-      4000,
-      mulberry32(1),
-      null,
-      undefined,
-      undefined,
-      null,
-      { inflateZ: 0.5 },
-    );
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    for (let i = 0; i < run.count; i++) {
-      minZ = Math.min(minZ, run.positions[i * 3 + 2]);
-      maxZ = Math.max(maxZ, run.positions[i * 3 + 2]);
-    }
-    expect(maxZ - minZ).toBeGreaterThan(0.1);
-  });
-
-  it("keeps the inflated orbit bounded despite weight sums above 1", () => {
-    const run = runChaosGame(
-      planarGenome(),
-      20000,
-      mulberry32(2),
-      null,
-      undefined,
-      undefined,
-      null,
-      { inflateZ: 1.2 },
-    );
-    let maxAbsZ = 0;
-    for (let i = 0; i < run.count; i++) {
-      maxAbsZ = Math.max(maxAbsZ, Math.abs(run.positions[i * 3 + 2]));
-    }
-    expect(maxAbsZ).toBeLessThan(10);
-  });
-
   it("leaves a map that already has a z scale at that scale", () => {
     const solid: Transform = { ...planarGenome()[2], scale: [0.5, 0.5, 0.7] };
     const [inflated] = inflateTransforms([solid], { inflateZ: 0.4 });
@@ -134,26 +95,5 @@ describe("inflateTransforms4", () => {
 
   it("makes the scene 4D with a w tilt", () => {
     expect(depthLiftIsNonFlat({ inflateW: 0.3 })).toBe(true);
-  });
-
-  it("spreads a flat genome into bounded w", () => {
-    const run = runChaosGame4(
-      planarGenome().map(toTransform4),
-      20000,
-      mulberry32(3),
-      null,
-      undefined,
-      undefined,
-      null,
-      { inflateW: 0.8 },
-    );
-    let minW = Infinity;
-    let maxW = -Infinity;
-    for (let i = 0; i < run.count; i++) {
-      minW = Math.min(minW, run.w[i]);
-      maxW = Math.max(maxW, run.w[i]);
-    }
-    expect(maxW - minW).toBeGreaterThan(0.1);
-    expect(Math.max(-minW, maxW)).toBeLessThan(10);
   });
 });

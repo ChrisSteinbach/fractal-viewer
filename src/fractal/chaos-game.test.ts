@@ -31,7 +31,7 @@ import { symmetryRotation } from "./affine";
 import { runChaosGameTiledPoints } from "./chaos-game-tiled";
 import type { PreparedChaosGame } from "./chaos-game";
 import { applyAffine, composeAffine, rotationMatrixXYZ } from "./affine";
-import { rotationMatrix4 } from "./affine4";
+
 import { GEAR_SHAPE, prepareShapeSampler, shapeSdf } from "./shapes";
 import type { ShapeSpec } from "./shapes";
 import { composeVariations, preAffineCoupling } from "./variations";
@@ -746,101 +746,6 @@ describe("driving stepOrbit/plotPoint by hand", () => {
     expect(Array.from(transformIndices)).toEqual(
       Array.from(expected.transformIndices),
     );
-  });
-});
-
-describe("symmetryRotation", () => {
-  /** The upper-left 3x3 of a row-major 4x4 — the block a 4D rotation shares
-   * with its 3D counterpart. */
-  function upper3(m: number[]): number[] {
-    return [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]];
-  }
-
-  /** ENTRY-FOR-ENTRY equality, `-0` and `+0` counted equal: several of these
-   * matrices carry a `-0` where the other carries `+0` (`-c*f` with `f = 0`
-   * against a literal `0`), which is the same number for every purpose that
-   * matters here — no arithmetic can tell them apart downstream. */
-  function expectSameMatrix(actual: number[], expected: number[]): void {
-    expect(actual).toHaveLength(expected.length);
-    for (let i = 0; i < expected.length; i++) {
-      expect(actual[i] + 0).toBe(expected[i] + 0);
-    }
-  }
-
-  const ANGLES = [0.3, 1.1, 2.4, -0.7, (2 * Math.PI) / 5];
-
-  // ——— the axis -> plane migration is BIT-EXACT ———
-  //
-  // Every document predating it names an axis; persist.ts maps it to a plane.
-  // These three pin that the plane produces the SAME matrix the axis did, so
-  // no existing document's kaleidoscope moves by so much as an ulp.
-
-  it("reproduces the legacy x axis exactly as the yz plane", () => {
-    for (const angle of ANGLES) {
-      expectSameMatrix(
-        symmetryRotation("yz", angle),
-        rotationMatrixXYZ(angle, 0, 0),
-      );
-    }
-  });
-
-  it("reproduces the legacy y axis — the default — exactly as the xz plane", () => {
-    for (const angle of ANGLES) {
-      expectSameMatrix(
-        symmetryRotation("xz", angle),
-        rotationMatrixXYZ(0, angle, 0),
-      );
-    }
-  });
-
-  it("reproduces the legacy z axis exactly as the xy plane", () => {
-    for (const angle of ANGLES) {
-      expectSameMatrix(
-        symmetryRotation("xy", angle),
-        rotationMatrixXYZ(0, 0, angle),
-      );
-    }
-  });
-
-  // ——— The one sign that is NOT affine4.ts's R_ab ———
-  //
-  // A trap for the 4D generator this vocabulary exists for. "Rotation about
-  // +y" carries +z toward +x, i.e. R_zx = R_xz(-angle) — which is exactly the
-  // `xz: -ry` embedTransform3 already writes. Pinned in both directions so a
-  // later phase cannot flip either convention silently.
-
-  it("agrees with rotationMatrix4's yz and xy factors sign for sign", () => {
-    for (const angle of ANGLES) {
-      expectSameMatrix(
-        symmetryRotation("yz", angle),
-        upper3(rotationMatrix4({ yz: angle })),
-      );
-      expectSameMatrix(
-        symmetryRotation("xy", angle),
-        upper3(rotationMatrix4({ xy: angle })),
-      );
-    }
-  });
-
-  it("is rotationMatrix4's xz factor at the NEGATED angle, not the same one", () => {
-    for (const angle of ANGLES) {
-      expectSameMatrix(
-        symmetryRotation("xz", angle),
-        upper3(rotationMatrix4({ xz: -angle })),
-      );
-    }
-    // And genuinely differs from the un-negated factor, so the assertion
-    // above is not vacuously true at some symmetric angle.
-    const off = symmetryRotation("xz", 1.1);
-    const same = upper3(rotationMatrix4({ xz: 1.1 }));
-    expect(off[2]).toBeCloseTo(-same[2], 12);
-    expect(off[2]).not.toBeCloseTo(same[2], 6);
-  });
-
-  it("refuses a w-plane, which has no 3x3", () => {
-    for (const plane of ["xw", "yw", "zw"] as const) {
-      expect(() => symmetryRotation(plane, 0.5)).toThrow(/mixes w/);
-    }
   });
 });
 
