@@ -29,10 +29,7 @@ export {
 export { surfaceNativeCarriers4 } from "./surface-de-carriers-4d";
 export { deHasFolds4, foldBranchCount4 } from "./surface-de-query-4d";
 export { setFoldFrontierTap4 } from "./surface-de-fold-4d";
-export type {
-  FoldFrontierCandidate4,
-  FoldFrontierTap4,
-} from "./surface-de-fold-4d";
+export type { FoldFrontierCandidate4 } from "./surface-de-fold-4d";
 
 /**
  * 4D surface distance estimation for an affine IFS — the feasibility

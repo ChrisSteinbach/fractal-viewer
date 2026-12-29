@@ -65,7 +65,6 @@ export { blurOf, floorHeight } from "./real-light-view";
 export type {
   CopyPlan,
   RealLightCopyPipelines,
-  RealLightPass,
   RealLightShape,
   RealLightView,
   ShapeCopy,

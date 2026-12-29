@@ -36,7 +36,6 @@ export interface SurfaceLighting {
 export const SURFACE_LIGHTING_MAX_LIGHTS = 2;
 export const SURFACE_LIGHTING_MAX_SHADOW_STEPS = 256;
 export const SURFACE_LIGHTING_LANE_COUNT = 9;
-export const SURFACE_LIGHTING_RUNTIME_LANE = 8;
 
 /** The rig a new Surface lighting starts from. Its exposure is set against
  * default lighting, which it replaces on entry: the key lights a face

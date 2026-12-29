@@ -257,8 +257,8 @@ export const PATTERN_AXIS_LABELS: Record<SurfacePatternAxis, string> = {
 /** Strength slider bounds — the resolver's own `[0, 1]` authored span
  * (surface-pattern.ts clamps there too, so the slider never shows a number
  * the tracer is not using). The 0.01 step sits on the wire's 0.0001
- * strength quantum grid (surface-material-wire.ts's
- * SURFACE_PATTERN_WIRE_STRENGTH_QUANTUM) and makes the default 1 exactly
+ * strength grid (surface-material-wire.ts's
+ * SURFACE_PATTERN_WIRE_STRENGTH_STEPS) and makes the default 1 exactly
  * representable — the same "STEPS MATTER" rule FINISH_RANGES documents. */
 export const PATTERN_STRENGTH_MIN = 0;
 export const PATTERN_STRENGTH_MAX = 1;

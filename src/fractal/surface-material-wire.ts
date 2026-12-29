@@ -101,7 +101,6 @@ export interface SurfaceMaterialLanes {
  * domain rather than pretending to preserve the much larger unquantized live
  * float32 domain.
  */
-export const SURFACE_PATTERN_WIRE_STRENGTH_QUANTUM = 0.0001;
 export const SURFACE_PATTERN_WIRE_STRENGTH_STEPS = 10_000;
 
 /** Power-of-two fields keep family/axis extraction exact in float32. The
