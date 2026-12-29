@@ -14,8 +14,9 @@ frozen shader wire layouts, byte-identity contracts).
 Tests live beside the source they test, as `*.test.ts` (Vitest, globals on).
 Test behavior, not implementation. Only plain wiring goes without a unit
 test: what decides, remembers or times something gets a module of its own
-(end of `docs/architecture.md`), and no file may outgrow its limit in
-`scripts/source-size.test.ts`.
+(end of `docs/architecture.md`), no file may outgrow its limit in
+`scripts/source-size.test.ts`, and the project as a whole has the limits in
+`scripts/project-limits.test.ts`.
 
 ## GPU benches need a real display
 

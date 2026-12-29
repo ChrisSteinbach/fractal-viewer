@@ -1,0 +1,193 @@
+import {
+  codeLines,
+  LONG_FUNCTION,
+  measureProject,
+  parse,
+  REPEATED_BLOCK,
+} from "./source-measures.ts";
+
+const measure = (sources: Record<string, string>) =>
+  measureProject(new Map(Object.entries(sources)));
+
+/** So many lines of code that are all different. */
+const lines = (count: number, name: string) =>
+  Array.from({ length: count }, (_, i) => `${name}(${String(i)});`).join("\n");
+
+describe("codeLines", () => {
+  it("counts lines with code and passes over comments and blank lines", () => {
+    const text = [
+      "/** What it is.",
+      " * And why. */",
+      "const a = 1; // the first",
+      "",
+      "// A remark.",
+      "const text = `one",
+      "two`;",
+    ].join("\n");
+    expect(codeLines(parse("a.ts", text)).size).toBe(3);
+  });
+});
+
+describe("circles", () => {
+  const files = (circles: { files: string[] }[]) =>
+    circles.map((circle) => circle.files);
+
+  it("finds the files that load each other, over a third one too", () => {
+    const { circles, loadedCircles } = measure({
+      "src/app/a.ts": 'import { b } from "./b";\nexport const a = () => b;',
+      "src/app/b.ts": 'export { c as b } from "./c";',
+      "src/app/c.ts": 'import { a } from "./a";\nexport const c = () => a;',
+      "src/app/d.ts": 'import { a } from "./a";\na();',
+    });
+    expect(files(circles)).toEqual([
+      ["src/app/a.ts", "src/app/b.ts", "src/app/c.ts"],
+    ]);
+    expect(files(loadedCircles)).toEqual(files(circles));
+  });
+
+  it("tells a circle of types from one that loads", () => {
+    const { circles, loadedCircles } = measure({
+      "src/app/a.ts": 'import { b } from "./b";\nexport type A = typeof b;',
+      "src/app/b.ts": 'import type { A } from "./a";\nexport const b = 1 as A;',
+    });
+    expect(files(circles)).toEqual([["src/app/a.ts", "src/app/b.ts"]]);
+    expect(loadedCircles).toEqual([]);
+  });
+
+  it("names the imports that make the circle", () => {
+    const { circles } = measure({
+      "src/app/a.ts": 'import { b } from "./b";\nexport const a = () => b;',
+      "src/app/b.ts": 'import { a } from "./a";\nexport const b = () => a;',
+    });
+    expect(circles[0].imports).toEqual([
+      "src/app/a.ts <- src/app/b.ts: b",
+      "src/app/b.ts <- src/app/a.ts: a",
+    ]);
+  });
+
+  it("finds none where all imports lead down", () => {
+    const { circles } = measure({
+      "src/app/a.ts":
+        'import { b } from "./b";\nimport { c } from "./c";\nb(c);',
+      "src/app/b.ts": 'import { c } from "./c";\nexport const b = () => c;',
+      "src/app/c.ts": "export const c = 1;",
+    });
+    expect(circles).toEqual([]);
+  });
+});
+
+describe("unused exports", () => {
+  it("reports what nobody takes, and does not count a comment", () => {
+    const { unused } = measure({
+      "src/app/a.ts": "/** See {@link old}. */\nexport const old = 1;",
+    });
+    expect(unused).toEqual(["src/app/a.ts: old"]);
+  });
+
+  it("counts a test, a script and the file itself as users", () => {
+    const { unused } = measure({
+      "src/app/a.ts":
+        "export const forTest = 1;\nexport const forScript = 2;\n" +
+        "export const own = 3;\nconsole.log(own);",
+      "src/app/a.test.ts": 'import { forTest } from "./a";\nforTest;',
+      "scripts/b.mjs":
+        'import { forScript } from "../src/app/a.ts";\nforScript;',
+    });
+    expect(unused).toEqual([]);
+  });
+
+  it("follows a name through the file that passes it on", () => {
+    const { unused } = measure({
+      "src/app/part.ts": "export const used = 1;\nexport const extra = 2;",
+      "src/app/door.ts": 'export { used, extra } from "./part";',
+      "src/app/user.ts": 'import { used } from "./door";\nused;',
+    });
+    expect(unused).toEqual([
+      "src/app/part.ts: extra",
+      "src/app/door.ts: extra",
+    ]);
+  });
+
+  it("takes everything for used where a whole file is taken", () => {
+    const { unused } = measure({
+      "src/app/part.ts": "export const a = 1;",
+      "src/app/door.ts": 'export * from "./part";',
+      "src/app/user.ts": 'import * as door from "./door";\ndoor;',
+      "src/app/late.ts": "export const b = 1;",
+      "src/app/main.ts": 'void import("./late");',
+    });
+    expect(unused).toEqual([]);
+  });
+});
+
+describe("the share of the code in long functions", () => {
+  const holding = (count: number) =>
+    `function work() {\n${lines(count - 2, "step")}\n}`;
+
+  it("counts all the lines of a function that is over the length", () => {
+    const { long, longShare } = measure({
+      "src/app/a.ts": holding(LONG_FUNCTION + 1),
+      "src/app/b.ts": lines(LONG_FUNCTION + 1, "other"),
+    });
+    expect(long).toEqual([
+      { path: "src/app/a.ts", name: "work", lines: LONG_FUNCTION + 1 },
+    ]);
+    expect(longShare).toBe(50);
+  });
+
+  it("counts a line once where a long function is inside another", () => {
+    const inner = holding(LONG_FUNCTION + 1);
+    const { long, longShare } = measure({
+      "src/app/a.ts": `function outer() {\n${inner}\n}`,
+    });
+    expect(long.map(({ name }) => name)).toEqual(["outer", "work"]);
+    expect(longShare).toBe(100);
+  });
+
+  it("leaves out a function of just that length, and tests", () => {
+    const { longShare } = measure({
+      "src/app/a.ts": holding(LONG_FUNCTION),
+      "src/app/a.test.ts": holding(LONG_FUNCTION * 2),
+    });
+    expect(longShare).toBe(0);
+  });
+});
+
+describe("the share of the code that stands in two places", () => {
+  const block = lines(REPEATED_BLOCK, "step");
+
+  it("counts both places, however they are indented", () => {
+    const { repeated, repeatedShare } = measure({
+      "src/app/a.ts": `${block}\n${lines(REPEATED_BLOCK, "only")}`,
+      "src/app/b.ts": block.replaceAll("step", "    step"),
+    });
+    expect(repeated).toEqual([
+      { files: "src/app/a.ts + src/app/b.ts", lines: 2 * REPEATED_BLOCK },
+    ]);
+    expect(repeatedShare).toBeCloseTo(200 / 3);
+  });
+
+  it("passes over shorter blocks, imports and comments", () => {
+    const names = lines(REPEATED_BLOCK, "x").replace(/\((\d+)\);/g, "$1,");
+    const { repeatedShare } = measure({
+      "src/app/a.ts": `import {\n${names}\n} from "./c";\n${lines(9, "step")}`,
+      "src/app/b.ts": `import {\n${names}\n} from "./c";\n${lines(9, "step")}`,
+      "src/app/c.ts": `/*\n${block}\n*/\nlast();`,
+      "src/app/d.ts": `/*\n${block}\n*/\nother();`,
+    });
+    expect(repeatedShare).toBe(0);
+  });
+
+  it("lets a 3D file and its 4D twin repeat each other, and no third one", () => {
+    const twins = {
+      "src/fractal/flame.ts": block,
+      "src/fractal/flame-4d.ts": block,
+      "src/fractal/folds.ts": lines(REPEATED_BLOCK, "fold"),
+      "src/fractal/folds4.ts": lines(REPEATED_BLOCK, "fold"),
+    };
+    expect(measure(twins).repeatedShare).toBe(0);
+    expect(
+      measure({ ...twins, "src/fractal/voxel.ts": block }).repeatedShare,
+    ).toBeCloseTo(60);
+  });
+});
