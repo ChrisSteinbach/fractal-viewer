@@ -19,11 +19,11 @@ import type { SurfaceDE4, SurfaceDE4Map } from "./surface-de-state-4d";
 import {
   dedupeScheduleTransforms,
   pureFoldVariation,
+  isActive,
 } from "./surface-de-transforms";
 import type { MapSigmas } from "./surface-de-transforms";
 import {
   inverse4,
-  isActive,
   isIdentityAffine4,
   singularValues4,
   transformSeparatedSigmas4,

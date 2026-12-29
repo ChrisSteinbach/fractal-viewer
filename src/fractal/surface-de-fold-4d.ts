@@ -8,12 +8,12 @@ import {
   condensationLastLevel,
   surfaceChaosAllows,
   surfaceRootHides,
+  descentValue,
 } from "./surface-de-query";
 import {
   UNPOST4,
   UNPOST_EXT4,
   applyLinear4,
-  descentValue,
   foldBranchCount4,
   isSegment,
   scheduledCondensationHasFutureDepth4,

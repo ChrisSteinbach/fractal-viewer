@@ -4,12 +4,12 @@ import {
   condensationLastLevel,
   surfaceChaosAllows,
   surfaceRootHides,
+  descentValue,
 } from "./surface-de-query";
 import {
   UNPOST4,
   UNPOST_EXT4,
   applyLinear4,
-  descentValue,
   isSegment,
   scheduledCondensationHasFutureDepth4,
   scheduledCondensationTerm4,

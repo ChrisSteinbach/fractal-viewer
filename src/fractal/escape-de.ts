@@ -744,11 +744,11 @@ import {
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_SPHEREFOLD,
   transformSeparatedSigmas,
+  foldLipschitz,
 } from "./surface-de";
 import {
   activeExactFlam3VariationTypes,
   resolveFoldRadii,
-  sphereFoldLipschitz,
   isActiveVariation,
 } from "./variations";
 import type {
@@ -986,15 +986,15 @@ export interface EscapeDE extends EscapeLink {
 
 type EscapeCalibrationDE = Omit<EscapeDE, "patternCalibration">;
 
-/** `composeVariations`' active filter again (surface-de.ts keeps its own
- * copy private): the single active entry a LINK may carry — the fold
- * family, plus the two escape-time power maps — or null.
+/** The single active entry a LINK may carry — the fold family, plus the two
+ * escape-time power maps — or null. The 4D chain asks the same question and
+ * then refuses `bulb` by name.
  * Exactly the set whose forward local Lipschitz factor is known in closed
  * form, which is the whole requirement for a link. The parametric julia
  * family and curl are NOT links (their local Lipschitz factors are not
  * closed-form constants of the machinery) and are refused by name where
  * the generic refusal fires. */
-function linkVariation(t: Transform): Variation | null {
+export function linkVariation(t: Transform): Variation | null {
   const active = (t.variations ?? []).filter(isActiveVariation);
   if (active.length !== 1) return null;
   const v = active[0];
@@ -1050,23 +1050,16 @@ export function systemHasPowerLink(transforms: Transform[]): boolean {
 /** A map's composite forward Lipschitz bound `|w|·L_V·sigma_max(M)` — the
  * same expression `analyzeSurfaceSystem` gates contraction on, so the two
  * gates cannot disagree about which side of the line a map falls.
- * `sphereFoldLipschitz` is the magnification `fR²/mR²`, so the fold's own
- * radii move this seam with them. */
-function foldLipschitz(fold: Variation, map: Transform): number {
-  return (
-    Math.abs(fold.weight) *
-    (fold.type === "boxfold"
-      ? 1
-      : sphereFoldLipschitz(resolveFoldRadii(fold))) *
-    transformSeparatedSigmas(map).max
-  );
+ * The fold's own radii move this seam with them ({@link foldLipschitz}). */
+function linkLipschitz(fold: Variation, map: Transform): number {
+  return foldLipschitz(fold) * transformSeparatedSigmas(map).max;
 }
 
 /** The maps that make up the chain: active, in DOCUMENT ORDER. `weight` is
  * the chaos game's SELECTION probability and a sequenced orbit has no
  * selection, so it is read here only as on/off — the same rule the
- * original single-map gate used. */
-function activeMaps(transforms: Transform[]): Transform[] {
+ * original single-map gate used. The 4D chain is made of the same maps. */
+export function activeMaps(transforms: Transform[]): Transform[] {
   return transforms.filter((t) => (t.weight ?? 1) > 0);
 }
 
@@ -1126,7 +1119,7 @@ export function analyzeEscapeSystem(
         // chain holding one is never IFS-eligible whatever its weights.
         anyExpands = true;
       }
-    } else if (foldLipschitz(v, map) >= CONTRACTION_LIMIT) {
+    } else if (linkLipschitz(v, map) >= CONTRACTION_LIMIT) {
       anyExpands = true;
     }
   });

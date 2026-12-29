@@ -263,7 +263,7 @@ export function footprintDepthCap(de: SurfaceDE, footprint: number): number {
 /** The descent's return value for a running min: the folded terms' min
  * floored by the depth-0 sphere bound, then un-scaled by the final lens.
  * The loop's own tail and every {@link estimateDistanceRefined} cutoff exit
- * land here, so an early exit cannot drift from the full result it stands
+ * land here, as do the 4D twin's, so an early exit cannot drift from the full result it stands
  * in for. */
 export function descentValue(
   best: number,

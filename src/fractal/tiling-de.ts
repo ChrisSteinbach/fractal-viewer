@@ -21,6 +21,7 @@ import {
   estimateDistance4RefinedSample,
   slabSupported4,
 } from "./surface-de-4d";
+import { isSegment } from "./surface-de-query-4d";
 import {
   foldLattice3,
   foldLattice4,
@@ -179,23 +180,6 @@ function finish4(tiling: ResolvedTiling, q: Vec4, inner: number): number {
     result = Math.max(result, shapeSdf(tiling.clip, q[0], q[1], q[2]));
   }
   return result;
-}
-
-/** True when `halfExtent` describes a real slab rather than the point
- * query — replicated from `surface-de-4d.ts`'s private `isSegment` (not
- * exported there), because this module must recognize a segment to refuse
- * it, and a refusal read with a different predicate than the cores' own
- * segment test would refuse a query the core would treat as a point (or
- * pass one it treats as a segment). Zero is the point query, exactly as
- * the cores read it. */
-function isSegment(halfExtent: Vec4 | null): halfExtent is Vec4 {
-  return (
-    halfExtent !== null &&
-    (halfExtent[0] !== 0 ||
-      halfExtent[1] !== 0 ||
-      halfExtent[2] !== 0 ||
-      halfExtent[3] !== 0)
-  );
 }
 
 /** The slab routing gate for a REAL segment under tiling. Lattice tiling
