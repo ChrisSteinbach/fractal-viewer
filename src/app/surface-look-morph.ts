@@ -67,6 +67,7 @@
  * frame-spec fields (the LUTs versioned) on compute.
  */
 import { nearestAngle } from "../fractal/morph";
+import { lerp, lerpVec3 } from "../fractal/morph-lerp";
 import { buildPaletteLUT } from "../fractal/palette";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
@@ -194,14 +195,6 @@ export function surfaceLookMorph(
     };
   };
 }
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-
-const lerpVec3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
-  lerp(a[0], b[0], t),
-  lerp(a[1], b[1], t),
-  lerp(a[2], b[2], t),
-];
 
 /** Lerp the nearest way round a circle of `period`. */
 const turn = (a: number, b: number, t: number, period: number): number =>

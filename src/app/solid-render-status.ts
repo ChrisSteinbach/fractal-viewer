@@ -8,6 +8,8 @@
  * names, collection cards, timeline rows, and exports.
  */
 
+import type { RenderMode } from "./state";
+
 export const SAMPLED_SOLID_IDENTITY = "Solid";
 
 export type SampledSolidPhase = "active" | "complete" | "cancelled" | "failed";
@@ -227,4 +229,15 @@ export function sanitizeSampledSolidStatus(
     : sanitized.phase === "complete"
       ? { ...sanitized, phase: "active" }
       : sanitized;
+}
+
+/** The status field a saved scene of this mode carries: absent unless it was
+ * saved from Solid with a readable status. */
+export function sanitizedSolidStatusFields(
+  mode: RenderMode | undefined,
+  value: unknown,
+): { solidStatus?: SampledSolidStatus } {
+  const status =
+    mode === "solid" ? sanitizeSampledSolidStatus(value) : undefined;
+  return status === undefined ? {} : { solidStatus: status };
 }

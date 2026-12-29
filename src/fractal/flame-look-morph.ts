@@ -33,6 +33,7 @@
  * renders the keyframe's own document, not a re-derived copy of it.
  */
 import { buildPaletteLUT } from "./palette";
+import { lerp } from "./morph-lerp";
 import type { PaletteSpec, RampPalette, RgbStop } from "./palette";
 
 /** The non-geometry half of a flame render that a continuous-motion leg
@@ -48,8 +49,6 @@ export interface FlameLook {
   estimatorMinimumRadius: number;
   estimatorCurve: number;
 }
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 function samePalette(a: PaletteSpec, b: PaletteSpec): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);

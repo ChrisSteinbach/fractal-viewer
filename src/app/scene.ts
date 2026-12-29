@@ -813,11 +813,7 @@ export class FractalScene {
     // still — its quality shouldn't inherit a transient live-cloud
     // slowdown. Floor matches how the renderer itself derives the buffer
     // from a pixel ratio.
-    const ratio = this.exportPixelRatio(exportScale);
-    return {
-      width: Math.floor(this.viewportWidth * ratio),
-      height: Math.floor(this.viewportHeight * ratio),
-    };
+    return this.exportSize(exportScale);
   }
 
   flameBackdropRenderSize(maxSide?: number) {
