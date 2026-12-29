@@ -15,8 +15,7 @@ permissions:
   contents: read
 
 # A newer push to a PR cancels the older run. Pushes to main each get their
-# own: selection tests a push's own diff, so a cancelled run's changes would
-# not be picked up by the next one.
+# own, because a deploy asks for the run on its very commit.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
@@ -83,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Selection diffs against the PR's base or the push's `before`.
+          # Selection compares with an older commit (docs/ci-test-selection.md).
           fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -105,6 +104,7 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         run: node scripts/test-select.ts
         env:
+          GH_TOKEN: ${{ github.token }}
           NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Run every test, with coverage
@@ -199,6 +199,8 @@ jobs:
         id: reach
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         run: node scripts/test-select.ts --app
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Cache Playwright browsers
         if: steps.reach.outputs.reached != 'false'

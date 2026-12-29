@@ -9,8 +9,8 @@
  *   node scripts/test-select.ts                 run what the diff reaches
  *   node scripts/test-select.ts --list          print it instead
  *   node scripts/test-select.ts --app           can the diff reach the built app?
- *   --base=REF   compare against REF (default: the CI event's base, else the
- *                merge base with origin/main); --all runs everything.
+ *   --base=REF   compare against REF (default: see startOfChange below);
+ *                --all runs everything.
  *   Arguments after `--` go to vitest.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -18,6 +18,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { importClosure, imports } from "./gpu-ci-impact.ts";
 import type { SourceTree } from "./gpu-ci-impact.ts";
+import { lastPassed } from "./last-passed.ts";
 
 /** Vitest's `include`, as a predicate. */
 const isTest = (file: string): boolean =>
@@ -32,7 +33,7 @@ const RUNS_EVERYTHING = [
   /^\.github\/workflows\/ci\.yml$/,
   // Selection's own machinery: a commit that edits what may be skipped does
   // not also get to skip.
-  /^scripts\/(test-select|gpu-ci-impact)\.ts$/,
+  /^scripts\/(test-select|gpu-ci-impact|last-passed)\.ts$/,
 ];
 
 const DISK_OR_PROCESS = /^(node:)?(fs|fs\/promises|child_process)$/;
@@ -133,21 +134,23 @@ function workingTree(): SourceTree {
   return { files, read: (file) => readFileSync(file, "utf8") };
 }
 
-function eventBase(): string | undefined {
+/** The commit that a change starts from: where the branch left main, a pull
+ * request's base, or after a merge the last commit of main that passed. */
+export function startOfChange(): string | undefined {
   const path = process.env.GITHUB_EVENT_PATH;
-  if (!path) return undefined;
+  if (!path) return git("merge-base", "origin/main", "HEAD").trim();
   const event = JSON.parse(readFileSync(path, "utf8")) as {
-    pull_request?: { base?: { sha?: string } };
-    before?: string;
+    pull_request?: { base: { sha: string } };
   };
-  return event.pull_request?.base?.sha ?? event.before;
+  return event.pull_request?.base.sha ?? lastPassed("ci.yml");
 }
 
-/** Changed paths, or undefined when there is no usable baseline (a first push,
- * a rewritten branch, a shallow clone) — which runs everything. */
+/** Changed paths, or undefined when there is no usable baseline (nothing passed
+ * yet, a rewritten branch, a shallow clone) — which runs everything. */
 function changedSince(base: string | undefined): string[] | undefined {
   try {
-    const ref = base ?? git("merge-base", "origin/main", "HEAD").trim();
+    const ref = base ?? startOfChange();
+    if (!ref) throw new Error("GitHub names no commit of main that passed");
     const sha = git("rev-parse", "--verify", `${ref}^{commit}`).trim();
     return [
       ...nulList("diff", "--no-renames", "--name-only", "-z", sha, "--"),
@@ -167,8 +170,7 @@ function main(argv: string[]): number {
     if (!/^--(list|app|all|base=.+)$/.test(arg))
       throw new Error(`Unknown argument: ${arg}`);
   process.chdir(fileURLToPath(new URL("..", import.meta.url)));
-  const base =
-    own.find((arg) => arg.startsWith("--base="))?.slice(7) ?? eventBase();
+  const base = own.find((arg) => arg.startsWith("--base="))?.slice(7);
   const changed = own.includes("--all") ? undefined : changedSince(base);
 
   if (own.includes("--app")) {
