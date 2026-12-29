@@ -104,7 +104,7 @@
  */
 import { stat } from "node:fs/promises";
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const cliArgs = process.argv.slice(2);

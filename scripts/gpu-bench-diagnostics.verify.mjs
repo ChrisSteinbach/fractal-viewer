@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { startBenchDiagnostics } from "./gpu-bench-diagnostics.ts";
 import { waitForBenchCompletion } from "../src/app/gpu-bench/runner-wait.ts";
 

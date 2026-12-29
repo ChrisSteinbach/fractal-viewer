@@ -15,7 +15,8 @@
  * --only=3d-webgl-classic is a separate affine tetrahedron control for the
  * shared compositor's GPU-process diagnostics; it has no emitters or B.
  *
- * Both dimensions run both engines. Two independently posed analytic shapes
+ * Both dimensions run both engines, 4D on WebGL in software only
+ * (scripts/lib/browser.mjs). Two independently posed analytic shapes
  * retain distinct authored palette indices and finishes.
  * A three-sector symmetry exercises the expanded C0 records. The 4D shapes
  * mix xw and yw, and the saved view selects a nonzero, zero-thickness slice.
@@ -62,7 +63,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium, surfaceEngines } from "./lib/browser.mjs";
 
 import {
   decodeSceneHash,
@@ -78,7 +79,6 @@ import {
 } from "./lib/surface-browser-runner.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
-const ENGINES = ["compute", "webgl"];
 const DIMENSIONS = [3, 4];
 const LAST_PROBES = new WeakMap();
 const DIAGNOSTICS = {
@@ -887,9 +887,15 @@ async function withPage(browser, args, name, run) {
 
 async function refusal(browser, args, dimension, variant) {
   const name = `${dimension}d-${variant}`;
+  // WebGL holds the fewest records. Only the empty band draws after its refusal,
+  // and in 4D a card draws on compute alone.
+  const engine =
+    variant === "empty-band"
+      ? surfaceEngines(args.mode, dimension === 4).at(-1)
+      : "webgl";
   return withPage(browser, args, name, async (page) => {
     const document = fixture(dimension, variant);
-    await boot(page, args, "webgl", document);
+    await boot(page, args, engine, document);
     DIAGNOSTICS.phase = "pre-entry-refusal";
     const button = page.locator("#modeSurfaceBtn");
     assert.equal(
@@ -934,7 +940,7 @@ async function refusal(browser, args, dimension, variant) {
         `${name}: recovery did not restore entry`,
       );
       await enter(page);
-      recovered = (await capture(page, args, "webgl", `${name}-recovered`))
+      recovered = (await capture(page, args, engine, `${name}-recovered`))
         .record;
     } else {
       assert.equal(
@@ -981,7 +987,7 @@ async function main() {
       timeout: 30_000,
     });
     for (const dimension of DIMENSIONS) {
-      for (const engine of ENGINES) {
+      for (const engine of surfaceEngines(args.mode, dimension === 4)) {
         const records = new Map();
         for (const variant of [
           "posed",
@@ -1076,7 +1082,7 @@ async function main() {
       );
     } else {
       process.stdout.write(
-        "PASS emitter-only Surface: both dimensions and engines drew, settled, preserved C0, applied B/materials, and refused empty bands and excess records\n",
+        "PASS emitter-only Surface: both dimensions drew, settled, preserved C0, applied B/materials, and refused empty bands and excess records\n",
       );
     }
     process.stdout.write(

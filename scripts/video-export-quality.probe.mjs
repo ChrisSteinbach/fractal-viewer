@@ -138,7 +138,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { chromium, firefox } from "playwright-core";
+import { chromium, firefox } from "./lib/browser.mjs";
 import { guardFreshDist, REPO_ROOT } from "./lib/dist-freshness.mjs";
 
 const log = (s) => console.log(`[video-quality] ${s}`);

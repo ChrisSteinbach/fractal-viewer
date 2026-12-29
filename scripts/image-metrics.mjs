@@ -9,7 +9,7 @@
  * lit pixels, and edge density at two box-filter scales.
  */
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import path from "node:path";
 
 const files = process.argv.slice(2);

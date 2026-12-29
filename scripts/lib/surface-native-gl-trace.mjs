@@ -14,7 +14,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { chromium } from "playwright-core";
+import { chromium } from "./browser.mjs";
 import { surfaceLaunchOptions } from "./surface-browser-runner.mjs";
 
 // Record only display/loader selection and diagnostic output, never the full

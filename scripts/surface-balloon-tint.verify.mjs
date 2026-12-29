@@ -203,7 +203,7 @@
  * `--only=3d|4d` may narrow that slice while debugging; without it the
  * acceptance command covers both dimensions.
  */
-import { chromium } from "playwright-core";
+import { chromium, surfaceEngines } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 /** CSS viewport. Wider than `MOBILE_BREAKPOINT` (640) on purpose: below it
@@ -826,6 +826,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   await guardFreshDist({ url: args.url });
   const { env, headless, args: flags } = launchOptions(args.display);
+  const mode = args.display ? `x11:${args.display}` : "sw";
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome",
     headless,
@@ -922,77 +923,33 @@ async function main() {
         return { png, engine: state?.engine ?? null };
       };
 
-      const computeInherit = await capturePalette(
-        `pal-c${short}-inherit`,
-        true,
-        null,
-        false,
-      );
-      const computePalette = await capturePalette(
-        `pal-c${short}-aurora`,
-        true,
-        BALLOON_PALETTE_ID,
-        false,
-      );
-      const computeOffInherit = await capturePalette(
-        `pal-c${short}-off-i`,
-        false,
-        null,
-        false,
-      );
-      const computeOffPalette = await selectDormantPalette(
-        `pal-c${short}-off-a`,
-      );
-      const glInherit = await capturePalette(
-        `pal-g${short}-inherit`,
-        true,
-        null,
-        true,
-      );
-      const glPalette = await capturePalette(
-        `pal-g${short}-aurora`,
-        true,
-        BALLOON_PALETTE_ID,
-        true,
-      );
-      const glOffInherit = await capturePalette(
-        `pal-g${short}-off-i`,
-        false,
-        null,
-        true,
-      );
-      const glOffPalette = await selectDormantPalette(`pal-g${short}-off-a`);
-
-      for (const [tag, cap] of [
-        [`pal-c${short}-inherit`, computeInherit],
-        [`pal-c${short}-aurora`, computePalette],
-        [`pal-c${short}-off-i`, computeOffInherit],
-        [`pal-c${short}-off-a`, computeOffPalette],
-      ]) {
-        if (cap.engine !== "compute") {
-          fail(`${tag} took engine=${cap.engine}, not requested compute`);
+      for (const engine of surfaceEngines(mode, dimension === "4D")) {
+        const gl = engine === "webgl";
+        const tag = `pal-${gl ? "g" : "c"}${short}`;
+        const inherit = await capturePalette(`${tag}-inherit`, true, null, gl);
+        const palette = await capturePalette(
+          `${tag}-aurora`,
+          true,
+          BALLOON_PALETTE_ID,
+          gl,
+        );
+        const offInherit = await capturePalette(
+          `${tag}-off-i`,
+          false,
+          null,
+          gl,
+        );
+        const offPalette = await selectDormantPalette(`${tag}-off-a`);
+        for (const taken of [inherit, palette, offInherit, offPalette]) {
+          if (taken.engine !== engine) {
+            fail(`${tag} took engine=${taken.engine}, not requested ${engine}`);
+          }
         }
-      }
-      for (const [tag, cap] of [
-        [`pal-g${short}-inherit`, glInherit],
-        [`pal-g${short}-aurora`, glPalette],
-        [`pal-g${short}-off-i`, glOffInherit],
-        [`pal-g${short}-off-a`, glOffPalette],
-      ]) {
-        if (cap.engine !== "webgl") {
-          fail(`${tag} took engine=${cap.engine} under ?surfacegl, not webgl`);
-        }
-      }
 
-      // Prove the prerequisite independently on each requested engine: the
-      // shell is materially present before that engine's palette effect is
-      // judged. Both comparisons use Inherit, so palette cannot manufacture
-      // its own precondition.
-      for (const [engine, on, off] of [
-        ["compute", computeInherit, computeOffInherit],
-        ["webgl", glInherit, glOffInherit],
-      ]) {
-        const shell = await sceneDiff(page, on.png, off.png);
+        // The prerequisite: the shell is there before the palette's effect on
+        // it is judged. Both pictures use Inherit, so that the palette cannot
+        // make its own precondition.
+        const shell = await sceneDiff(page, inherit.png, offInherit.png);
         reportDiff(`PP ${dimension} ${engine}`, shell);
         if (shell.changedFraction < MIN_CHANGED_FRACTION) {
           fail(
@@ -1001,37 +958,25 @@ async function main() {
               `the palette leg has no visible shell to recolour`,
           );
         }
-      }
 
-      for (const [engine, selected, inherited] of [
-        ["compute", computePalette, computeInherit],
-        ["webgl", glPalette, glInherit],
-      ]) {
-        const diff = await sceneDiff(page, selected.png, inherited.png);
-        reportDiff(`PAL ${dimension} ${engine}`, diff);
-        if (diff.changedFraction < MIN_CHANGED_FRACTION) {
+        const recolored = await sceneDiff(page, palette.png, inherit.png);
+        reportDiff(`PAL ${dimension} ${engine}`, recolored);
+        if (recolored.changedFraction < MIN_CHANGED_FRACTION) {
           fail(
             `palette ${dimension}/${engine}: ${BALLOON_PALETTE_ID} moved ` +
-              `${(100 * diff.changedFraction).toFixed(3)}% of scene pixels ` +
+              `${(100 * recolored.changedFraction).toFixed(3)}% of scene pixels ` +
               `against Inherit — the production LUT path is not drawing`,
           );
         }
-      }
 
-      // Cheap negative control: with no balloon target, selecting Aurora in
-      // the shared control is renderer-inert on both engines. This
-      // catches both a LUT replacing the primary surface palette and an
-      // unnecessary progressive restart while the balloon is disabled.
-      for (const [engine, selected, inherited] of [
-        ["compute", computeOffPalette, computeOffInherit],
-        ["webgl", glOffPalette, glOffInherit],
-      ]) {
-        const diff = await sceneDiff(page, selected.png, inherited.png);
-        reportDiff(`OFF ${dimension} ${engine}`, diff);
-        if (diff.maxDelta !== 0) {
+        // Without a balloon the choice changes nothing: neither the LUT of the
+        // object itself nor a needless new start of the trace.
+        const dormant = await sceneDiff(page, offPalette.png, offInherit.png);
+        reportDiff(`OFF ${dimension} ${engine}`, dormant);
+        if (dormant.maxDelta !== 0) {
           fail(
             `palette ${dimension}/${engine}: balloon OFF still moved the ` +
-              `frame (max delta ${diff.maxDelta})`,
+              `frame (max delta ${dormant.maxDelta})`,
           );
         }
       }
@@ -1392,38 +1337,42 @@ async function main() {
       // link. This system is plain-affine, so `?surfacegl` genuinely
       // reaches the 4D fragment tracer (a fold-shaped 4D session is
       // compute-only and could not be asked here at all).
-      const gl4Plain = await capture({
-        ...base4,
-        tag: "gl4-on-plain",
-        balloon: true,
-        tint: null,
-        gl: true,
-      });
-      const gl4Tinted = await capture({
-        ...base4,
-        tag: "gl4-on-tinted",
-        balloon: true,
-        tint: TINT_HEX,
-        strength: TINT_ON,
-        gl: true,
-      });
-      for (const [tag, cap] of [
-        ["gl4-on-plain", gl4Plain],
-        ["gl4-on-tinted", gl4Tinted],
-      ]) {
-        if (cap.engine !== "webgl") {
-          fail(`${tag} took engine=${cap.engine} under ?surfacegl, not webgl`);
+      if (surfaceEngines(mode, true).includes("webgl")) {
+        const gl4Plain = await capture({
+          ...base4,
+          tag: "gl4-on-plain",
+          balloon: true,
+          tint: null,
+          gl: true,
+        });
+        const gl4Tinted = await capture({
+          ...base4,
+          tag: "gl4-on-tinted",
+          balloon: true,
+          tint: TINT_HEX,
+          strength: TINT_ON,
+          gl: true,
+        });
+        for (const [tag, cap] of [
+          ["gl4-on-plain", gl4Plain],
+          ["gl4-on-tinted", gl4Tinted],
+        ]) {
+          if (cap.engine !== "webgl") {
+            fail(
+              `${tag} took engine=${cap.engine} under ?surfacegl, not webgl`,
+            );
+          }
         }
-      }
-      const l6 = await sceneDiff(page, gl4Tinted.png, gl4Plain.png);
-      reportDiff("L6 tint reaches webgl-4D", l6);
-      if (l6.changedFraction < MIN_CHANGED_FRACTION) {
-        fail(
-          `L6: the authored tint moved ${(100 * l6.changedFraction).toFixed(3)}% ` +
-            `of scene pixels on the 4D fragment arm — surface-material-4d's ` +
-            `own uBalloonTint / uBalloonTintStrength are not reaching its ` +
-            `compiled program`,
-        );
+        const l6 = await sceneDiff(page, gl4Tinted.png, gl4Plain.png);
+        reportDiff("L6 tint reaches webgl-4D", l6);
+        if (l6.changedFraction < MIN_CHANGED_FRACTION) {
+          fail(
+            `L6: the authored tint moved ${(100 * l6.changedFraction).toFixed(3)}% ` +
+              `of scene pixels on the 4D fragment arm — surface-material-4d's ` +
+              `own uBalloonTint / uBalloonTintStrength are not reaching its ` +
+              `compiled program`,
+          );
+        }
       }
     }
   } finally {

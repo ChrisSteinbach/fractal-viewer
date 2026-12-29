@@ -46,7 +46,7 @@
 //        [--display=:0] [--capMs=600000] [--parkMs=150000]
 import fs from "node:fs";
 import { execSync } from "node:child_process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {

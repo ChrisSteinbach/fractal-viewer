@@ -71,7 +71,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import {
   browserSignature,
   SHARED_BROWSER_CDP_ENV,

@@ -40,7 +40,7 @@
  * and the reasoning live in docs/surface-compute-renderer.md.
  */
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 

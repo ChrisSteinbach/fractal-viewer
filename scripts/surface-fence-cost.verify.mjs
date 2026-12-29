@@ -147,7 +147,7 @@
  * 3D fixture's folded-lens shape is the control. Ignores --lighting: the
  * cover fixture carries the default lighting block).
  */
-import { chromium, firefox } from "playwright-core";
+import { chromium, firefox } from "./lib/browser.mjs";
 import { writeFileSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";

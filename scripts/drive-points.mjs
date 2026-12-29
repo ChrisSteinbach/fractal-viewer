@@ -5,7 +5,7 @@
  * Usage: node scripts/drive-points.mjs <doc-payload-file> <out.png> [ms]
  */
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 
 const [docFile, out, waitMs = "6000", mode = ""] = process.argv.slice(2);
 const payload = (await readFile(docFile, "utf8")).trim();

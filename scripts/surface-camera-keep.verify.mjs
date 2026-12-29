@@ -28,7 +28,7 @@
  * (url defaults to https://localhost:5173 — start `npm run dev` first.)
  */
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = (process.argv[2] ?? "https://localhost:5173").replace(/\/+$/, "");
 const PRESET = "mandelboxClassic";

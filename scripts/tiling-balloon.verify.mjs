@@ -66,6 +66,7 @@ import {
   observeSurfaceGL,
   surfaceStripProgress,
 } from "./lib/surface-gl-observer.mjs";
+import { surfaceEngines } from "./lib/browser.mjs";
 import { captureSurfaceBrowserTrace } from "./lib/surface-browser-trace.mjs";
 import { launchNativeGLTraceBrowser } from "./lib/surface-native-gl-trace.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
@@ -1297,7 +1298,9 @@ try {
       for (const renderer of renderers)
         for (const dimension of dimensions)
           for (const selectedEngine of renderer === "surface"
-            ? engines
+            ? engines.filter((each) =>
+                surfaceEngines(mode, dimension === 4).includes(each),
+              )
             : ["compute"]) {
             const name = `${renderer}-${dimension}d-finite-${selectedEngine}${suffix}`;
             await record(name, () =>

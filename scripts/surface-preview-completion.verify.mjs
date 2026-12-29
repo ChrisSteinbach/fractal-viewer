@@ -100,7 +100,7 @@
  *                     completion pass or a settle appeared, or (with --skip)
  *                     the click landed but its handoff never resolved.
  */
-import { firefox } from "playwright-core";
+import { firefox } from "./lib/browser.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {

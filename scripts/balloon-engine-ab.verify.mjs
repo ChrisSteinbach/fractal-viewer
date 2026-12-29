@@ -252,7 +252,7 @@
  *                      timing, so it explains a result rather than
  *                      producing one
  */
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 

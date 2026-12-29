@@ -6,7 +6,7 @@
  * [<img> "<label>" ...]
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import path from "node:path";
 
 const argv = process.argv.slice(2);

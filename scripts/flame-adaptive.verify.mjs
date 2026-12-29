@@ -70,7 +70,7 @@
  * the bar is met but not by a wide margin at this raster, so this gate
  * stays the measurement of record for the GPU phase.
  */
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";

@@ -97,7 +97,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { near, READ_DOCUMENT } from "./lib/sphere-inversion-gate.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";

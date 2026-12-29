@@ -108,7 +108,7 @@
  * generic exhaustion signal rather than a report about VRAM: this machine
  * had 23 GB of its 24 GB free every time it fired.
  */
-import { firefox, chromium } from "playwright-core";
+import { firefox, chromium } from "./lib/browser.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
