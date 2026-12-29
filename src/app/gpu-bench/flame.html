@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Graphics comparison: Flame</title>
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <h1>Flame</h1>
+    <p class="subtitle">
+      Every system of the list on the CPU (<code>accumulateFlame</code>) and on
+      the shipped WebGPU backend (<code>src/app/flame-gpu-backend.ts</code>),
+      with the same number of iterations. The two pictures may differ by noise,
+      not by more.
+    </p>
+    <div id="controls">
+      <label>
+        Duration (s per run):
+        <input
+          type="number"
+          id="durationInput"
+          min="0.5"
+          step="0.5"
+          value="4"
+        />
+      </label>
+    </div>
+    <div id="scenarios"></div>
+    <script type="module" src="./flame-page.ts"></script>
+  </body>
+</html>

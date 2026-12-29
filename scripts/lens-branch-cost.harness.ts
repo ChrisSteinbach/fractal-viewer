@@ -144,7 +144,7 @@ const STEP_SCALE = 1;
 // Systems.
 // ---------------------------------------------------------------------
 
-/** `gpu-bench/main.ts`'s `surfaceAffineTetra` verbatim — the M0/M1 affine
+/** `gpu-bench/surface-systems.ts`'s `surfaceAffineTetra` verbatim — the M0/M1 affine
  * base the shipped lens agreement rows sit over. */
 function affineTetra(): Transform[] {
   return [
@@ -175,7 +175,7 @@ function affineTetra(): Transform[] {
   ];
 }
 
-/** `gpu-bench/main.ts`'s `surfaceLensMandelboxFinal` verbatim (M1b). */
+/** `gpu-bench/surface-systems.ts`'s `surfaceLensMandelboxFinal` verbatim (M1b). */
 function lensMandelboxFinal(): Transform {
   return {
     id: 91,
@@ -186,7 +186,7 @@ function lensMandelboxFinal(): Transform {
   };
 }
 
-/** `gpu-bench/main.ts`'s `surfaceLensBoxfoldFinal` verbatim (M1a). */
+/** `gpu-bench/surface-systems.ts`'s `surfaceLensBoxfoldFinal` verbatim (M1a). */
 function lensBoxfoldFinal(): Transform {
   return {
     id: 90,

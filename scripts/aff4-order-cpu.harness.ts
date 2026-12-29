@@ -78,7 +78,7 @@ import type {
 } from "../src/fractal/types";
 
 /** The bench's `surfaceAff4Kaleido` fixture, copied verbatim (gpu-bench
- * main.ts) — two contracting maps with live w blocks. */
+ * surface-systems.ts) — two contracting maps with live w blocks. */
 function surfaceAff4Kaleido(): Transform[] {
   return [
     {
@@ -99,7 +99,7 @@ function surfaceAff4Kaleido(): Transform[] {
 }
 
 /** The bench's `surfaceFold4Boxfold` fixture, copied verbatim (gpu-bench
- * main.ts; `surface-de-4d.test.ts`'s `pureBoxfoldPair4`). */
+ * surface-systems.ts; `surface-de-4d.test.ts`'s `pureBoxfoldPair4`). */
 function surfaceFold4Boxfold(): Transform[] {
   return [
     {

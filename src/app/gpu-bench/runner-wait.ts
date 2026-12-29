@@ -1,14 +1,11 @@
 /**
- * The headless runner's completion wait, kept outside its `.mjs` entry point
- * so the progress/deadline policy is unit-testable without launching Chrome.
+ * The runner's wait for a page of the comparison to finish, kept outside its `.mjs`
+ * entry point so that it can be tested without launching Chrome. How long it may
+ * take is `runner-pages.ts`'s.
  *
- * The flame agreement sweep publishes one result only after a whole scenario
- * finishes. For an unsharded local sweep, each increase in that result count
- * proves the page is still making useful progress and re-arms the same stall
- * deadline. CI shards deliberately opt out: their 45-minute deadline
- * ({@link SHARD_BENCH_TIMEOUT_MS}) remains a cap on the whole shard so the
- * script still trips before the workflow's 55-minute runaway guard. Surface runs also opt out because their progress is
- * published through `surfaceDe`, not the scenario array.
+ * Flame's page publishes one result after each whole scenario. For a whole local
+ * list each of them proves that the page is still getting on, and sets the same
+ * deadline anew. Everywhere else the deadline is for the page as a whole.
  */
 
 export interface BenchWaitState {
@@ -44,74 +41,6 @@ export interface BenchWaitOptions {
   onScenarioCompleted?: (state: BenchWaitState) => void;
 }
 
-/**
- * Flame HANG detector, not an agreement budget. An unsharded local sweep
- * re-arms this deadline whenever a scenario finishes, so roster growth can
- * lengthen a healthy run without making a genuinely stuck scenario take
- * longer to name. Raised from 10 to 20 minutes when a fourteenth scenario
- * (`xform-color`) landed; the rolling local policy arrived at 23 scenarios.
- */
-export const BENCH_TIMEOUT_MS = 20 * 60_000;
-
-/**
- * The sharded (CI) flame run's whole-shard cap. Since the roster went to one
- * scenario per shard, this caps ONE scenario (plus, in shard 1 only, the
- * standalone ss=1 and adaptive-display checks), so it is still a hang
- * detector and not an
- * agreement budget. Split off {@link BENCH_TIMEOUT_MS} at 30 minutes because
- * the 20 it inherited was being tripped by a HEALTHY shard:
- * `tiling-multisystem-3d` runs its 50,331,648-iteration GPU equal-N pass at
- * about 54.5K iterations/s on SwiftShader (923 s on its own), and three of
- * its last five CI runs hit 20 minutes with the scenario already complete
- * and the standalone checks active; the passing ones measured 17m50s of page
- * work. Raised again from 30 to 45 when the same shard's page work drifted to
- * 12-29 minutes across five passing runs (2026-12-01/02) and three runs in a
- * row then tripped 30 seconds short of finishing, the GPU equal-N pass alone
- * taking 23 minutes (`docs/gpu-agreement-ci.md`). 45 carries the worst
- * measured page work (about 31 minutes) with about 14 minutes of margin and
- * stays under the workflow's 55-minute job guard with setup, so the script
- * still trips first and names the active phase.
- */
-export const SHARD_BENCH_TIMEOUT_MS = 45 * 60_000;
-
-/** Wait cap when a surface flag is present: the surface timing matrix (many
- * kernel configs, multi-pass marches, a per-config wall cap of its own) can
- * legitimately run far past the flame sweep's own wait. */
-export const SURFACE_BENCH_TIMEOUT_MS = 30 * 60_000;
-
-/** Wait cap when the shade A/B leg (or the 4D kernel-cost sweep) is requested
- * on top: its full-width BASELINE arms are the whole point of the comparison
- * and measured up to ~10-15 minutes EACH on Iris (two poses), on top of leg
- * B's own budget; a 30-minute ceiling measured a timeout mid-leg. */
-export const SURFACE_SHADE_AB_TIMEOUT_MS = 60 * 60_000;
-
-/** The cap for the backend smoke, and for the glass check alone: both are
- * small, so anything longer is a hang. */
-export const BACKEND_SMOKE_TIMEOUT_MS = 5 * 60_000;
-
-/** The runner's wait cap for one invocation, picked from what was asked. */
-export function benchWaitTimeoutMs(run: {
-  backendSmoke: boolean;
-  surfaceRequested: boolean;
-  surfaceHeavyLeg: boolean;
-  shard: string | undefined;
-}): number {
-  if (run.backendSmoke) return BACKEND_SMOKE_TIMEOUT_MS;
-  if (run.surfaceRequested)
-    return run.surfaceHeavyLeg
-      ? SURFACE_SHADE_AB_TIMEOUT_MS
-      : SURFACE_BENCH_TIMEOUT_MS;
-  return run.shard !== undefined ? SHARD_BENCH_TIMEOUT_MS : BENCH_TIMEOUT_MS;
-}
-
-/** Only the local flame-only sweep has an open-ended healthy total runtime. */
-export function shouldResetWaitOnScenarioCompletion(
-  surfaceRequested: boolean,
-  shard: string | undefined,
-): boolean {
-  return !surfaceRequested && shard === undefined;
-}
-
 async function readBenchWaitState(
   page: BenchWaitPage,
 ): Promise<BenchWaitState> {
@@ -119,7 +48,7 @@ async function readBenchWaitState(
     done: window.__BENCH_DONE__ === true,
     error: window.__BENCH_ERROR__ ?? null,
     completedScenarios:
-      window.__BENCH_RESULTS__?.scenarios.map((scenario) => scenario.name) ??
+      window.__BENCH_RESULTS__?.scenarios?.map((scenario) => scenario.name) ??
       [],
     active: window.__BENCH_ACTIVE__ ?? null,
     activity:
@@ -168,7 +97,7 @@ export async function waitForBenchCompletion(
           window.__BENCH_DONE__ === true ||
           window.__BENCH_ERROR__ !== undefined ||
           (resetOnScenarioCompletion &&
-            (window.__BENCH_RESULTS__?.scenarios.length ?? 0) >
+            (window.__BENCH_RESULTS__?.scenarios?.length ?? 0) >
               completedBeforeWait),
         {
           previousCompleted,

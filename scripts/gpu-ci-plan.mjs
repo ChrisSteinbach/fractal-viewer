@@ -8,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import {
+  ROSTER_FILE,
   fullMatrix,
   scenarioRoster,
   selectImpact,
@@ -48,9 +49,7 @@ for (const arg of args)
 const headRef = value("head") ?? "HEAD";
 const baseRef = value("base");
 
-const roster = scenarioRoster(
-  readFileSync("src/app/gpu-bench/main.ts", "utf8"),
-);
+const roster = scenarioRoster(readFileSync(ROSTER_FILE, "utf8"));
 let impact = {
   full: true,
   groups: ["flame-3d", "flame-4d"],
@@ -106,5 +105,5 @@ if (process.env.GITHUB_OUTPUT)
 if (process.env.GITHUB_STEP_SUMMARY)
   appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,
-    `Graphics comparison: **${impact.full ? "everything, 3D and 4D" : "nothing, the change cannot reach it"}**\n\n${impact.reasons.map((reason) => `- ${reason}`).join("\n")}\n\nRoster: ${roster.length} scenarios; ${plan.matrix.include.length} shards.\n`,
+    `Graphics comparison: **${impact.full ? "everything, 3D and 4D" : "nothing, the change cannot reach it"}**\n\n${impact.reasons.map((reason) => `- ${reason}`).join("\n")}\n\n${plan.matrix.include.length} jobs, for ${roster.length} scenarios of Flame, Glass and Real light.\n`,
   );

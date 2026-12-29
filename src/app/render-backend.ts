@@ -7,7 +7,7 @@
  * real hardware agrees on the answer and the wording.
  *
  * Three detectors grew independently before this module, none of which fed a
- * user-visible warning: `src/app/gpu-bench/main.ts`'s `SOFTWARE_ADAPTER_RE` +
+ * user-visible warning: `src/app/gpu-bench/page.ts`'s `SOFTWARE_ADAPTER_RE` +
  * `isSoftwareAdapter` (the WebGPU bench harness's adapter banner),
  * `src/app/public/gpuprobe.html`'s inline regex (the standalone acquisition
  * probe), and `src/app/flame-gpu-backend.ts`'s create-time derivation, which

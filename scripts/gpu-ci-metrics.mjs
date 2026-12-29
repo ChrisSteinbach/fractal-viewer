@@ -5,9 +5,10 @@
  * `--minutes` instead prints the matrix-ordering table for
  * `scripts/gpu-ci-shard-minutes.json`: each successful shard's bench-step
  * minutes, keyed by the scenario that shard ran under the roster at the
- * run's own commit (which must be in the local clone). */
+ * run's own commit (which must be in the local clone), and Glass's and Real
+ * light's under their own names. */
 import { execFileSync } from "node:child_process";
-import { scenarioRoster } from "./gpu-ci-impact.ts";
+import { ROSTER_FILE, fullMatrix, scenarioRoster } from "./gpu-ci-impact.ts";
 const runId = process.argv[2];
 if (!/^\d+$/.test(runId ?? ""))
   throw new Error("Pass a numeric Actions run ID");
@@ -42,7 +43,7 @@ const rows = jobs.map((job) => ({
       ? 0
       : seconds(job.started_at, job.completed_at),
   benchSeconds: job.steps
-    .filter((step) => /GPU flame agreement/.test(step.name))
+    .filter((step) => /^GPU (flame )?agreement/.test(step.name))
     .reduce(
       (sum, step) => sum + seconds(step.started_at, step.completed_at),
       0,
@@ -50,22 +51,23 @@ const rows = jobs.map((job) => ({
 }));
 if (minutesMode) {
   const roster = scenarioRoster(
-    execFileSync("git", ["show", `${run.head_sha}:src/app/gpu-bench/main.ts`], {
+    execFileSync("git", ["show", `${run.head_sha}:${ROSTER_FILE}`], {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     }),
   );
   const minutes = {};
   for (const row of rows) {
-    const shard = /\(shard (\d+)\)$/.exec(row.name);
-    if (!shard || row.conclusion !== "success") continue;
-    const scenario = roster[Number(shard[1]) - 1];
-    if (!scenario) throw new Error(`${row.name} is outside the roster`);
-    minutes[scenario.name] = Math.round(row.benchSeconds / 6) / 10;
+    const check = /^gpu-agreement \((?:shard (\d+)|(.+))\)$/.exec(row.name);
+    if (!check || row.conclusion !== "success") continue;
+    const name = check[2] ?? roster[Number(check[1]) - 1]?.name;
+    if (!name) throw new Error(`${row.name} is outside the roster`);
+    minutes[name] = Math.round(row.benchSeconds / 6) / 10;
   }
-  if (Object.keys(minutes).length !== roster.length)
+  const expected = fullMatrix(roster).length;
+  if (Object.keys(minutes).length !== expected)
     throw new Error(
-      `${Object.keys(minutes).length} successful shards for a ${roster.length}-scenario roster; measure a complete green sweep`,
+      `${Object.keys(minutes).length} successful jobs of ${expected}; measure a complete green sweep`,
     );
   const sorted = Object.fromEntries(
     Object.entries(minutes).sort((a, b) => b[1] - a[1]),

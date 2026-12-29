@@ -26,7 +26,7 @@
  *                                      timings are diagnostics, not verdicts,
  *                                      but a baseline is still the default)
  *
- * The page is gpu-bench/index.html's `?scratch=1` mode — the bench's own
+ * The page is gpu-bench/scratch.html — the bench's own
  * device setup, scenario plumbing and packers; there is no second wire. The
  * scene routes through `deriveSurfaceEligibility` (gpu-bench/scratch-scene.ts,
  * unit-tested) and `--core` mismatching that route refuses rather than
@@ -179,7 +179,7 @@ async function main() {
       process.stderr.write(`[page:uncaught] ${err.stack ?? err.message}\n`);
     });
 
-    const query = new URLSearchParams({ scratch: "1" });
+    const query = new URLSearchParams();
     if (args.scene) query.set("scene", args.scene);
     if (args.doc) query.set("doc", args.doc);
     if (args.core) query.set("core", args.core);
@@ -192,7 +192,7 @@ async function main() {
     }
     if (args.budget !== undefined) query.set("budget", args.budget);
     const targetUrl = new URL(
-      `${base}/gpu-bench/index.html?${query.toString()}`,
+      `${base}/gpu-bench/scratch.html?${query.toString()}`,
     ).href;
     console.error(`[gpu-scratch] navigating to ${targetUrl}`);
     await page.goto(targetUrl, { waitUntil: "load" });

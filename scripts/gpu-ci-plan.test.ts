@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GPU_ROOTS, ROSTER_FILE } from "./gpu-ci-impact";
 
 describe("GPU planner against real git history", () => {
   const script = fileURLToPath(new URL("./gpu-ci-plan.mjs", import.meta.url));
@@ -24,9 +25,10 @@ describe("GPU planner against real git history", () => {
     mkdirSync(join(dir, "src/app/gpu-bench"), { recursive: true });
     mkdirSync(join(dir, "scripts"));
     write("package.json", "{}");
-    write("scripts/gpu-flame-bench.mjs", "");
+    for (const root of GPU_ROOTS) write(root, "");
+    write(GPU_ROOTS[0], 'import "./flame-scenarios";');
     write(
-      "src/app/gpu-bench/main.ts",
+      ROSTER_FILE,
       'const SCENARIOS = [{name:"a",kind:"3d"},{name:"b",kind:"4d"}];',
     );
     write("src/app/panel.ts", 'export const title = "First title";');
@@ -58,7 +60,7 @@ describe("GPU planner against real git history", () => {
   });
   it("does not forget sensitive work when a later commit edits only UI", () => {
     write(
-      "src/app/gpu-bench/main.ts",
+      ROSTER_FILE,
       'const SCENARIOS = [{name:"new-a",kind:"3d"},{name:"b",kind:"4d"}];',
     );
     git("commit", "-qam", "sensitive edit");
@@ -69,7 +71,7 @@ describe("GPU planner against real git history", () => {
   it("fails closed when an imported symlink could hide a transitive dependency", () => {
     symlinkSync("../panel.ts", join(dir, "src/app/gpu-bench/link.ts"));
     write(
-      "src/app/gpu-bench/main.ts",
+      ROSTER_FILE,
       'import "./link"; const SCENARIOS = [{name:"a",kind:"3d"},{name:"b",kind:"4d"}];',
     );
     git("add", ".");
@@ -80,8 +82,9 @@ describe("GPU planner against real git history", () => {
     expect(plan(`--base=${before}`).full).toBe(true);
   });
   it("compares everything without a base, or with one that is not there", () => {
-    expect(plan().matrix.include).toHaveLength(2);
-    expect(plan(`--base=${"0".repeat(40)}`).matrix.include).toHaveLength(2);
+    // Two scenarios, Glass and Real light.
+    expect(plan().matrix.include).toHaveLength(4);
+    expect(plan(`--base=${"0".repeat(40)}`).matrix.include).toHaveLength(4);
   });
 });
 

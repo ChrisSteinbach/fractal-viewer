@@ -1,7 +1,7 @@
 /**
  * The sphere-inversion family's `bench:surface` device legs — the half of
  * `sphere-inversion.ts` that needs a GPU. Called from the surface section
- * (`main.ts`) with the section's shared device, before its verdict; the
+ * (`surface-section.ts`) with the section's shared device, before its verdict; the
  * section folds {@link SphereInversionBenchResults.failed} into its own
  * verdict and prints the rows through `scripts/gpu-flame-bench.mjs`.
  *

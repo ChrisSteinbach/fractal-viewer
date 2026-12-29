@@ -4,7 +4,7 @@
  * route/target derivation the page-side GPU code consumes. Pure and DOM-free
  * so the scene wiring is unit-tested the way `surface-eligibility.ts` is —
  * the page's GPU work (device, pipelines, dispatch) stays in
- * `gpu-bench/main.ts`'s `?scratch=1` branch.
+ * `scratch-page.ts`.
  *
  * SCOPE, stated as refusals rather than silently dropped fields: the scratch
  * renders the transform system (the seven descent/forward cores' full
