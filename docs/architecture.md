@@ -2063,6 +2063,9 @@ The two shares have some room, so that a small change rarely meets them. When on
 falls well below its limit, the test asks for a lower limit. Raising one is for the
 owner to decide. `scripts/source-measures.ts` says how each is counted.
 
+How they develop, and what has no limit because a number alone cannot judge it, is
+looked at after every 25 merged pull requests: [the health check](health-check.md).
+
 **Where a shared type belongs.** There were 16 circles, all of types, and 15 of
 them had one cause: a type stood in a file that lies above the files that need it.
 Mostly that was the file that passes on the parts of a module family

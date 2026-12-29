@@ -120,6 +120,70 @@ describe("unused exports", () => {
   });
 });
 
+describe("exports that only tests use", () => {
+  it("names them, and not what the app or a script takes too", () => {
+    const { onlyTests } = measure({
+      "src/app/a.ts":
+        "export const kept = 1;\nexport const taken = 2;\n" +
+        "export const measured = 3;",
+      "src/app/a.test.ts":
+        'import { kept, measured, taken } from "./a";\nkept(measured, taken);',
+      "src/app/b.ts": 'import { taken } from "./a";\ntaken;',
+      "scripts/c.mjs": 'import { measured } from "../src/app/a.ts";\nmeasured;',
+    });
+    expect(onlyTests).toEqual(["src/app/a.ts: kept"]);
+  });
+
+  it("passes over a name that a family's main file only hands on", () => {
+    const { onlyTests } = measure({
+      "src/app/part.ts": "export const a = 1;",
+      "src/app/door.ts": 'export { a } from "./part";',
+      "src/app/door.test.ts": 'import { a } from "./door";\na;',
+      "src/app/user.ts": 'import { a } from "./part";\na;',
+    });
+    expect(onlyTests).toEqual([]);
+  });
+});
+
+describe("how the files hang together", () => {
+  it("counts the files that one takes from, and those it is taken by", () => {
+    const { files } = measure({
+      "src/app/a.ts":
+        'import { b } from "./b";\nimport type { B } from "./b";\nb as B;',
+      "src/app/b.ts": "export const b = 1;\nexport type B = number;",
+      "src/app/b.test.ts": 'import { b } from "./b";\nb;',
+    });
+    expect([...files]).toEqual([
+      ["src/app/a.ts", { lines: 3, takes: 1, takenBy: 0 }],
+      ["src/app/b.ts", { lines: 2, takes: 0, takenBy: 1 }],
+    ]);
+  });
+
+  it("counts what a module is handed, the longest list first", () => {
+    const { handed } = measure({
+      "src/app/a.ts": "interface ToastDeps { show: () => void }",
+      "src/app/b.ts":
+        "type ClipOptions = { fps: number } & { from: number; to: number };\n" +
+        "interface Point { x: number; y: number; z: number; w: number }",
+    });
+    expect(handed).toEqual([
+      { path: "src/app/b.ts", name: "ClipOptions", entries: 3 },
+      { path: "src/app/a.ts", name: "ToastDeps", entries: 1 },
+    ]);
+  });
+
+  it("finds who takes the whole of a big class, and not a part of it", () => {
+    const { whole } = measure({
+      "src/app/ui.ts": `export class Ui {\n${lines(120, "row").replace(/\((\d+)\);/g, "$1 = 1;")}\n}`,
+      "src/app/small.ts": "export class Small { a = 1; }",
+      "src/app/a.ts": "interface Deps { ui: Ui; small: Small }",
+      "src/app/b.ts": 'interface Deps { ui: Pick<Ui, "row1"> }',
+      "src/app/c.ts": "const show = (ui: Ui) => ui.row1;",
+    });
+    expect([...whole]).toEqual([["Ui", ["src/app/a.ts", "src/app/c.ts"]]]);
+  });
+});
+
 describe("the share of the code in long functions", () => {
   const holding = (count: number) =>
     `function work() {\n${lines(count - 2, "step")}\n}`;
