@@ -2038,6 +2038,44 @@ session left a variable behind, and scenes with placed lights stopped drawing
 after it (`surface-session-facts.ts` in `docs/modules/app-surface-compute.md`).
 `scripts/source-size.test.ts` holds the sizes now.
 
+### The parts
+
+A renderer takes a shape, its look and a view, and gives a picture. So the project
+has five parts that draw, and none of them uses another. What two of them need
+belongs to neither: it is a part of its own, named for what it is. That way a part
+can be split off with its tests, a change reaches only what builds on it, and no
+code has to be written twice.
+
+| Part       | What it is                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `shape`    | what a scene is made of: maps, variations, bodies, tilings, lenses                           |
+| `look`     | how it looks: colours, palettes, finishes, patterns, light, backdrop                         |
+| `view`     | where it is seen from: the camera and the turn in 4D                                         |
+| `chaos`    | where points land: the chaos game, on the processor and in WGSL                              |
+| `bounds`   | how strongly the maps shrink, and the ball that every point stays in                         |
+| `distance` | how far a point is from the shape: on the processor, in WGSL and GLSL                        |
+| `browser`  | what a renderer gets from the browser: the graphics card, pauses, pictures                   |
+| `points`   | the renderer that shows the points themselves                                                |
+| `flame`    | the renderer that counts points per pixel                                                    |
+| `solid`    | the renderer that counts points per voxel                                                    |
+| `glass`    | the renderer that grows glass on the shape                                                   |
+| `surface`  | the renderer that traces rays to the shape                                                   |
+| `examples` | the ready-made scenes                                                                        |
+| `remix`    | blends, varies and invents scenes                                                            |
+| `app`      | all around it: the saved scene, the panel, the timeline, and what ties each renderer to them |
+
+`scripts/parts.ts` says which files belong to each part and which others each may
+use, and `scripts/parts.test.ts` holds that, tests included. A new file in
+`src/app` belongs to the app and one in `src/fractal` to the shape, unless its name
+says otherwise.
+
+**How it came about.** On 29 December 2026 the owner asked why Flame needs things
+that belong to Surface. It did not need Surface: the distance estimate describes
+the shape and only carried Surface's name, and the choice of a palette stood among
+the settings of the whole app. Sorted by what each file is, 58 of 4,078 links
+between source files crossed a border, and 25 of the test files did. The test names
+those that are left. None may be added.
+
 ### What holds for the whole project
 
 A change can be fine for what it is meant to do while the project as a whole gets
@@ -2048,16 +2086,17 @@ So these limits are held together, in every test run and in the linter. They jud
 the project, not the change: one that goes over a limit makes room in the same
 pull request, in the part it works on or in any other.
 
-| What                                                                     | On 29 December 2026 |    Limit | Held by                          |
-| ------------------------------------------------------------------------ | ------------------: | -------: | -------------------------------- |
-| Lines of code in a file                                                  |     996 at the most |    1,000 | `scripts/source-size.test.ts`    |
-| What the fractal core takes from the app, a package or the page          |                none |     none | `eslint.config.mjs`              |
-| Files with Three.js that are not among the drawing files listed there    |                none |     none | `eslint.config.mjs`              |
-| Circles of files that load each other                                    |                none |     none | `scripts/project-limits.test.ts` |
-| Circles of files that import each other, types included                  |        one, 8 files | that one | `scripts/project-limits.test.ts` |
-| Exports that nobody uses                                                 |                none |     none | `scripts/project-limits.test.ts` |
-| Code inside functions of more than 200 lines of code                     |               19.8% |    20.5% | `scripts/project-limits.test.ts` |
-| Code in blocks of ten lines that are in two places, 3D/4D twins left out |                8.3% |       9% | `scripts/project-limits.test.ts` |
+| What                                                                     | On 29 December 2026 |      Limit | Held by                          |
+| ------------------------------------------------------------------------ | ------------------: | ---------: | -------------------------------- |
+| Lines of code in a file                                                  |     996 at the most |      1,000 | `scripts/source-size.test.ts`    |
+| What the fractal core takes from the app, a package or the page          |                none |       none | `eslint.config.mjs`              |
+| Files with Three.js that are not among the drawing files listed there    |                none |       none | `eslint.config.mjs`              |
+| Circles of files that load each other                                    |                none |       none | `scripts/project-limits.test.ts` |
+| Circles of files that import each other, types included                  |        one, 8 files |   that one | `scripts/project-limits.test.ts` |
+| Exports that nobody uses                                                 |                none |       none | `scripts/project-limits.test.ts` |
+| Links between parts that may not use each other, tests included          |             by name | only fewer | `scripts/parts.test.ts`          |
+| Code inside functions of more than 200 lines of code                     |               19.8% |      20.5% | `scripts/project-limits.test.ts` |
+| Code in blocks of ten lines that are in two places, 3D/4D twins left out |                8.3% |         9% | `scripts/project-limits.test.ts` |
 
 The two shares have some room, so that a small change rarely meets them. When one
 falls well below its limit, the test asks for a lower limit. Raising one is for the
