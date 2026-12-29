@@ -362,7 +362,7 @@ async function main() {
   if (args.targets.length === 0) {
     console.error(
       formatUsageError(
-        "name a check of scripts/lib/gate-registry.mjs, or a set: --night, --card",
+        "name a check of scripts/lib/gate-registry.mjs, or a set: --merge, --card",
       ),
     );
     process.exit(2);

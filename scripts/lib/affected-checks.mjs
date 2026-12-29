@@ -4,7 +4,8 @@ import { posix } from "node:path";
 import { GATES } from "./gate-registry.mjs";
 
 /** A list that nobody runs protects nothing. This tool used to name all 77 checks
- * for five changes in twelve. The night run and the health check miss none. */
+ * for five changes in twelve. The run after the merge and the health check miss
+ * none. */
 export const NAMED_AT_MOST = 5;
 
 export const covers = (check, file) =>
@@ -35,7 +36,7 @@ export function madeOf(file, read, found = new Set()) {
  * The checks of one kind that a change reaches, the narrowest first: the fewer
  * files a check covers, the more it says about each.
  *
- * @param {"night" | "card"} when
+ * @param {"merge" | "card"} when
  * @param {readonly string[]} changed Repository paths.
  * @param {readonly string[]} sources Every file under src/.
  * @param {(name: string) => ReadonlySet<string>} scriptsOf What a check's own

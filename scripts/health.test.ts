@@ -66,6 +66,7 @@ describe("minutesWaited", () => {
     to: number,
     conclusion = "success",
   ) => ({
+    event: "pull_request",
     headSha,
     createdAt: new Date(from * 60_000).toISOString(),
     updatedAt: new Date(to * 60_000).toISOString(),

@@ -94,10 +94,10 @@ describe("parseVerifyArgs", () => {
 });
 
 describe("a whole set", () => {
-  it("--night is every night check, on SwiftShader", () => {
-    const args = parseVerifyArgs(["--night"]);
+  it("--merge is every check that runs after a merge, on SwiftShader", () => {
+    const args = parseVerifyArgs(["--merge"]);
     expect(args.mode).toBe("sw");
-    expect(args.targets).toEqual(checksThatRun("night"));
+    expect(args.targets).toEqual(checksThatRun("merge"));
   });
 
   it("--card is every check for a real graphics card, on one", () => {
@@ -107,7 +107,7 @@ describe("a whole set", () => {
   });
 
   it.each([
-    ["night", "sw"],
+    ["merge", "sw"],
     ["card", "x11::0"],
   ] as const)("no %s check is left out of its own run", (runs, mode) => {
     for (const name of checksThatRun(runs))
@@ -283,7 +283,7 @@ describe("the checks that a change reaches", () => {
   it("include a check whose own script changed", () => {
     const helper = "scripts/lib/picture-shift.mjs";
     const named = affectedChecks(
-      "night",
+      "merge",
       [helper],
       sources,
       (name) => new Set(name === "guides" ? [helper] : []),
