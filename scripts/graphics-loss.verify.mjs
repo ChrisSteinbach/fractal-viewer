@@ -57,7 +57,8 @@ async function finishedFlame(page) {
   await page.waitForFunction(
     () => /\(100%\)/.test(document.getElementById("panel").innerText),
     undefined,
-    { timeout: 90_000 },
+    // Three pages at once, on what may be four processors without a card.
+    { timeout: 300_000 },
   );
 }
 

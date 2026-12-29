@@ -9,7 +9,8 @@
  * by running gates through `npm run verify`; the measured accounting is in
  * docs/gate-velocity.md.
  */
-import { describe, expect, it } from "vitest";
+import { EventEmitter } from "node:events";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREVIEW_URL, GATES } from "./lib/gate-registry.mjs";
 import {
   formatGateResult,
@@ -18,10 +19,35 @@ import {
   lineMarksBuildCompletion,
   parseVerifyArgs,
 } from "./lib/verify-plan.mjs";
-import { browserSignature } from "./lib/surface-browser-runner.mjs";
+import {
+  browserSignature,
+  launchSurfaceBrowser,
+  SHARED_BROWSER_CDP_ENV,
+  SHARED_BROWSER_SIG_ENV,
+} from "./lib/surface-browser-runner.mjs";
 import { handoffCommands } from "./lib/gate-handoff.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+
+vi.mock("./lib/browser.mjs", () => ({
+  chromium: {
+    executablePath: () => "",
+    connectOverCDP: () => Promise.resolve(fakeBrowser("shared")),
+    launch: () => Promise.resolve(fakeBrowser("own")),
+  },
+}));
+vi.mock("./lib/machine-quiet.mjs", () => ({
+  quietBaseline: () => Promise.resolve(null),
+  contendedReason: () => null,
+}));
+
+function fakeBrowser(whose: "shared" | "own") {
+  const browser = new EventEmitter();
+  return Object.assign(browser, {
+    whose,
+    close: () => browser.emit("disconnected"),
+  });
+}
 
 const SCRIPTS_DIR = path.dirname(new URL(import.meta.url).pathname);
 
@@ -222,6 +248,26 @@ describe("browserSignature", () => {
 
   it("is stable across calls for the same mode", () => {
     expect(browserSignature("sw")).toBe(browserSignature("sw"));
+  });
+});
+
+describe("the browser that the runner shares", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("takes one client at a time, so that a check's second browser is its own", async () => {
+    vi.stubEnv(SHARED_BROWSER_CDP_ENV, "http://127.0.0.1:1");
+    vi.stubEnv(SHARED_BROWSER_SIG_ENV, browserSignature("sw"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const [first, second] = await Promise.all([
+      launchSurfaceBrowser("sw"),
+      launchSurfaceBrowser("sw"),
+    ]);
+    expect(first).toMatchObject({ whose: "shared" });
+    expect(second).toMatchObject({ whose: "own" });
+
+    await first.close();
+    expect(await launchSurfaceBrowser("sw")).toMatchObject({ whose: "shared" });
   });
 });
 

@@ -40,17 +40,18 @@ export const modeNow = (page) =>
   page.evaluate(() => window.__surfaceState().mode);
 
 /** Wait until the renderer is `target` and the document passes. A software
- * renderer can hold the page for half a minute, so it is asked once more after
- * the time is up. */
+ * renderer can hold the page for half a minute. */
 export async function until(page, target, passes, what) {
   const started = Date.now();
   for (;;) {
-    const late = Date.now() - started > 20_000;
-    if ((await modeNow(page)) === target) {
+    const late = Date.now() - started > 60_000;
+    const mode = await modeNow(page);
+    if (mode === target) {
       const document = await documentNow(page);
       if (passes(document)) return document;
     }
-    assert(!late, `${what}: still in ${await modeNow(page)}`);
+    const found = mode === target ? "with another document" : `still ${mode}`;
+    assert(!late, `${what}: ${found}`);
     await page.waitForTimeout(60);
   }
 }

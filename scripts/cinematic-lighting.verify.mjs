@@ -40,6 +40,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   launchSurfaceBrowser,
+  PINNED_GRID,
   pollSurfaceState,
 } from "./lib/surface-browser-runner.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
@@ -111,6 +112,7 @@ const decode = (encoded) => {
 function urlFor(engine, encoded = "", tileCap = null) {
   const query = new URLSearchParams({
     surfacestate: "",
+    [PINNED_GRID[0]]: PINNED_GRID[1],
     surfacetrace: "",
     stripdiag: "",
     run: String(++serial),

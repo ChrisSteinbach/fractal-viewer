@@ -131,7 +131,9 @@
  * function of (bundle, settled document, engine, viewport, device, env).
  * The key's document is read from a STABILIZED hash (preset writes, then
  * the boot auto-fit's camera write) BEFORE the settle, because a hit skips
- * the settle and the key must name the settled document either way. A hit
+ * the settle and the key must name the settled document either way. In the
+ * presets phase the scene is on screen by then: a hit once copied its link
+ * within a second of the choice, with the former scene's view in it. A hit
  * replays the recorded bytes AND the probe-derived metadata that bytes
  * cannot re-derive (engine routing, ray census, tile counts — the same
  * predicates re-run over recorded evidence), while everything live stays
@@ -491,11 +493,30 @@ async function main() {
         try {
           const t0 = Date.now();
           await loadPreset(page, preset.key);
+          // Until the scene is on screen, its document and a link copied from
+          // it have the former scene's view.
+          const entered = await page
+            .waitForFunction(
+              () => {
+                const s = window.__surfaceState?.();
+                // The probe reads "webgl" while the compute renderer
+                // is still being created (it is null until then), so the
+                // engine is only an answer once the first frame is up.
+                return s && s.mode === "surface" && s.firstFrame ? s : null;
+              },
+              undefined,
+              { timeout: 300_000, polling: 250 },
+            )
+            .then((h) => h.jsonValue())
+            .catch(() => null);
+          if (!entered) {
+            fail(`${preset.key}: never entered Surface from the menu`);
+            continue;
+          }
           // (5) the document carries the block — read BEFORE the settle and
           // on both paths (sw included), because a frame-cache hit skips
           // the settle and the key's document must be the settled document
-          // either way. The hash is waited stable (preset writes, then the
-          // boot auto-fit's camera write) before it keys anything.
+          // either way.
           const doc = await waitDocument(
             page,
             (d) => !!d.sphereInversion && !!d.camera,
@@ -508,25 +529,9 @@ async function main() {
             );
           if (sw) {
             // The SwiftShader subset: entry and engine, no settle.
-            const entered = await page
-              .waitForFunction(
-                () => {
-                  const s = window.__surfaceState?.();
-                  // The probe reads "webgl" while the compute renderer
-                  // is still being created (it is null until then), so the
-                  // engine is only an answer once the first frame is up.
-                  return s && s.mode === "surface" && s.firstFrame ? s : null;
-                },
-                undefined,
-                { timeout: 300_000, polling: 250 },
-              )
-              .then((h) => h.jsonValue())
-              .catch(() => null);
-            r.engine = entered?.engine ?? null;
-            r.backend = entered?.backend ?? null;
-            if (!entered)
-              fail(`${preset.key}: never entered Surface from the menu`);
-            else if (entered.engine !== "compute")
+            r.engine = entered.engine;
+            r.backend = entered.backend;
+            if (entered.engine !== "compute")
               fail(`${preset.key}: engine=${entered.engine}, expected compute`);
             log(
               `${preset.key}: entered engine=${r.engine} block=${r.blockMatches ? "ok" : "MISMATCH"}`,

@@ -173,11 +173,16 @@ function assertView(actual, expected, where) {
     `${where}: the view is ${JSON.stringify(view(actual))}, not ${JSON.stringify(view(expected))}`,
   );
 }
-/** Whether the view changes by itself. */
-async function turning(page) {
+/** Whether the view changes by itself within `patience`. A software renderer that
+ * draws six pages at once takes seconds over a frame. */
+async function turning(page, patience = 700) {
   const before = view(await documentNow(page));
-  await page.waitForTimeout(700);
-  return !sameJson(view(await documentNow(page)), before);
+  const started = Date.now();
+  while (Date.now() - started < patience) {
+    await page.waitForTimeout(100);
+    if (!sameJson(view(await documentNow(page)), before)) return true;
+  }
+  return false;
 }
 async function drag(page) {
   await page.mouse.move(150, 160);
@@ -362,12 +367,12 @@ async function still(browser, dim, scene, target) {
     assert(!(await turning(page)), `${where}: back from Flame`);
     await page.locator("canvas[tabindex]").focus();
     await page.keyboard.press("Space");
-    assert(await turning(page), `${where}: Space starts the motion`);
+    assert(await turning(page, 20_000), `${where}: Space starts the motion`);
   } else {
     await enter(page, "points");
     assert(!(await turning(page)), `${where}: in Points it still waits`);
     await drag(page);
-    assert(await turning(page), `${where}: a drag starts the motion`);
+    assert(await turning(page, 20_000), `${where}: a drag starts the motion`);
   }
   assert.equal(await prefsOf(page), undefined, `${where}: the own setting`);
   await context.close();
@@ -380,13 +385,13 @@ async function solidStill(browser, scene) {
   await page.waitForTimeout(1_500);
   assertView(await documentNow(page), scene, "3D, Solid: the view");
   await drag(page);
-  assert(await turning(page), "3D, Solid: a drag starts the turntable");
+  assert(await turning(page, 20_000), "3D, Solid: a drag starts the turntable");
   await context.close();
 }
 
 async function bareVisit(browser) {
   const { page, context } = await open(browser, "");
-  assert(await turning(page), "a visit without a link turns at once");
+  assert(await turning(page, 20_000), "a visit without a link turns at once");
   await context.close();
 }
 
@@ -492,7 +497,7 @@ const FIRST_VISITS = {
       await page.waitForTimeout(STILL_MS);
       assertView(await documentNow(page), scene, `${dim}, first visit, Points`);
       await drag(page);
-      assert(await turning(page), `${dim}, first visit: a drag`);
+      assert(await turning(page, 20_000), `${dim}, first visit: a drag`);
     });
   },
   "moved before the reload": async (browser, dim, scene) => {
@@ -501,7 +506,7 @@ const FIRST_VISITS = {
       asking(scene),
       { beforeWorker: drag },
       async (page) => {
-        assert(await turning(page), `${dim}: moved before the reload`);
+        assert(await turning(page, 20_000), `${dim}: moved before the reload`);
       },
     );
   },
@@ -536,7 +541,7 @@ async function sameTab(browser, dim, scenes) {
   await click(page, "modePointsBtn");
   await click(page, "surpriseBtn");
   await page.waitForTimeout(1_500);
-  assert(await turning(page), `${where}: another scene turns`);
+  assert(await turning(page, 20_000), `${where}: another scene turns`);
   assert(
     !("openIn" in (await documentNow(page))),
     `${where}: and asks for none`,

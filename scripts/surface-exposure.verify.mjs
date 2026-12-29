@@ -57,11 +57,6 @@ const out = "scripts/out/surface-exposure";
 const viewport = { width: 320, height: 200 };
 /** Two samples exercise the averaged light, which one sample never makes. */
 const SAMPLES = "surfacesamples=2";
-/** The WebGL arm times itself to size its empty-space grid, so on a loaded
- * machine two sessions can march through different grids, and their pictures
- * then differ in detail finer than a pixel: 48 cells against 32, 2.4 levels on
- * average. Pinned, a reload compares with the session it came from. */
-const GRID = "surfacegridres=48";
 /** Screen levels of 255 a saved PNG may sit from the pane: the two curves
  * round separately, and the pane's light is stored in half floats. */
 const PNG_LEVELS = 2;
@@ -147,11 +142,7 @@ async function settled(app, where) {
  * a drawer over the pane: open, it moves no framing, and the shared capture
  * hides it. */
 async function open(browser, link, engine, { extra = "", motion } = {}) {
-  const query = [
-    engine === "compute" ? "surfacecompute" : "surfacegl",
-    SAMPLES,
-    GRID,
-  ]
+  const query = [engine === "compute" ? "surfacecompute" : "surfacegl", SAMPLES]
     .concat(extra)
     .filter(Boolean)
     .join("&");
