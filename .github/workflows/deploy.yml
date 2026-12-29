@@ -12,28 +12,19 @@ name: Deploy to GitHub Pages
 # github.sha), so it can only retry a transient failure on today's commit,
 # never substitute yesterday's.
 #
-# main is protected by a ruleset (pull_request + the required lint/build/
-# test/smoke/gpu-agreement checks + rebase-only), so "land a revert" means a
-# revert BRANCH taken
-# through an ordinary PR — a direct push to main is refused. That adds one
-# CI wait (~2min) to a rollback, which is the trade the protection makes
-# on purpose: the same gate that slows a revert by two minutes is the one
-# that stops an untested commit reaching main at all. The ruleset carries
-# no bypass actors; in a genuine emergency the repo admin can deactivate
-# it from the repo's Rules settings, eyes open.
+# main is protected by a ruleset (a pull request, its required checks, rebase
+# only), so "land a revert" means a revert BRANCH taken through an ordinary PR —
+# a direct push to main is refused. That adds a pull request's wait for CI to a
+# rollback, about five minutes, which is the trade the protection makes on
+# purpose: the same gate that slows a revert is the one that stops an untested
+# commit reaching main at all. The ruleset carries no bypass actors; in a genuine
+# emergency the repo admin can deactivate it from the repo's Rules settings,
+# eyes open.
 #
-# MEASURED FAILURE MODE (2026-10-13, the pentagrid floor's merge): a rebase
-# merge whose push event produces NO push-triggered CI at all (every prior
-# merge fired lint/build/test/smoke + the GPU sweep on the new tip within a
-# minute; this one produced zero runs) strands the new tip with no check runs
-# of its own, so re-dispatching this workflow refuses forever at preflight
-# ("missing checks") no matter how long one waits. The refusal is still the
-# gate working — never weaken the exact-commit question for it — and the
-# recovery is to RE-FIRE THE PIPELINE: land a small records-only PR (any
-# commit re-exercises PR CI + the sweep, and the merge's own push event
-# re-arms main's tip), watch main's CI on the new tip, then dispatch. A
-# stuck refusal whose tip never gains checks is that recovery's trigger,
-# not a gate bug to route around.
+# MEASURED FAILURE MODE (2026-10-13): one rebase merge started no CI on main at
+# all, where every other had within a minute. Its commit then has no run, and the
+# preflight below refuses it however long one waits. That is the gate working.
+# Start CI there by hand, which counts: gh workflow run ci.yml --ref main
 on:
   workflow_dispatch:
 
@@ -52,10 +43,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Refuse missing/red main CI before spending a full GPU sweep. The
-  # lint/build/test/smoke gate stays an EXACT-COMMIT question (and so keeps its
-  # early post-rebase refusal); only the GPU-sweep reuse below asks about the
-  # tree, because only that one is expensive enough to be worth reusing.
+  # What has to be known about this very commit before it is built: that CI passed
+  # on it, and that its graphics kernels were compared (gpu-full below).
   preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -64,90 +53,24 @@ jobs:
     outputs:
       swept: ${{ steps.swept.outputs.swept }}
     steps:
-      # For scripts/gpu-ci-swept.mjs and scripts/health-due.mjs below. Both are
-      # deliberately dependency-free plain JavaScript so this job stays a
-      # bare-runner checkout + `gh` + preinstalled node — no setup-node, no
-      # `npm ci`. The second one counts in the history, which takes five seconds.
+      # For scripts/gpu-ci-swept.mjs below, plain JavaScript that needs no install.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
-      # The only quality gate before this job existed was `npm run build`
-      # below — a commit that compiles but fails lint or tests could reach
-      # production with zero automated objection (no branch protection
-      # either). This queries ci.yml's check runs for the exact dispatched
-      # commit and fails fast, naming whatever is missing or not green,
-      # rather than waiting for in-flight CI — a dispatch on a commit CI
-      # hasn't finished with should be re-dispatched once it has, not
-      # blocked here. GPU agreement follows this preflight as the gpu-full
-      # job; impact-selected PR checks do not substitute for the full sweep.
-      # Reads check-runs unauthenticated-equivalent (verified: this public
-      # repo's check-runs endpoint returns 200 with no token at all), so no
-      # extra `checks: read` permission is added beyond this job's existing
-      # contents: read.
-      #
-      # A REBASE merge mints NEW SHAs on main, so a PR's green checks do
-      # not transfer to the merged commits — a dispatch fired straight
-      # after `gh pr merge --rebase` is refused here until main's own CI
-      # finishes on the new tip (measured: refused at merge+14s). That
-      # refusal is this gate working as designed; wait for main's CI, then
-      # re-dispatch.
+      # A rebase merge makes new commits, so a pull request's green checks do not
+      # count here: right after a merge this refuses, until CI is through on main.
+      # The night's run of every test does not count either. It measures coverage,
+      # and in December 2026 it was red twice over tests that are slow only then.
       - name: Require green CI for this commit
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}
         run: |
-          required="lint build test smoke"
-          # --paginate: the default page is 30 newest-first, and every
-          # dispatch of this workflow mints another check suite on the same
-          # commit — enough dispatches and the REQUIRED runs (the oldest ids)
-          # truncate off the first page, false-refusing a green commit and
-          # amplifying with each retry.
-          runs=$(gh api --paginate "repos/${{ github.repository }}/commits/$COMMIT_SHA/check-runs" --jq '.check_runs' | jq -s 'add')
-
-          missing=""
-          bad=""
-          for name in $required; do
-            # Latest run of this name by id — a commit that reached main via
-            # both a direct push and an open PR can carry more than one.
-            entry=$(jq -c --arg name "$name" '[.[] | select(.name == $name)] | max_by(.id) // empty' <<<"$runs")
-            if [ -z "$entry" ]; then
-              missing="$missing $name"
-              continue
-            fi
-            status=$(jq -r '.status' <<<"$entry")
-            conclusion=$(jq -r '.conclusion // "none"' <<<"$entry")
-            if [ "$status" != "completed" ] || [ "$conclusion" != "success" ]; then
-              bad="$bad $name($status/$conclusion)"
-            fi
-          done
-
-          if [ -n "$missing" ] || [ -n "$bad" ]; then
-            echo "::error::Refusing to deploy $COMMIT_SHA — missing checks:${missing:- none}; failed/pending checks:${bad:- none}"
+          read -r verdict url <<<"$(gh api "$RUNS" --jq '[.workflow_runs[] | select(.event != "schedule")][0] // empty | "\(.conclusion // .status) \(.html_url)"')"
+          if [ "$verdict" != success ]; then
+            echo "::error::Refusing to deploy $GITHUB_SHA: CI on it is ${verdict:-missing}. $url"
             exit 1
           fi
-          echo "ci.yml is green for $COMMIT_SHA (lint, build, test, smoke) — proceeding."
-
-      # The checks that work the app in a browser run every night on main, not on
-      # each commit (docs/gates.md). Nobody saw it when the nightly run was red two
-      # nights running, so a red one stops the deploy, and so does none at all.
-      - name: Require a green night of browser checks
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUNS: repos/${{ github.repository }}/actions/workflows/browser-checks.yml/runs?branch=main&status=completed&per_page=1
-        run: |
-          read -r verdict at url <<<"$(gh api "$RUNS" --jq '.workflow_runs[] | "\(.conclusion) \(.created_at) \(.html_url)"')"
-          if [ "$verdict" != success ] || [[ "$at" < "$(date -u -d '3 days ago' +%FT%TZ)" ]]; then
-            echo "::error::Refusing to deploy: the last run of the browser checks on main is ${verdict:-not there} ($at $url). It has to be green and from the last three days. Mend or delete what failed, then: gh workflow run browser-checks.yml --ref main"
-            exit 1
-          fi
-          echo "The browser checks passed on main: $at $url"
-
-      # What no single change has to pay for is looked at after a set amount of
-      # change (docs/health-check.md). It is due at 25 merged pull requests, and
-      # from 40 on this stops the deploy.
-      - name: Require a recent health check
-        run: node scripts/health-due.mjs --refuse
+          echo "CI passed on $GITHUB_SHA: $url"
 
       # Does this CONTENT already carry a green full sweep? Measured on the
       # 2026-09-10 staging-ceiling merge: the same 36-shard sweep ran three

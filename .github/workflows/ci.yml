@@ -6,8 +6,7 @@ on:
   pull_request:
   # The backstop for diff-based selection (docs/ci-test-selection.md): every
   # test, with coverage, on main's tip. A failure here on something a PR
-  # skipped is a selection bug. Deploy reads the tip's latest `test` check, so
-  # it also refuses a commit this run turned red.
+  # skipped is a selection bug. A deploy does not ask for this run.
   schedule:
     - cron: "47 2 * * *"
   workflow_dispatch:

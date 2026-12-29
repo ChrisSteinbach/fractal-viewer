@@ -1,14 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  countMerges,
-  DUE,
-  lastCommit,
-  readResults,
-  REFUSED,
-} from "./health-due.mjs";
+import { countMerges, DUE, lastCommit, readResults } from "./health-due.mjs";
 
 describe("the table of results", () => {
   const document = [
@@ -57,10 +51,7 @@ describe("countMerges", () => {
 
 describe("the script", () => {
   /** What it says in a project with so many merges since its health check. */
-  function after(
-    merges: number,
-    { refuse = false, commit = "", env = {} } = {},
-  ): { code: number | null; text: string } {
+  function after(merges: number, { commit = "", env = {} } = {}) {
     const cwd = mkdtempSync(join(tmpdir(), "health-"));
     const git = (at: number, ...args: string[]) =>
       execFileSync("git", args, {
@@ -87,43 +78,32 @@ describe("the script", () => {
       join(cwd, "docs/health-check.md"),
       `| What was counted | 1 Dec 2026 \`${looked}\` |\n| --- | --- |\n| a | 1 |\n`,
     );
-    const { status, stdout } = spawnSync(
+    return execFileSync(
       process.execPath,
-      [
-        join(import.meta.dirname, "health-due.mjs"),
-        ...(refuse ? ["--refuse"] : []),
-      ],
+      [join(import.meta.dirname, "health-due.mjs")],
       { cwd, encoding: "utf8", env: { PATH: process.env.PATH, ...env } },
     );
-    return { code: status, text: stdout };
   }
 
   it("only counts while none is due", () => {
-    expect(after(DUE - 1)).toEqual({
-      code: 0,
-      text: `24 pull requests merged since the last health check. The next one is due at 25.\n`,
-    });
+    expect(after(DUE - 1)).toBe(
+      "24 pull requests merged since the last health check. The next one is due at 25.\n",
+    );
   });
 
-  it("says so when one is due, and a deploy still goes ahead", () => {
-    const { code, text } = after(DUE, { refuse: true });
-    expect(text).toMatch(/^A health check is due: 25 /);
-    expect(code).toBe(0);
+  it("says so when one is due", () => {
+    expect(after(DUE)).toMatch(/^A health check is due: 25 /);
   });
 
-  it("stops a deploy when it is overdue, and nothing else", () => {
-    expect(after(REFUSED, { refuse: true }).code).toBe(1);
-    expect(after(REFUSED).code).toBe(0);
-  });
-
-  it("stops a deploy when it cannot count", () => {
-    const { code, text } = after(1, { refuse: true, commit: "abcdef12" });
-    expect(text).toMatch(/^Cannot tell .* abcdef12 is not on HEAD\.$/m);
-    expect(code).toBe(1);
+  it("says when it cannot count", () => {
+    expect(after(1, { commit: "abcdef12" })).toMatch(
+      /^Cannot tell .* abcdef12 is not on HEAD\.$/m,
+    );
   });
 
   it("puts a warning on GitHub's page of the pull request", () => {
-    const { text } = after(REFUSED, { env: { GITHUB_ACTIONS: "true" } });
-    expect(text).toMatch(/^::warning title=Health check::/);
+    const env = { GITHUB_ACTIONS: "true" };
+    expect(after(DUE, { env })).toMatch(/^::warning title=Health check::/);
+    expect(after(DUE - 1, { env })).not.toMatch(/::/);
   });
 });

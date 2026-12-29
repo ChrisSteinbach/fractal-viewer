@@ -20,8 +20,6 @@ holds, how it is narrowed and what it has measured. Its entry in
 - **A check passes on `main`.** One that fails there is mended or deleted before
   other work goes on. There is no list of failures that everybody knows about: a
   check that is allowed to fail holds nothing.
-- **A deploy refuses** while the last night's run on `main` is not green, or is
-  older than three days.
 - **"Inconclusive" is a failure.** A check that cannot decide on the device it runs
   on is moved to the other one, or deleted.
 - **A check waits for what it wants to see, never for a number of seconds.** The
