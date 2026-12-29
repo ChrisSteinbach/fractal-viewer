@@ -1,4 +1,5 @@
 import type { Transform, Variation } from "./types";
+import { isActiveVariation } from "./variation-families";
 
 /** Lens-only wire tag. Recursive map tags remain the fold vocabulary. */
 export const SURFACE_LENS_SWIRL = 4;
@@ -132,9 +133,7 @@ export function surfaceSwirlAcceptanceScale(de: {
  * is a weighted sum, so it does not inherit swirl's inverse. Match the
  * production variation filter: nonfinite and zero weights are dormant. */
 export function pureSwirlFinal(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = (t.variations ?? []).filter(isActiveVariation);
   return active.length === 1 && active[0].type === "swirl" ? active[0] : null;
 }
 

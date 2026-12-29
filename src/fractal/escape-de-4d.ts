@@ -154,6 +154,7 @@ import {
   activeExactFlam3VariationTypes,
   resolveFoldRadii,
   sphereFoldLipschitz,
+  isActiveVariation,
 } from "./variations";
 import type {
   SymmetryParams,
@@ -246,9 +247,7 @@ type EscapeCalibrationDE4 = Omit<EscapeDE4, "patternCalibration">;
  * generic "not a pure fold or power map". Exact flam3 warps that are not
  * links are likewise refused by name through {@link exactFlam3Link4Refusal}. */
 function linkVariation4(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = (t.variations ?? []).filter(isActiveVariation);
   if (active.length !== 1) return null;
   const v = active[0];
   return v.type === "boxfold" ||

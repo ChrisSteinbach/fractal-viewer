@@ -749,6 +749,7 @@ import {
   activeExactFlam3VariationTypes,
   resolveFoldRadii,
   sphereFoldLipschitz,
+  isActiveVariation,
 } from "./variations";
 import type {
   SymmetryParams,
@@ -994,9 +995,7 @@ type EscapeCalibrationDE = Omit<EscapeDE, "patternCalibration">;
  * closed-form constants of the machinery) and are refused by name where
  * the generic refusal fires. */
 function linkVariation(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = (t.variations ?? []).filter(isActiveVariation);
   if (active.length !== 1) return null;
   const v = active[0];
   return v.type === "boxfold" ||

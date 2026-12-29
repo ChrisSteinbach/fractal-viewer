@@ -252,7 +252,10 @@
  */
 import { composeAffine, isIdentityAffine } from "./affine";
 import { isFlatTransform } from "./affine4";
-import { activeExactFlam3VariationTypes } from "./variations";
+import {
+  activeExactFlam3VariationTypes,
+  isActiveVariation,
+} from "./variations";
 import {
   effectiveSymmetryOrder,
   systemHasChaos,
@@ -387,9 +390,7 @@ type BulbCalibrationDE = Omit<BulbDE, "patternCalibration">;
  * exact flam3 warps are not triplex powers and are refused by name through
  * {@link exactFlam3BulbRefusal}. */
 function pureBulbVariation(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = (t.variations ?? []).filter(isActiveVariation);
   if (active.length !== 1) return null;
   return active[0].type === "bulb" ? active[0] : null;
 }

@@ -15,6 +15,7 @@ import {
   isFoldVariationType,
   resolveFoldRadii,
   sphereFoldLipschitz,
+  isActiveVariation,
 } from "./variations";
 
 /**
@@ -36,10 +37,7 @@ export interface MapSigmas {
  * only warps space when its weight is finite and nonzero, so THAT is the
  * eligibility criterion — not the mere presence of the array. */
 export function hasActiveVariations(t: Transform): boolean {
-  return (
-    t.variations?.some((v) => Number.isFinite(v.weight) && v.weight !== 0) ??
-    false
-  );
+  return t.variations?.some(isActiveVariation) ?? false;
 }
 
 /** The single fold-family entry of a PURE-FOLD map — a variation list whose
@@ -50,9 +48,7 @@ export function hasActiveVariations(t: Transform): boolean {
  * decomposition (fold-branch sweep, module doc). Exported for the 4D twin,
  * whose descent sweeps the same family dimension-free. */
 export function pureFoldVariation(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(
-    (v) => Number.isFinite(v.weight) && v.weight !== 0,
-  );
+  const active = (t.variations ?? []).filter(isActiveVariation);
   if (active.length !== 1) return null;
   const v = active[0];
   return isFoldVariationType(v.type) ? v : null;

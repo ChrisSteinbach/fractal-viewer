@@ -1,4 +1,5 @@
 import { resolveGlass } from "../fractal/glass";
+import { isActiveVariation } from "../fractal/variations";
 /**
  * The scene description as PROSE: a short, share-ready paragraph describing
  * the current document — the subject (which family is at work), the object's
@@ -188,7 +189,7 @@ function variationIdentity(active: readonly Transform[]): string | null {
     // The renderer's own "active variation" rule (`composeVariations`):
     // a finite nonzero weight is what makes an entry speak for the map.
     const types = (map.variations ?? [])
-      .filter((v) => Number.isFinite(v.weight) && v.weight !== 0)
+      .filter(isActiveVariation)
       .map((v) => v.type);
     if (types.length === 0) continue;
     const folds = types.filter((t) => FOLD_TYPES.has(t));
