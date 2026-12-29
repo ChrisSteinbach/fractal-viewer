@@ -48,14 +48,12 @@ import {
 } from "../fractal/lattice-march";
 import type { PaletteSpec } from "../fractal/palette";
 import {
-  hasMeshAsset,
-  installCustomMeshAsset,
-  installSerializedCustomMeshAsset,
+  installSerializedCustomMeshAssets,
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
-  prepareSerializedCustomMeshAsset,
   touchInstalledCustomMeshAssets,
   type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
+  refuseConflictingMeshSources,
 } from "../fractal/mesh-shapes";
 import { iterationRng, mulberry32 } from "../fractal/rng";
 import {
@@ -339,24 +337,6 @@ export function canonicalColorSourceByteCeiling(
  */
 const ITERATION_SEED_XOR = 0x9e3779b9;
 
-function sameMeshSource(
-  left: SerializedPreparedMeshAsset,
-  right: SerializedPreparedMeshAsset,
-): boolean {
-  return (
-    left.vertices instanceof Float64Array &&
-    right.vertices instanceof Float64Array &&
-    left.triangles instanceof Uint32Array &&
-    right.triangles instanceof Uint32Array &&
-    left.vertices.length === right.vertices.length &&
-    left.triangles.length === right.triangles.length &&
-    left.vertices.every((value, index) =>
-      Object.is(value, right.vertices[index]),
-    ) &&
-    left.triangles.every((value, index) => value === right.triangles[index])
-  );
-}
-
 function installRequestMeshAssets(
   wires: readonly SerializedPreparedMeshAsset[] = [],
   activeIds: readonly CustomMeshAssetId[] = wires.map((wire) => wire.id),
@@ -369,28 +349,9 @@ function installRequestMeshAssets(
   ) {
     throw new RangeError("too many custom mesh sources in request");
   }
-  for (let index = 0; index < wires.length; index += 1) {
-    for (let earlier = 0; earlier < index; earlier += 1) {
-      if (
-        wires[earlier].id === wires[index].id &&
-        !sameMeshSource(wires[earlier], wires[index])
-      ) {
-        throw new RangeError("serialized mesh conflicts within request");
-      }
-    }
-  }
+  refuseConflictingMeshSources(wires, "request");
   touchInstalledCustomMeshAssets(activeIds);
-  for (const wire of wires) {
-    if (hasMeshAsset(wire.id)) installSerializedCustomMeshAsset(wire);
-  }
-  const stagedIds = new Set<string>();
-  const staged = [];
-  for (const wire of wires) {
-    if (hasMeshAsset(wire.id) || stagedIds.has(wire.id)) continue;
-    staged.push(prepareSerializedCustomMeshAsset(wire));
-    stagedIds.add(wire.id);
-  }
-  for (const asset of staged) installCustomMeshAsset(asset);
+  installSerializedCustomMeshAssets(wires);
 }
 
 /**

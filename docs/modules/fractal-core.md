@@ -344,7 +344,8 @@ they say more.
   `mesh-intersections` (manifold, orientation and bounded self-intersection
   refusals), `mesh-bvh` (identity-cached triangles and tree), `mesh-query`
   (surface sampling, distance and sign beside their linear oracles),
-  `mesh-registry` (catalog and local LRU, pins, source wire), `mesh-bake`
+  `mesh-registry` (catalog and local LRU, pins, source wire, and how every
+  worker checks and installs the meshes of a message), `mesh-bake`
   (the conservative lattice, its wire, CPU sampler and atlas; the lower-bound
   proof is its header). One `PreparedMeshAsset` object is both the sampler's
   and the bake's source, and the BVH and bake caches key on that object.
