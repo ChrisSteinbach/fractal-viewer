@@ -94,6 +94,11 @@ jobs:
 
       - run: npm ci
 
+      # A warning on the run once one is due (docs/health-check.md). It needs the
+      # history, which only this job has.
+      - name: Say when a health check is due
+        run: node scripts/health-due.mjs
+
       # Only the test files this diff can reach, plus those that read the disk
       # (docs/ci-test-selection.md). No coverage: it enforces no minimum, and
       # it forces one worker.

@@ -54,6 +54,22 @@ describe("a deploy", () => {
     expect(deployAfter(`success ${ago(1)} https://run`)()).toMatch(/passed/);
   });
 
+  it("needs a recent health check", () => {
+    const bin = mkdtempSync(join(tmpdir(), "git-"));
+    /** `git` answers with so many commits, a minute apart. */
+    const afterMerges = (count: number) => {
+      const script = `#!/bin/sh\n[ "$1" = log ] && seq 60 60 ${String(60 * count)} || true\n`;
+      writeFileSync(join(bin, "git"), script);
+      chmodSync(join(bin, "git"), 0o755);
+      return () =>
+        run("deploy", "Require a recent health check", {
+          PATH: `${bin}:${process.env.PATH}`,
+        });
+    };
+    expect(afterMerges(39)()).toMatch(/due/);
+    expect(afterMerges(40)).toThrow();
+  });
+
   it.each([
     ["a red night", `failure ${ago(1)} https://run`],
     ["a night that was called off", `cancelled ${ago(1)} https://run`],
