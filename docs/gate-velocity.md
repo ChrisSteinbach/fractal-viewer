@@ -635,8 +635,8 @@ verification; `npm run gpu:scratch` answers "did my kernel change the frame"
 while the edit is still in the editor.
 
 `npm run gpu:scratch -- --scene=<preset-or-doc> [--core=<id>] [--res=256]`
-drives the bench page's `?scratch=1` mode — THERE IS NO SECOND WIRE: the page
-is `src/app/gpu-bench/index.html` itself (dev-only, like the bench; never a
+drives a page of the bench's own (`src/app/gpu-bench/scratch.html`) — THERE IS
+NO SECOND WIRE: the page is dev-only, like the rest of the bench (never a
 build input, never in the PWA precache, never a gate), the frame is the
 PRODUCTION `SurfaceComputeRenderer` (its own kernels, its own packers), and
 the probe is ONE eval dispatch through the bench's own plumbing —

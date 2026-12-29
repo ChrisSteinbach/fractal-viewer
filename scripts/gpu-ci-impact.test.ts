@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  ROSTER_FILE,
   SELECTION_MACHINERY,
   dependencyClosure,
   fullMatrix,
@@ -8,7 +9,7 @@ import {
   scenarioRoster,
   selectImpact,
 } from "./gpu-ci-impact";
-import type { SourceTree } from "./gpu-ci-impact";
+import type { Check, SourceTree } from "./gpu-ci-impact";
 import { applyScenarioShard } from "../src/app/gpu-bench/shard";
 
 const roots = ["src/bench.ts"];
@@ -337,74 +338,64 @@ describe("GPU impact policy", () => {
 
 describe("full scenario union", () => {
   const source = readFileSync(
-    new URL("../src/app/gpu-bench/main.ts", import.meta.url),
+    new URL(`../${ROSTER_FILE}`, import.meta.url),
     "utf8",
   );
-  function expectIsolatedBrowserPartition(roster: { name: string }[]) {
-    const matrix = fullMatrix(roster);
-    expect(matrix).toHaveLength(roster.length);
-    expect(matrix.flatMap((row) => row.scenarios).sort()).toEqual(
-      roster.map((s) => s.name).sort(),
+  /** Whose scenarios the browser runs when it is asked for this. */
+  const ran = (roster: { name: string }[], { args }: Check) =>
+    applyScenarioShard(roster, args.slice("--shard=".length)).map(
+      (s) => s.name,
     );
-    for (const row of matrix) {
-      expect(row.scenarios).toHaveLength(1);
-      expect(row.scenarios).toEqual(
-        applyScenarioShard(roster, `${row.shard}/${row.total}`).map(
-          (s) => s.name,
-        ),
-      );
-    }
-  }
-  it("isolates the actual page roster exactly as the browser does", () => {
-    expectIsolatedBrowserPartition(scenarioRoster(source));
+  const shards = (matrix: Check[]) =>
+    matrix.filter(({ check }) => check.startsWith("shard"));
+
+  it("gives each scenario of the actual roster a job of its own", () => {
+    const roster = scenarioRoster(source);
+    const rows = shards(fullMatrix(roster)).map((row) => ran(roster, row));
+    expect(rows.every((names) => names.length === 1)).toBe(true);
+    expect(rows.flat().sort()).toEqual(roster.map((s) => s.name).sort());
   });
-  it.each([0, 14, 28])(
-    "keeps scenarios isolated beyond 27 after inserting at index %i",
-    (index) => {
-      const roster = Array.from({ length: 28 }, (_, i) => ({
-        name: `scenario-${String(i)}`,
-        kind: i % 2 === 0 ? "3d" : "4d",
-      }));
-      expectIsolatedBrowserPartition(roster);
-      roster.splice(index, 0, { name: "future-4d", kind: "4d" });
-      expectIsolatedBrowserPartition(roster);
-    },
-  );
-  it("starts the heaviest measured scenario first", () => {
-    const roster = [{ name: "light" }, { name: "heavy" }, { name: "middle" }];
-
-    const order = fullMatrix(roster, { light: 9, heavy: 23, middle: 15 });
-
-    expect(order.map((row) => row.scenarios[0])).toEqual([
-      "heavy",
-      "middle",
-      "light",
+  it("gives Glass and Real light a job each", () => {
+    expect(fullMatrix([{ name: "a" }])).toEqual([
+      { check: "shard 1", args: "--shard=1/1" },
+      { check: "glass", args: "--glass-only" },
+      { check: "real-light", args: "--real-light-only" },
     ]);
   });
-  it("starts an unmeasured scenario before every measured one", () => {
+  it("starts the heaviest measured one first", () => {
+    const roster = [{ name: "light" }, { name: "heavy" }];
+
+    const order = fullMatrix(roster, {
+      light: 9,
+      heavy: 23,
+      glass: 15,
+      "real-light": 3,
+    });
+
+    expect(order.map((row) => row.check)).toEqual([
+      "shard 2",
+      "glass",
+      "shard 1",
+      "real-light",
+    ]);
+  });
+  it("starts an unmeasured one before every measured one", () => {
     const roster = [{ name: "heavy" }, { name: "new-scenario" }];
 
-    const order = fullMatrix(roster, { heavy: 23 });
+    const order = fullMatrix(roster, { heavy: 23, glass: 1, "real-light": 1 });
 
-    expect(order[0].scenarios).toEqual(["new-scenario"]);
+    expect(ran(roster, order[0])).toEqual(["new-scenario"]);
   });
   it("keeps roster order between equal costs", () => {
     const roster = [{ name: "a" }, { name: "b" }, { name: "c" }];
 
     const order = fullMatrix(roster, { a: 10, b: 10, c: 10 });
 
-    expect(order.map((row) => row.shard)).toEqual([1, 2, 3]);
-  });
-  it("keeps each scenario's browser shard number when reordering", () => {
-    const roster = scenarioRoster(source);
-    const reversed = Object.fromEntries(roster.map((s, i) => [s.name, i]));
-
-    for (const row of fullMatrix(roster, reversed))
-      expect(row.scenarios).toEqual(
-        applyScenarioShard(roster, `${row.shard}/${row.total}`).map(
-          (s) => s.name,
-        ),
-      );
+    expect(shards(order).map((row) => row.check)).toEqual([
+      "shard 1",
+      "shard 2",
+      "shard 3",
+    ]);
   });
   it("parses the committed shard-minutes table", () => {
     const json = readFileSync(

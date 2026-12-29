@@ -455,7 +455,7 @@ shells 10⁻⁴–10⁻¹ copy radii outside random copies, the oracle sheet's d
 
 **Comparators.**
 
-- Plain `surfaceEvalTol` agreement (gpu-bench/main.ts:9584) at `fail = 0`. The
+- Plain `surfaceEvalTol` agreement (`gpu-bench/surface-compare.ts`) at `fail = 0`. The
   estimator is deterministic, not a chaotic forward orbit, so the escape rows'
   `forwardQueryStable` / flip classifier is NOT needed.
 - The one-sided f32 gate from section 4 on positive rows.

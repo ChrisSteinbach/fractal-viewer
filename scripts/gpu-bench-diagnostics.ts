@@ -65,10 +65,11 @@ export function startBenchDiagnostics(
         results: window.__BENCH_RESULTS__ ?? null,
       }));
       // Navigating away must not erase completed work with an empty page.
-      // The navigation event still records where it went.
-      if (state.results === null || state.results.scenarios.length < completed)
-        return;
-      completed = state.results.scenarios.length;
+      // The navigation event still records where it went. A page without a list
+      // is the runner's next one, and Flame's results are saved by then.
+      const rows = state.results?.scenarios;
+      if (state.results === null || (rows && rows.length < completed)) return;
+      completed = rows?.length ?? completed;
       const serialized = JSON.stringify(state, null, 2);
       if (serialized !== lastSnapshot) {
         const target = path.join(outDir, "partial-results.json");
@@ -78,7 +79,7 @@ export function startBenchDiagnostics(
         event("progress", {
           active: state.active,
           activity: state.activity,
-          completed: state.results?.scenarios.map((s) => s.name) ?? [],
+          completed: rows?.map((s) => s.name) ?? [],
           done: state.done,
         });
       }

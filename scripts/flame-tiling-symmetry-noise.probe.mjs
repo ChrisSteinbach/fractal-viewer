@@ -8,10 +8,10 @@
  * the default remains tiling-symmetry-4d. --controls=NAME,NAME selects from
  * that fixture's supported missing-feature controls (all by default).
  * --seeds=4 adds two fixed independent seeds and reports all six pairs;
- * the default remains the original two seeds. Every run uses the same N.
+ * the default remains the original two seeds. Every run has the scenario's own N.
  *
- * A private Vite server and headless browser load the real benchmark without
- * autorun. The browser's response for gpu-bench/main.ts receives a diagnostic
+ * A private Vite server and headless browser load Flame's page without autorun.
+ * The browser's response for gpu-bench/flame-runs.ts receives a diagnostic
  * closure over its existing buildEngines/cpuChunk/downsample/tonemap/diff/TV
  * functions. No source file, framing formula, renderer math or threshold is
  * modified. navigator.gpu is disabled before loading, so this never creates
@@ -20,10 +20,11 @@
  * The default invocation makes three exact 50,331,648-iteration CPU runs
  * using the benchmark's 2M chunks:
  * seeds 0xc0ffee and 0xbadcafe, then an order-1 negative control at 0xc0ffee.
- * The negative control changes ONLY prepare4D's prepared orbit symmetry;
+ * The negative control changes ONLY prepare4D's prepared orbit symmetry
+ * (gpu-bench/flame-engines.ts);
  * its explorer cloud, camera, rotor, palette, slice and tiling plan still
  * derive from the untouched scenario. The hook fails closed if that precise
- * constructor call is no longer recognizable. Output records both source
+ * constructor call is no longer recognizable. Output records both modules'
  * digests, the scenario and benchmark constants, per-run counters, ordinary
  * noise and dropped-symmetry metrics, plus PNGs from the real tone mapper.
  *
@@ -109,9 +110,7 @@ const out = path.resolve(
       : `scripts/out/${scenarioName}-noise`),
 );
 const digest = (text) => createHash("sha256").update(text).digest("hex");
-const sourcePath = path.join(ROOT, "src/app/gpu-bench/main.ts");
-const sourceHash = digest(await readFile(sourcePath));
-let transformedHash = null;
+const source = {};
 let vite;
 let browser;
 
@@ -124,9 +123,10 @@ window.__FLAME_SYMMETRY_NOISE_RUN__ = async function () {
   if (!def) throw new Error("Exact finite-tiling scenario missing");
   if (scenarioName === "tiling-symmetry-4d" && def.kind !== "4d") throw new Error("Exact 4D symmetry scenario changed dimension");
   if (scenarioName.startsWith("tiling-balloon-") && (!def.balloonEcho || !def.pointTilingPlan)) throw new Error("Exact Balloon fixture lost a required feature");
-  if (EQUAL_N_ITERATIONS !== 50331648 || CPU_CHUNK_ITERATIONS !== 2000000 || DISPLAY_WIDTH !== 960 || DISPLAY_HEIGHT !== 540) {
-    throw new Error("Benchmark budget/resolution changed; requalify this calibration");
+  if (CPU_CHUNK_ITERATIONS !== 2000000 || DISPLAY_WIDTH !== 960 || DISPLAY_HEIGHT !== 540) {
+    throw new Error("Benchmark resolution changed; requalify this calibration");
   }
+  const wanted = resolveEqualNCalls(def.equalNCalls, null) * EQUAL_N_CALL_ITERATIONS;
   const results = [];
   const runs = [
     ...seeds.map((seed) => ({ name: "cpu-" + seed.toString(16), seed, control: null })),
@@ -146,11 +146,11 @@ window.__FLAME_SYMMETRY_NOISE_RUN__ = async function () {
     let iterations = 0;
     const start = performance.now();
     console.log("[symmetry-noise] starting " + run.name);
-    while (iterations < EQUAL_N_ITERATIONS) {
-      const n = Math.min(CPU_CHUNK_ITERATIONS, EQUAL_N_ITERATIONS - iterations);
+    while (iterations < wanted) {
+      const n = Math.min(CPU_CHUNK_ITERATIONS, wanted - iterations);
       histogram = engines.cpuChunk(n, histogram, rng);
       iterations += n;
-      console.log("[symmetry-noise] " + run.name + " " + iterations + "/" + EQUAL_N_ITERATIONS);
+      console.log("[symmetry-noise] " + run.name + " " + iterations + "/" + wanted);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     const display = downsampleFlame(histogram, DISPLAY_WIDTH, DISPLAY_HEIGHT, FLAME_FILTER_RADIUS);
@@ -201,7 +201,7 @@ window.__FLAME_SYMMETRY_NOISE_RUN__ = async function () {
       dimension: def.pointTilingPlan.dimension,
       tiling: def.pointTilingPlan.tiling,
     } },
-    constants: { DISPLAY_WIDTH, DISPLAY_HEIGHT, ACCUM_WIDTH, ACCUM_HEIGHT, CPU_CHUNK_ITERATIONS, EQUAL_N_ITERATIONS, FLAME_FILTER_RADIUS, TONEMAP_PARAMS },
+    constants: { DISPLAY_WIDTH, DISPLAY_HEIGHT, CPU_CHUNK_ITERATIONS, iterations: wanted, FLAME_FILTER_RADIUS, TONEMAP_PARAMS },
     noise: compare(results[0], results[1]),
     pairwiseNoise,
     controls: controlMetrics,
@@ -218,8 +218,8 @@ window.__FLAME_SYMMETRY_NOISE_RUN__ = async function () {
 };
 `;
 
-function instrument(code) {
-  const start = code.indexOf("function prepare4D(def)");
+function withSymmetrySwitch(code) {
+  const start = code.indexOf("function prepare4D(def");
   const call = code.indexOf("const prepared4 = prepareChaosGame4(", start);
   const end = code.indexOf(");", call);
   if (start < 0 || call < start || end < call)
@@ -233,10 +233,13 @@ function instrument(code) {
     "def.symmetry",
     "window.__FLAME_SYMMETRY_NOISE_DISABLE__ ? { ...def.symmetry, order: 1, twist: 0 } : def.symmetry",
   );
-  return (
-    code.slice(0, call) + replacement + code.slice(end) + "\n" + diagnostic
-  );
+  return code.slice(0, call) + replacement + code.slice(end);
 }
+/** What the browser gets instead of these two modules. */
+const instrumented = {
+  "flame-engines.ts": withSymmetrySwitch,
+  "flame-runs.ts": (code) => `${code}\n${diagnostic}`,
+};
 
 try {
   await mkdir(out, { recursive: true });
@@ -263,18 +266,21 @@ try {
       value: undefined,
     });
   });
-  let intercepted = 0;
-  await context.route("**/gpu-bench/main.ts*", async (route) => {
-    const response = await route.fetch();
-    const code = await response.text();
-    transformedHash = digest(code);
-    intercepted++;
-    await route.fulfill({
-      response,
-      body: instrument(code),
-      contentType: "text/javascript",
+  for (const [file, instrument] of Object.entries(instrumented)) {
+    const sourcePath = path.join(ROOT, "src/app/gpu-bench", file);
+    const sourceHash = digest(await readFile(sourcePath));
+    await context.route(`**/gpu-bench/${file}*`, async (route) => {
+      const response = await route.fetch();
+      const code = await response.text();
+      if (source[file]) throw new Error(`${file} was loaded twice`);
+      source[file] = { sourceHash, transformedHash: digest(code) };
+      await route.fulfill({
+        response,
+        body: instrument(code),
+        contentType: "text/javascript",
+      });
     });
-  });
+  }
   const page = await context.newPage();
   page.on("console", (message) => {
     if (message.text().startsWith("[symmetry-noise]"))
@@ -284,7 +290,7 @@ try {
     console.error("[symmetry-noise] browser error:", error.message),
   );
   const url = new URL(
-    "gpu-bench/index.html",
+    "gpu-bench/flame.html",
     baseUrl.endsWith("/") ? baseUrl : baseUrl + "/",
   );
   url.searchParams.set("scenarios", scenarioName);
@@ -294,8 +300,8 @@ try {
     undefined,
     { timeout: 60_000 },
   );
-  if (intercepted !== 1)
-    throw new Error(`Expected one instrumented module, got ${intercepted}`);
+  if (Object.keys(source).length !== 2)
+    throw new Error(`Only ${Object.keys(source)} was instrumented`);
   console.log("[symmetry-noise] CPU CALIBRATION START; GPU disabled");
   const result = await page.evaluate(() =>
     window.__FLAME_SYMMETRY_NOISE_RUN__(),
@@ -311,7 +317,7 @@ try {
     delete run.dataUrl;
     run.image = file;
   }
-  result.source = { sourcePath, sourceHash, transformedHash };
+  result.source = source;
   result.finishedAt = new Date().toISOString();
   result.method =
     "Existing benchmark buildEngines/cpuChunk in 2M chunks, exact budget, own mulberry32 seeds, existing downsample/tonemap/diff/TV; controls preserve original camera/rotor/bounds and change only prepared orbit symmetry, echo weight, or the image plan as explicitly selected.";

@@ -5,16 +5,15 @@ tracked TypeScript and JavaScript under `src/` and `scripts/` of 1,000 code
 lines or more, counted the same way, plus the panel's markup and stylesheet.
 It is a review. It changes no harness and no verdict.
 
-67 files reach 1,000 lines. 66 did at `0c43cb64`; the new one is
-`surface-material-digest.test.ts`, which pins the split GLSL generators.
+69 files reach 1,000 lines (counted 2026-12-29).
 
 | Family         | Files |   Lines | Disposition                                 |
 | -------------- | ----: | ------: | ------------------------------------------- |
-| Unit tests     |    42 | 108,447 | Follow the module splits, one family a time |
-| Bench          |     3 |  24,040 | Cut the entry point by leg family           |
-| Browser gates  |     9 |  14,082 | Cut one; keep the others whole              |
-| Harness sheets |     9 |  14,196 | Keep whole                                  |
-| Other scripts  |     3 |   3,766 | Keep the three probe files                  |
+| Unit tests     |    42 | 106,567 | Follow the module splits, one family a time |
+| Bench          |     7 |  16,124 | Cut the Surface section by kernel core      |
+| Browser gates  |     7 |  11,841 | Cut one; keep the others whole              |
+| Harness sheets |     9 |  14,194 | Keep whole                                  |
+| Other scripts  |     4 |   4,836 | Keep all four                               |
 
 ## Before any of these cuts
 
@@ -68,29 +67,30 @@ module. Split one when work on its module makes the file hard to use.
 
 ## Bench
 
-`gpu-bench/main.ts` is 21,567 lines. One function, `runSurfaceDeSection`, spans
-8,882 physical lines, and `runSurfaceTransportAgreementLegs` 1,308. The sibling
-modules (`sphere-inversion-legs.ts`, `real-light*.ts`, `glass.ts`) show the
-shape: a leg family in a module of its own, handed the device and the reporter.
+Until 2026-12-29 one page compared every renderer: `gpu-bench/main.ts`, 21,567
+lines. Now each renderer has its page (`flame-page.ts`, `glass-page.ts`,
+`real-light-page.ts`, `surface-page.ts`), and what the page held stands in modules by
+subject: the scenarios, the engines and the runs of Flame; the rows, the systems, the
+f32 mirrors and the leg families of Surface. Everything was moved as it stood. The
+names of the scenarios and the shard roster are the same.
 
-- Keep in the entry: the URL parameters, the scenario roster, the order of the
-  legs and the one result object.
-- Move out by family: the DE agreement legs, the transport legs, the frame
-  legs, the flame scenarios, and the f32 estimator mirrors.
-- CI runs the sweep all or nothing, from the bench's import closure, and names
-  its shards after scenarios (`gpu-ci-shard-minutes.json`). Neither changes if
-  the scenario names stay.
-- Before and after: the same row names and verdicts on SwiftShader and on a
-  real driver, and the same shard roster.
+What is left is `surface-section.ts` (7,840): one function, `runSurfaceDeSection`,
+which spans 8,882 physical lines and goes through the kernel cores one after another.
+Its legs share the device, the reporter and a few buffers as local variables, so it
+has to be cut by hand:
 
-`sphere-inversion-legs.ts` (1,326) and `glass.ts` (1,147) are each one family.
-Keep them.
+- One module for each core, handed the device and the reporter as
+  `sphere-inversion-legs.ts` is.
+- Before and after: the same row names and verdicts on a real driver. CI does not run
+  Surface's comparison ([gpu-bench-surface.md](gpu-bench-surface.md)).
+
+The other six are each one family or one roster. Keep them.
 
 ## Browser gates
 
 `tiling-ui.verify.mjs` (4,227) holds several independent legs; the longest,
 authoring, is 513 lines. Move leg bodies into `scripts/lib/`, keeping the
-verdicts and the order in the gate. The other eight are between 1,000 and
+verdicts and the order in the gate. The other six are between 1,000 and
 1,950 lines and each judges one subject from one browser session. Keep them.
 
 ## Harness sheets
@@ -101,10 +101,11 @@ read together, and the recorded numbers come from that text. Keep them whole.
 
 ## Other scripts
 
-Keep the three:
+Keep all four:
 `pattern-release-fixtures.mjs` is imported by the pattern release check and
-four Surface gates, and `video-export-quality.probe.mjs` and
-`march-readback-ab.mjs` are the instruments behind recorded measurements
+four Surface gates, and `pattern-release.probe.mjs`,
+`video-export-quality.probe.mjs` and `march-readback-ab.mjs` are the
+instruments behind recorded measurements
 ([modules/app-runtime.md](modules/app-runtime.md),
 [surface-compute-renderer.md](surface-compute-renderer.md)).
 
@@ -120,7 +121,7 @@ Keep them.
 
 Each is mergeable alone.
 
-1. Cut the bench entry point by leg family, DE agreement first.
+1. Cut `runSurfaceDeSection` by kernel core.
 2. Partition the Surface WGSL, DE and GLSL tests along the module families.
 3. Partition the codec's tests by document domain, as the codec now is.
 4. Partition the compute renderer's and Flame worker's tests.

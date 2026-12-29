@@ -52,7 +52,7 @@ import type {
 type Core = "affine" | "fold" | "escape" | "affine4" | "fold4" | "escape4";
 type SurfaceEvalTolerance = (cpu: number, radius: number) => number;
 
-/** Structurally compatible with main.ts's compact SurfaceTilingAbiSpec. */
+/** Structurally compatible with surface-tiling-legs.ts's SurfaceTilingAbiSpec. */
 export interface SurfaceTilingSymmetryAbiSpec {
   name: string;
   core: Core;

@@ -24,7 +24,7 @@ import {
 } from "./sphere-inversion";
 import type { SiBenchRow } from "./sphere-inversion";
 
-// The section's own tolerance (gpu-bench/main.ts's surfaceEvalTol).
+// The section's own tolerance (surface-compare.ts's surfaceEvalTol).
 const tol = (cpu: number, R: number) =>
   Math.max(2e-4 * R, 2e-3 * Math.max(Math.abs(cpu), 0.05 * R));
 

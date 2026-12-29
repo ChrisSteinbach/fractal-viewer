@@ -130,8 +130,15 @@ The ordinary image/numeric agreement budgets, thresholds and ss=1 check are
 unchanged. A failed smoke prevents spending the entire agreement matrix on
 invalid WGSL or an unavailable GPU path.
 
-The selector reads the literal `SCENARIOS` definitions from the page with the TypeScript
-parser. Names and dimensions follow any spread properties so their identity is
+Each renderer has a page of its own under `src/app/gpu-bench/`, and a run visits those
+it is asked for, one after the other. Glass's page
+([rounded-glass.md](rounded-glass.md)) and Real light's
+([surface-real-light.md](surface-real-light.md)) have one check each and get a job
+each. Surface's own kernels are compared by hand
+([gpu-bench-surface.md](gpu-bench-surface.md)).
+
+For Flame's page the selector reads the literal `SCENARIOS` definitions
+(`flame-scenarios.ts`) with the TypeScript parser. Names and dimensions follow any spread properties so their identity is
 statically checkable. It generates one shard per scenario, using the browser's
 existing round-robin partition with the roster length as its denominator; no
 scenario list is copied into YAML. Tests compare every generated shard with
@@ -140,11 +147,10 @@ beyond the former 27-shard ceiling. An added scenario gets its own job instead
 of changing which expensive cases must share a deadline. Each individual
 scenario still has to fit the whole-shard cap, 45 minutes since 2026-12-03
 ("The whole-shard cap outgrown by one scenario" below), under a 55-minute job
-guard. The standalone checks (ss=1, both adaptive-display arms, the
-rounded-glass check, `docs/rounded-glass.md`, and Surface's real light,
-`docs/surface-real-light.md`) run once
-per sweep, in shard 1; every other shard records them as `delegated` (see
-"The standalone checks run once per sweep" below).
+guard. The two checks of Flame's that belong to no scenario (ss=1 and both
+adaptive-display arms) run once per sweep, in shard 1; every other shard
+records them as `delegated` (see "The standalone checks run once per sweep"
+below).
 
 Commands:
 
@@ -514,7 +520,8 @@ Minimization exposed a capture cost: about 85 seconds after the first shard's
 agreement finished went into per-element screenshots. Clipping rendered
 document rectangles still cost about 75 seconds on the fourth shard. The
 final runner therefore serializes the completed **2D canvas bitmaps** directly
-for minimized runs; `page.png` retains the surrounding page and CSS borders.
+for minimized runs; the picture of the whole page (`flame-page.png` today) retains
+the surrounding page and CSS borders.
 Headless and explicit `--headed` element captures stay unchanged. This changes
 artifact capture, not the equal-N workload or any agreement threshold.
 The final capture path passed `sierpinski` and `chi-kaleido-4d` together with
@@ -617,8 +624,8 @@ finish within 1200000ms; active=adaptive-display; completed=1`: the scenario
   recorded the same leg at about 12 minutes and 70K iterations/s, so its
   runner throughput has drifted down about a fifth since.
 - **Fix.** `SHARD_BENCH_TIMEOUT_MS` = 30 minutes for `--shard` runs
-  (`src/app/gpu-bench/runner-wait.ts`, which now owns every wait cap and the
-  pure `benchWaitTimeoutMs` that picks one, unit-tested). That leaves shard 8
+  (now in `src/app/gpu-bench/runner-pages.ts`, which owns every wait cap and the
+  pure `pageWait` that picks one, unit-tested). That leaves shard 8
   about 10 minutes of margin. The script plus about 2 minutes of setup still
   sits under the 40-minute job guard, so the script trips first and names the
   active phase. The local unsharded runner keeps its 20-minute per-scenario

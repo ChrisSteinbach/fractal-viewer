@@ -812,7 +812,7 @@ own whole-number `adaptiveGatherWork` unit (over each cell's full in-bounds
 footprint, the widest class's reach — the clipped total would need the gather's own occupancy search,
 and a determinate bar needs a total before the first band), and re-checked
 for supersession between bands via the seam's `onBand` callback. The bench's
-adaptive-display agreement leg (`src/app/gpu-bench/main.ts`) pins the GPU
+adaptive-display agreement leg (`src/app/gpu-bench/flame-display.ts`) pins the GPU
 output to `adaptiveDownsampleFlame` on the same histogram and params, 3D and
 4D, at a measured f32 tolerance (1e-4 relative / 1e-2 absolute per bucket,
 1e-4 on `maxHits`/`hitMass`; measured worst-case relative errors 4.9e-6 hits
@@ -1809,7 +1809,7 @@ output is a statistically indistinguishable render of the same attractor, not
 a byte-identical one.
 
 That distinction is pinned by a standing statistical-agreement harness: a
-dev-only benchmark/comparison page (`src/app/gpu-bench/`) and its headless
+dev-only benchmark/comparison page (`src/app/gpu-bench/flame.html`) and its headless
 runner (`scripts/gpu-flame-bench.mjs`, `npm run bench:gpu`) accumulate the
 same system on both backends from the same seed-class and check the CPU/GPU
 renders agree within measured thresholds, exiting non-zero if they don't —

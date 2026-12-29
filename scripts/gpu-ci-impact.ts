@@ -8,8 +8,14 @@ export interface SourceTree {
   read: (file: string) => string;
 }
 
+/** Where Flame's roster stands. */
+export const ROSTER_FILE = "src/app/gpu-bench/flame-scenarios.ts";
+
 export const GPU_ROOTS = [
-  "src/app/gpu-bench/main.ts",
+  "src/app/gpu-bench/flame-page.ts",
+  "src/app/gpu-bench/glass-page.ts",
+  "src/app/gpu-bench/real-light-page.ts",
+  "src/app/gpu-bench/surface-page.ts",
   "scripts/gpu-flame-bench.mjs",
 ];
 
@@ -107,7 +113,7 @@ export function imports(file: string, source: string): string[] {
         // Module-executing loaders only — readFile/readFileSync/fetch are
         // data readers, per imports()'s header comment. eval stays anchored:
         // a looser word match would hit the WORD eval anywhere in an
-        // expression's source text, and the bench's main.ts is full of IIFEs
+        // expression's source text, and Surface's section is full of IIFEs
         // whose bodies legitimately contain mode:"eval" strings.
         /import\.meta\.(glob|resolve)|\brequire\b|^eval$|(?:^|\.)runIn(?:New)?Context$|(?:^|\.)compileFunction$/.test(
           expression,
@@ -298,13 +304,13 @@ export function selectImpact(
   };
 }
 
-/** Read the actual page roster, without importing its DOM or duplicating names.
+/** Read the actual roster, without running the page or duplicating names.
  * A computed/spread roster requires an explicit new extraction contract. */
 export function scenarioRoster(
   source: string,
 ): { name: string; kind: string }[] {
   const file = ts.createSourceFile(
-    "main.ts",
+    ROSTER_FILE,
     source,
     ts.ScriptTarget.Latest,
     true,
@@ -357,38 +363,47 @@ export function scenarioRoster(
   return roster;
 }
 
-// Give each scenario its own job. A fixed shard count silently re-pairs heavy
-// scenarios when the roster grows or changes order, risking the whole-shard
+/** One job: `args` is what it asks `gpu-flame-bench.mjs` for. */
+export interface Check {
+  check: string;
+  args: string;
+}
+
+// Give each of Flame's scenarios its own job. A fixed shard count silently re-pairs
+// heavy scenarios when the roster grows or changes order, risking the whole-shard
 // cap (45 minutes since a single healthy scenario outgrew 20, then 30). The
 // browser's round-robin partition at this count selects exactly the scenario
-// named in each row.
+// whose place in the roster is the shard's number.
 //
 // HEAVIEST FIRST. The sweep runs more jobs than the account's runner pool
 // holds at once, and Actions starts queued matrix jobs roughly in row order,
-// so a heavy scenario in a late row starts after the first wave and sets the
+// so a heavy one in a late row starts after the first wave and sets the
 // sweep's end. Rows are therefore ordered by measured minutes, descending
 // (`gpu-ci-shard-minutes.json`, refreshed by `gpu-ci-metrics.mjs --minutes`).
-// A scenario with no measurement goes FIRST: its cost is unknown, and a light
+// One with no measurement goes FIRST: its cost is unknown, and a light
 // job started early costs nothing while a heavy one started late costs the
 // whole tail. Ties keep roster order. Only the order moves: each row keeps
 // its roster index as its shard number, so the partition is unchanged.
 export function fullMatrix(
   roster: { name: string }[],
   minutes: Readonly<Record<string, number>> = {},
-): { shard: number; total: number; scenarios: string[] }[] {
-  const total = roster.length;
+): Check[] {
   const cost = (name: string): number =>
     Object.hasOwn(minutes, name) ? minutes[name] : Infinity;
-  return roster
-    .map((scenario, i) => ({
-      shard: i + 1,
-      total,
-      scenarios: [scenario.name],
-    }))
-    .sort(
-      (a, b) =>
-        cost(b.scenarios[0]) - cost(a.scenarios[0]) || a.shard - b.shard,
-    );
+  return [
+    ...roster.map(({ name }, i) => ({
+      check: `shard ${String(i + 1)}`,
+      args: `--shard=${String(i + 1)}/${String(roster.length)}`,
+      minutes: cost(name),
+    })),
+    ...["glass", "real-light"].map((name) => ({
+      check: name,
+      args: `--${name}-only`,
+      minutes: cost(name),
+    })),
+  ]
+    .sort((a, b) => (a.minutes === b.minutes ? 0 : b.minutes - a.minutes))
+    .map(({ check, args }) => ({ check, args }));
 }
 
 /** Parse the committed `gpu-ci-shard-minutes.json`. Malformed content throws

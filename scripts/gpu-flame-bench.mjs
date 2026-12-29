@@ -1,25 +1,20 @@
 #!/usr/bin/env node
 /**
- * Headless runner for the GPU-flame agreement/benchmark page
- * (src/app/gpu-bench/index.html) — the standing check that pins the
- * production WebGPU kernel (src/fractal/flame-gpu.ts) to accumulateFlame,
- * its CPU oracle. Drives the page in real Chrome via playwright-core (WebGPU
- * needs an actual browser — jsdom/Vitest can't run it), waits for the page
- * to finish every scenario, and dumps its JSON results + screenshots.
- * Ported from the GPU flame-accumulation spike's throwaway runner, which
- * lives on its own spike branch and whose record is
- * docs/flame-gpu-accumulation-spike.md; CI-able via this script's own exit
- * code (see the `agreement` check below), which the spike's throwaway
- * version had no need for.
+ * Runs the graphics comparison: visits its pages (src/app/gpu-bench/, one for each
+ * renderer) in a real Chrome, waits until each has compared the GPU with the CPU,
+ * and saves results.json and pictures. Exit code 0 only when every page says that
+ * the two agree; 1 when one says that they do not; 2 when one compared nothing (no
+ * WebGPU, or a device that was not to be trusted), which is no success either.
  *
  * Usage:
- *   node scripts/gpu-flame-bench.mjs [--duration=4] [--scenarios=a,b]
- *                                     [--shard=i/n] [--backend-smoke]
- *                                     [--glass-only | --real-light-only]
+ *   node scripts/gpu-flame-bench.mjs
+ *     [--flame-only | --glass-only | --real-light-only | --surface-only]
+ *     [--surface]
+ *     [--duration=4] [--scenarios=a,b] [--shard=i/n] [--backend-smoke]
  *     [--equal-n-calls=k] [--seed=s]   (noise-floor measurement only)
- *     [--url=https://host:port] [--headed] [--chrome=/path/to/chrome]
- *     [--swiftshader] [--out=bench-results] [--diagnostics]
- *     [--surface | --surface-only] [--display=:0]
+ *     [--url=https://host:port] [--headed] [--display=:0]
+ *     [--chrome=/path/to/chrome] [--swiftshader]
+ *     [--out=bench-results] [--diagnostics]
  *     [--surface-widths=12,4] [--surface-timing-widths=12,8,6,4]
  *     [--surface-variants=shared,private] [--surface-wg=32]
  *     [--surface-size=320x180] [--surface-cap-ms=120000]
@@ -29,16 +24,12 @@
  *     [--surface-canary-trip=N] [--surface-sphere-inversion-only=1]
  *     [--surface-transport-only=sphereInversion]
  *
- * `--surface` runs the page's surface-DE kernel section AFTER the
- * flame scenarios (`?surface=1`); `--surface-only` runs it INSTEAD of them
- * (`?surface=only`). The `--surface-*` passthrough flags map 1:1 onto the
- * page's URL params (see `parseSurfaceConfig` in src/app/gpu-bench/main.ts
- * for defaults/semantics). With either flag the exit code additionally
- * gates on `results.surfaceDe.verdict` (1 on "fail", 2 on "skipped" or
- * "device-unreliable" — rerun on a quiet machine); the flame agreement gate
- * below applies exactly as before, but only when the flame scenarios
- * actually ran (i.e. not under --surface-only). Without any surface flag,
- * behavior is bit-for-bit unchanged — CI unaffected.
+ * Without a choice it visits Flame's, Glass's and Real light's page, and with
+ * `--surface` Surface's too. `--scenarios`, `--shard` and `--backend-smoke` ask for
+ * a part of Flame's and visit nothing else; what they leave out:
+ * src/app/gpu-bench/flame-page.ts. The backend smoke never stands in for the
+ * comparison. The `--surface-*` options go to Surface's page as they are (defaults
+ * and meanings: src/app/gpu-bench/surface-config.ts).
  *
  * `--display=<d>` launches HEADED Chrome against a real X display (the
  * fold-width-sweep.mjs x11 recipe: DISPLAY in the env, no --headless=new,
@@ -58,32 +49,17 @@
  * WGSL kernels — slowly, but bit-faithfully — instead of skipping the
  * agreement check. Together they are the CI invocation (see the
  * gpu-agreement workflow, .github/workflows/gpu-agreement.yml).
- * `--backend-smoke` checks all four emitted 3D/4D plain/tiled programs
- * through production warmup, accumulation, readback and downsampling at
- * small resolution. It has a separate verdict and a five-minute cap; it
- * never substitutes for the statistical agreement sweep.
- * `--glass-only` runs the rounded-glass check (src/app/gpu-bench/glass.ts)
- * without the flame sweep, and `--real-light-only` does the same for
- * Surface's real light (src/app/gpu-bench/real-light.ts). The full sweep runs
- * both too, in shard 1.
+ *
  * `--diagnostics` additionally saves partial-results.json once per second,
  * browser-events.jsonl (including exit code/signal and page crashes), and
  * browser-stderr.log. For launch-time stderr, repeat without --diagnostics
  * using DEBUG=pw:browser (Playwright server launch does not stream it).
  * Diagnostics use a loopback-only Playwright browser server to expose the
  * child process. A partial result is evidence, never a completed gate.
- * Unexpected top-level navigation fails the wait rather than starting a
- * twenty-minute wait on a page that no longer contains the benchmark.
  *
  * Without --url, this spawns `npm run dev` itself and tears it down when
  * done (including on error) — the whole point being a one-shot
  * `node scripts/gpu-flame-bench.mjs` with no other setup.
- *
- * Exit code is non-zero when either the page reported a fatal error
- * (`__BENCH_ERROR__`) or the agreement check itself failed
- * (`__BENCH_RESULTS__.agreement === "fail"`) — the second is what makes this
- * script meaningful in CI: a passing exit code means the shipped kernel's
- * output statistically agrees with the CPU oracle on every scenario that ran.
  */
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -94,10 +70,12 @@ import { startDevServer } from "./lib/dev-server.ts";
 import { startBenchDiagnostics } from "./gpu-bench-diagnostics.ts";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 import {
-  benchWaitTimeoutMs,
-  shouldResetWaitOnScenarioCompletion,
-  waitForBenchCompletion,
-} from "../src/app/gpu-bench/runner-wait.ts";
+  exitCodeOf,
+  judgePage,
+  pagesToVisit,
+  pageWait,
+} from "../src/app/gpu-bench/runner-pages.ts";
+import { waitForBenchCompletion } from "../src/app/gpu-bench/runner-wait.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -105,7 +83,7 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const DEFAULT_CHROME = "/usr/bin/google-chrome";
 
 /** `--surface-*` passthrough flags → the page's URL params (defaults and
- * semantics live in src/app/gpu-bench/main.ts's parseSurfaceConfig). */
+ * semantics live in src/app/gpu-bench/surface-config.ts's parseSurfaceConfig). */
 const SURFACE_PASSTHROUGH_FLAGS = {
   "surface-widths": "surfaceWidths",
   "surface-timing-widths": "surfaceTimingWidths",
@@ -122,19 +100,19 @@ const SURFACE_PASSTHROUGH_FLAGS = {
   "surface-shade-width": "surfaceShadeWidth",
   // 4D kernel-cost opt-in leg: "1" times the affine4 eval kernel per
   // kaleidoscope order (1,2,3,4,6), slab vs no-slab; absent/anything else
-  // = the leg is skipped (see runSurfaceAff4SweepLeg's doc in main.ts).
+  // = the leg is skipped (see runSurfaceAff4SweepLeg's doc).
   "surface-aff4-sweep": "surfaceAff4Sweep",
   // Opt-in leg: "1" renders one extra end-to-end frame through a
   // groundPlane:true kernel and checks it against a strided CPU
   // sanity march in hit- AND plane-rate terms; absent/anything else = the
-  // leg is skipped (see runSurfaceComputeFramePlaneLeg's doc in main.ts).
+  // leg is skipped (see runSurfaceComputeFramePlaneLeg's doc).
   // Deliberately NOT in the `surfaceHeavyLeg` timeout list below: it is one
   // cheap affine frame, and listing it there would claim a cost it does not
   // have.
   "surface-plane-frame": "surfacePlaneFrame",
   // Synthetic device-sanity trip at the Nth canary check — a
   // rehearsal of the "device-unreliable" verdict path; absent = the canary
-  // runs for real (see createSurfaceCanary's doc in main.ts).
+  // runs for real (see createSurfaceCanary's doc).
   "surface-canary-trip": "surfaceCanaryTrip",
   // Run only the sphere-inversion legs (iteration and cost sweeps); the
   // section verdict is then "fail" or "skipped", never "pass".
@@ -170,17 +148,15 @@ function parseArgs(argv) {
     shard: undefined,
     equalNCalls: undefined,
     seed: undefined,
+    only: [],
+    surface: false,
     backendSmoke: false,
-    glassOnly: false,
-    realLightOnly: false,
     diagnostics: false,
     url: undefined,
     headed: false,
     chrome: DEFAULT_CHROME,
     swiftshader: false,
     out: "bench-results",
-    surface: false,
-    surfaceOnly: false,
     display: undefined,
     surfaceParams: {},
   };
@@ -212,11 +188,11 @@ function parseArgs(argv) {
       case "backend-smoke":
         args.backendSmoke = true;
         break;
+      case "flame-only":
       case "glass-only":
-        args.glassOnly = true;
-        break;
       case "real-light-only":
-        args.realLightOnly = true;
+      case "surface-only":
+        args.only.push(key.slice(0, -"-only".length));
         break;
       case "diagnostics":
         args.diagnostics = true;
@@ -239,9 +215,6 @@ function parseArgs(argv) {
       case "surface":
         args.surface = true;
         break;
-      case "surface-only":
-        args.surfaceOnly = true;
-        break;
       case "display":
         args.display = value;
         break;
@@ -253,22 +226,13 @@ function parseArgs(argv) {
         throw new Error(`Unknown flag: --${key}`);
     }
   }
-  const alone = [args.backendSmoke, args.glassOnly, args.realLightOnly].filter(
-    Boolean,
-  ).length;
-  if (
-    alone > 0 &&
-    (args.scenarios || args.shard || args.surface || args.surfaceOnly)
-  ) {
-    throw new Error(
-      "--backend-smoke, --glass-only and --real-light-only cannot be combined with scenario/shard/surface selection",
-    );
-  }
-  if (alone > 1) {
-    throw new Error(
-      "choose one of --backend-smoke, --glass-only and --real-light-only",
-    );
-  }
+  // The 4D kernel-cost sweep is the same shape as the shade A/B leg here: an extra
+  // heavy pass on top of the section, which may run long on a real driver.
+  args.surfaceHeavyLeg = Boolean(
+    args.surfaceParams.surfaceShadeWidth ||
+    args.surfaceParams.surfaceAff4Sweep ||
+    args.surfaceParams.surfaceSiGlassEnvelope,
+  );
   return args;
 }
 
@@ -546,6 +510,8 @@ function sleep(ms) {
 // numeric results have been persisted. Bound allocation before capture.
 const SCREENSHOT_MAX_EDGE = 8192;
 const SCREENSHOT_MAX_PIXELS = 16 * 1024 * 1024;
+/** A minimized window often draws no frame at all, and then none comes later. */
+const SCREENSHOT_MS = 10_000;
 
 /** Diagnostic images never determine the benchmark verdict. Both progress
  * and final page captures use the viewport when the full report is too big;
@@ -583,7 +549,12 @@ async function screenshotBestEffort(page, filePath) {
         return;
       }
     }
-    await page.screenshot({ path: filePath, fullPage, scale: "css" });
+    await page.screenshot({
+      path: filePath,
+      fullPage,
+      scale: "css",
+      timeout: SCREENSHOT_MS,
+    });
     console.error(
       `[gpu-flame-bench] ${fullPage ? "full-page" : "viewport"} screenshot written to ${filePath}`,
     );
@@ -594,48 +565,238 @@ async function screenshotBestEffort(page, filePath) {
   }
 }
 
+/** The browser, launched so that its pages get a WebGPU adapter of the kind that was
+ * asked for. */
+async function launchBrowser(args) {
+  // `--chrome=bundled` resolves to the Playwright-bundled Chromium — same
+  // hermetic-browser convention as scripts/webgl-smoke.mjs (see this
+  // script's usage doc for when that matters).
+  const executablePath =
+    args.chrome === "bundled" ? chromium.executablePath() : args.chrome;
+  // `--display` wins over `--headed`: it launches HEADED on that X
+  // display (below), so reporting `headless=true` there — as this line
+  // did — contradicts the run it is announcing, on exactly the
+  // real-driver runs the surface section insists on.
+  console.error(
+    `[gpu-flame-bench] launching ${executablePath} (${
+      args.display !== undefined
+        ? `headed on DISPLAY=${args.display}`
+        : args.headed
+          ? "headed"
+          : "headless=new"
+    })`,
+  );
+  // Playwright's `headless: true` launches Chrome's OLD headless mode,
+  // which has no GPU stack at all — navigator.gpu never exists there, so
+  // the agreement check could only ever report "skipped" (same
+  // trap scripts/webgl-smoke.mjs documents). NEW headless mode must be
+  // requested explicitly: `headless: false` stops Playwright injecting
+  // the old flag, and `--headless=new` opts into the mode that keeps the
+  // GPU process.
+  const launchFlags = [
+    "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan",
+    "--ignore-gpu-blocklist",
+  ];
+  if (args.swiftshader) {
+    // Force BOTH knobs onto SwiftShader: `--use-webgpu-adapter` pins
+    // Dawn's adapter selection, and `--use-vulkan=swiftshader` points the
+    // Vulkan feature (enabled above) at the bundled software ICD instead
+    // of probing for real hardware a CI box doesn't have.
+    launchFlags.push(
+      "--use-webgpu-adapter=swiftshader",
+      "--use-vulkan=swiftshader",
+    );
+  }
+  if (args.display !== undefined) {
+    // Real-driver mode (the fold-width-sweep.mjs x11 recipe): headed
+    // against the given X display, --no-sandbox, and NO --headless=new.
+    // The three WebGPU flags above stay as-is — WebGPU reaches the real
+    // GPU through Vulkan, independent of the ANGLE/WebGL flags the WebGL
+    // sweeps need.
+    // DISPLAY alone does not select X11 on a Wayland desktop. Chromium
+    // otherwise auto-selects Wayland and reports it incompatible with the
+    // Vulkan feature above, despite this runner promising an X launch.
+    launchFlags.push("--ozone-platform=x11", "--no-sandbox");
+  } else if (!args.headed) {
+    launchFlags.push("--headless=new");
+  }
+  const launchOptions = {
+    executablePath,
+    headless: false,
+    args: launchFlags,
+    ...(args.display !== undefined
+      ? { env: { ...process.env, DISPLAY: args.display } }
+      : {}),
+  };
+  if (!args.diagnostics)
+    return { browser: await chromium.launch(launchOptions), server: null };
+  const server = await chromium.launchServer({
+    ...launchOptions,
+    host: "127.0.0.1",
+  });
+  return { browser: await chromium.connect(server.wsEndpoint()), server };
+}
+
+/** The one tab, in which the pages are visited one after the other. */
+async function openTab(browser, args) {
+  // Wide enough that a scenario's three 960px canvases sit un-clipped in
+  // one row — the picture of the page would otherwise cut off the GPU/diff
+  // canvases.
+  const pageOptions = {
+    ignoreHTTPSErrors: true,
+    viewport: { width: 3040, height: 1000 },
+  };
+  if (args.display === undefined || args.headed)
+    return browser.newPage(pageOptions);
+  // Playwright's newPage focuses its new window; --start-minimized does
+  // not override that. Create an unfocused, minimized X11 target instead.
+  // A Playwright viewport would restore the window while initializing it,
+  // so apply identical viewport metrics directly through CDP afterwards.
+  const context = await browser.newContext({ ...pageOptions, viewport: null });
+  const cdp = await browser.newBrowserCDPSession();
+  const { browserContextIds } = await cdp.send("Target.getBrowserContexts");
+  if (browserContextIds.length !== 1)
+    throw new Error("Expected one bench context");
+  const [page] = await Promise.all([
+    context.waitForEvent("page"),
+    cdp.send("Target.createTarget", {
+      url: "about:blank",
+      browserContextId: browserContextIds[0],
+      newWindow: true,
+      background: true,
+      focus: false,
+      windowState: "minimized",
+    }),
+  ]);
+  const target = await context.newCDPSession(page);
+  await target.send("Emulation.setDeviceMetricsOverride", {
+    ...pageOptions.viewport,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  // Keep the emulation session attached for the lifetime of this page.
+  await cdp.detach();
+  return page;
+}
+
+/** What this page is asked for, in its address. */
+function pageQuery(name, args) {
+  const query = new URLSearchParams({ autorun: "1" });
+  if (name === "flame") {
+    query.set("duration", args.duration);
+    if (args.scenarios) query.set("scenarios", args.scenarios);
+    if (args.shard) query.set("shard", args.shard);
+    // Measurement-only overrides (noise-floor sweeps); CI passes neither.
+    if (args.equalNCalls) query.set("equalNCalls", args.equalNCalls);
+    if (args.seed) query.set("seed", args.seed);
+    if (args.backendSmoke) query.set("backendSmoke", "1");
+  }
+  if (name === "surface")
+    for (const [param, value] of Object.entries(args.surfaceParams))
+      query.set(param, value);
+  return query;
+}
+
+/** Has one page compare what is its own, and gives back what it published. */
+async function visit(page, name, base, args, outDir) {
+  const url = new URL(`${base}/gpu-bench/${name}.html?${pageQuery(name, args)}`)
+    .href;
+  console.error(`[gpu-flame-bench] navigating to ${url}`);
+  await page.goto(url, { waitUntil: "load" });
+
+  if (name === "flame" || name === "surface") {
+    // Timing-based evidence that the activity badge actually engages: ~2s
+    // should land inside the CPU-timed phase, ~8s (on the default 4s
+    // duration) inside the GPU-timed phase that follows it. Best-effort —
+    // there's no page hook to wait on instead, so a screenshot racing page
+    // state (or a scenario finishing unusually fast/slow) must never fail
+    // the run; it just means a less useful PNG.
+    await sleep(2_000);
+    await screenshotBestEffort(page, path.join(outDir, `${name}-early.png`));
+    await sleep(6_000);
+    await screenshotBestEffort(page, path.join(outDir, `${name}-later.png`));
+  }
+
+  const { timeoutMs, perScenario } = pageWait(name, args);
+  console.error(
+    `[gpu-flame-bench] waiting up to ${timeoutMs}ms ${perScenario ? "for each scenario" : "for the page"}...`,
+  );
+  await waitForBenchCompletion(page, {
+    expectedUrl: url,
+    timeoutMs,
+    resetOnScenarioCompletion: perScenario,
+    onScenarioCompleted: (state) => {
+      const last = state.completedScenarios.at(-1) ?? "unknown";
+      console.error(
+        `[gpu-flame-bench] completed scenario ${String(state.completedScenarios.length)} (${last}); re-arming ${String(timeoutMs)}ms stall deadline`,
+      );
+    },
+  });
+  return page.evaluate(() => ({
+    results: window.__BENCH_RESULTS__ ?? {},
+    error: window.__BENCH_ERROR__ ?? null,
+  }));
+}
+
+/** The page's pictures one by one, in full resolution and whatever its layout: the
+ * CPU's, the GPU's and their difference for every scenario of Flame, and those of
+ * Surface, which name themselves (`data-bench-label`). */
+async function saveCanvases(page, args, outDir) {
+  try {
+    for (const scenario of await page.locator(".scenario").all()) {
+      const name = (await scenario.locator("h2").innerText())
+        .split("—")[0]
+        .trim();
+      const canvases = await scenario.locator("canvas").all();
+      const labels = ["cpu", "gpu", "diff"];
+      for (let i = 0; i < canvases.length; i++) {
+        const benchLabel = await canvases[i].getAttribute("data-bench-label");
+        const suffix = benchLabel ?? labels[i] ?? String(i);
+        const canvasPath = path.join(outDir, `${name}-${suffix}.png`);
+        if (args.display !== undefined && !args.headed) {
+          // These are completed 2D benchmark canvases. Serialize their native
+          // pixels without asking a minimized compositor for another frame.
+          // The page's own picture retains the surrounding layout and borders.
+          const png = await canvases[i].evaluate((canvas) =>
+            canvas.toDataURL("image/png"),
+          );
+          await writeFile(canvasPath, Buffer.from(png.split(",")[1], "base64"));
+        } else {
+          await canvases[i].screenshot({ path: canvasPath });
+        }
+      }
+    }
+  } catch (err) {
+    console.error(
+      `[gpu-flame-bench] per-canvas screenshots failed (diagnostic only): ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+const JUDGED = {
+  passed: "GPU and CPU agree",
+  failed: "GPU and CPU DISAGREE, see results.json",
+  nothing:
+    "NOTHING WAS COMPARED (no WebGPU adapter?), and that is not reported as success",
+};
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const surfaceRequested = args.surface || args.surfaceOnly;
-  // The 4D kernel-cost sweep leg is the same shape as the shade A/B
-  // leg for this purpose — an extra heavy pass layered on top of the
-  // standard surface section, capable of running long on a real driver
-  // (the sweep's own point is to measure the slow end of the affine4
-  // kernel's cost curve) — so it earns the same wider wait cap.
-  const surfaceHeavyLeg =
-    args.surfaceParams.surfaceShadeWidth ||
-    args.surfaceParams.surfaceAff4Sweep ||
-    args.surfaceParams.surfaceSiGlassEnvelope;
-  const benchTimeoutMs = benchWaitTimeoutMs({
-    backendSmoke: args.backendSmoke || args.glassOnly || args.realLightOnly,
-    surfaceRequested,
-    surfaceHeavyLeg: Boolean(surfaceHeavyLeg),
-    shard: args.shard,
-  });
-  // Only the unsharded flame sweep scales its wait with completed
-  // scenarios. CI's `--shard` contract and the surface section's separately
-  // calibrated 30/60-minute caps stay byte-for-byte in their old total-wait
-  // mode, preserving the workflow's script-trips-before-job ordering.
-  const resetWaitOnScenarioCompletion =
-    !args.backendSmoke &&
-    !args.glassOnly &&
-    !args.realLightOnly &&
-    shouldResetWaitOnScenarioCompletion(surfaceRequested, args.shard);
+  const pages = pagesToVisit(args);
   const outDir = path.resolve(REPO_ROOT, args.out);
   await mkdir(outDir, { recursive: true });
   // Reusing an output directory must not leave a previous success beside a
   // new run that never reached completion.
-  await rm(path.join(outDir, "results.json"), { force: true });
+  const resultsPath = path.join(outDir, "results.json");
+  await rm(resultsPath, { force: true });
 
   const server = args.url ? null : await startDevServer();
   const base = args.url ?? server.base;
-  console.error(`[gpu-flame-bench] the page is served at ${base}`);
+  console.error(`[gpu-flame-bench] the pages are served at ${base}`);
 
-  let browser = null;
-  let browserServer = null;
+  let launched = null;
   let diagnostics = null;
-  let exitCode = 0;
-  let quiet = null;
   try {
     // The machine's conditions, taken BEFORE this runner puts anything on
     // the GPU — the only moment the baseline measures the machine and not
@@ -644,7 +805,7 @@ async function main() {
     // machine" in prose: a contended run says so in its output and its
     // results.json, and an unmeasurable machine says UNKNOWN rather than
     // reading as quiet.
-    quiet = await quietBaseline((line) =>
+    const quiet = await quietBaseline((line) =>
       console.error(`[gpu-flame-bench] ${line}`),
     );
     const contended = contendedReason(quiet);
@@ -655,120 +816,15 @@ async function main() {
           " quiesce it and re-run for a certified row.",
       );
     }
-    // `--chrome=bundled` resolves to the Playwright-bundled Chromium — same
-    // hermetic-browser convention as scripts/webgl-smoke.mjs (see this
-    // script's usage doc for when that matters).
-    const executablePath =
-      args.chrome === "bundled" ? chromium.executablePath() : args.chrome;
-    // `--display` wins over `--headed`: it launches HEADED on that X
-    // display (below), so reporting `headless=true` there — as this line
-    // did — contradicts the run it is announcing, on exactly the
-    // real-driver runs the surface section insists on.
-    console.error(
-      `[gpu-flame-bench] launching ${executablePath} (${
-        args.display !== undefined
-          ? `headed on DISPLAY=${args.display}`
-          : args.headed
-            ? "headed"
-            : "headless=new"
-      })`,
-    );
-    // Playwright's `headless: true` launches Chrome's OLD headless mode,
-    // which has no GPU stack at all — navigator.gpu never exists there, so
-    // the agreement check could only ever report "skipped" (same
-    // trap scripts/webgl-smoke.mjs documents). NEW headless mode must be
-    // requested explicitly: `headless: false` stops Playwright injecting
-    // the old flag, and `--headless=new` opts into the mode that keeps the
-    // GPU process.
-    const launchFlags = [
-      "--enable-unsafe-webgpu",
-      "--enable-features=Vulkan",
-      "--ignore-gpu-blocklist",
-    ];
-    if (args.swiftshader) {
-      // Force BOTH knobs onto SwiftShader: `--use-webgpu-adapter` pins
-      // Dawn's adapter selection, and `--use-vulkan=swiftshader` points the
-      // Vulkan feature (enabled above) at the bundled software ICD instead
-      // of probing for real hardware a CI box doesn't have.
-      launchFlags.push(
-        "--use-webgpu-adapter=swiftshader",
-        "--use-vulkan=swiftshader",
+    launched = await launchBrowser(args);
+    const page = await openTab(launched.browser, args);
+    if (launched.server) {
+      diagnostics = startBenchDiagnostics(
+        launched.server,
+        launched.browser,
+        page,
+        outDir,
       );
-    }
-    if (args.display !== undefined) {
-      // Real-driver mode (the fold-width-sweep.mjs x11 recipe): headed
-      // against the given X display, --no-sandbox, and NO --headless=new.
-      // The three WebGPU flags above stay as-is — WebGPU reaches the real
-      // GPU through Vulkan, independent of the ANGLE/WebGL flags the WebGL
-      // sweeps need.
-      // DISPLAY alone does not select X11 on a Wayland desktop. Chromium
-      // otherwise auto-selects Wayland and reports it incompatible with the
-      // Vulkan feature above, despite this runner promising an X launch.
-      launchFlags.push("--ozone-platform=x11", "--no-sandbox");
-    } else if (!args.headed) {
-      launchFlags.push("--headless=new");
-    }
-    const launchOptions = {
-      executablePath,
-      headless: false,
-      args: launchFlags,
-      ...(args.display !== undefined
-        ? { env: { ...process.env, DISPLAY: args.display } }
-        : {}),
-    };
-    if (args.diagnostics) {
-      browserServer = await chromium.launchServer({
-        ...launchOptions,
-        host: "127.0.0.1",
-      });
-      browser = await chromium.connect(browserServer.wsEndpoint());
-    } else {
-      browser = await chromium.launch(launchOptions);
-    }
-    // Wide enough that a scenario's three 960px canvases sit un-clipped in
-    // one row — page.png would otherwise cut off the GPU/diff canvases.
-    const pageOptions = {
-      ignoreHTTPSErrors: true,
-      viewport: { width: 3040, height: 1000 },
-    };
-    let page;
-    if (args.display !== undefined && !args.headed) {
-      // Playwright's newPage focuses its new window; --start-minimized does
-      // not override that. Create an unfocused, minimized X11 target instead.
-      // A Playwright viewport would restore the window while initializing it,
-      // so apply identical viewport metrics directly through CDP afterwards.
-      const context = await browser.newContext({
-        ...pageOptions,
-        viewport: null,
-      });
-      const cdp = await browser.newBrowserCDPSession();
-      const { browserContextIds } = await cdp.send("Target.getBrowserContexts");
-      if (browserContextIds.length !== 1)
-        throw new Error("Expected one bench context");
-      [page] = await Promise.all([
-        context.waitForEvent("page"),
-        cdp.send("Target.createTarget", {
-          url: "about:blank",
-          browserContextId: browserContextIds[0],
-          newWindow: true,
-          background: true,
-          focus: false,
-          windowState: "minimized",
-        }),
-      ]);
-      const target = await context.newCDPSession(page);
-      await target.send("Emulation.setDeviceMetricsOverride", {
-        ...pageOptions.viewport,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      // Keep the emulation session attached for the lifetime of this page.
-      await cdp.detach();
-    } else {
-      page = await browser.newPage(pageOptions);
-    }
-    if (browserServer) {
-      diagnostics = startBenchDiagnostics(browserServer, browser, page, outDir);
     }
     page.on("console", (msg) => {
       process.stderr.write(`[page:${msg.type()}] ${msg.text()}\n`);
@@ -777,207 +833,52 @@ async function main() {
       process.stderr.write(`[page:uncaught] ${err.stack ?? err.message}\n`);
     });
 
-    const query = new URLSearchParams({
-      autorun: "1",
-      duration: args.duration,
-    });
-    if (args.scenarios) query.set("scenarios", args.scenarios);
-    if (args.shard) query.set("shard", args.shard);
-    // Measurement-only overrides (noise-floor sweeps); CI passes neither.
-    if (args.equalNCalls) query.set("equalNCalls", args.equalNCalls);
-    if (args.seed) query.set("seed", args.seed);
-    if (args.backendSmoke) query.set("backendSmoke", "1");
-    if (args.glassOnly) query.set("glass", "only");
-    if (args.realLightOnly) query.set("realLight", "only");
-    if (args.surfaceOnly) query.set("surface", "only");
-    else if (args.surface) query.set("surface", "1");
-    for (const [param, value] of Object.entries(args.surfaceParams)) {
-      query.set(param, value);
-    }
-    const targetUrl = new URL(
-      `${base}/gpu-bench/index.html?${query.toString()}`,
-    ).href;
-    console.error(`[gpu-flame-bench] navigating to ${targetUrl}`);
-    await page.goto(targetUrl, { waitUntil: "load" });
-
-    // Timing-based evidence that the activity badge actually engages: ~2s
-    // should land inside the CPU-timed phase, ~8s (on the default 4s
-    // duration) inside the GPU-timed phase that follows it. Best-effort —
-    // there's no page hook to wait on instead, so a screenshot racing page
-    // state (or a scenario finishing unusually fast/slow) must never fail
-    // the run; it just means a less useful PNG.
-    await sleep(2_000);
-    await screenshotBestEffort(page, path.join(outDir, "progress-1.png"));
-    await sleep(6_000);
-    await screenshotBestEffort(page, path.join(outDir, "progress-2.png"));
-
-    console.error(
-      resetWaitOnScenarioCompletion
-        ? `[gpu-flame-bench] waiting up to ${benchTimeoutMs}ms per completed flame scenario for __BENCH_DONE__/__BENCH_ERROR__...`
-        : `[gpu-flame-bench] waiting up to ${benchTimeoutMs}ms for __BENCH_DONE__/__BENCH_ERROR__...`,
-    );
-    await waitForBenchCompletion(page, {
-      expectedUrl: targetUrl,
-      timeoutMs: benchTimeoutMs,
-      resetOnScenarioCompletion: resetWaitOnScenarioCompletion,
-      onScenarioCompleted: (state) => {
-        const last = state.completedScenarios.at(-1) ?? "unknown";
-        console.error(
-          `[gpu-flame-bench] completed scenario ${String(state.completedScenarios.length)} (${last}); re-arming ${String(benchTimeoutMs)}ms stall deadline`,
-        );
-      },
-    });
-
-    const results = await page.evaluate(() => window.__BENCH_RESULTS__ ?? null);
-    const pageError = await page.evaluate(() => window.__BENCH_ERROR__ ?? null);
-    // The run's own conditions ride the persisted record, so a row read
-    // later (or by CI) carries the machine it was measured on — the
-    // baseline's UNKNOWN spells itself out rather than reading as quiet.
-    if (results && quiet) {
-      results.quiet = {
+    const results = {
+      quiet: {
         contended: quiet.contended,
         competing: quiet.competing,
         unknownReason: quiet.unknownReason,
         gpuBusyPercent: quiet.gpuBusyPercent,
         loadavg1: quiet.loadavg1,
-      };
-    }
-
-    // Persist numeric evidence before screenshots: image capture can fail
-    // independently after the benchmark has already completed.
-    const resultsPath = path.join(outDir, "results.json");
-    await writeFile(resultsPath, JSON.stringify(results, null, 2));
-    console.error(`[gpu-flame-bench] results written to ${resultsPath}`);
-
-    const screenshotPath = path.join(outDir, "page.png");
-    await screenshotBestEffort(page, screenshotPath);
-
-    // Per-canvas element screenshots (cpu/gpu/diff per scenario) — full-res
-    // artifacts for eyeballing agreement, independent of page layout. The
-    // surface-DE section's canvases now outnumber `labels` (the
-    // shade A/B leg adds a variable base/cheap/diff triple per pose ×
-    // probe width), so each canvas's own `data-bench-label` attribute (set
-    // by `surfaceLabeledCanvas` in main.ts) wins the filename suffix when
-    // present; the positional `labels` array is the fallback for canvases
-    // that don't set one (the flame scenarios' cpu/gpu/diff triple, and
-    // leg A's/leg B's fixed canvases) — unchanged from before this leg
-    // existed, then a bare index for anything past both.
-    // A run of one check alone leaves all of these canvases empty.
-    const drawn = !args.glassOnly && !args.realLightOnly;
-    try {
-      for (const scenario of drawn
-        ? await page.locator(".scenario").all()
-        : []) {
-        const name = (await scenario.locator("h2").innerText())
-          .split("—")[0]
-          .trim();
-        const canvases = await scenario.locator("canvas").all();
-        const labels = ["cpu", "gpu", "diff"];
-        for (let i = 0; i < canvases.length; i++) {
-          const benchLabel = await canvases[i].getAttribute("data-bench-label");
-          const suffix = benchLabel ?? labels[i] ?? String(i);
-          const canvasPath = path.join(outDir, `${name}-${suffix}.png`);
-          if (args.display !== undefined && !args.headed) {
-            // These are completed 2D benchmark canvases. Serialize their native
-            // pixels without asking a minimized compositor for another frame.
-            // page.png retains the surrounding layout and CSS borders.
-            const png = await canvases[i].evaluate((canvas) =>
-              canvas.toDataURL("image/png"),
-            );
-            await writeFile(
-              canvasPath,
-              Buffer.from(png.split(",")[1], "base64"),
-            );
-          } else {
-            await canvases[i].screenshot({ path: canvasPath });
-          }
-        }
-      }
-      console.error(`[gpu-flame-bench] per-canvas screenshots written`);
-    } catch (err) {
-      console.error(
-        `[gpu-flame-bench] per-canvas screenshots failed (diagnostic only): ${err instanceof Error ? err.message : String(err)}`,
-      );
+      },
+    };
+    const judgements = {};
+    for (const name of pages) {
+      const visited = await visit(page, name, base, args, outDir);
+      Object.assign(results, visited.results);
+      judgements[name] = visited.error
+        ? "failed"
+        : judgePage(name, results, args);
+      // Persist numeric evidence before screenshots: image capture can fail
+      // independently after the benchmark has already completed.
+      await writeFile(resultsPath, JSON.stringify(results, null, 2));
+      if (visited.error)
+        console.error(
+          `[gpu-flame-bench] ${name}.html reported a fatal error:\n${visited.error}`,
+        );
+      await screenshotBestEffort(page, path.join(outDir, `${name}-page.png`));
+      await saveCanvases(page, args, outDir);
     }
 
     console.log(JSON.stringify(results, null, 2));
-
-    if (pageError) {
-      console.error(
-        `[gpu-flame-bench] page reported a fatal error:\n${pageError}`,
-      );
-      exitCode = 1;
-    }
-    // The flame agreement gate applies exactly as before, but only when the
-    // flame scenarios actually ran — under --surface-only the page skips
-    // them by design, so their vacuous "skipped" must not fail the run.
-    const flameRan =
-      !args.surfaceOnly &&
-      !args.backendSmoke &&
-      !args.glassOnly &&
-      !args.realLightOnly;
-    if (!results) throw new Error("Bench published no results");
-    if (
-      args.backendSmoke &&
-      (results.backendSmoke?.pass !== true ||
-        results.backendSmoke.scenarios.length !== 4)
-    ) {
-      throw new Error("Backend smoke did not complete all four programs");
-    }
-    if (args.glassOnly && results.glass?.pass !== true) {
-      throw new Error(
-        "Glass check did not pass: " + JSON.stringify(results.glass),
-      );
-    }
-    if (args.realLightOnly && results.realLight?.pass !== true) {
-      throw new Error(
-        "Real light check did not pass: " + JSON.stringify(results.realLight),
-      );
-    }
-    if (flameRan && results && results.agreement === "fail") {
-      console.error(
-        "[gpu-flame-bench] agreement check FAILED — see each scenario's comparison.pass in results.json",
-      );
-      exitCode = 1;
-    }
-    // "skipped" means no comparison ran at all (no WebGPU adapter) — a
-    // check that verified nothing must not exit green, or a CI box that
-    // silently loses WebGPU keeps passing while pinning nothing.
-    if (flameRan && results && results.agreement === "skipped") {
-      console.error(
-        "[gpu-flame-bench] agreement check SKIPPED — no GPU comparison ran (no WebGPU adapter?); refusing to report success",
-      );
-      exitCode = 2;
-    }
-    if (surfaceRequested) {
-      const surfaceDe = results ? results.surfaceDe : undefined;
-      printSurfaceSummary(surfaceDe);
-      if (contendedReason(quiet)) {
+    if (pages.includes("surface")) {
+      printSurfaceSummary(results.surfaceDe);
+      if (contended) {
         console.error(
           "[gpu-flame-bench] surface timing rows are UNCERTIFIED — the baseline found another process on the GPU; do not read budgets off them",
         );
       }
-      if (surfaceDe && surfaceDe.verdict === "fail") {
-        console.error(
-          "[gpu-flame-bench] surface DE check FAILED — see results.surfaceDe in results.json",
-        );
-        exitCode = 1;
-      } else if (surfaceDe && surfaceDe.verdict === "device-unreliable") {
+      if (results.surfaceDe?.verdict === "device-unreliable") {
         // The device-sanity canary tripped mid-run — numeric rows
         // above are not kernel evidence (see results.surfaceDe.deviceSanity).
         console.error(
           "[gpu-flame-bench] surface DE device UNRELIABLE mid-run — rerun on a quiet machine (idle CPU); this run's numeric failures are NOT evidence of a kernel defect, do not bisect on them (see results.surfaceDe.deviceSanity)",
         );
-        if (exitCode === 0) exitCode = 2;
-      } else if (!surfaceDe || surfaceDe.verdict === "skipped") {
-        // Same refusal as the flame gate: a surface section that verified
-        // nothing must not exit green.
-        console.error(
-          "[gpu-flame-bench] surface DE section SKIPPED — no surface agreement ran; refusing to report success",
-        );
-        if (exitCode === 0) exitCode = 2;
       }
     }
+    for (const name of pages)
+      console.error(`[gpu-flame-bench] ${name}: ${JUDGED[judgements[name]]}`);
+    process.exitCode = exitCodeOf(Object.values(judgements));
   } catch (error) {
     diagnostics?.event("runner-error", {
       error: error instanceof Error ? error.stack : String(error),
@@ -986,14 +887,12 @@ async function main() {
   } finally {
     diagnostics?.stop();
     try {
-      if (browserServer) await browserServer.close();
-      else if (browser) await browser.close();
+      await (launched?.server ?? launched?.browser)?.close();
     } finally {
       server?.stop();
       await diagnostics?.drain();
     }
   }
-  process.exitCode = exitCode;
 }
 
 main().catch((err) => {

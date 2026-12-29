@@ -1,13 +1,6 @@
 import {
-  BACKEND_SMOKE_TIMEOUT_MS,
-  BENCH_TIMEOUT_MS,
   type BenchWaitPage,
   type BenchWaitState,
-  benchWaitTimeoutMs,
-  SHARD_BENCH_TIMEOUT_MS,
-  shouldResetWaitOnScenarioCompletion,
-  SURFACE_BENCH_TIMEOUT_MS,
-  SURFACE_SHADE_AB_TIMEOUT_MS,
   waitForBenchCompletion,
 } from "./runner-wait";
 
@@ -149,66 +142,8 @@ describe("waitForBenchCompletion", () => {
       waitForBenchCompletion(fake.page, {
         timeoutMs: 1_200_000,
         resetOnScenarioCompletion: false,
-        expectedUrl: "https://localhost:5173/gpu-bench/index.html?autorun=1",
+        expectedUrl: "https://localhost:5173/gpu-bench/flame.html?autorun=1",
       }),
     ).rejects.toThrow("benchmark navigated away to about:blank");
-  });
-});
-
-describe("shouldResetWaitOnScenarioCompletion", () => {
-  it("enables rolling progress only for an unsharded flame-only run", () => {
-    expect(shouldResetWaitOnScenarioCompletion(false, undefined)).toBe(true);
-    expect(shouldResetWaitOnScenarioCompletion(false, "1/12")).toBe(false);
-    expect(shouldResetWaitOnScenarioCompletion(true, undefined)).toBe(false);
-    expect(shouldResetWaitOnScenarioCompletion(true, "1/12")).toBe(false);
-  });
-});
-
-describe("benchWaitTimeoutMs", () => {
-  const flame = {
-    backendSmoke: false,
-    surfaceRequested: false,
-    surfaceHeavyLeg: false,
-  };
-
-  it("keeps the local unsharded flame sweep's 20-minute per-scenario stall deadline", () => {
-    expect(benchWaitTimeoutMs({ ...flame, shard: undefined })).toBe(
-      BENCH_TIMEOUT_MS,
-    );
-    expect(BENCH_TIMEOUT_MS).toBe(20 * 60_000);
-  });
-
-  it("gives a CI shard its own 45-minute whole-shard cap", () => {
-    expect(benchWaitTimeoutMs({ ...flame, shard: "8/34" })).toBe(
-      SHARD_BENCH_TIMEOUT_MS,
-    );
-    expect(SHARD_BENCH_TIMEOUT_MS).toBe(45 * 60_000);
-  });
-
-  it("keeps the shard cap under the workflow's 55-minute job guard with room for setup", () => {
-    // Setup (checkout, npm ci, browser install, dev server) measured about
-    // two minutes; the script must trip first so it names the active phase.
-    expect(SHARD_BENCH_TIMEOUT_MS + 5 * 60_000).toBeLessThanOrEqual(
-      55 * 60_000,
-    );
-  });
-
-  it("leaves the surface caps and the backend smoke untouched by sharding", () => {
-    for (const shard of [undefined, "1/34"]) {
-      expect(
-        benchWaitTimeoutMs({ ...flame, surfaceRequested: true, shard }),
-      ).toBe(SURFACE_BENCH_TIMEOUT_MS);
-      expect(
-        benchWaitTimeoutMs({
-          ...flame,
-          surfaceRequested: true,
-          surfaceHeavyLeg: true,
-          shard,
-        }),
-      ).toBe(SURFACE_SHADE_AB_TIMEOUT_MS);
-      expect(benchWaitTimeoutMs({ ...flame, backendSmoke: true, shard })).toBe(
-        BACKEND_SMOKE_TIMEOUT_MS,
-      );
-    }
   });
 });

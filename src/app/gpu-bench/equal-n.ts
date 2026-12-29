@@ -3,7 +3,7 @@
  * runs for a scenario's CPU-vs-GPU agreement comparison.
  *
  * The budget is counted in whole calls so N stays an exact multiple of the
- * GPU backend's chain count (see `EQUAL_N_CALL_ITERATIONS` in main.ts). The
+ * GPU backend's chain count (see `EQUAL_N_CALL_ITERATIONS` in flame-runs.ts). The
  * default is {@link DEFAULT_EQUAL_N_CALLS}, the budget every threshold was
  * originally calibrated at. A scenario may run fewer calls only with its
  * noise floor re-measured at that budget: docs/gpu-agreement-ci.md,
