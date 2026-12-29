@@ -27,7 +27,6 @@ function tree(changes: Record<string, string | null> = {}): SourceTree {
     "scripts/tsconfig.json": "{}",
     "scripts/gpu-ci-impact.ts": "export const selector = 1;",
     "scripts/gpu-ci-plan.mjs": "export const plan = 1;",
-    "scripts/gpu-ci-swept.mjs": "export const swept = 1;",
     "docs/guide.md": "Guide",
     "src/texture.json": "[]",
   };

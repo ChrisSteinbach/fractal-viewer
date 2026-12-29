@@ -68,9 +68,9 @@ they say more.
   keeping its own comments, which are part of the emitted bytes. Glass and
   point tiling cut the composed string at unique markers, so an edit to a
   marker line is their change too.
-  CI fails closed over the 3D/4D import graph; full runs nightly and at
-  dispatch/deploy, REUSED per already-swept TREE. Each scenario owns its
-  CI deadline. Browser exits are
+  A CHANGE HERE RUNS `npm run bench:gpu` ON A REAL CARD BEFORE ITS PR. GitHub
+  runs it on SwiftShader after the merge, over the 3D/4D import graph, and
+  whole every night. Each scenario owns its deadline there. Browser exits are
   not timeouts; partials never pass a gate. Policy:
   `docs/gpu-agreement-ci.md`.
   XAOS VERDICT: one draw through chi or fallback, oracle-built cumulative

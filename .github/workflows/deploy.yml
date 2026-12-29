@@ -43,19 +43,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # What has to be known about this very commit before it is built: that CI passed
-  # on it, and that its graphics kernels were compared (gpu-full below).
+  # The one thing that has to be known before a deploy: that CI passed on this very
+  # commit. What takes longer runs on main after a merge and holds up no deploy
+  # (docs/gates.md).
   preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
       contents: read
-    outputs:
-      swept: ${{ steps.swept.outputs.swept }}
     steps:
-      # For scripts/gpu-ci-swept.mjs below, plain JavaScript that needs no install.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
       # A rebase merge makes new commits, so a pull request's green checks do not
       # count here: right after a merge this refuses, until CI is through on main.
       # The night's run of every test does not count either. It measures coverage,
@@ -72,84 +68,8 @@ jobs:
           fi
           echo "CI passed on $GITHUB_SHA: $url"
 
-      # Does this CONTENT already carry a green full sweep? Measured on the
-      # 2026-09-10 staging-ceiling merge: the same 36-shard sweep ran three
-      # times on one byte-identical tree — the PR, the push-to-main run, and
-      # this workflow's own reusable call — with the last two overlapping, 72
-      # shard jobs and ~33 minutes each for one tree.
-      #
-      # --tree, not the exact-SHA question, and that is what closes the chain
-      # to ONE sweep. gpu-agreement.yml's push run now skips its own sweep
-      # when main's new tip shares the PR head's tree, so main's tip carries a
-      # green `gpu-agreement` aggregate with `backend-smoke` SKIPPED — which
-      # the exact-SHA question correctly reads as "not swept", leaving deploy
-      # to sweep a second time. Tree mode asks the target first (the old
-      # question, unchanged and free), then the heads of its associated PRs,
-      # and finds the same twin the push run found. PR head sweeps -> push
-      # skips -> deploy skips. A rebase onto a MOVED main has a tree no run
-      # has seen, so it sweeps here; nobody has to work out which case they
-      # are in, the tree hashes answer it.
-      #
-      # NO --wait HERE, deliberately. gpu-agreement.yml's push run waits up to
-      # 45 minutes for a twin's IN-FLIGHT sweep rather than duplicating it,
-      # and this step refuses that trade for three reasons: a dispatch is
-      # manual and re-dispatchable, so "wait, then dispatch again" is already
-      # the user's own choice to make; this job's timeout-minutes is 2, sized
-      # for a question that is answered in seconds; and a deploy parked for
-      # half an hour holds the `pages` concurrency group, which
-      # cancel-in-progress: false already makes precious — the rollback flow
-      # (revert, then dispatch fresh) would queue behind the parked run. A
-      # dispatch whose twin sweep is still running simply sweeps, exactly as
-      # before.
-      - name: Reuse a full GPU sweep already green on this tree
-        id: swept
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: node scripts/gpu-ci-swept.mjs --tree --sha="$COMMIT_SHA"
-
-  # Full agreement is a prerequisite for the dispatched commit's content — but
-  # it is a CONTENT gate, not a release-time liveness check on the publishing
-  # environment: this job runs on its own ubuntu-latest runner in a separate
-  # job from `deploy`, against source and CPU oracles, and never touches the
-  # built bundle or the Pages environment. Liveness ("does this content still
-  # pass on today's runner image") is the nightly 03:17 UTC full sweep's job,
-  # so a per-deploy re-run adds no signal the nightly does not already carry,
-  # and a SwiftShader/runner-image regression is a CI signal rather than a
-  # reason to block source-built bundles reaching users' real browsers.
-  #
-  # So this is SKIPPED only when some commit carrying this EXACT TREE already
-  # has a full sweep recorded green on it: a stable `gpu-agreement` aggregate
-  # green, with `backend-smoke` green beside it proving that sweep was FULL
-  # rather than an independence skip (the aggregate passes on both branches;
-  # only the full branch asserts smoke and every shard succeeded). The tree IS
-  # the content, so a green full sweep on a twin swept THIS content — that is
-  # what makes the old "a rebase merge mints a DIFFERENT SHA" refusal the
-  # wrong key rather than a wrong conclusion. The candidate commits are
-  # PROPOSED by GitHub's heuristic commit -> PR association and DECIDED by
-  # tree equality, so a wrong proposal is simply skipped. The
-  # independent-change refusal is untouched: such a result SKIPPED the GPU
-  # jobs, whatever tree it sat on. Anything else — a missing output, an API
-  # failure, a red or pending aggregate, a tree no run has seen — enters the
-  # call below, with `since-swept`: it finds the newest ancestor that carries a
-  # full sweep and sweeps only if something since can reach the kernels, both
-  # dimensional halves together. No such ancestor sweeps.
-  gpu-full:
-    needs: preflight
-    # != 'true', never == 'false': a missing or empty output must sweep.
-    if: needs.preflight.outputs.swept != 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/gpu-agreement.yml
-    with:
-      since-swept: true
-
   deploy:
-    needs: [preflight, gpu-full]
-    # A bare `needs: gpu-full` would skip THIS job the moment gpu-full skips,
-    # which is the trap in reusing a sweep. Admit a skipped gpu-full and
-    # nothing else; never run on cancellation or a failed preflight.
-    if: ${{ !cancelled() && needs.preflight.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.gpu-full.result) }}
+    needs: preflight
     runs-on: ubuntu-latest
     # Load-bearing now that cancel-in-progress is false — a hung run (npm ci
     # stall, runner loss, a gh api hang in the gate step) would otherwise
@@ -231,27 +151,8 @@ jobs:
   # compensation completing, a controlling worker, no console errors.
   # Exit 0 is PASS, 1 is a FAIL verdict on the deploy, 2 is INCONCLUSIVE
   # (the CHECKING side failed: browser or network) — only 2 retries.
-  #
-  # The explicit if below is LOAD-BEARING, and its absence was a measured
-  # defect (2026-09-11/12, runs 34591897711 and 34693402711): when the
-  # sweep-reuse gate SKIPS gpu-full, deploy still runs on its own explicit
-  # admission — but this job came out SKIPPED with zero steps although its
-  # needs list touches only deploy and deploy succeeded. A job with no
-  # `if` of its own inherits GitHub's transitive skip propagation through
-  # the needs DAG: a skipped gpu-full upstream skips every dependent that
-  # does not declare its own admission, even through a job that itself ran
-  # on one. Five recorded deploys show both arms — gpu-full ran and
-  # verify-live ran (34334699452 et al.); gpu-full skipped and verify-live
-  # skipped behind a succeeded deploy. The reuse path is the COMMON deploy
-  # path under the rebase-merge rule, so the gate AGENTS.md calls
-  # automatic was silently absent exactly there. Declaring the admission
-  # explicitly, exactly as deploy does, opts this job out — the opt-out
-  # mechanism is proven by deploy itself in the same runs, and the shape
-  # is pinned by scripts/gpu-ci-workflow.test.ts so a regression fails
-  # the `test` check on the PR that reintroduces it.
   verify-live:
     needs: deploy
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The top-level block grants pages/id-token for the deploy job; this
@@ -324,7 +225,6 @@ jobs:
   # (checking side) — only 2 retries.
   verify-live-presets:
     needs: deploy
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     # The sweep measured ~4.5 min on a 16-core box; a 2-core runner pays
     # slower first frames inside the same disclosed 7-minute leg windows,
