@@ -20,7 +20,19 @@ export const PRESENTATION_FLOOR_FADE_END = 10;
 /** Neutral studio-grey sRGB albedo shared by presentation renderers. */
 export const PRESENTATION_FLOOR_ALBEDO: Readonly<Vec3> = [0.62, 0.62, 0.62];
 
-export type PresentationFloorPattern = "solid" | "checker" | "pentagrid";
+/** Authorable floor appearance. The pattern is evaluated in world space, scaled
+ * from the ball that the floor lies under, so resizing the panel never changes the
+ * material. `"pentagrid"`, the de Bruijn pentagrid's Penrose rhombi
+ * (`pentagrid-floor.ts`), is pattern id 2. The GLSL and the WGSL floor both read
+ * the id, so the order is append-only. */
+export const PRESENTATION_FLOOR_PATTERNS = [
+  "solid",
+  "checker",
+  "pentagrid",
+] as const;
+
+export type PresentationFloorPattern =
+  (typeof PRESENTATION_FLOOR_PATTERNS)[number];
 
 /** A renderer-neutral enclosing ball that gives the floor its scale. */
 export interface PresentationFloorBall {

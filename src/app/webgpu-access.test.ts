@@ -1,4 +1,4 @@
-import { SURFACE_REPROBE_MIN_AGE_MS } from "./surface-compute-reprobe";
+import { REPROBE_MIN_AGE_MS } from "./webgpu-reprobe";
 import { WebgpuAccess } from "./webgpu-access";
 
 /** A browser whose graphics card answers as `answers` says, one question after
@@ -78,7 +78,7 @@ describe("whether the page may draw on WebGPU", () => {
   it("stays closed to Surface alone where the address says so", async () => {
     const { webgpu, wait } = setUp({ refused: true });
     await start(webgpu);
-    wait(SURFACE_REPROBE_MIN_AGE_MS + 1);
+    wait(REPROBE_MIN_AGE_MS + 1);
     webgpu.heard(true);
     expect(webgpu).toMatchObject({
       available: false,
@@ -92,7 +92,7 @@ describe("whether the page may draw on WebGPU", () => {
     const { webgpu, app, wait } = setUp({ answers: [false] });
     await start(webgpu);
     expect(webgpu.worthAsking).toBe(false);
-    wait(SURFACE_REPROBE_MIN_AGE_MS + 1);
+    wait(REPROBE_MIN_AGE_MS + 1);
     expect(webgpu.worthAsking).toBe(true);
     webgpu.heard(true);
     expect(webgpu.available).toBe(true);
@@ -102,7 +102,7 @@ describe("whether the page may draw on WebGPU", () => {
   it("does not ask again at once when the answer is no again", async () => {
     const { webgpu, wait } = setUp({ answers: [false] });
     await start(webgpu);
-    wait(SURFACE_REPROBE_MIN_AGE_MS + 1);
+    wait(REPROBE_MIN_AGE_MS + 1);
     webgpu.heard(false);
     expect(webgpu.worthAsking).toBe(false);
   });
@@ -111,7 +111,7 @@ describe("whether the page may draw on WebGPU", () => {
     const { webgpu, wait } = setUp();
     await start(webgpu);
     webgpu.failed("failed");
-    wait(SURFACE_REPROBE_MIN_AGE_MS + 1);
+    wait(REPROBE_MIN_AGE_MS + 1);
     webgpu.heard(true);
     expect(webgpu).toMatchObject({
       available: false,

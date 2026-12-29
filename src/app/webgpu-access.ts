@@ -7,14 +7,11 @@
  * again. So a card is asked for as the page starts, and asked again a little
  * later, for a fresh page can be quicker than the browser's own graphics
  * process: MEASURED 6 of 6 times on an RX 7900 XTX in Chrome, which left a
- * fast machine on WebGL without a word (surface-compute-reprobe.ts). The door
+ * fast machine on WebGL without a word (webgpu-reprobe.ts). The door
  * of a Surface session asks once more.
  */
 import type { SurfaceComputeBlock } from "./render-backend";
-import {
-  probeAdapterWithRetries,
-  surfaceComputeReprobeDue,
-} from "./surface-compute-reprobe";
+import { probeAdapterWithRetries, reprobeDue } from "./webgpu-reprobe";
 
 export interface WebgpuAccessDeps {
   /** Whether the browser has WebGPU at all. */
@@ -94,7 +91,7 @@ export class WebgpuAccess {
   /** Whether a Surface session about to start should ask again: no card
    * answered, and that was a while ago. */
   get worthAsking(): boolean {
-    return surfaceComputeReprobeDue({
+    return reprobeDue({
       block: this.block,
       supported: this.app.supported(),
       unavailableAt: this.noCardAt,

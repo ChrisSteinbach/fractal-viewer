@@ -14,7 +14,7 @@ import type {
   SurfaceLighting,
   SurfaceLightingRuntime,
 } from "../fractal/surface-lighting";
-import type { TraceBackgroundImage } from "../fractal/surface-background-layer";
+import type { TraceBackgroundImage } from "../fractal/background-shape";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { ShapeTrap, Vec3 } from "../fractal/types";
 import type { JointTransportTally } from "./surface-compute-transport";

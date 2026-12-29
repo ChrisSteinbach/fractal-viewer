@@ -3,12 +3,10 @@ import type { ShapeTrap } from "../fractal/types";
 import type { FlameWorkerCommand } from "./flame-worker-core";
 import type { VoxelWorkerCommand } from "./voxel-worker-core";
 import { MAX_COLOR_GAMMA } from "./state";
-import type {
-  AppState,
-  RenderStyle,
-  SolidParams,
-  SurfaceParams,
-} from "./state";
+import type { AppState } from "./state";
+import type { SurfaceParams } from "./surface-params";
+import type { SolidParams } from "./solid-params";
+import type { RenderStyle } from "./points-style";
 
 /**
  * Log-scale mapping for the color-contrast slider: position `v` in `[-1, 1]`

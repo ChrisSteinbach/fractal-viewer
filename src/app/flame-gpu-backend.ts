@@ -38,11 +38,11 @@
  */
 import {
   BYTES_PER_GPU_BUCKET,
-  DOWNSAMPLE_WORKGROUP_SIZE,
   WARMUP_ITERATIONS,
   WORKGROUP_SIZE,
   planGpuDispatches,
 } from "../fractal/flame-gpu";
+import { DOWNSAMPLE_WORKGROUP_SIZE } from "../fractal/flame-gpu-downsample";
 import { createFlameHistogram } from "../fractal/flame";
 import type { DensityEstimatorParams, FlameHistogram } from "../fractal/flame";
 import { FlameGpuUnavailableError } from "./flame-worker-core";

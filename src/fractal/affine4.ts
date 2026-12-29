@@ -141,7 +141,7 @@ const COMPLEMENT_PLANE: Readonly<Record<SymmetryPlane, SymmetryPlane>> = {
  * `+1` everywhere except `xz`, which is `−1`.
  *
  * NOT arbitrary, and the one thing in this module most worth getting right:
- * `chaos-game.ts`'s 3D `symmetryRotation` builds its kaleidoscope out of
+ * `affine.ts`'s 3D `symmetryRotation` builds its kaleidoscope out of
  * {@link import("./affine").rotationMatrixXYZ}, whose `RY` is the rotation
  * ABOUT the `+y` axis — right-handed, so it carries `+z` toward `+x`, i.e.
  * `R_zx(θ) = R_xz(−θ)`. `R_ab` here rotates `+a` toward `+b`, so the `xz`
@@ -170,13 +170,13 @@ const PLANE_SIGN: Readonly<Record<SymmetryPlane, number>> = {
  * Row-major 4x4 rotation for kaleidoscope copy `k` of a
  * {@link SymmetryParams}: `angle` in the chosen `plane`, plus `angle · twist`
  * in the plane orthogonal to it — the second angle of a 4D DOUBLE rotation,
- * which has no 3D counterpart. The 4D twin of `chaos-game.ts`'s
+ * which has no 3D counterpart. The 4D twin of `affine.ts`'s
  * `symmetryRotation`, and what `chaos-game-4d.ts`'s `prepareChaosGame4`
  * rotates its expanded copies by.
  *
  * Both angles go through {@link PLANE_SIGN}, so on the three `w`-free planes
  * this reproduces the 3D `symmetryRotation`'s 3x3 ENTRY FOR ENTRY (pinned by
- * `chaos-game-4d.test.ts`) with the `w` row and column left exactly
+ * `affine4.test.ts`) with the `w` row and column left exactly
  * `[0, 0, 0, 1]` — a flat system's kaleidoscope is the same kaleidoscope on
  * either path, which is the whole point of the vocabulary being shared.
  *

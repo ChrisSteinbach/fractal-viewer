@@ -13,7 +13,8 @@
 import { MAX_TRANSFORMS } from "../fractal/chaos-game";
 import { COLOR_MODES, FOUR_D_COLOR_MODES } from "../fractal/types";
 import { CUSTOM_PALETTE_ID } from "../fractal/palette";
-import { BALLOON_PALETTE_IDS, PARAM, RENDER_STYLES } from "./state";
+import { BALLOON_PALETTE_IDS, PARAM } from "./state";
+import { RENDER_STYLES } from "./points-style";
 import type { SceneSnapshot } from "./scene-snapshot";
 import { assertSceneCustomMeshBudget } from "./scene-mesh-assets";
 import {

@@ -10,7 +10,8 @@ import type {
   SymmetryParams,
   Transform,
 } from "../fractal/types";
-import type { RenderMode, SurfaceColorSource } from "./state";
+import type { RenderMode } from "./state";
+import type { SurfaceColorSource } from "./surface-params";
 import type {
   SurfaceEligibilityResult,
   SurfaceRouteKind,

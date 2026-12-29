@@ -67,7 +67,8 @@
  * frame-spec fields (the LUTs versioned) on compute.
  */
 import { nearestAngle } from "../fractal/morph";
-import { lerp, lerpVec3 } from "../fractal/morph-lerp";
+import { lerpVec3 } from "../fractal/morph-lerp";
+import { lerp } from "../fractal/vec";
 import { buildPaletteLUT } from "../fractal/palette";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import type { FloorPentagrid } from "../fractal/pentagrid-floor";
@@ -83,10 +84,11 @@ import type {
   SurfaceLighting,
 } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import { surfaceColorLUT } from "./control-spec";
 import { resolveBalloonPalette } from "./state";
-import type { AppState, SurfaceParams } from "./state";
+import type { AppState } from "./state";
+import type { SurfaceParams } from "./surface-params";
 
 /** The non-geometry half of a Surface render that a block leg blends, in the
  * vocabulary of the scene setters that install it. */

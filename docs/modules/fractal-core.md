@@ -14,6 +14,9 @@ they say more.
   `isIdentityAffine`/`composeLinearAffine` arithmetic. `composeAffine`
   STAYS PRE-POST: its callers ask for the transform's own affine, while
   each engine applies `Transform.post` at its explicit post stage.
+  `symmetryRotation` turns one copy of a kaleidoscope; the chaos game, the
+  distance estimate, the GPU packer and the flame file all take it from here, and
+  `affine4.ts`'s `symmetryRotation4` reproduces it on the planes without w.
   `decomposeAffine` is its exact inverse (QR: `T·R·diag(s)·U`, reflection
   on `scale[1]`, so a lifted flam3 2D post reads as `flame-file.ts`'s
   `decomposeCoefs` does): the panel's Post group edits a matrix-stored
@@ -228,7 +231,8 @@ they say more.
   `canonicalJson`.
 - `morph-set-path.ts` — `setAdmissibleEnds`, the set path above. It builds on
   `morph.ts` and is imported by its own name.
-- `morph-lerp.ts` — the scalar, vector and nearest-turn primitives.
+- `morph-lerp.ts` — blends of vectors, turns and values that may be absent. The
+  blend of two numbers is `vec.ts`'s `lerp`.
 - `mutate-system.ts` — one mutation child (`mutateSystemSeeded`): seeded
   nudge of every field, optional keys preserved; `wildcard` adds a structural
   kick: another warp in place of one, but a TURN of a map whose formula is the
@@ -631,5 +635,7 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   coupled and weight-bound closures. A classic instance lives beside its
   builder and the catalog lists that same object, so classic parameters run
   the catalog's own function.
-- `vec.ts` — `Vec3`/`Vec4`, and the `clamp`, `wrapAngle`, `clone3`, `to255`
-  helpers. It imports nothing.
+- `vec.ts` — `Vec3`/`Vec4`/`Mat4`, the `clamp`, `lerp`, `smoothstep`,
+  `wrapAngle`, `clone3` and `to255` helpers, and `lightDirection`, which turns a
+  light's compass angle and height into the direction towards it. It imports
+  nothing.

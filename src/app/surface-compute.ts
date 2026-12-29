@@ -197,7 +197,6 @@ export {
   setSurfaceComputeTrace,
 } from "./surface-compute-pins";
 export { SurfaceComputeUnavailableError } from "./surface-compute-setup";
-export { meshSdfTexture } from "./surface-compute-tables";
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`
    * never even attempts {@link create}. */
@@ -216,7 +215,7 @@ export class SurfaceComputeRenderer {
    * The verdict is a RETRYABLE class, not a one-way one: an adapter's
    * absence is usually Chrome's GPU process still initializing, not a
    * missing GPU. The retry and re-probe policy that exploits that —
-   * `surface-compute-reprobe.ts`'s boot ladder (retry a fresh probe on a
+   * `webgpu-reprobe.ts`'s boot ladder (retry a fresh probe on a
    * short backoff before latching "unavailable") and session-door
    * re-probe (a stale "unavailable" verdict is re-asked at the next
    * Surface entry, so a page that lost the race recovers on its first
@@ -331,7 +330,7 @@ export class SurfaceComputeRenderer {
    * The largest raster this device can trace as ONE frame, in rays —
    * {@link surfaceComputeMaxFrameRays} of its real limits. Callers that
    * own the raster read it: captures TILE against it
-   * ({@link surfaceComputeTileRows}), the live pane FITS to it
+   * (`tileRows` in capture-tiles.ts), the live pane FITS to it
    * ({@link fitSurfaceComputeRaster}). A frame past it throws
    * {@link SurfaceComputeFrameSizeError} rather than reaching the
    * kernels.

@@ -1,10 +1,6 @@
 /** Selection, session preferences, renderer choice and dimensionality of the displayed scene. */
-import type {
-  AppState,
-  MorphDetail,
-  ExportScale,
-  RenderMode,
-} from "./state-model";
+import type { AppState, ExportScale, RenderMode } from "./state-model";
+import type { MorphDetail } from "./morph-budget";
 import { systemPartsAreNonFlat } from "../fractal/affine4";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 

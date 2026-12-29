@@ -43,7 +43,7 @@ import {
   type CloudResult3D,
   type CloudResult4D,
 } from "./cloud-worker-core";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import { glowExposure } from "./exposure";
 import { FourDView, type FourDPose } from "./four-d-view";
 import { fromSnapshot, type SceneSnapshot } from "./persist";

@@ -20,10 +20,11 @@ import {
   DEFAULT_FOUR_D_COLOR,
   DEFAULT_RAMP_PALETTE,
   PARAM,
-  RENDER_STYLES,
   clampToSpec,
 } from "./state";
-import type { BalloonPaletteSelection, RenderMode, RenderStyle } from "./state";
+import { RENDER_STYLES } from "./points-style";
+import type { BalloonPaletteSelection, RenderMode } from "./state";
+import type { RenderStyle } from "./points-style";
 import { sanitizedMode } from "./collection";
 import { MAX_TRANSFORMS, resolveFinalColor } from "../fractal/chaos-game";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";

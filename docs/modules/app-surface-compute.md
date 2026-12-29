@@ -257,8 +257,7 @@ they say more.
   and a frame past it THROWS `SurfaceComputeFrameSizeError` UP FRONT
   rather than reaching the kernels, because WEBGPU REFUSES SILENTLY
   HERE. The live pane FITS (`fitSurfaceComputeRaster`); a capture TILES
-  (`surfaceComputeTileRows`, capped at `SURFACE_COMPUTE_MAX_TILE_RAYS`), both
-  in `surface-compute-raster.ts`.
+  (`capture-tiles.ts`'s `tileRows`, capped at `MAX_TILE_PIXELS`).
   `?surfacemaxrays=N` pretends a device ceiling;
   `scripts/surface-export-tile.verify.mjs` is the gate.
   `destroy()` defers the real `device.destroy()` until every in-flight
@@ -353,8 +352,12 @@ they say more.
   copied while the card answers still requests the intended mode.
 - `webgpu-access.ts` — whether this page may draw on WebGPU: for Surface (never
   after a card died or with `?surfacegl`, again when a card answers that did not
-  before) and for Glass (whether a card answered). The retries are
-  `surface-compute-reprobe.ts`'s.
+  before) and for Glass (whether a card answered).
+- `webgpu-reprobe.ts` — how often and how soon a card that did not answer is asked
+  again, and when an answer is too old to refuse an entry by (`reprobeDue`). Pure,
+  tested. `webgpu-access.ts` asks by it, for every renderer.
+- `mesh-sdf-texture.ts` — uploads the baked distances of mesh shapes for the
+  kernels of `surfaceMeshSdfWgslSource`, which Surface and Glass both run.
 - `surface-query.ts` — what the address asks of Surface: `?surfacegl`,
   `?surfacecompute`, `?surfacemaxrays=N`, `?latticewindow=` and `?latticefade=`.
 - `surface-frames.ts` — what a running session draws in each frame of the page,
@@ -777,7 +780,7 @@ they say more.
   (`fractal/real-light-lens.ts`) for one picture: `sort` after every camera
   position, `blend` at the end. `rowsForBlur` says which more rows a band of a
   saved picture has to be traced with, so that it comes out as in one piece, and
-  `surfaceComputeTileRows` leaves room for them. PICTURES IN EXACT LIGHT DO NOT
+  `tileRows` leaves room for them. PICTURES IN EXACT LIGHT DO NOT
   USE IT: they are the plain mean of as many positions as light paths.
 - `real-light-motion.ts` — a moving view's pictures: which copies they go by
   and how much light they can afford. `Effort` sets a copy's size, a cell's

@@ -7,7 +7,8 @@ import {
   viewFlameHistogram,
   DEFAULT_GAMMA_THRESHOLD,
 } from "../fractal/flame";
-import type { FlameBalloonEcho, FlameHistogram, Mat4 } from "../fractal/flame";
+import type { FlameBalloonEcho, FlameHistogram } from "../fractal/flame";
+import type { Mat4 } from "../fractal/vec";
 import { W_SIDE_PALETTES, buildColorModeLUT } from "../fractal/color";
 import { buildPaletteLUT } from "../fractal/palette";
 import { emitterSamplerCapability } from "../fractal/chaos-game";

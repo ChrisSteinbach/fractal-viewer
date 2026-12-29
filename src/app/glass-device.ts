@@ -4,8 +4,8 @@
  * in flight. What is drawn with it, and when, is glass-compute.ts.
  */
 import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
-import type { TraceBackgroundImage } from "../fractal/surface-background-layer";
-import { meshSdfTexture } from "./surface-compute";
+import type { TraceBackgroundImage } from "../fractal/background-shape";
+import { meshSdfTexture } from "./mesh-sdf-texture";
 
 type Binding = GPUBuffer | GPUTextureView | GPUSampler;
 export type Resources = Record<number, Binding>;

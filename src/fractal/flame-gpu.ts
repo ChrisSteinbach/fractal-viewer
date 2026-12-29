@@ -131,26 +131,6 @@ export {
   planGpuDispatches,
 } from "./flame-gpu-pack";
 export type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu-pack";
-export {
-  convertGpuDisplayHistogram,
-  convertGpuHistogram,
-} from "./flame-gpu-histogram";
-export {
-  DOWNSAMPLE_PARAMS_BYTES,
-  DOWNSAMPLE_WORKGROUP_SIZE,
-  FLAME_GPU_DOWNSAMPLE_WGSL,
-  packGpuDownsample,
-} from "./flame-gpu-downsample";
-export {
-  ADAPTIVE_CLASS_U32S,
-  ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,
-  ADAPTIVE_PARAMS_BYTES,
-  ADAPTIVE_SCAN_WORKGROUP_SIZE,
-  ADAPTIVE_WORKGROUP_SIZE,
-  FLAME_GPU_ADAPTIVE_WGSL,
-  packGpuAdaptive,
-} from "./flame-gpu-adaptive";
-export type { PackedGpuAdaptive } from "./flame-gpu-adaptive";
 
 /** The GPU counterpart of `chaos-game.ts`'s WARMUP_ITERATIONS semantics:
  * every chain runs this many unrecorded steps (the PLOT=false pipeline)

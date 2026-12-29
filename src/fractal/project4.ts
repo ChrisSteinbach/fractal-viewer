@@ -1,4 +1,4 @@
-import type { Mat4 } from "./flame";
+import type { Mat4 } from "./vec";
 import type { Vec3, Vec4 } from "./types";
 
 /**

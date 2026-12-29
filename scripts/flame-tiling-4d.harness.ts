@@ -433,7 +433,8 @@ import {
   tonemapFlame,
   viewFlameHistogram,
 } from "../src/fractal/flame";
-import type { FlameHistogram, Mat4 } from "../src/fractal/flame";
+import type { FlameHistogram } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { accumulateFlame4 } from "../src/fractal/flame-4d";
 import {
   createLatticePointTilingProposal,

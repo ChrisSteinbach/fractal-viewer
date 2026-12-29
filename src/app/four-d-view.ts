@@ -6,7 +6,7 @@ import {
   slerpRotorPair,
 } from "./rotor4";
 import type { RotorPair } from "./rotor4";
-import { smoothstep } from "./orbit";
+import { smoothstep } from "../fractal/vec";
 import type { Vec4 } from "../fractal/types";
 
 /**

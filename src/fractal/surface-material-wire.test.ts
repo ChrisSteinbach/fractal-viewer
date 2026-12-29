@@ -14,7 +14,7 @@ import {
   surfaceMaterialsNeedAo,
   surfaceMaterialsNeedShadow,
 } from "./surface-material-wire";
-import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "./surface-pattern";
+import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "./types";
 
 describe("unified surface material wire", () => {
   it("resolves finish and pattern siblings together with independent gates", () => {

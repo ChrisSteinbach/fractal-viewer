@@ -30,7 +30,8 @@ import {
 } from "./project4";
 import type { FourDView } from "./project4";
 import { createFlameHistogram } from "./flame";
-import type { FlameHistogram, Mat4 } from "./flame";
+import type { FlameHistogram } from "./flame";
+import type { Mat4 } from "./vec";
 import { pentatope } from "./presets";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";

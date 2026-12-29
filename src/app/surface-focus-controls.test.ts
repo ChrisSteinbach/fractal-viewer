@@ -3,7 +3,8 @@ import { pentatope } from "../fractal/presets";
 import indexHtml from "./index.html?raw";
 import { presetLoadState } from "./preset-load";
 import { initialState, setRenderMode } from "./state";
-import type { AppState, SurfaceParams } from "./state";
+import type { AppState } from "./state";
+import type { SurfaceParams } from "./surface-params";
 import { FOCUS_HINTS, FOCUS_TIMING } from "./surface-focus-controls";
 import { Ui, type UiHandlers } from "./ui";
 

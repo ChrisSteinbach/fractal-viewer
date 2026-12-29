@@ -61,11 +61,8 @@ import {
   accumulateFlame,
   tonemapFlame,
 } from "../src/fractal/flame";
-import type {
-  FlameBalloonEcho,
-  FlameHistogram,
-  Mat4,
-} from "../src/fractal/flame";
+import type { FlameBalloonEcho, FlameHistogram } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { buildPaletteLUT } from "../src/fractal/palette";
 import type { FlamePaletteId } from "../src/fractal/palette";
 import {

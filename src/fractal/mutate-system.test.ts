@@ -1,5 +1,5 @@
 import { systemIsFlat, systemPartsAreNonFlat } from "./affine4";
-import { analyzeBulbSystem } from "./bulb-de";
+import { analyzeBulbSystem } from "./bulb-system";
 import {
   MUTATION_DOMAINS,
   SEEDED_MUTATION_ALGORITHM_VERSION,

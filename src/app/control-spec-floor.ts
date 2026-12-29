@@ -9,12 +9,8 @@ import {
   type PentagridColorRule,
   type PentagridPalette,
 } from "../fractal/pentagrid-floor";
-import {
-  PARAM,
-  sceneFloor,
-  setSceneFloor,
-  SURFACE_FLOOR_PATTERNS,
-} from "./state";
+import { PARAM, sceneFloor, setSceneFloor } from "./state";
+import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
 import type { AppState } from "./state";
 import {
   type ControlEffect,
@@ -284,7 +280,7 @@ export const SCENE_FLOOR_CONTROLS: readonly ScalarControlSpec[] = [
     id: "floorPatternSelect",
     read: (s) => sceneFloor(s).pattern,
     apply: (s, raw) => {
-      const pattern = SURFACE_FLOOR_PATTERNS.find((p) => p === raw);
+      const pattern = PRESENTATION_FLOOR_PATTERNS.find((p) => p === raw);
       return pattern ? setSceneFloor(s, { pattern }) : s;
     },
     effect: sceneFloorEffect,

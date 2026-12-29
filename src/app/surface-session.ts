@@ -34,7 +34,7 @@ import {
 } from "./surface-door";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceGridRequests } from "./surface-grid-requests";
-import { sessionLight } from "./surface-optics-backend";
+import { sessionLight } from "./surface-params";
 import {
   planSurface,
   type SurfaceFraming,

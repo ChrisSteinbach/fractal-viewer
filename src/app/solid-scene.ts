@@ -18,14 +18,13 @@ import {
 import type { VoxelMaxHierarchy } from "../fractal/voxel-max-hierarchy";
 import { predictCaptureMs, solidCaptureMsPerPx } from "./capture-cost";
 import type { BackgroundGradient } from "./background";
-import type { SolidParams } from "./state";
+import type { SolidParams } from "./solid-params";
 import {
   configureVoxelTexture,
   createVoxelMaterial,
   emptyVoxelTexture,
   finiteTilingPresentationRadius,
   installVoxelTiling,
-  lightDirection,
   marchStepsForGrid,
   materialVoxelTiling,
   packVoxelBalloonPalette,
@@ -35,6 +34,7 @@ import {
   solidBalloonCenterIsEmpty,
   updateVoxelMaxHierarchyTexture,
 } from "./voxel-material";
+import { lightDirection } from "../fractal/vec";
 import type { Ball } from "../fractal/types";
 import { sampleSolidTiledVoxelAlpha } from "../fractal/solid-tiling-density";
 import {
@@ -381,8 +381,8 @@ export class SolidScene {
     u.uThreshold.value = params.threshold;
     this.solidThreshold = params.threshold;
     u.uAmbient.value = params.ambient;
-    (u.uLightDir.value as THREE.Vector3).copy(
-      lightDirection(params.lightAzimuth, params.lightElevation),
+    (u.uLightDir.value as THREE.Vector3).set(
+      ...lightDirection(params.lightAzimuth, params.lightElevation),
     );
     this.applySolidPresentation();
     // Threshold is also the centre-density refusal boundary. Raising it can

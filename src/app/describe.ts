@@ -59,7 +59,7 @@ import type { AppState, RenderMode } from "./state";
 import { floorOwnerFor, sceneFloor } from "./state";
 import type { PaletteSelection } from "../fractal/palette";
 import type { Transform } from "../fractal/types";
-import { analyzeBulbSystem } from "../fractal/bulb-de";
+import { analyzeBulbSystem } from "../fractal/bulb-system";
 import { analyzeEscapeSystem } from "../fractal/escape-de";
 import { analyzeEscapeSystem4 } from "../fractal/escape-de-4d";
 import {

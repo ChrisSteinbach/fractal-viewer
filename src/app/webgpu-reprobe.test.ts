@@ -1,10 +1,10 @@
 import {
   probeAdapterWithRetries,
-  surfaceComputeReprobeDue,
-  SURFACE_PROBE_ATTEMPTS,
-  SURFACE_PROBE_BACKOFF_MS,
-  SURFACE_REPROBE_MIN_AGE_MS,
-} from "./surface-compute-reprobe";
+  reprobeDue,
+  PROBE_ATTEMPTS,
+  PROBE_BACKOFF_MS,
+  REPROBE_MIN_AGE_MS,
+} from "./webgpu-reprobe";
 
 /** A probe harness over a scripted verdict list: one entry per attempt,
  * `true`/`false` resolve, a string THROWS. `delays` collects the ladder's
@@ -47,10 +47,7 @@ describe("probeAdapterWithRetries (the boot probe's retry ladder)", () => {
     await expect(probeAdapterWithRetries(harness)).resolves.toBe(true);
 
     expect(harness.calls()).toBe(3);
-    expect(delays).toEqual([
-      SURFACE_PROBE_BACKOFF_MS,
-      SURFACE_PROBE_BACKOFF_MS * 2,
-    ]);
+    expect(delays).toEqual([PROBE_BACKOFF_MS, PROBE_BACKOFF_MS * 2]);
   });
 
   it("resolves false only after the full ladder", async () => {
@@ -58,7 +55,7 @@ describe("probeAdapterWithRetries (the boot probe's retry ladder)", () => {
 
     await expect(probeAdapterWithRetries(harness)).resolves.toBe(false);
 
-    expect(harness.calls()).toBe(SURFACE_PROBE_ATTEMPTS);
+    expect(harness.calls()).toBe(PROBE_ATTEMPTS);
   });
 
   it("counts a thrown probe as a failed attempt instead of rejecting", async () => {
@@ -80,13 +77,13 @@ describe("probeAdapterWithRetries (the boot probe's retry ladder)", () => {
   });
 });
 
-describe("surfaceComputeReprobeDue (the session door's stale-verdict gate)", () => {
+describe("reprobeDue (the session door's stale-verdict gate)", () => {
   const due = (
-    block: Parameters<typeof surfaceComputeReprobeDue>[0]["block"],
+    block: Parameters<typeof reprobeDue>[0]["block"],
     age: number,
     supported = true,
   ) =>
-    surfaceComputeReprobeDue({
+    reprobeDue({
       block,
       supported,
       unavailableAt: 0,
@@ -94,28 +91,28 @@ describe("surfaceComputeReprobeDue (the session door's stale-verdict gate)", () 
     });
 
   it("fires for a stale unavailable verdict on a supported context", () => {
-    expect(due("unavailable", SURFACE_REPROBE_MIN_AGE_MS)).toBe(true);
-    expect(due("unavailable", SURFACE_REPROBE_MIN_AGE_MS * 10)).toBe(true);
+    expect(due("unavailable", REPROBE_MIN_AGE_MS)).toBe(true);
+    expect(due("unavailable", REPROBE_MIN_AGE_MS * 10)).toBe(true);
   });
 
   it("holds for a fresh verdict — the page just answered this question", () => {
-    expect(due("unavailable", SURFACE_REPROBE_MIN_AGE_MS - 1)).toBe(false);
+    expect(due("unavailable", REPROBE_MIN_AGE_MS - 1)).toBe(false);
     expect(due("unavailable", 0)).toBe(false);
   });
 
   it("never fires for the one-way classes or a clear block", () => {
-    expect(due("failed", SURFACE_REPROBE_MIN_AGE_MS * 100)).toBe(false);
-    expect(due("flag", SURFACE_REPROBE_MIN_AGE_MS * 100)).toBe(false);
-    expect(due(null, SURFACE_REPROBE_MIN_AGE_MS * 100)).toBe(false);
+    expect(due("failed", REPROBE_MIN_AGE_MS * 100)).toBe(false);
+    expect(due("flag", REPROBE_MIN_AGE_MS * 100)).toBe(false);
+    expect(due(null, REPROBE_MIN_AGE_MS * 100)).toBe(false);
   });
 
   it("never fires when navigator.gpu is absent — a permanent verdict, not a stale one", () => {
     expect(
-      surfaceComputeReprobeDue({
+      reprobeDue({
         block: "unavailable",
         supported: false,
         unavailableAt: 0,
-        now: SURFACE_REPROBE_MIN_AGE_MS * 100,
+        now: REPROBE_MIN_AGE_MS * 100,
       }),
     ).toBe(false);
   });

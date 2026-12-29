@@ -18,14 +18,10 @@ import {
   PENTAGRID_PALETTES,
   type FloorPentagrid,
 } from "../fractal/pentagrid-floor";
-import {
-  PARAM,
-  SURFACE_COLOR_SOURCES,
-  SURFACE_FLOOR_PATTERNS,
-  type FlameParams,
-  type SolidParams,
-  type SurfaceParams,
-} from "./state";
+import { PARAM, type FlameParams } from "./state";
+import { SURFACE_COLOR_SOURCES, type SurfaceParams } from "./surface-params";
+import { type SolidParams } from "./solid-params";
+import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
 import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
 import { palette } from "./evolution-exact-look";
 import {
@@ -224,7 +220,7 @@ export function solid(
   boolean(required(entry, "floorEnabled", path), `${path}.floorEnabled`);
   enumeration(
     required(entry, "floorPattern", path),
-    SURFACE_FLOOR_PATTERNS,
+    PRESENTATION_FLOOR_PATTERNS,
     `${path}.floorPattern`,
   );
   param(
@@ -369,7 +365,7 @@ export function surface(
   );
   enumeration(
     required(entry, "floorPattern", path),
-    SURFACE_FLOOR_PATTERNS,
+    PRESENTATION_FLOOR_PATTERNS,
     `${path}.floorPattern`,
   );
   param(

@@ -10,7 +10,7 @@ import type { FlameBalloonEcho } from "../fractal/flame";
 import { buildPaletteLUT } from "../fractal/palette";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import { isLatticeTilingSpec } from "../fractal/tiling";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import type { FractalScene } from "./scene";
 import { resolveBalloonPalette } from "./state";
 import type { AppState } from "./state";

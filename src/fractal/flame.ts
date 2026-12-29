@@ -54,6 +54,7 @@ import {
   pickScheduleIndex,
   stepOrbit,
 } from "./chaos-game";
+import type { Mat4 } from "./vec";
 import type { PreparedChaosGame } from "./chaos-game";
 import { depthOffsetZ } from "./depth-lift";
 import { balloonPaletteCoordinate, invertBalloon } from "./balloon";
@@ -92,21 +93,6 @@ export {
   tonemapFlame,
   type TonemapParams,
 } from "./flame-tonemap";
-
-/**
- * A 4x4 matrix, row-major and flattened: `m[0..3]` is row 0, `m[4..7]` row 1,
- * `m[8..11]` row 2, `m[12..15]` row 3 (`m[r * 4 + c]` is row `r`, column `c`).
- * Applying it to a point computes clip-space `(cx, cy, cz, cw) = m · (x, y,
- * z, 1)`. `accumulateFlame` expects the camera's combined `projection *
- * view` matrix, so `cw` is positive exactly when the point is in front of
- * the camera (standard OpenGL/Three.js clip space).
- *
- * Plain `number[]`, not Three.js's `Matrix4` (which stores column-major, the
- * transpose of this) — `src/fractal/` stays dependency-free, so the app
- * layer is responsible for extracting and transposing the camera matrix
- * (`Matrix4.clone().transpose().elements` does exactly that).
- */
-export type Mat4 = number[];
 
 /**
  * The production histogram weight of one balloon-echo splat relative to its

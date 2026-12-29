@@ -50,7 +50,8 @@
  * transport error <= 5.8e-16 over 48 probes per row. This qualifies the
  * composition's measured preservation, not a new proof of the core's DE.
  */
-import { runChaosGame, symmetryRotation } from "../src/fractal/chaos-game";
+import { runChaosGame } from "../src/fractal/chaos-game";
+import { symmetryRotation } from "../src/fractal/affine";
 import { runChaosGameTiledPoints } from "../src/fractal/chaos-game-tiled";
 import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
 import { runChaosGame4TiledPoints } from "../src/fractal/chaos-game-tiled-4d";

@@ -29,21 +29,12 @@ import {
   backgroundColorAt,
   backgroundImageUv,
 } from "./background-shape";
-import type { BackgroundShapeSpec, BackgroundStops } from "./background-shape";
+import type {
+  BackgroundShapeSpec,
+  BackgroundStops,
+  TraceBackgroundImage,
+} from "./background-shape";
 import { clamp } from "./vec";
-
-/**
- * One immutable image background. `rgba` uses the ImageData convention: row
- * zero is the TOP row. `revision` is part of the rendered-content identity, so
- * replacing pixels in a long-lived owner means publishing a new object and a
- * new revision rather than mutating this one in place.
- */
-export interface TraceBackgroundImage {
-  readonly width: number;
-  readonly height: number;
-  readonly rgba: Uint8Array | Uint8ClampedArray;
-  readonly revision: number;
-}
 
 /**
  * A background as captured when a trace starts, or as resolved live later.

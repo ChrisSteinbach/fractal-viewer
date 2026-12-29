@@ -125,9 +125,6 @@ export function realLightGloss(shininess: number, metalness: number): number {
   const a = Math.sqrt(2 / (shininess * tighter + 2));
   return Math.max(a, REAL_LIGHT_SMOOTHEST);
 }
-/** What a metal without a color of its own reflects, head on: chrome's share of
- * red, green and blue. As a perfect mirror it would look like frosted glass. */
-export const REAL_LIGHT_CHROME: Vec3 = [0.549, 0.556, 0.554];
 /** Squared roughness of a metal wall that light meets on its way. The copy does
  * not hold its small holes and edges, and those spread light widely. */
 export const REAL_LIGHT_FAR_METAL = 0.5;

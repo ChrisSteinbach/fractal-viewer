@@ -11,7 +11,8 @@ import {
   resolvePalette,
 } from "../fractal/palette";
 import { DEFAULT_SOLID_PALETTE, resolveBalloonPalette } from "./state";
-import type { AppState, SurfaceColorSource } from "./state";
+import type { AppState } from "./state";
+import type { SurfaceColorSource } from "./surface-params";
 import type { ControlSceneEffects, ControlEffects } from "./control-spec-core";
 
 /** One definition of the Surface sources that sample `surface.paletteId`.

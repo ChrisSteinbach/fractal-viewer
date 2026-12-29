@@ -1121,7 +1121,7 @@ one-way for the "failed" class: a device loss re-enters through the untouched
 WebGL path and stays there (a dead device never returns). The
 "unavailable" class — an adapter that is not there YET, usually Chrome's
 GPU process still initializing — is the recoverable one
-(`surface-compute-reprobe.ts`): the boot probe retries a fresh
+(`webgpu-reprobe.ts`): the boot probe retries a fresh
 `requestAdapter()` on a short doubling backoff before latching, and a
 session door re-probes a stale "unavailable" verdict before its routing
 decision, so a page that lost the boot race recovers on its first Surface
@@ -1346,8 +1346,8 @@ dispatch ceiling themselves; see "The free shade queue drains whole" above.
 Both callers size against the ceiling. The live pane FITS
 (`fitSurfaceComputeRaster`): one frame IS the image, so a hidpi raster past
 the ceiling traces soft and blits up — the preview tier's own mechanism,
-disclosed once per session. A capture TILES (`surfaceComputeTileRows`), also
-capped at `SURFACE_COMPUTE_MAX_TILE_RAYS`, so a device reporting gigabytes
+disclosed once per session. A capture TILES (`tileRows`, `capture-tiles.ts`), also
+capped at `MAX_TILE_PIXELS`, so a device reporting gigabytes
 of headroom still exports in ~144 MB pieces (~176 MB before the ray state's
 staging twin went away; the 4M-ray cap itself is unchanged — it was chosen
 against the watchdog and the allocator, not against the byte count).

@@ -1,6 +1,6 @@
 /** Shared parameter domains, defaults, detents and clamping for editors and codecs. */
 import type { FlamePaletteId } from "../fractal/palette";
-import type { SurfaceFloorPattern } from "./state-model";
+import type { PresentationFloorPattern } from "../fractal/presentation-floor";
 import type { SymmetryPlane, FourDColorMode } from "../fractal/types";
 import { clamp } from "../fractal/vec";
 import { VOXEL_RESOLUTION_STEP } from "../fractal/voxel";
@@ -293,7 +293,7 @@ export const DEFAULT_SOLID_ENV_LIGHT = 0;
 
 export const DEFAULT_SOLID_FLOOR_ENABLED = false;
 
-export const DEFAULT_SOLID_FLOOR_PATTERN: SurfaceFloorPattern = "solid";
+export const DEFAULT_SOLID_FLOOR_PATTERN: PresentationFloorPattern = "solid";
 
 export const DEFAULT_SOLID_FLOOR_TILE_SCALE = 0.64;
 
@@ -384,7 +384,7 @@ export const MAX_SYMMETRY_ORDER = 12;
 /**
  * The plane the kaleidoscope turns in by default. `"xz"` is the
  * legacy default axis `"y"` under the new vocabulary — the SAME rotation
- * (see `chaos-game.ts`'s `symmetryRotation`), so this default did not move
+ * (see `affine.ts`'s `symmetryRotation`), so this default did not move
  * when the field was renamed. Both the fresh-session default AND
  * `persist.ts`'s decode fallback for an absent/unrecognized `plane` (and for
  * an unrecognized legacy `axis`).

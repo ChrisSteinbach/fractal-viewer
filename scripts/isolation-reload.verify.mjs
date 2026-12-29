@@ -134,7 +134,7 @@ const PICKS = {
  * that it has no WebGPU. */
 const SLOW_MS = 2_000;
 /** How long the app takes, after it starts, to settle for no WebGPU (it asks
- * three times, surface-compute-reprobe.ts). Only then does it ask again at the
+ * three times, webgpu-reprobe.ts). Only then does it ask again at the
  * door to Surface. */
 const VERDICT_MS = 1_500;
 

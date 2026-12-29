@@ -34,7 +34,7 @@ import type {
 import { buildPaletteLUT } from "../fractal/palette";
 import { PRESENTATION_FLOOR_ALBEDO } from "../fractal/presentation-floor";
 import type { Vec3 } from "../fractal/types";
-import { DARK_BACKDROP, HAZE_BACKDROP, hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 
 export type { BackgroundShape } from "../fractal/background-shape";
 
@@ -58,6 +58,17 @@ export const BACKGROUND_MODES = [
 ] as const;
 
 export type BackgroundMode = (typeof BACKGROUND_MODES)[number];
+
+/**
+ * Backdrop gradient stops, authored in sRGB and rendered verbatim (scene.ts
+ * disables THREE.ColorManagement). Single source of truth for the explorer's
+ * CanvasTexture backdrops, the fog colors derived from their midpoints,
+ * and the solid raymarcher's miss gradient (voxel-material.ts).
+ */
+export const DARK_BACKDROP = { top: "#0d0d18", bottom: "#1f2039" } as const;
+
+/** The aerial style's cooler, lighter backdrop. */
+export const HAZE_BACKDROP = { top: "#3c4a72", bottom: "#5d6d9b" } as const;
 
 /** A resolved backdrop: the two gradient stops, top and bottom of frame. */
 export interface BackgroundGradient {

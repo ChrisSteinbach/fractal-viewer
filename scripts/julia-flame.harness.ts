@@ -80,7 +80,8 @@
  *        scripts/julia-flame.harness.ts
  * Writes: `scripts/out/julia-flame.png`
  */
-import { DARK_BACKDROP, hexToRgb01 } from "../src/app/constants";
+import { DARK_BACKDROP } from "../src/app/background";
+import { hexToRgb01 } from "../src/fractal/color";
 import {
   WARMUP_ITERATIONS,
   plotPoint,
@@ -94,7 +95,7 @@ import {
   adaptiveDownsampleFlame,
   tonemapFlame,
 } from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { buildPaletteLUT } from "../src/fractal/palette";
 import type { FlamePaletteId } from "../src/fractal/palette";
 import { juliaSet, radiolarian, swirlFlame } from "../src/fractal/presets";

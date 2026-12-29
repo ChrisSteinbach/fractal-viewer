@@ -156,7 +156,8 @@ import {
   adaptiveDownsampleFlame,
   tonemapFlame,
 } from "../src/fractal/flame";
-import type { FlameHistogram, Mat4 } from "../src/fractal/flame";
+import type { FlameHistogram } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
 import { mulberry32 } from "../src/fractal/rng";
 import { VARIATION_TYPES } from "../src/fractal/types";

@@ -20,6 +20,10 @@ they say more.
   the price. Camera movement keeps it.
 - `scene-image.ts` snapshots a canvas as PNG, reports its dimensions and
   registers canvas repaints on graphics restoration.
+- `capture-tiles.ts` — how a large saved picture is cut into bands (`tileRows`):
+  even ones, none above `MAX_TILE_PIXELS` or the card's own limit, on the edges of
+  a block where a renderer needs that. Surface and Glass both save by it. Pure,
+  tested.
 - `picture-scene-veil.ts` — the timeline dip's veil and its held frame
   (tested). Callers reach it as `scene.veil`.
 - `picture-scene.ts` owns the backdrop texture, gradient or generated source,

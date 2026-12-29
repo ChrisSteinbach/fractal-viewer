@@ -151,8 +151,8 @@ import {
 import type {
   DensityEstimatorParams,
   FlameHistogram,
-  Mat4,
 } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { mulberry32 } from "../src/fractal/rng";
 import { decodeFlameFile } from "../src/app/flame-file";
 import { FLAME_FILTER_RADIUS } from "../src/app/flame-worker-core";

@@ -13,8 +13,8 @@ import {
   setShapeTrap,
   type AppState,
   type RenderMode,
-  type SurfaceColorSource,
 } from "./state";
+import { type SurfaceColorSource } from "./surface-params";
 import { Ui, type UiHandlers } from "./ui";
 
 /** Chain twist, Shape trap and the Depth lift in the real markup

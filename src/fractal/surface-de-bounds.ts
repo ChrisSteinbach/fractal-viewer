@@ -2,11 +2,11 @@ import { composeAffine, isIdentityAffine } from "./affine";
 import {
   resolveChaosEntry,
   runChaosGame,
-  symmetryRotation,
   systemHasChaos,
   transformHasEmitter,
   visiblePointIndices,
 } from "./chaos-game";
+import { symmetryRotation } from "./affine";
 import type { ChaosGameResult, prepareSchedule } from "./chaos-game";
 import type { CondensationDE3 } from "./condensation-de";
 import { mulberry32 } from "./rng";

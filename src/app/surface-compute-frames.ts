@@ -12,9 +12,11 @@
  * into pieces that the card can take, and the time limit below only decides
  * when to stop, never how much is sent at once.
  */
+import type { SphairahedronConstruction } from "../fractal/sphairahedron";
+import type { SphereInversionConstruction } from "../fractal/sphere-inversion";
 import type { SurfaceCalls } from "./surface-scene";
 import type { ExportRun } from "./export-progress";
-import type { ExportImage } from "./scene";
+import type { ExportImage } from "./scene-image";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameOptions,
@@ -24,7 +26,6 @@ import type {
 import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
 import type { SurfaceComputeProgress } from "./surface-progress";
 import { exactSurfaceRayCensus } from "./surface-ray-census";
-import type { SurfaceSessionFacts } from "./surface-session-facts";
 import type { SurfaceSettle } from "./surface-settle";
 
 /**
@@ -89,8 +90,11 @@ export interface SurfaceComputeFramesDeps {
     >;
   };
   readonly settle: SurfaceSettle;
-  /** What the running session decided at its start. */
-  readonly facts: () => SurfaceSessionFacts;
+  /** The construction that the running session draws, where it is one of these. */
+  readonly facts: () => {
+    readonly sphereInversion: SphereInversionConstruction | null;
+    readonly sphairahedron: SphairahedronConstruction | null;
+  };
   /** Whether a Surface session is what is on screen. */
   readonly active: () => boolean;
   /** Whether a saved PNG, a clip or a look-up has the renderer to itself. */

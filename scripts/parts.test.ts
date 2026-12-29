@@ -1,53 +1,18 @@
 import { crossings, partOf, USES } from "./parts.ts";
 import { linksOf, readSources } from "./source-measures.ts";
 
-/** What still crosses a border, on the way to none: `file <- what it uses`. The
- * list only gets shorter. */
-const LEFT = `
-  background <- constants
-  color <- chaos-game, chaos-game-4d
-  flame-gpu <- flame-gpu-adaptive, flame-gpu-downsample, flame-gpu-histogram
-  flame-gpu-4d <- flame-gpu-histogram
-  flame-gpu-4d-pack <- flame
-  flame-gpu-pack <- flame
-  flame-look-morph <- morph-lerp
-  glass-compute <- glass-source, surface-compute
-  glass-device <- surface-background-layer, surface-compute
-  glass-gpu <- surface-background-layer
-  morph-budget <- constants, state
-  morph-tween <- orbit
-  mutation-needs <- bulb-de
-  points-scene <- guide-scene, picture-scene, solid-scene, state
-  project4 <- flame
-  solid-scene <- state
-  subject-variation <- morph
-  surface-compute-frames <- scene, surface-session-facts
-  surface-de-gpu-entry <- real-light
-  surface-focus <- real-light-levels
-  surface-material-4d-create <- constants, voxel-material
-  surface-material-create <- constants, voxel-material
-  surface-scene <- state
-  surface-scene-compute <- voxel-material
-  surface-scene-systems <- state, surface-optics-backend, voxel-material
-  types <- surface-pattern
-  voxel-material <- constants
-  webgpu-access <- surface-compute-reprobe
-`;
-
-/** The same for tests, which are to move with the part they test. */
+/** What still crosses a border, on the way to none: `file <- what it uses`. Only
+ * tests do, and they are to move with the part they test. The list only gets
+ * shorter. */
 const LEFT_IN_TESTS = `
-  affine4.test <- chaos-game, chaos-game-4d
-  background.test <- constants
+  affine4.test <- chaos-game-4d
   cloud-worker-core.test <- state
   color.test <- chaos-game, chaos-game-4d
   depth-inflate.test <- chaos-game, chaos-game-4d
   depth-lift.test <- chaos-game, chaos-game-4d, flame, flame-4d, voxel
-  flame-gpu-4d.test <- flame
-  flame-gpu.test <- flame, morph, surface-de-gpu
-  morph-budget.test <- constants
-  mutate-system.test <- bulb-de
+  flame-gpu-4d.test <- flame, flame-gpu-histogram
+  flame-gpu.test <- flame, flame-gpu-adaptive, flame-gpu-downsample, flame-gpu-histogram, morph, surface-de-gpu
   presets.test <- chaos-game, chaos-game-4d, escape-de, escape-de-4d, surface-de, surface-de-4d
-  project4.test <- flame
   sphairahedron-sample.test <- sphairahedron-de, sphairahedron-de-4d
   sphairahedron.test <- sphairahedron-sample
   sphere-inversion-sample.test <- sphere-inversion-de, sphere-inversion-de-4d, sphere-inversion-oracle
@@ -55,7 +20,6 @@ const LEFT_IN_TESTS = `
   surface-lighting.test <- surface-de-gpu
   surface-scene-pictures.test <- scene-surface.fixture
   surface-slots.test <- surface-system-program-4d
-  webgpu-access.test <- surface-compute-reprobe
 `;
 
 const rows = (list: string): string[] =>
@@ -77,7 +41,7 @@ describe("the parts of the project", () => {
         "the shared part it belongs to, or let the app hand it over. Where a link " +
         "is gone, take it out of the list in this test, so that it stays gone. " +
         'The reasons are in docs/architecture.md, "The parts".',
-    ).toEqual([...rows(LEFT), ...rows(LEFT_IN_TESTS)].sort());
+    ).toEqual(rows(LEFT_IN_TESTS));
   });
 
   it("lie on top of each other, so that none needs itself through others", () => {

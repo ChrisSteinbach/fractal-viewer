@@ -27,14 +27,10 @@ import {
   DEFAULT_FOG_TINT_STRENGTH,
   cloneSurfaceParams,
 } from "./state";
-import type {
-  AppState,
-  BalloonPaletteSelection,
-  FlameParams,
-  RenderStyle,
-  SolidParams,
-  SurfaceParams,
-} from "./state";
+import type { AppState, BalloonPaletteSelection, FlameParams } from "./state";
+import type { SurfaceParams } from "./surface-params";
+import type { SolidParams } from "./solid-params";
+import type { RenderStyle } from "./points-style";
 import type { CameraPose } from "./orbit";
 import type { BackgroundParams } from "./background";
 import type { FourDPose } from "./four-d-view";

@@ -42,7 +42,7 @@
  * block (no representation draws the same set), and the transform system the
  * guards protect is preserved but not drawn, so their engines keep following
  * the transforms' own flatness — the 3D engine cannot run a non-flat system
- * (`chaos-game.ts`'s `symmetryRotation` throws on a w-plane). `on-screen.ts`'s
+ * (`affine.ts`'s `symmetryRotation` throws on a w-plane). `on-screen.ts`'s
  * `displayedIsNonFlat` is the panel's bridge: the scene's dimension in Surface
  * and Points, the transforms' in Flame and Solid.
  */

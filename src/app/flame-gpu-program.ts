@@ -8,13 +8,15 @@ import {
   PARAMS_ITERS_OFFSET_BYTES,
   WARMUP_ITERATIONS,
   buildFlameGpuPointTilingKernel,
-  convertGpuDisplayHistogram,
-  convertGpuHistogram,
   packGpuChains,
   packGpuColorLUT,
   packGpuParams,
   packGpuSystem,
 } from "../fractal/flame-gpu";
+import {
+  convertGpuDisplayHistogram,
+  convertGpuHistogram,
+} from "../fractal/flame-gpu-histogram";
 import {
   assertGpuPointTilingCompatibility,
   packGpuPointTiling,
@@ -24,12 +26,14 @@ import {
   FLAME_GPU_KERNEL_4D_WGSL,
   PARAMS4_ITERS_OFFSET_BYTES,
   buildFlameGpuPointTilingKernel4,
-  convertGpuDisplayHistogram4,
-  convertGpuHistogram4,
   packGpuChains4,
   packGpuParams4,
   packGpuSystem4,
 } from "../fractal/flame-gpu-4d";
+import {
+  convertGpuDisplayHistogram4,
+  convertGpuHistogram4,
+} from "../fractal/flame-gpu-histogram";
 import type { FlameHistogram } from "../fractal/flame";
 import type {
   GpuBackendRequest,

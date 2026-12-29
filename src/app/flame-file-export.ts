@@ -32,9 +32,9 @@ import {
   coefsAttr,
   composeCoefs,
   mul3,
-  symmetryRotation,
   type Coefs2D,
 } from "./flame-file-coefs";
+import { symmetryRotation } from "../fractal/affine";
 import {
   EXPORT_SIZE,
   flam3BrightnessFromExposure,

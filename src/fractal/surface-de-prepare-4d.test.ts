@@ -17,7 +17,7 @@ import {
   symmetryRotation4,
   toTransform4,
 } from "./affine4";
-import { symmetryRotation } from "./chaos-game";
+import { symmetryRotation } from "./affine";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { doubleRotation, pentatope, twentyFourCellFlake } from "./presets";
 import { mulberry32 } from "./rng";
@@ -518,7 +518,7 @@ describe("prepareSurface4 with kaleidoscope symmetry", () => {
 
   it("reproduces the 3D kaleidoscope's backward step on a w-free plane at twist 0", () => {
     // The flat-correspondence guarantee: on the three w-free planes,
-    // symmetryRotation4 reproduces chaos-game.ts's 3D symmetryRotation
+    // symmetryRotation4 reproduces affine.ts's 3D symmetryRotation
     // entry for entry (PLANE_SIGN's xz flip included), so the 4D backward
     // step's upper-left 3x3 is the 3D sweep's rotation transposed, with
     // the w row/column exactly [0, 0, 0, 1].

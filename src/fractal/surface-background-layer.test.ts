@@ -16,9 +16,9 @@ import {
 } from "./surface-background-layer";
 import type {
   SurfaceBackgroundLayerBytes,
-  TraceBackgroundImage,
   TraceBackgroundSpec,
 } from "./surface-background-layer";
+import type { TraceBackgroundImage } from "./background-shape";
 
 const uniformBackground = (
   rgb: readonly [number, number, number],

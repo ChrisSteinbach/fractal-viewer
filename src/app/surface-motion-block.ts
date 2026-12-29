@@ -31,7 +31,7 @@ import {
 } from "./block-motion";
 import type { BlockView, SavedBlockView } from "./block-view";
 import type { BlockViews } from "./block-views";
-import { smoothstep } from "./orbit";
+import { smoothstep } from "../fractal/vec";
 import type { FractalScene } from "./scene";
 import { morphSystemOf, type AppState } from "./state";
 import {

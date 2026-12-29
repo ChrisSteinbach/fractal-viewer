@@ -11,7 +11,7 @@ import type {
   SymmetryParams,
   Transform4,
 } from "./types";
-import type { Mat4 } from "./flame";
+import type { Mat4 } from "./vec";
 import type { FourDRenderColor } from "./color";
 import { LEGACY_POSITION_AXIS_COLORS } from "./color";
 import { sliceColorRemap } from "./project4";

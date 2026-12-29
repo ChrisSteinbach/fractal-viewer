@@ -14,7 +14,8 @@ import {
   setSurfacePaletteId,
   SURFACE_ANTIALIAS_DETENTS,
 } from "./state";
-import type { AppState, SurfaceColorSource } from "./state";
+import type { AppState } from "./state";
+import type { SurfaceColorSource } from "./surface-params";
 import {
   detentValue,
   surfaceParamsEffect,

@@ -301,7 +301,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `real-light-mist`, `real-light-lens`.
 - `docs/modules/fractal-subject-families.md` — `menger-twist`,
   `sphere-inversion`, `sphairahedron*`, `escape-de`, `escape-de-4d`,
-  `qjulia-de`, `bulb-de`.
+  `qjulia-de`, `bulb-de`, `bulb-system`.
 - `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
   `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
   `surface-material*`, `surface-system-program`
@@ -311,9 +311,9 @@ Each is stated in full, with its evidence, in the module entry named.
   `-door`, `-query`, `-slots`, `-eligibility*`, `-block-leg`, `-block-frame`,
   `-look-morph`, `-motion-block`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,
   `surface-leg-verdict` (+ `-client`, `-worker`, `-worker-core`),
-  `surface-picture` (+ `-frame`), `render-backend`, `webgpu-access`,
+  `surface-picture` (+ `-frame`), `render-backend`, `webgpu-*`, `mesh-sdf-texture`,
   `real-light-*`, `job-pacer`, `gpu-wait`.
-- `docs/modules/app-document-ui.md` — `background`, `state*`, `on-screen`,
+- `docs/modules/app-document-ui.md` — `background`, `state*`, `points-style`, `*-params`, `on-screen`,
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist*`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
   `ramp-editor`, `toast`, `legend-view`, `output-panel`, `progress-view`, `help-box`, `scalar-controls`, `mode-switch`, `preset-menu`, `panel-dialogs`, `*-section*`, `*-rows`, `variation-*`, `editor-*`, `transform-*`,
@@ -322,11 +322,11 @@ Each is stated in full, with its evidence, in the module entry named.
   `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,
   `focus-picker`, `canvas-pick`, `color-*`,
   `surface-lighting-*`, `glass-panel`, `formula-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-*`, `xaos-*`, `edit-hints`, `panel-applicability`.
-- `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene` (+ `-veil`), `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `guides`, `light-guides`, `orbit`, `camera-tween`,
+- `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene` (+ `-veil`), `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `capture-*`, `guides`, `light-guides`, `orbit`, `camera-tween`,
   `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-*`, `points-generation`, `points-cloud`, `points-picture`,
   `points-look`, `point-raster`, `picture-view`, `cloud-*`, `compose-*`,
   `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
-  `resolution-governor`, `panel-inset`, `capture-cost`, `export-progress`, `still-export`, `*-handlers`, `*-edits`, `surface-diagnostics`, `main`, `startup`, `page-*`, `canvas-gestures`, `control-effects`, `panel-refresh`, `software-renderer-note`, `browser-queries`, `state-probes`,
+  `resolution-governor`, `panel-inset`, `export-progress`, `still-export`, `*-handlers`, `*-edits`, `surface-diagnostics`, `main`, `startup`, `page-*`, `canvas-gestures`, `control-effects`, `panel-refresh`, `software-renderer-note`, `browser-queries`, `state-probes`,
   `regen-scheduler`, the cloud/flame/voxel workers and clients,
   `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
   `flame-*`, `glass-*`,

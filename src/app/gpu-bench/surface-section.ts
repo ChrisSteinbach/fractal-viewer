@@ -6,11 +6,8 @@ import { symmetryRotation4 } from "../../fractal/affine4";
 import { BALLOON_FAR_CAP_RHO } from "../../fractal/balloon";
 import { balloonBall, buildBalloon } from "../../fractal/balloon-ball";
 import { estimateBalloonDistance } from "../../fractal/balloon-de";
-import {
-  analyzeBulbSystem,
-  buildBulbDE,
-  estimateBulbDistance,
-} from "../../fractal/bulb-de";
+import { buildBulbDE, estimateBulbDistance } from "../../fractal/bulb-de";
+import { analyzeBulbSystem } from "../../fractal/bulb-system";
 import {
   ESCAPE_LINK_SPHEREFOLD,
   ESCAPE_TIME_ITERATIONS,

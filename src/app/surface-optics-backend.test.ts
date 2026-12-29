@@ -5,9 +5,9 @@ import { initialState } from "./state";
 import {
   SPHERE_INVERSION_GLASS_MAX_DEPTH,
   glassUsesExactSpheres,
-  sessionLight,
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
+import { sessionLight } from "./surface-params";
 
 describe("exact Glass for sphere inversion", () => {
   it("uses the formula skin for the two cut-shell Vaults and exact transport for the other presets", () => {

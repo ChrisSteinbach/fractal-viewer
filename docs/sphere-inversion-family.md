@@ -842,7 +842,7 @@ chaos-game request's `fourD`, the Flame and Solid workers, the symmetry and
 tiling edit guards, transform-edit planning). Until the
 family has a Points/Flame/Solid representation, those modes draw the PRESERVED
 transforms, and their engines must follow the transforms' own flatness. The 3D
-engine cannot run a non-flat system (`chaos-game.ts`'s `symmetryRotation`
+engine cannot run a non-flat system (`affine.ts`'s `symmetryRotation`
 throws on a w-plane kaleidoscope). `displayedIsNonFlat` therefore reads the
 scene's dimension in Surface and the transforms' in Points, Flame and Solid.
 Without a block the two agree everywhere, so no existing document changes. A

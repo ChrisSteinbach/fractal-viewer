@@ -1,5 +1,5 @@
 import { SURFACE_LENS_SWIRL } from "./surface-de";
-import { REAL_LIGHT_CHROME } from "./real-light";
+import { CHROME_COLOR } from "./surface-finish";
 import { SLAB_COVER_PIECES } from "./surface-de-4d";
 import { surfaceLightingShaderSource } from "./surface-lighting-shader";
 
@@ -449,7 +449,7 @@ ${baseText}${
       material
         ? `  // A metal's color is the color of what it reflects: chrome's, or the
   // surface's own as far as its reflection tint says (finishShade's rule).
-  let chrome = vec3f(${REAL_LIGHT_CHROME.join(", ")});
+  let chrome = vec3f(${CHROME_COLOR.join(", ")});
   let tinted = pow(mix(chrome, pow(max(base, vec3f(0.0)), vec3f(2.2)), fb.y), vec3f(1.0 / 2.2));
   return RealLightBase(mix(base, tinted, clamp(fa.z, 0.0, 1.0)), fa, fb);`
         : `  return RealLightBase(base, vec4f(0.4, 32.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0));`

@@ -15,7 +15,7 @@ import {
   toTransform4,
   wPostIsIdentity,
 } from "./affine4";
-import { symmetryRotation } from "./chaos-game";
+import { symmetryRotation } from "./affine";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { defaultFinalTransform, defaultTransforms } from "./presets";
 import { mulberry32 } from "./rng";

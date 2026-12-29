@@ -8,7 +8,7 @@ import type { SphereInversionTables } from "../fractal/sphere-inversion";
 import { presentationFloorSpec } from "../fractal/presentation-floor";
 
 import { rotatedW, wSupport } from "./rotor4";
-import { lightDirection } from "./voxel-material";
+import { lightDirection } from "../fractal/vec";
 import {
   configureSurfaceGridTexture,
   configureSurfaceLUTTexture,
@@ -79,9 +79,9 @@ import {
 import { type SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import { balloonClearsGridBox } from "../fractal/surface-grid";
 import type { SurfaceGrid } from "../fractal/surface-grid";
-import { SURFACE_COLOR_SOURCES } from "./state";
-import type { SurfaceParams } from "./state";
-import { sessionLight } from "./surface-optics-backend";
+import { SURFACE_COLOR_SOURCES } from "./surface-params";
+import type { SurfaceParams } from "./surface-params";
+import { sessionLight } from "./surface-params";
 import { SURFPERF, fitSurfaceTarget } from "./surface-scene-job";
 import type { SurfaceScene } from "./surface-scene";
 
@@ -1136,8 +1136,8 @@ export function setSurfaceParams(
     const u = material.uniforms;
     u.uAmbient.value = params.ambient;
     u.uEnvLight.value = params.envLight;
-    (u.uLightDir.value as THREE.Vector3).copy(
-      lightDirection(params.lightAzimuth, params.lightElevation),
+    (u.uLightDir.value as THREE.Vector3).set(
+      ...lightDirection(params.lightAzimuth, params.lightElevation),
     );
     u.uColorSource.value = this.surfaceColorSourceIndex(params);
     u.uColorSpeed.value = params.colorSpeed;

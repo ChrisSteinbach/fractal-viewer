@@ -27,7 +27,6 @@ import {
   resolveMengerTwist,
   type MengerTwistAuthored,
 } from "./menger-twist";
-import type { MorphSystem } from "./morph";
 import { mulberry32, uniform, type Rng } from "./rng";
 import {
   buildSphairahedron,
@@ -41,7 +40,10 @@ import { twistWIsNonTrivial } from "./twist";
 import type { Rotation4, Vec3 } from "./types";
 import { wrapAngle } from "./vec";
 
-type Subject = Pick<MorphSystem, "mengerTwist" | "sphairahedron">;
+interface Subject {
+  mengerTwist?: MengerTwistAuthored | null;
+  sphairahedron?: SphairahedronAuthored | null;
+}
 
 /** Which block a scene's shape is, if it is not its maps. */
 export function subjectOf(scene: {

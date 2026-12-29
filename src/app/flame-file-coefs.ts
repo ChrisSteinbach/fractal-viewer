@@ -1,7 +1,5 @@
 /** flam3's 2D affine `coefs`/`post` reading, and its exact decomposition onto
  * a `Transform`'s rotation, scale and in-plane shear. */
-import { rotationMatrixXYZ } from "../fractal/affine";
-import type { SymmetryPlane } from "../fractal/types";
 import { fmt } from "./flame-file-xml";
 
 /** Below this first-column length the QR decomposition treats the column as
@@ -102,27 +100,6 @@ export function mul3(a: number[], b: number[]): number[] {
     }
   }
   return out;
-}
-
-/** The rotation matrix of one kaleidoscope copy (`chaos-game.ts`'s
- * `symmetryRotation`, reproduced via the same one-angle Euler call — the same
- * plane → Euler mapping the axis → plane migration pins there). Throws on a
- * `w`-plane: a 4D kaleidoscope has no 3x3, and this exporter writes a flat 2D
- * shadow. */
-export function symmetryRotation(
-  plane: SymmetryPlane,
-  angle: number,
-): number[] {
-  switch (plane) {
-    case "yz":
-      return rotationMatrixXYZ(angle, 0, 0);
-    case "xz":
-      return rotationMatrixXYZ(0, angle, 0);
-    case "xy":
-      return rotationMatrixXYZ(0, 0, angle);
-    default:
-      throw new Error(`symmetryRotation: "${plane}" mixes w and has no 3x3`);
-  }
 }
 
 /** The composed affine of one transform, reduced to flam3's 2D reading:

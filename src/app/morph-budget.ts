@@ -28,8 +28,46 @@
  * Pure and clock-free: measurements arrive as plain numbers, so tests drive
  * it directly — the same discipline as `exposure.ts` and `flame-perf.ts`.
  */
-import { MORPH_MAX_POINTS } from "./constants";
-import type { MorphDetail } from "./state";
+
+/**
+ * The user's morph-detail preference: how a system morph's
+ * INTERMEDIATE point clouds trade density against shape-update rate. The
+ * adaptive budget (below)
+ * reads fine live, but on a video recording a sparse intermediate cloud
+ * encodes to near-black — the glow auto-exposure clamps long before it can
+ * compensate a 10×+ density drop, and the solid point style compensates not
+ * at all — so the density is user-selectable:
+ *
+ * - `"adaptive"` — the default: one frame's worth of points per update, the
+ *   smoothest motion.
+ * - `"dense"` — several frames' worth per update (`MORPH_DENSE_FACTOR`):
+ *   markedly brighter, still fluid across a multi-second Drift leg.
+ * - `"full"` — every intermediate runs the scene's own point count; the
+ *   update rate is whatever full generations cost on this device. What a
+ *   recording wants.
+ *
+ * This array is the single source of truth for the {@link MorphDetail} type,
+ * and ui-timeline.test.ts pins the panel select's options against it — the same
+ * discipline as `RENDER_STYLES`. The preference is session-only, like
+ * `autoUpdate` / `AppState.renderMode`: a viewing preference for THIS
+ * device/sitting, not scene content, so `persist.ts`'s `SceneSnapshot`
+ * omits it and the app always boots back to `"adaptive"`.
+ */
+export const MORPH_DETAILS = ["adaptive", "dense", "full"] as const;
+
+export type MorphDetail = (typeof MORPH_DETAILS)[number];
+
+/**
+ * Ceiling on a replace-load morph's INTERMEDIATE generation requests: each
+ * frame of the tween re-runs the chaos game, so a 5M-point scene must never
+ * try to animate at full count. The actual per-frame count adapts to
+ * measured generation latency and this is only its
+ * upper clamp — a device fast enough to generate more than this per frame
+ * gains nothing visible from denser intermediates. The morph's terminal
+ * sample — the real replaced request — uses the full `numPoints`, so the
+ * settled cloud is never degraded.
+ */
+export const MORPH_MAX_POINTS = 400_000;
 
 /**
  * How many frames' worth of points a `"dense"` intermediate asks for (and

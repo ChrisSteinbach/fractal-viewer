@@ -12,6 +12,7 @@ import {
   GLASS_EMPTY,
   GLASS_LABEL_BITS,
   type GlassGrid,
+  type GlassBall,
   type GlassPose,
 } from "./glass";
 import { type GlassLook } from "./glass-settings";
@@ -23,6 +24,7 @@ import {
   surfaceDeKernelWgsl,
   type SurfaceGpuKernelOptions,
 } from "./surface-de-gpu";
+import type { MeshSdfAtlas } from "./mesh-shapes";
 import type { ResolvedShapeTrap } from "./shape-trap";
 import type { Vec3, Vec4 } from "./types";
 
@@ -44,6 +46,20 @@ export interface GlassEstimator {
   lattice?: { pose: GlassPose; distance: (q: Vec4) => number };
   /** The palette coordinate of a shape trap that colors the skin. */
   trap?: (p: Vec3) => number;
+}
+
+/** A formula ready to be drawn: its kernels, and what they need for a frame. */
+export interface GlassFormula extends ReturnType<typeof glassFormulaKernels> {
+  key: string;
+  /** Baked distances for the mesh shapes of a trap, and whether they are part
+   * of the object or only color it. */
+  meshes?: { atlas: MeshSdfAtlas; geometry: boolean };
+  ball: GlassBall;
+  fourD: boolean;
+  palette: Vec3[];
+  maps?: Float32Array;
+  params: (pose: GlassPose | null) => ArrayBuffer;
+  oracle: (pose: GlassPose | null) => GlassEstimator;
 }
 
 const BLOCK_REACH = Math.sqrt(3) * 3.5 + 2;

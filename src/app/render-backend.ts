@@ -139,7 +139,7 @@ export function unmaskedWebglRenderer(gl: WebglContextLike): string | null {
  *   `requestAdapter()` returned `null`). The RECOVERABLE class: the usual
  *   cause is Chrome's GPU process still initializing, so the boot probe
  *   retries before latching it and a stale verdict is re-probed at the
- *   next Surface entry (`surface-compute-reprobe.ts`).
+ *   next Surface entry (`webgpu-reprobe.ts`).
  * - `"failed"` — device creation threw, or the device was lost, and the
  *   session fell back to WebGL mid-run. One-way by measurement: a dead
  *   device never returns.

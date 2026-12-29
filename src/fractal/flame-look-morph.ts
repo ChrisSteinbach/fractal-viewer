@@ -33,7 +33,7 @@
  * renders the keyframe's own document, not a re-derived copy of it.
  */
 import { buildPaletteLUT } from "./palette";
-import { lerp } from "./morph-lerp";
+import { lerp } from "./vec";
 import type { PaletteSpec, RampPalette, RgbStop } from "./palette";
 
 /** The non-geometry half of a flame render that a continuous-motion leg

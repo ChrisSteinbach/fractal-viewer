@@ -16,7 +16,7 @@ import type { ExportRun } from "./export-progress";
 import type { GlassPanel } from "./glass-panel";
 import { createRenderTierScheduler } from "./render-tier";
 import type { ExportImage, FractalScene } from "./scene";
-import type { SurfaceParams } from "./state";
+import type { SurfaceParams } from "./surface-params";
 import {
   SurfaceComputeFrames,
   type SurfaceComputeFramesDeps,
@@ -27,12 +27,15 @@ import {
   surfaceWebglRow,
 } from "./surface-progress";
 import { SurfaceSettle } from "./surface-settle";
+import type { SurfaceSessionFacts } from "./surface-session-facts";
 import type { Ui } from "./ui";
 
 export interface SurfaceFramesDeps extends Omit<
   SurfaceComputeFramesDeps,
-  "scene" | "settle" | "held" | "onPresented"
+  "facts" | "scene" | "settle" | "held" | "onPresented"
 > {
+  /** What the running session decided at its start. */
+  readonly facts: () => SurfaceSessionFacts;
   readonly scene: SurfaceComputeFramesDeps["scene"] &
     Pick<FractalScene, "clearRenderNeeded" | "invalidate" | "needsRender"> & {
       readonly surface: SurfaceCalls<

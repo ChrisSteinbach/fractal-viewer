@@ -16,6 +16,7 @@ import {
 } from "../fractal/real-light";
 import { REAL_LIGHT_TALLY as TALLY } from "../fractal/real-light-gpu";
 import type { Vec3 } from "../fractal/types";
+import { viewDirection } from "./orbit";
 
 /** A copy is fine enough where one of its cells spans at most this many
  * pixels of the picture. */
@@ -117,20 +118,6 @@ export interface SeenPoint {
 /** The phase of a camera ray that met the shape, as the shader counts them. */
 const HIT = 3;
 
-/** The direction a camera looks in at a place in its picture, from -1 to 1
- * across and up. */
-export function lookAt(m: ArrayLike<number>, x: number, y: number): Vec3 {
-  const [near, far] = [-1, 1].map((z) => {
-    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
-    return [0, 1, 2].map(
-      (r) => (m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]) / w,
-    );
-  });
-  const d = far.map((v, a) => v - near[a]);
-  const len = Math.hypot(...d);
-  return d.map((v) => v / len) as Vec3;
-}
-
 /** Where a coarse picture's camera rays ended, unprojected here as the shader
  * does it. */
 export function pointsSeen(
@@ -146,7 +133,7 @@ export function pointsSeen(
     if ((u[i * 4 + 2] & 15) !== HIT) continue;
     const x = (((i % columns) + 0.5) / columns) * 2 - 1;
     const y = ((Math.floor(i / columns) + 0.5) / rows) * 2 - 1;
-    const d = lookAt(camera.invProjView, x, y);
+    const d = viewDirection(camera.invProjView, x, y);
     const t = f[i * 4];
     out.push({ at: camera.eye.map((e, a) => e + d[a] * t) as Vec3, t });
   }
@@ -159,8 +146,8 @@ export function stillSeen(
   seen: readonly SeenPoint[],
   { invProjView, eye }: { invProjView: ArrayLike<number>; eye: Vec3 },
 ): SeenPoint[] {
-  const ahead = lookAt(invProjView, 0, 0);
-  const corner = lookAt(invProjView, 1, 1);
+  const ahead = viewDirection(invProjView, 0, 0);
+  const corner = viewDirection(invProjView, 1, 1);
   const dot = (a: readonly number[], b: readonly number[]): number =>
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const wide = dot(ahead, corner);

@@ -128,7 +128,7 @@ switch is on and its exposure.
   limit: a true mirror would need the exact shape in what it shows. The panel
   says so beside a finish that asks for more, such as Chrome. Below 24 Shininess
   still makes metal duller. The ordinary light keeps every finish as it was.
-- **Chrome reflects 55% of the light**, as the real one does (`REAL_LIGHT_CHROME`).
+- **Chrome reflects 55% of the light**, as the real one does (`CHROME_COLOR`).
   As the perfect mirror it is in the ordinary light, it was as bright as the sky
   around it and looked like frosted glass.
 - **All light comes back.** Counting only light that bounces once inside the

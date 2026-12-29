@@ -49,8 +49,11 @@ they say more.
   centre on a view edit (`balloon-ball.ts`).
 - `flame-gpu.ts` — WebGPU kernels, CPU-oracle pinned by `npm run bench:gpu`.
   It composes the 3D kernel, specializes it for point tiling and is the public
-  door of the family; importers outside it name `flame-gpu.ts` or
-  `flame-gpu-4d.ts`, never a part.
+  door of what lands points; importers outside it name `flame-gpu.ts` or
+  `flame-gpu-4d.ts` for that. Glass and the finite tilings land points with the
+  same kernels, so all of this is shared (`chaos` in `scripts/parts.ts`). What
+  makes a flame's picture of the counts is Flame's own and is imported by its own
+  name: `-histogram`, `-downsample` and `-adaptive`.
   `-wire` holds the constants, case indices, strides and byte layouts (and the
   4D half's dimension-free ones); `-lanes` the sparse variation lanes and
   their capacity check; `-emitters` the triangle tables and `EmitterPart`

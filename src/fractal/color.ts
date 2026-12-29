@@ -1,5 +1,3 @@
-import type { ChaosGameResult } from "./chaos-game";
-import type { ChaosGame4Result } from "./chaos-game-4d";
 import { buildPaletteLUT } from "./palette";
 import type { PaletteSpec, RgbStop } from "./palette";
 import type {
@@ -13,6 +11,15 @@ import type {
   Vec4,
   WDepthColorMode,
 } from "./types";
+
+/** Parse a "#rrggbb" hex color to RGB components in [0, 1]. */
+export function hexToRgb01(hex: string): [number, number, number] {
+  return [
+    parseInt(hex.slice(1, 3), 16) / 255,
+    parseInt(hex.slice(3, 5), 16) / 255,
+    parseInt(hex.slice(5, 7), 16) / 255,
+  ];
+}
 
 /**
  * Optional point-aligned geometry which owns the structural color of a 3D
@@ -35,6 +42,13 @@ export interface PointColorSource4D {
   w: Float32Array;
   bounds: Bounds4;
   center: Vec4;
+}
+
+/** What a cloud must say of its points for them to be colored, beside where they
+ * are: which transform landed each, and how many there are. */
+interface LandedPoints {
+  transformIndices: Uint8Array;
+  count: number;
 }
 
 function hue2rgb(q: number, p: number, t: number): number {
@@ -502,7 +516,7 @@ export function buildColorModeLUT(
  * same two-loop-variant convention as `rampPalette`.
  */
 export function buildColors(
-  result: ChaosGameResult,
+  result: PointColorSource3D & LandedPoints,
   transforms: readonly Pick<Transform, "colorIndex">[],
   mode: ColorMode,
   colorGamma = 1,
@@ -771,7 +785,7 @@ export function fourDColorModeUsesRampPalette(mode: FourDColorMode): boolean {
  *   `"transform"` branch; absent (or an absent entry within it) keeps the
  *   derived `i / count` spread.
  * - `"height"` / `"position"`: the 3D modes' exact raw-XYZ semantics over
- *   {@link ChaosGame4Result.bounds}. They deliberately ignore `w` and the
+ *   `ChaosGame4Result.bounds`. They deliberately ignore `w` and the
  *   live view rotor, so color stays attached to the authored fractal while
  *   it tumbles. Position accepts the same custom axis colors.
  * - `"uniform"`: every point receives {@link UNIFORM_POINT_COLOR}.
@@ -802,7 +816,7 @@ export function fourDColorModeUsesRampPalette(mode: FourDColorMode): boolean {
  * 3D. The neutral default short-circuits the power exactly as there.
  */
 export function buildColors4(
-  result: ChaosGame4Result,
+  result: PointColorSource4D & LandedPoints,
   transformCount: number,
   mode: FourDAttributeColorMode,
   rampPalette: PaletteSpec = "legacy",

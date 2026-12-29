@@ -38,6 +38,11 @@ they say more.
   reducer imports its dependencies directly. `state-model.ts` owns
   `AppState` and the renderer vocabulary. `state-params.ts` supplies the
   same defaults, ranges and detents to reducers, editors and persistence.
+  What the settings of a renderer ARE stands with the renderer, so that it can be
+  used without the rest of the scene: `points-style.ts` (how the points show
+  depth), `solid-params.ts`, `surface-params.ts` (with the sources of its base
+  color, and `sessionLight`, which takes the placed lights from a glass session) and
+  `glass-settings.ts`. `state.ts` passes them on.
   `state-initial.ts` assembles a fresh scene.
 - `state-composition.ts` edits maps, schedules, symmetry and morphs.
   `state-subjects.ts` edits optional subject blocks. `state-look.ts` owns
