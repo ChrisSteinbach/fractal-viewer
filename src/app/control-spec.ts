@@ -26,14 +26,8 @@ import { SURFACE_SHAPE_CONTROLS } from "./control-spec-trap";
 import type { ScalarControlSpec } from "./control-spec-core";
 
 export {
-  type ControlSceneEffects,
   type ControlEffects,
-  type ControlEffect,
-  type NumericControlSpec,
-  type SelectControlSpec,
   type RangeControlSpec,
-  type ValueControlSpec,
-  type ToggleControlSpec,
   type ScalarControlSpec,
   formatIterationCount,
   applyScalarControl,
@@ -49,7 +43,6 @@ export {
   applyBalloonPaletteEffects,
 } from "./control-spec-color";
 export { SCENE_FLOOR_CONTROL_IDS } from "./control-spec-floor";
-export { SOLID_ORBIT_COLOR_MODE } from "./control-spec-look";
 export { tilingClipSelectValue } from "./control-spec-composition";
 export {
   shapeTrapSelectValue,

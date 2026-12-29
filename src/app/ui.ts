@@ -28,10 +28,7 @@ import {
   type FinalSwirlRadiusState,
 } from "./transform-editor";
 import { surfaceForwardSlot } from "./surface-slots";
-export type {
-  EvolutionBranchOption,
-  EvolutionWorkspaceView,
-} from "./evolution-panel";
+export type { EvolutionWorkspaceView } from "./evolution-panel";
 export type { FinalSwirlRadiusState } from "./transform-editor";
 
 import { ColorPanel } from "./color-panel";
@@ -46,7 +43,6 @@ import type { PaletteSelection } from "../fractal/palette";
 import { type EditorRangeOptions } from "./editor-range";
 
 import type { Transform } from "../fractal/types";
-import type { Preset } from "../fractal/presets";
 import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import type { TimelineStep } from "./timeline";
@@ -100,7 +96,6 @@ import {
   bundledShapeEntry,
 } from "./bundled-shapes";
 
-export type { Preset };
 export type { SurfaceSessionKind } from "./panel-applicability";
 
 /**

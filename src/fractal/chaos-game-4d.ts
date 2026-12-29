@@ -75,21 +75,11 @@ import type {
   Vec4,
 } from "./types";
 export {
-  prepareSchedule4,
   prepareChaosGame4,
-  type PreparedSchedule4,
   type PreparedChaosGame4,
 } from "./chaos-game-prepare-4d";
-export {
-  pickIndex4,
-  stepOrbit4,
-  plotPoint4,
-  type OrbitStep4,
-} from "./chaos-game-orbit-4d";
-export {
-  runChaosGame4TiledPoints,
-  type TiledChaosGame4Result,
-} from "./chaos-game-tiled-4d";
+export { pickIndex4, stepOrbit4, plotPoint4 } from "./chaos-game-orbit-4d";
+export { runChaosGame4TiledPoints } from "./chaos-game-tiled-4d";
 
 /**
  * Result of running the 4D chaos game: the cloud split into a shader-ready

@@ -73,17 +73,7 @@
 // The system program's vocabulary lives GLSL-free in
 // surface-system-program.ts (the leg verdict worker judges programs
 // without this tracer's source); its long-standing import path is here.
-export {
-  SURFACE_MAX_MAPS,
-  SURFACE_MAX_RECORDS,
-  escapeSystemWantPost,
-  surfaceSystemProgramMismatch,
-  surfaceSystemWants,
-} from "./surface-system-program";
-export type {
-  SurfaceSystemProgram,
-  SurfaceSystemWants,
-} from "./surface-system-program";
+export { SURFACE_MAX_MAPS } from "./surface-system-program";
 // The sphere-inversion arm's block caps and capacity arithmetic live in
 // fractal/surface-sphere-inversion-gpu.ts, beside the table wire they size
 // and the WGSL kernel's own cap, because surface-eligibility.ts has to read
@@ -91,13 +81,10 @@ export type {
 // imports only pure modules.
 export {
   SPHERE_INVERSION_GLSL_COLOR_SLOTS as SURFACE_SPHERE_INVERSION_COLOR_SLOTS,
-  SPHERE_INVERSION_GLSL_MAX_GENERATORS as SURFACE_SPHERE_INVERSION_MAX_GENERATORS,
-  SPHERE_INVERSION_GLSL_MAX_SEED_MEMBERS as SURFACE_SPHERE_INVERSION_MAX_SEED_MEMBERS,
   SPHERE_INVERSION_GLSL_TABLE_ENTRIES as SURFACE_SPHERE_INVERSION_TABLE_ENTRIES,
   sphereInversionFitsFragmentArm,
 } from "../fractal/surface-sphere-inversion-gpu";
 export {
-  SURFACE_GRID_SKIP_CAP,
   SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
   SURFACE_FULL_MARCH_STEPS,
   SURFACE_PREVIEW_MARCH_STEPS,
@@ -118,7 +105,6 @@ export {
   surfaceFragmentFor,
 } from "./surface-material-assembler";
 export {
-  installSurfaceOpacityStates,
   surfaceOpacityStatesOf,
   setSurfaceRootHidden,
   createSurfaceOpacityMixMaterial,
@@ -127,8 +113,6 @@ export {
 export {
   configureSurfaceLUTTexture,
   configureSurfaceGridTexture,
-  emptySurfaceGridTexture,
-  surfaceShapeMeshSdfUniform,
   setSurfaceShapeMeshSdf,
   setSurfaceGrid,
   setSurfaceGridEnabled,
@@ -136,17 +120,10 @@ export {
 export { createSurfaceMaterial } from "./surface-material-create";
 export {
   materialSurfaceTiling,
-  surfaceTilingWouldChange,
   installSurfaceTiling,
 } from "./surface-material-tiling-install";
 export { setSurfaceShapeTrapUniforms } from "./surface-material-shape-install";
-export {
-  surfaceSystemVariant,
-  escapeSystemRebuild,
-  bulbSystemRebuild,
-  mengerSystemRebuild,
-} from "./surface-material-rebuild";
-export type { SurfaceSystemVariant } from "./surface-material-rebuild";
+export { surfaceSystemVariant } from "./surface-material-rebuild";
 export {
   retargetSurfaceSystem,
   setSurfaceSystem,
@@ -169,7 +146,6 @@ export {
   setSurfaceBalloon,
   packSurfaceBalloonTint,
   packSurfaceBalloonPalette,
-  packSurfacePentagridUniforms,
   setSurfaceGroundPlane,
   setSurfaceMaterials,
   setSurfaceLighting,

@@ -178,22 +178,14 @@ export {
   nextTransportQuantum,
   transportQuantumCap,
   SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
-  SURFACE_COMPUTE_TRANSPORT_SPEC_AHEAD,
-  SURFACE_COMPUTE_TRANSPORT_SPEC_MIN_OVERLAP,
   SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS,
 } from "./surface-compute-transport";
 export * from "./surface-compute-batches";
 export * from "./surface-compute-plan";
 export * from "./surface-compute-raster";
-export {
-  realLightCopyDepth,
-  realLightPasses,
-  surfaceComputeLensRows,
-} from "./surface-compute-real-light";
+export { surfaceComputeLensRows } from "./surface-compute-real-light";
 export {
   encodeSurfaceComputeHdr,
-  encodeSurfaceComputeLayerMean,
-  foldSurfaceComputeLayerSample,
   subPixelSample,
   surfaceComputeLightingVisibility,
 } from "./surface-compute-samples";

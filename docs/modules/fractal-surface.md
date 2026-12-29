@@ -319,7 +319,7 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
 - `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
   `surface-de-inverses.ts`, `surface-de-build.ts`, `surface-de-query.ts` —
   the parts of `surface-de.ts`, which stays the import path and re-exports
-  every public name. State: the prepared descriptor, the fold radii and the
+  the names imported through it. State: the prepared descriptor, the fold radii and the
   constants the 4D twin imports. Transforms: singular values, fold and
   variation classification and the whole-system refusals. Bounds: probe
   windows, fitted and origin balls, the analytic closure, component frames,

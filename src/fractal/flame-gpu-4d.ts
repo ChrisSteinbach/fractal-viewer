@@ -122,7 +122,6 @@ export {
 export type {
   GpuFlameSystemSpec4,
   GpuParams4Fields,
-  PackedGpuSystem4,
 } from "./flame-gpu-4d-pack";
 export {
   convertGpuDisplayHistogram4,

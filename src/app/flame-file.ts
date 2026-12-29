@@ -87,21 +87,15 @@
  * browser-tied (tests run under jsdom); that is why it lives in `src/app/`
  * and not the dependency-free `src/fractal/`.
  */
-export {
-  decodeFlameFile,
-  type DecodedFlameFile,
-  type DecodedFlameScene,
-} from "./flame-file-import";
-export { encodeFlameFile, type FlameFileExport } from "./flame-file-export";
+export { decodeFlameFile } from "./flame-file-import";
+export { encodeFlameFile } from "./flame-file-export";
 export { KNOWN_XFORM_ATTRS } from "./flame-file-vocabulary";
 export {
   FLAM3_BRIGHTNESS_AREA_GAIN,
   FLAM3_BRIGHTNESS_KAPPA_FALLBACK,
-  flam3BrightnessFromExposure,
   flam3CameraFromPose,
   flam3CameraPose,
   flam3ExposureFromBrightness,
   flam3FrameArea,
-  readFlam3Camera,
   type Flam3Camera,
 } from "./flame-file-framing";

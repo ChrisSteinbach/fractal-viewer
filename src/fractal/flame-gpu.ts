@@ -6,7 +6,7 @@
  * that turn a plain-object system into the kernel's flat GPU buffers
  * (`flame-gpu-pack.ts`, `-lanes.ts`, `-emitters.ts`), the readback converters
  * (`-histogram.ts`) and the two display kernels (`-downsample.ts`,
- * `-adaptive.ts`) are their own modules, re-exported here.
+ * `-adaptive.ts`) are their own modules, imported through this one.
  *
  * All of them are dependency-free and browser-free — plain
  * data in, plain data out — so the layout rules, weight tables, chain
@@ -94,10 +94,8 @@ import { FLAME_GPU_WARPS_WGSL } from "./flame-gpu-wgsl-warps";
 export {
   BYTES_PER_GPU_BUCKET,
   CHAIN_STRIDE_BYTES,
-  COLORS_BYTES,
   COLOR_FIXED_POINT_SCALE,
   EMITTER_OVERLAP_ATTEMPTS,
-  EMITTER_PART_STRIDE_BYTES,
   HIST_U32_PER_BUCKET,
   KERNEL_VARIATION_INDEX,
   MAX_SLOT_LANES,
@@ -111,28 +109,19 @@ export {
 export {
   FlameGpuSlotCapacityError,
   findSlotCapacityOverflow,
-  packVariations,
   slotLaneDemand,
-  slotLaneDemandFits,
   variationLaneParams,
   writeSlotLanes,
 } from "./flame-gpu-lanes";
-export type {
-  PackedSlotLanes,
-  SlotCapacityOverflow,
-  SlotLaneDemand,
-} from "./flame-gpu-lanes";
+export type { SlotCapacityOverflow } from "./flame-gpu-lanes";
 export {
   MAX_EMITTER_TRIANGLE_TABLE_BYTES,
   MAX_EMITTER_TRIANGLE_TABLE_FLOATS,
   buildGearTriangleTable,
   buildMeshTriangleTable,
   createGearTableBuilder,
-  emitterPartWeight,
-  finishGearTableBuilder,
   writeEmitterPart,
 } from "./flame-gpu-emitters";
-export type { GearTableBuilder, GearTableRegion } from "./flame-gpu-emitters";
 export {
   packChaosRowsTable,
   packGpuChains,
@@ -140,15 +129,8 @@ export {
   packGpuParams,
   packGpuSystem,
   planGpuDispatches,
-  writeColorEntry,
 } from "./flame-gpu-pack";
-export type {
-  GpuDispatchPlan,
-  GpuFlameBalloonEchoFields,
-  GpuFlameSystemSpec,
-  GpuParamsFields,
-  PackedGpuSystem,
-} from "./flame-gpu-pack";
+export type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu-pack";
 export {
   convertGpuDisplayHistogram,
   convertGpuHistogram,
@@ -159,7 +141,6 @@ export {
   FLAME_GPU_DOWNSAMPLE_WGSL,
   packGpuDownsample,
 } from "./flame-gpu-downsample";
-export type { PackedGpuDownsample } from "./flame-gpu-downsample";
 export {
   ADAPTIVE_CLASS_U32S,
   ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,

@@ -41,10 +41,6 @@ export {
   prepareEmitters,
   emitterSeed,
   createEmitterStream,
-  type EmitterSampler,
-  type EmitterSamplerUnsupportedReason,
-  type EmitterSamplerCapability,
-  type EmitterStream,
 } from "./chaos-game-emitters";
 export {
   MAX_TRANSFORMS,
@@ -69,25 +65,18 @@ export {
   symmetryRotation,
   prepareChaosGame,
   type ChaosSelection,
-  type PreparedSchedule,
   type PreparedChaosGame,
 } from "./chaos-game-prepare";
 export {
   WARMUP_ITERATIONS,
   ESCAPE_LIMIT,
   CHAOS_SUB_ORBIT_POINTS,
-  chaosPointIteration,
-  chaosRefuseIteration,
   pickScheduleIndex,
   pickIndex,
   stepOrbit,
   plotPoint,
-  type OrbitStep,
 } from "./chaos-game-orbit";
-export {
-  runChaosGameTiledPoints,
-  type TiledChaosGameResult,
-} from "./chaos-game-tiled";
+export { runChaosGameTiledPoints } from "./chaos-game-tiled";
 
 /** Result of running the chaos game: a flat point cloud plus metadata. */
 export interface ChaosGameResult {

@@ -1,7 +1,7 @@
 /**
  * The preset catalog, and the one import path for presets. `PRESETS` is the
  * ordered list of menu keys; the constructors live in the `presets-*.ts` family
- * modules and the side tables in `presets-tables.ts`, all re-exported here.
+ * modules and the side tables in `presets-tables.ts`, imported through here.
  */
 
 import {
@@ -120,7 +120,6 @@ export {
   hopfBloom,
   juliaStrata,
   pentatopePinwheel,
-  pentatopePinwheelLens,
 } from "./presets-flame";
 export {
   mandelboxClassic,
@@ -145,8 +144,6 @@ export {
   defaultFinalTransform,
   swirlTetrahedronLens,
   swirlPentatopeLens,
-  fourFinishes,
-  fourFinishesLens,
   twistedSpongeMaps,
   twistedSponge4Maps,
   twistedSpongeLens,
@@ -173,7 +170,6 @@ export {
   PRESET_MENGER_TWISTS,
   PRESET_SPHAIRAHEDRONS,
   PRESET_VIEWS,
-  type PresetCameraView,
   type PresetFourDView,
   type PresetView,
 } from "./presets-tables";

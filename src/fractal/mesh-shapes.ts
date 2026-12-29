@@ -9,7 +9,6 @@
  * what the rest of the program may use.
  */
 export {
-  CUSTOM_MESH_ASSET_ID_PATTERN,
   MAX_CUSTOM_MESHES_PER_SCENE,
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   MAX_LOCAL_MESH_TRIANGLES,
@@ -19,7 +18,6 @@ export {
   isCatalogMeshAssetId,
   isCustomMeshAssetId,
   isMeshAssetId,
-  type CatalogMeshAssetId,
   type CustomMeshAssetId,
   type MeshAssetId,
   type PreparedMeshAsset,
@@ -37,11 +35,9 @@ export {
   sampleMeshSdf,
   serializeMeshSdfBake,
   type MeshSdfAtlas,
-  type MeshSdfAtlasEntry,
   type MeshSdfBake,
   type SerializedMeshSdfBake,
 } from "./mesh-bake";
-export { MESH_VALIDATION_WORK_LIMIT } from "./mesh-intersections";
 export { ingestMeshAsset } from "./mesh-prepare";
 export {
   meshContainsPoint,

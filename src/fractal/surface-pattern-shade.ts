@@ -7,7 +7,6 @@ import {
   PATTERN_DETAIL_SCALE_MULTIPLIER,
   PATTERN_NATIVE_WARP_CYCLES,
   PATTERN_NOISE_OCTAVES,
-  type PatternQuery,
   type ResolvedSurfacePattern,
 } from "./surface-pattern";
 import {
@@ -853,5 +852,3 @@ export const PATTERN_SHADE_CONSTANTS = {
   axisRadix: SURFACE_PATTERN_WIRE_AXIS_RADIX,
   strengthSteps: SURFACE_PATTERN_WIRE_STRENGTH_STEPS,
 } as const;
-
-export type { PatternQuery };

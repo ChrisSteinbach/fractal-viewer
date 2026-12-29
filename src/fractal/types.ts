@@ -2,11 +2,7 @@ import type { ShapeSpec } from "./shapes";
 import type { SurfacePattern } from "./surface-pattern";
 import type { Affine } from "./affine";
 import type { Affine4 } from "./affine4";
-export type {
-  SurfacePattern,
-  SurfacePatternAxis,
-  SurfacePatternKind,
-} from "./surface-pattern";
+export type { SurfacePattern } from "./surface-pattern";
 // The affine shapes ride the document vocabulary: Transform.post is an
 // `Affine`, Transform4.post4 an `Affine4`, and the app-side validators and
 // UI import them from here like every other document-facing type.
