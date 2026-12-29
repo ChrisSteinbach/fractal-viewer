@@ -547,24 +547,6 @@ export function sphContains(
   return !s.capped && tileSDF(scene, s.x) <= 0;
 }
 
-/** The orbit-of-balls estimate: min over seed spheres, folded — the
- * reference's renderMode-1 form and the tile cross-check's instrument. */
-export function estimateSeedOrbit(
-  scene: SphScene,
-  seeds: HSphere[],
-  p: ArrayLike<number>,
-  fudge: number,
-  s: SphScratch,
-): number {
-  foldQuery(scene, p, s);
-  let best = Infinity;
-  for (const b of seeds) {
-    const d = (dist(s.x, b.c) - b.r) / Math.abs(s.lambda);
-    if (d < best) best = d;
-  }
-  return best * fudge;
-}
-
 // ------------------------------------------------------------ constructions
 
 export interface BuildOptions {

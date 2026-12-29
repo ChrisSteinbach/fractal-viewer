@@ -154,25 +154,6 @@ export function withGroundPlaneDisabled(source) {
   });
 }
 
-export function withSurfaceColorSource(source, colorSource) {
-  const allowed = [
-    "transform",
-    "palette",
-    "height",
-    "radius",
-    "rings",
-    "sheets",
-  ];
-  if (!allowed.includes(colorSource)) {
-    throw new TypeError(
-      "unsupported surface color source " + String(colorSource),
-    );
-  }
-  return deriveSceneHash(source, (document) => {
-    document.surface = { ...document.surface, colorSource };
-  });
-}
-
 /** Author every base transform, which is mandatory for all 4D fixtures. */
 export function withPatternFamily(source, family) {
   if (!PATTERN_FAMILIES.includes(family)) {
