@@ -4,6 +4,7 @@
  * that carries a local mesh to a worker.
  */
 import {
+  MAX_CUSTOM_MESHES_PER_SCENE,
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   MAX_LOCAL_MESH_TRIANGLES,
   MAX_LOCAL_MESH_VERTICES,
@@ -289,6 +290,72 @@ export function prepareSerializedCustomMeshAsset(
   serialized: SerializedPreparedMeshAsset,
 ): PreparedMeshAsset {
   return prepareSerializedCustomMeshAssetWithMode(serialized, true);
+}
+
+function sameMeshSource(
+  left: SerializedPreparedMeshAsset,
+  right: SerializedPreparedMeshAsset,
+): boolean {
+  return (
+    left.vertices instanceof Float64Array &&
+    right.vertices instanceof Float64Array &&
+    left.triangles instanceof Uint32Array &&
+    right.triangles instanceof Uint32Array &&
+    left.vertices.length === right.vertices.length &&
+    left.triangles.length === right.triangles.length &&
+    left.vertices.every((value, index) =>
+      Object.is(value, right.vertices[index]),
+    ) &&
+    left.triangles.every((value, index) => value === right.triangles[index])
+  );
+}
+
+/** Refuse a message that carries two different meshes under one id. `carrier`
+ * names the message in the error. */
+export function refuseConflictingMeshSources(
+  wires: readonly SerializedPreparedMeshAsset[],
+  carrier: string,
+): void {
+  for (let index = 0; index < wires.length; index += 1) {
+    for (let earlier = 0; earlier < index; earlier += 1) {
+      if (
+        wires[earlier].id === wires[index].id &&
+        !sameMeshSource(wires[earlier], wires[index])
+      ) {
+        throw new RangeError(`serialized mesh conflicts within ${carrier}`);
+      }
+    }
+  }
+}
+
+/** Install every source wire of one message, or none of the new ones: all are
+ * prepared, which is what can refuse, before the first is installed. */
+export function installSerializedCustomMeshAssets(
+  wires: readonly SerializedPreparedMeshAsset[],
+): void {
+  for (const wire of wires) {
+    if (hasMeshAsset(wire.id)) installSerializedCustomMeshAsset(wire);
+  }
+  const stagedIds = new Set<string>();
+  const staged: PreparedMeshAsset[] = [];
+  for (const wire of wires) {
+    if (hasMeshAsset(wire.id) || stagedIds.has(wire.id)) continue;
+    staged.push(prepareSerializedCustomMeshAsset(wire));
+    stagedIds.add(wire.id);
+  }
+  for (const asset of staged) installCustomMeshAsset(asset);
+}
+
+/** Install the sources of a worker's `start` command, which carries the meshes
+ * of one scene. */
+export function installStartMeshAssets(
+  wires: readonly SerializedPreparedMeshAsset[] = [],
+): void {
+  if (wires.length > MAX_CUSTOM_MESHES_PER_SCENE) {
+    throw new RangeError("too many custom mesh sources in start command");
+  }
+  refuseConflictingMeshSources(wires, "start command");
+  installSerializedCustomMeshAssets(wires);
 }
 
 /** Reconstruct a source already fully validated in the dedicated mesh worker.

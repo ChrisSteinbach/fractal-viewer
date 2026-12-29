@@ -1,6 +1,8 @@
 import {
   hasMeshAsset,
   installCustomMeshAsset,
+  installStartMeshAssets,
+  MAX_CUSTOM_MESHES_PER_SCENE,
   MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   meshAsset,
   pinCustomMeshAssets,
@@ -108,5 +110,46 @@ describe("custom mesh runtime retention", () => {
     nestedRelease();
     expect(firstSet.every(hasMeshAsset)).toBe(true);
     expect(secondSet.some(hasMeshAsset)).toBe(false);
+  });
+});
+
+describe("installing a start command's meshes", () => {
+  afterEach(() => clean());
+
+  it("installs each mesh once however often the command carries it", () => {
+    installStartMeshAssets([source(0), source(1), source(0)]);
+
+    expect(hasMeshAsset(id(0))).toBe(true);
+    expect(hasMeshAsset(id(1))).toBe(true);
+  });
+
+  it("refuses two different meshes under one id", () => {
+    const other = { ...source(0), vertices: source(0).vertices.slice() };
+    other.vertices[0] = 2;
+
+    expect(() => installStartMeshAssets([source(0), other])).toThrow(
+      "serialized mesh conflicts within start command",
+    );
+    expect(hasMeshAsset(id(0))).toBe(false);
+  });
+
+  it("installs none of the new meshes when one of them is malformed", () => {
+    const broken = { ...source(1), triangles: new Uint32Array([0, 1]) };
+
+    expect(() => installStartMeshAssets([source(0), broken])).toThrow(
+      "serialized mesh arrays are malformed",
+    );
+    expect(hasMeshAsset(id(0))).toBe(false);
+  });
+
+  it("refuses more meshes than one scene may hold", () => {
+    const wires = Array.from(
+      { length: MAX_CUSTOM_MESHES_PER_SCENE + 1 },
+      (_, index) => source(index),
+    );
+
+    expect(() => installStartMeshAssets(wires)).toThrow(
+      "too many custom mesh sources in start command",
+    );
   });
 });

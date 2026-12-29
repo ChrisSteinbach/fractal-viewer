@@ -55,26 +55,9 @@ import {
   type PreparedMeshAsset,
   type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
+  refuseConflictingMeshSources,
 } from "../fractal/mesh-shapes";
 import { MAX_CUSTOM_MESHES_PER_SCENE } from "../fractal/custom-mesh";
-
-function sameMeshSource(
-  left: SerializedPreparedMeshAsset,
-  right: SerializedPreparedMeshAsset,
-): boolean {
-  return (
-    left.vertices instanceof Float64Array &&
-    right.vertices instanceof Float64Array &&
-    left.triangles instanceof Uint32Array &&
-    right.triangles instanceof Uint32Array &&
-    left.vertices.length === right.vertices.length &&
-    left.triangles.length === right.triangles.length &&
-    left.vertices.every((value, index) =>
-      Object.is(value, right.vertices[index]),
-    ) &&
-    left.triangles.every((value, index) => value === right.triangles[index])
-  );
-}
 
 function installRequestMeshAssets(
   wires: readonly SerializedPreparedMeshAsset[] = [],
@@ -93,16 +76,7 @@ function installRequestMeshAssets(
   ) {
     throw new RangeError("too many custom mesh assets in request");
   }
-  for (let index = 0; index < wires.length; index += 1) {
-    for (let earlier = 0; earlier < index; earlier += 1) {
-      if (
-        wires[earlier].id === wires[index].id &&
-        !sameMeshSource(wires[earlier], wires[index])
-      ) {
-        throw new RangeError("serialized mesh conflicts within request");
-      }
-    }
-  }
+  refuseConflictingMeshSources(wires, "request");
   touchInstalledCustomMeshAssets(activeIds);
   const sourcesById = new Map<string, PreparedMeshAsset>();
   const stagedSources: PreparedMeshAsset[] = [];

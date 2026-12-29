@@ -46,13 +46,7 @@ import type { Rng } from "../fractal/rng";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import type { PointTilingPlan } from "../fractal/point-tiling";
 import type { TilingSpec } from "../fractal/tiling";
-import {
-  hasMeshAsset,
-  installCustomMeshAsset,
-  installSerializedCustomMeshAsset,
-  prepareSerializedCustomMeshAsset,
-  type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+import { installStartMeshAssets } from "../fractal/mesh-shapes";
 import {
   Cpu4DFlameBackend,
   CpuFlameBackend,
@@ -82,54 +76,6 @@ import type {
   Transform4,
   Vec4,
 } from "../fractal/types";
-import { MAX_CUSTOM_MESHES_PER_SCENE } from "../fractal/custom-mesh";
-
-function sameMeshSource(
-  left: SerializedPreparedMeshAsset,
-  right: SerializedPreparedMeshAsset,
-): boolean {
-  return (
-    left.vertices instanceof Float64Array &&
-    right.vertices instanceof Float64Array &&
-    left.triangles instanceof Uint32Array &&
-    right.triangles instanceof Uint32Array &&
-    left.vertices.length === right.vertices.length &&
-    left.triangles.length === right.triangles.length &&
-    left.vertices.every((value, index) =>
-      Object.is(value, right.vertices[index]),
-    ) &&
-    left.triangles.every((value, index) => value === right.triangles[index])
-  );
-}
-
-function installStartMeshAssets(
-  wires: readonly SerializedPreparedMeshAsset[] = [],
-): void {
-  if (wires.length > MAX_CUSTOM_MESHES_PER_SCENE) {
-    throw new RangeError("too many custom mesh sources in start command");
-  }
-  for (let index = 0; index < wires.length; index += 1) {
-    for (let earlier = 0; earlier < index; earlier += 1) {
-      if (
-        wires[earlier].id === wires[index].id &&
-        !sameMeshSource(wires[earlier], wires[index])
-      ) {
-        throw new RangeError("serialized mesh conflicts within start command");
-      }
-    }
-  }
-  for (const wire of wires) {
-    if (hasMeshAsset(wire.id)) installSerializedCustomMeshAsset(wire);
-  }
-  const stagedIds = new Set<string>();
-  const staged = [];
-  for (const wire of wires) {
-    if (hasMeshAsset(wire.id) || stagedIds.has(wire.id)) continue;
-    staged.push(prepareSerializedCustomMeshAsset(wire));
-    stagedIds.add(wire.id);
-  }
-  for (const asset of staged) installCustomMeshAsset(asset);
-}
 
 /** The display size, and the accumulation size the selected engine runs at. */
 export interface FlameFrameSize {

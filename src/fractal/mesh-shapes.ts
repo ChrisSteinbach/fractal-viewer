@@ -47,6 +47,9 @@ export {
   sampleMeshSurface,
 } from "./mesh-query";
 export {
+  installSerializedCustomMeshAssets,
+  installStartMeshAssets,
+  refuseConflictingMeshSources,
   hasMeshAsset,
   installCustomMeshAsset,
   installSerializedCustomMeshAsset,
