@@ -1026,3 +1026,87 @@ export type FourDRenderColor =
       axisColors?: PositionAxisColors;
     }
   | { kind: "uniform"; color: Vec3 };
+
+/** What a Flame or Solid worker holds when it picks its
+ * {@link FourDRenderColor}: the palette, and the explorer's 4D color mode with
+ * the entry cloud's extents. */
+export interface FourDRenderColorInputs {
+  /** The structural palette, or null when the palette is `"legacy"`. */
+  colorLUT: Float32Array | null;
+  colorMode: FourDColorMode;
+  colorGamma: number;
+  rampPalette: PaletteSpec;
+  positionAxisColors: PositionAxisColors | undefined;
+  center: Vec4;
+  halfExtents: Vec4;
+  radiusMin: number;
+  radiusMax: number;
+  /** The BASE maps, before the kaleidoscope copies them. */
+  baseTransforms: readonly { colorIndex?: number }[];
+  baseTransformCount: number;
+}
+
+/**
+ * The 4D render color those inputs ask for, built once per accumulation. A
+ * palette always wins (structural coloring, the 3D path's own precedence);
+ * without one the explorer's 4D color mode decides.
+ */
+export function fourDRenderColor(
+  inputs: FourDRenderColorInputs,
+): FourDRenderColor {
+  const { center, halfExtents, colorGamma, rampPalette } = inputs;
+  if (inputs.colorLUT !== null) {
+    return { kind: "structural", lut: inputs.colorLUT };
+  }
+  switch (inputs.colorMode) {
+    case "wBlueOrange":
+    case "wPurpleGreen":
+    case "wCyanMagenta":
+      return { kind: "wRamp", side: W_SIDE_PALETTES[inputs.colorMode] };
+    case "transform":
+      return {
+        kind: "transform",
+        // BASE maps, not the symmetry-expanded slot count: the accumulators
+        // and the GPU kernel index this by `idx % baseTransformCount`, so
+        // every kaleidoscope copy takes the color of the map it copies, and
+        // the hues stay put when the kaleidoscope's order changes.
+        palette: transformColors(
+          inputs.baseTransformCount,
+          inputs.baseTransforms.map((t) => t.colorIndex),
+        ),
+      };
+    case "height":
+      return {
+        kind: "height",
+        lut: buildColorModeLUT("height", colorGamma, rampPalette),
+        minY: center[1] - halfExtents[1],
+        maxY: center[1] + halfExtents[1],
+      };
+    case "radius":
+      return {
+        kind: "radius",
+        lut: buildColorModeLUT("radius", colorGamma, rampPalette),
+        center,
+        minD: inputs.radiusMin,
+        maxD: inputs.radiusMax,
+      };
+    case "position":
+      return {
+        kind: "position",
+        min: [
+          center[0] - halfExtents[0],
+          center[1] - halfExtents[1],
+          center[2] - halfExtents[2],
+        ],
+        max: [
+          center[0] + halfExtents[0],
+          center[1] + halfExtents[1],
+          center[2] + halfExtents[2],
+        ],
+        colorGamma,
+        axisColors: inputs.positionAxisColors,
+      };
+    case "uniform":
+      return { kind: "uniform", color: UNIFORM_POINT_COLOR };
+  }
+}
