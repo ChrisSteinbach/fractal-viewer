@@ -308,10 +308,6 @@ function slice4(): CinematicScene {
 /** Builders are lazy: a selected row does not pay the other family's probe. */
 export const CINEMATIC_SCENE_BUILDERS = { cathedral, cavern, slice4 };
 
-export function createCinematicScenes(): CinematicScene[] {
-  return Object.values(CINEMATIC_SCENE_BUILDERS).map((build) => build());
-}
-
 /** One actual affine cell closes most of the rear portal. The cell is itself
  * recursive, so "closed" still retains its smaller real openings. Both
  * scenarios are ordinary application IFS documents within the 24-map cap. */

@@ -31,7 +31,6 @@ const FORCE = args.force !== undefined && args.force !== "false";
  * export is a 66-row band, so the 560-row export tiles into 9. */
 const MAX_RAYS = Number(args.maxrays ?? 60_000);
 const DEFAULT_VIEWPORT = { width: 900, height: 560 };
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 function pngDimensions(bytes) {
   if (

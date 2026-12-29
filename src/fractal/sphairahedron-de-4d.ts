@@ -369,10 +369,3 @@ export function sphairahedronHitInfo4(
   evaluate4(de, p, out);
   return out;
 }
-
-/** MEMBERSHIP in the union of tiles at dim 4. */
-export function sphairahedronContains4(de: SphairahedronDE4, p: Vec4): boolean {
-  fold4(de, p);
-  if (foldPole || foldCapped) return false;
-  return tileSDF4(de, foldX, foldY, foldZ, foldW) <= 0;
-}

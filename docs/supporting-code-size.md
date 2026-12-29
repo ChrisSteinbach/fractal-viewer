@@ -8,13 +8,13 @@ It is a review. It changes no harness and no verdict.
 67 files reach 1,000 lines. 66 did at `0c43cb64`; the new one is
 `surface-material-digest.test.ts`, which pins the split GLSL generators.
 
-| Family         | Files |   Lines | Disposition                                    |
-| -------------- | ----: | ------: | ---------------------------------------------- |
-| Unit tests     |    42 | 108,447 | Follow the module splits, one family a time    |
-| Bench          |     3 |  24,040 | Cut the entry point by leg family              |
-| Browser gates  |     9 |  14,082 | Cut one; keep the others whole                 |
-| Harness sheets |     9 |  14,196 | Keep whole                                     |
-| Other scripts  |     4 |   5,366 | Keep the gate map; check three probes are used |
+| Family         | Files |   Lines | Disposition                                 |
+| -------------- | ----: | ------: | ------------------------------------------- |
+| Unit tests     |    42 | 108,447 | Follow the module splits, one family a time |
+| Bench          |     3 |  24,040 | Cut the entry point by leg family           |
+| Browser gates  |     9 |  14,082 | Cut one; keep the others whole              |
+| Harness sheets |     9 |  14,196 | Keep whole                                  |
+| Other scripts  |     4 |   5,366 | Keep the gate map and the three probe files |
 
 ## Before any of these cuts
 
@@ -102,10 +102,12 @@ read together, and the recorded numbers come from that text. Keep them whole.
 ## Other scripts
 
 `gate-map.ts` (1,600, up 265 from the new module paths) is one table that one
-test checks. Keep it. `video-export-quality.probe.mjs`,
-`march-readback-ab.mjs` and `pattern-release-fixtures.mjs` are probes or
-fixtures for particular questions. Find out whether each is still run before
-considering a split; a finished probe is better removed.
+test checks. Keep it. Keep the other three too:
+`pattern-release-fixtures.mjs` is imported by the pattern release check and
+four Surface gates, and `video-export-quality.probe.mjs` and
+`march-readback-ab.mjs` are the instruments behind recorded measurements
+([modules/app-runtime.md](modules/app-runtime.md),
+[surface-compute-renderer.md](surface-compute-renderer.md)).
 
 ## The panel's markup and stylesheet
 
@@ -117,11 +119,10 @@ Keep them.
 
 ## Proposed follow-ups
 
-Each is mergeable alone. None is filed yet.
+Each is mergeable alone.
 
 1. Cut the bench entry point by leg family, DE agreement first.
 2. Partition the Surface WGSL, DE and GLSL tests along the module families.
 3. Partition the codec's tests by document domain, as the codec now is.
 4. Partition the compute renderer's and Flame worker's tests.
 5. Move `tiling-ui`'s legs into `scripts/lib/`.
-6. Check the three probes and remove the finished ones.

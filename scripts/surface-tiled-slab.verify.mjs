@@ -92,11 +92,6 @@ const DEFAULT_CAPTURE_MS = 300000;
  * Measured entry/thick/identity figures are recorded in
  * docs/surface-slice-thickness.md. */
 const COMPOSED_SETTLE_MS = 1200000;
-/** The thick export must sit canvas-close (the same render read through
- * the export pipeline, DOF aside) and must differ from both references —
- * see the capture row's doc for why the cover gate's 2x ratio is the
- * wrong shape for this scene. */
-const CAPTURE_CANVAS_CEILING = 8;
 /** The thick frame must visibly differ from the entry frame. */
 const THICK_CHANGED_FRACTION = 0.0001;
 
