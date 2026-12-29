@@ -285,7 +285,7 @@ export const SURFACE_PATTERN_STRENGTH_JITTER = 0.05;
 
 /**
  * How much wider every jitter half-range above gets on the grid's one
- * "wildcard" cell ({@link MutationOptions.wildcard}): `2.5x` reads as a
+ * "wildcard" cell (`SeededMutationProfile.wildcard`): `2.5x` reads as a
  * clearly bolder nudge without being so wide it swamps the gentler cells'
  * whole reason for existing (a range of "how different" across the grid).
  * Rotation/w-rotation still wrap through {@link wrapAngle} at the wider

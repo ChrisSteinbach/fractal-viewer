@@ -4,7 +4,7 @@
  * the original, Apophysis-mutation-window style, so a user can pick a
  * pleasing near neighbor instead of hand-tweaking sliders or rerolling a
  * whole new "Surprise Me" system from scratch. Where {@link randomSystem}
- * ("./random-system") draws a system from nothing, {@link mutateSystem}
+ * ("./random-system") draws a system from nothing, {@link mutateSystemSeeded}
  * nudges every numeric field of an EXISTING one by a small random amount —
  * small enough that a mutant reads as "the same system, nudged", not a
  * different attractor.
@@ -27,8 +27,7 @@
  * This file is the seeded child (the version, the lockable domains, the
  * attempt gate) and the public surface. The rules it draws with are the
  * `mutate-*.ts` modules: ranges, variation entries and their parameters, map
- * fields, structural selection, domains, streams, subject blocks and the
- * injected-`Rng` profile.
+ * fields, structural selection, domains, streams and subject blocks.
  */
 import type { MorphSystem } from "./morph";
 import {
@@ -59,29 +58,13 @@ import { limitGrowth, mutationNeeds } from "./mutation-needs";
 import { scoreSystem, MIN_OCCUPIED_CELLS } from "./random-system";
 import { subjectOf } from "./subject-variation";
 
-export { mutateSystem } from "./mutate-legacy";
 export { mutateSphereInversionBlock } from "./mutate-subject";
-
-/**
- * One "wildcard" cell per mutation grid: every other cell is a
- * gentle nudge, but a grid of only-gentle nudges risks looking like the same
- * system eight times over at a glance. The wildcard cell widens every jitter
- * range ({@link WILDCARD_SPREAD}) AND adds one structural kick (a variation
- * swap, or — for a map with nothing to swap, or one whose formula is the shape
- * itself — a full rotation reroll) so at least one cell in the grid reads as a
- * genuinely different exploration direction, not just noise.
- */
-export interface MutationOptions {
-  /** One "wildcard" cell per grid: jitter scaled up plus one structural kick. */
-  wildcard?: boolean;
-}
 
 /**
  * The stable wire/version boundary for {@link mutateSystemSeeded}. Changing
  * a derived-stream name, field assignment, jitter rule, or retry-selection
  * rule requires a new version instead of silently changing existing lineage
- * nodes. The injected-RNG {@link mutateSystem} API above remains the legacy
- * compatibility profile and deliberately does not claim this version.
+ * nodes.
  *
  * Version 2's cause: the parametric julia family and curl joined the
  * vocabulary, which widened the wildcard swap pool ({@link

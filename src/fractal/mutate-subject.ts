@@ -73,7 +73,7 @@ export function mutateSubject(
 /**
  * Nudge a scene's sphere-inversion block (`sphere-inversion.ts`'s authored
  * form) — the mutation policy for the family, for the full-scene mutation
- * layer ({@link mutateSystem} reads a {@link MorphSystem}, which never
+ * layer (`mutateSystemSeeded` reads a {@link MorphSystem}, which never
  * carries the block, so a mutation grid can never MATERIALIZE one).
  *
  * - Only PRESENT continuous lengths move: `radiusFraction` (±0.01 absolute,
