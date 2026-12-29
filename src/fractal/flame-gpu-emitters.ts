@@ -6,6 +6,7 @@
  */
 import { rotationMatrixXYZ } from "./affine";
 import { meshAsset } from "./mesh-shapes";
+import { primitiveVolume, resolvePoseScale } from "./shapes";
 import type { ShapePart, ShapePose, ShapePrimitive } from "./shapes";
 import type { Vec3 } from "./types";
 
@@ -373,13 +374,6 @@ export function buildMeshTriangleTable(
   return region;
 }
 
-/** Restates `shapes.ts`'s private `resolvePoseScale`: non-finite or
- * non-positive resolves to the identity (that module's pose-domain rule). */
-function resolveEmitterPoseScale(pose: ShapePose | undefined): number {
-  const s = pose?.scale;
-  return typeof s === "number" && Number.isFinite(s) && s > 0 ? s : 1;
-}
-
 /** Restates `shapes.ts`'s private `poseOffset`'s VALUE (not its skip
  * optimization, which only matters for codegen): absent is the identity
  * offset. */
@@ -401,10 +395,10 @@ function resolveEmitterRotation(pose: ShapePose | undefined): number[] {
 }
 
 /**
- * Restates `shapes.ts`'s private `primitiveVolume(prim) * scale ** 3` —
- * the SAME weight `prepareShapeSampler` gives each part in its
+ * The weight `prepareShapeSampler` gives each part in its
  * volume-proportional pick, so this packer's multi-part search agrees
- * with the CPU oracle's about which part is "big". `triangleArea` is a
+ * with the CPU oracle's about which part is "big": the volume is its own
+ * {@link primitiveVolume}. `triangleArea` is a
  * triangulated kind's OWN measured total (for gear, not `shapes.ts`'s
  * private seeded-Monte-Carlo `gearProfileMeasures`, which this module
  * cannot reach), so a gear part's weight here and its device table's own
@@ -416,39 +410,13 @@ export function emitterPartWeight(
   triangleArea: number,
 ): number {
   const prim = part.primitive;
-  const scale = resolveEmitterPoseScale(part.pose);
-  let volume: number;
-  switch (prim.kind) {
-    case "sphere":
-      volume = Math.max(0, (4 / 3) * Math.PI * prim.radius ** 3);
-      break;
-    case "box":
-      volume = Math.max(0, 8 * prim.half[0] * prim.half[1] * prim.half[2]);
-      break;
-    case "torus":
-      volume = Math.max(
-        0,
-        2 * Math.PI * Math.PI * prim.major * prim.minor ** 2,
-      );
-      break;
-    case "capsule": {
-      const len = Math.hypot(
-        prim.b[0] - prim.a[0],
-        prim.b[1] - prim.a[1],
-        prim.b[2] - prim.a[2],
-      );
-      const r = Math.max(0, prim.radius);
-      volume = Math.PI * r * r * len + (4 / 3) * Math.PI * r ** 3;
-      break;
-    }
-    case "gear":
-      volume = Math.max(0, triangleArea * 2 * prim.halfHeight);
-      break;
-    case "mesh":
-      // A mesh emitter samples its authored triangle SURFACE, not a solid
-      // volume. Area scales quadratically under the part's uniform pose.
-      return Math.max(0, triangleArea) * scale ** 2;
+  const scale = resolvePoseScale(part.pose);
+  if (prim.kind === "mesh") {
+    // A mesh emitter samples its authored triangle SURFACE, not a solid
+    // volume. Area scales quadratically under the part's uniform pose.
+    return Math.max(0, triangleArea) * scale ** 2;
   }
+  const volume = primitiveVolume(prim, triangleArea);
   return volume * scale ** 3;
 }
 
@@ -531,7 +499,7 @@ export function writeEmitterPart(
     }
   }
   const offset = resolveEmitterOffset(part.pose);
-  const scale = resolveEmitterPoseScale(part.pose);
+  const scale = resolvePoseScale(part.pose);
   const po = base + EP_POSE_OFFSET_SCALE;
   f32[po] = offset[0];
   f32[po + 1] = offset[1];

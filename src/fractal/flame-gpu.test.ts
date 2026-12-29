@@ -1716,10 +1716,8 @@ describe("packGpuSystem shape emitters", () => {
     const u32 = new Uint32Array(packed.slots);
     const f32 = new Float32Array(packed.slots);
     expect(u32[EMITTER_PART_COUNT]).toBe(4);
-    // shapes.ts's own closed-form volumes (primitiveVolume, private —
-    // flame-gpu.ts's emitterPartWeight restates these same formulas; this
-    // test checks the restatement against the formulas themselves, written
-    // out independently, rather than against emitterPartWeight's own code).
+    // shapes.ts's closed-form volumes, which emitterPartWeight weighs by:
+    // written out independently here, never read from primitiveVolume.
     const vSphere = (4 / 3) * Math.PI * 1 ** 3;
     const vBox = 8 * 1 * 2 * 3;
     const vTorus = 2 * Math.PI * Math.PI * 1.5 * 0.3 ** 2;

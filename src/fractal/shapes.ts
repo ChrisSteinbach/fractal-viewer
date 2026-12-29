@@ -761,8 +761,13 @@ function gearOutlineDraw(
 }
 
 /** A primitive's closed-form volume (gear: measured — see
- * {@link gearProfileMeasures}); negative/degenerate params floor at 0. */
-function primitiveVolume(prim: ShapePrimitive): number {
+ * {@link gearProfileMeasures}, unless the caller has its own `gearArea`: the
+ * GPU flame packer weighs a gear by its triangle table's total); negative or
+ * degenerate params floor at 0. A mesh is weighed by its surface instead. */
+export function primitiveVolume(
+  prim: Exclude<ShapePrimitive, { kind: "mesh" }>,
+  gearArea?: number,
+): number {
   switch (prim.kind) {
     case "sphere":
       return Math.max(0, (4 / 3) * Math.PI * prim.radius ** 3);
@@ -779,13 +784,11 @@ function primitiveVolume(prim: ShapePrimitive): number {
       const r = Math.max(0, prim.radius);
       return Math.PI * r * r * len + (4 / 3) * Math.PI * r ** 3;
     }
-    case "mesh":
-      // Mesh parts use SURFACE measure in prepareShapeSampler, never this
-      // volume path. Returning the native area keeps this total if a future
-      // caller asks for the primitive's own authored measure directly.
-      return meshAsset(prim.meshId).totalArea;
     case "gear":
-      return Math.max(0, gearProfileMeasures(prim).area * 2 * prim.halfHeight);
+      return Math.max(
+        0,
+        (gearArea ?? gearProfileMeasures(prim).area) * 2 * prim.halfHeight,
+      );
   }
 }
 
