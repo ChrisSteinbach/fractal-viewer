@@ -40,7 +40,7 @@
  * 3. TOUCH, at the CDP Input level (`Input.dispatchTouchEvent`) — a
  *    page-constructed TouchEvent is untrusted and never reaches Blink's
  *    touch-to-scroll disambiguation, which is the machinery under test, the
- *    same reason `panel-touch-scroll.verify.mjs` gives. A tap must FOCUS the
+ *    same reason `panel-touch-scroll.probe.mjs` gives. A tap must FOCUS the
  *    companion (it is the only way in on a phone); a vertical swipe that
  *    starts on it must SCROLL the panel and leave the document alone (the
  *    complaint `slider-scroll-guard.ts` exists for, one control over); and a
@@ -97,7 +97,7 @@
  *   --url        app origin (default https://localhost:4173)
  *   --viewport   WxH (default 393x727; 320x568 is the narrowest phone the
  *                panel is designed against)
- *   --outdir     where PNGs land (default .playwright-mcp/, gitignored)
+ *   --outdir     where PNGs land (default scripts/out/panel-numeric-control)
  *
  * Exit codes: 0 every question answered yes; 1 a verdict failed; 2 a
  * CHECKING-side failure (no browser, the app never booted, a target the
@@ -121,7 +121,7 @@ const BASE = flag("url", "https://localhost:4173").replace(/\/+$/, "");
 const OUT_DIR = path.resolve(
   __dirname,
   "..",
-  flag("outdir", ".playwright-mcp"),
+  flag("outdir", "scripts/out/panel-numeric-control"),
 );
 const [VIEW_W, VIEW_H] = flag("viewport", "393x727")
   .split("x")
@@ -138,7 +138,7 @@ const TOUCH_TARGET_PX = 44;
 const MIN_TRACK_PX = 44;
 /** Travel of the synthetic swipe, comfortably past the guard's own scroll
  * intent, and the step count that keeps Blink reading it as a drag rather
- * than a fling — `panel-touch-scroll.verify.mjs`'s measured shape. */
+ * than a fling — `panel-touch-scroll.probe.mjs`'s measured shape. */
 const SWIPE_PX = 180;
 /** The fog slider's own declared increment (index.html's `#fogSlider`), the
  * one the Arrow leg must move by. */

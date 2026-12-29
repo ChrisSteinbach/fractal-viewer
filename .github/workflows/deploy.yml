@@ -125,6 +125,21 @@ jobs:
           fi
           echo "ci.yml is green for $COMMIT_SHA (lint, build, test, smoke) — proceeding."
 
+      # The checks that work the app in a browser run every night on main, not on
+      # each commit (docs/gates.md). Nobody saw it when the nightly run was red two
+      # nights running, so a red one stops the deploy, and so does none at all.
+      - name: Require a green night of browser checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/browser-checks.yml/runs?branch=main&status=completed&per_page=1
+        run: |
+          read -r verdict at url <<<"$(gh api "$RUNS" --jq '.workflow_runs[] | "\(.conclusion) \(.created_at) \(.html_url)"')"
+          if [ "$verdict" != success ] || [[ "$at" < "$(date -u -d '3 days ago' +%FT%TZ)" ]]; then
+            echo "::error::Refusing to deploy: the last run of the browser checks on main is ${verdict:-not there} ($at $url). It has to be green and from the last three days. Mend or delete what failed, then: gh workflow run browser-checks.yml --ref main"
+            exit 1
+          fi
+          echo "The browser checks passed on main: $at $url"
+
       # Does this CONTENT already carry a green full sweep? Measured on the
       # 2026-09-10 staging-ceiling merge: the same 36-shard sweep ran three
       # times on one byte-identical tree — the PR, the push-to-main run, and

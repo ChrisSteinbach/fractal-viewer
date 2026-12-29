@@ -1,0 +1,106 @@
+name: Browser checks
+
+# The checks that work the built app in a browser, on SwiftShader, every night on
+# main: those that scripts/lib/gate-registry.mjs says run at "night". What must
+# happen when one fails is in docs/gates.md; deploy.yml refuses while the last
+# night's run on main is not green.
+#
+# By hand, on any branch: gh workflow run browser-checks.yml --ref <branch>
+on:
+  schedule:
+    - cron: "37 1 * * *"
+  workflow_dispatch:
+  # A change to which checks run here, or how, has to show that they pass.
+  pull_request:
+    paths:
+      - .github/workflows/browser-checks.yml
+      - scripts/lib/gate-registry.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      checks: ${{ steps.list.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app
+          path: dist/app
+          retention-days: 2
+
+      - name: List the checks
+        id: list
+        run: |
+          node --input-type=module -e '
+            import { checksThatRun } from "./scripts/lib/gate-registry.mjs";
+            console.log("checks=" + JSON.stringify(checksThatRun("night")));
+          ' >> "$GITHUB_OUTPUT"
+
+  # A job for each check, so that a red one names itself and is run again alone.
+  check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # The rest of what may run at one time stays free for a pull request's CI.
+      max-parallel: 8
+      matrix:
+        check: ${{ fromJson(needs.build.outputs.checks) }}
+    name: ${{ matrix.check }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      # Why playwright-core and no --with-deps: ci.yml's smoke job.
+      - run: npx playwright-core install chromium
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: app
+          path: dist/app
+
+      - run: npm run verify -- --mode=sw ${{ matrix.check }}
+        env:
+          # The build comes from the job above, newer than this checkout or not.
+          ALLOW_STALE_DIST: "1"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: pictures-${{ matrix.check }}
+          path: scripts/out
+          if-no-files-found: ignore
+          retention-days: 7
