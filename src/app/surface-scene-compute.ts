@@ -396,6 +396,33 @@ export function surfaceSessionMaterials(
   return this.surfaceMaterials;
 }
 
+/** What a construction fixed at create asks of its session in either
+ * dimension: one framing ball for focus and floor, no balloon, no shape trap
+ * and a plain governor reset. */
+function enterSubjectSession(
+  scene: SurfaceScene,
+  fourD: boolean,
+  groundPlane: boolean,
+  ball: { center: Vec3; radius: number },
+  depth: number,
+): void {
+  scene.host.renderNeeded = true;
+  scene.surfaceComputeActive = true;
+  scene.surfaceCompute4 = fourD;
+  scene.surfaceComputeShapeTrap = false;
+  scene.surfaceShapeTrapLive = false;
+  scene.surfaceLightingBoundRadius = ball.radius;
+  scene.surfaceFocusBall = ball;
+  scene.surfaceBalloonBall = null;
+  scene.surfaceComputeBalloon = false;
+  scene.surfaceGroundBall = groundPlane ? ball : null;
+  scene.surfaceComputeGroundPlane = groundPlane;
+  scene.installSurfaceDepth(depth, null);
+  scene.resetSurfaceComputePreviews();
+  scene.costs.resetPreview();
+  scene.flushStripBacklog();
+}
+
 /**
  * The SPHERE-INVERSION compute entry, both dimensions — a construction
  * fixed at create, marched by `core: "sphereInv"` / `"sphereInv4"`. Shaped
@@ -415,23 +442,13 @@ export function enterSurfaceComputeSphereInversionSession(
   ballRadius: number,
   depth: number,
 ): void {
-  this.host.renderNeeded = true;
-  this.surfaceComputeActive = true;
-  this.surfaceCompute4 = fourD;
-  this.surfaceComputeShapeTrap = false;
-  this.surfaceShapeTrapLive = false;
-  this.surfaceLightingBoundRadius = ballRadius;
-  this.surfaceFocusBall = { center: [0, 0, 0], radius: ballRadius };
-  this.surfaceBalloonBall = null;
-  this.surfaceComputeBalloon = false;
-  this.surfaceGroundBall = groundPlane
-    ? { center: [0, 0, 0], radius: ballRadius }
-    : null;
-  this.surfaceComputeGroundPlane = groundPlane;
-  this.installSurfaceDepth(depth, null);
-  this.resetSurfaceComputePreviews();
-  this.costs.resetPreview();
-  this.flushStripBacklog();
+  enterSubjectSession(
+    this,
+    fourD,
+    groundPlane,
+    { center: [0, 0, 0], radius: ballRadius },
+    depth,
+  );
 }
 
 /**
@@ -454,23 +471,13 @@ export function enterSurfaceComputeMengerSession(
   ballRadius: number,
   depth: number,
 ): void {
-  this.host.renderNeeded = true;
-  this.surfaceComputeActive = true;
-  this.surfaceCompute4 = fourD;
-  this.surfaceComputeShapeTrap = false;
-  this.surfaceShapeTrapLive = false;
-  this.surfaceLightingBoundRadius = ballRadius;
-  this.surfaceFocusBall = { center: [0, 0, 0], radius: ballRadius };
-  this.surfaceBalloonBall = null;
-  this.surfaceComputeBalloon = false;
-  this.surfaceGroundBall = groundPlane
-    ? { center: [0, 0, 0], radius: ballRadius }
-    : null;
-  this.surfaceComputeGroundPlane = groundPlane;
-  this.installSurfaceDepth(depth, null);
-  this.resetSurfaceComputePreviews();
-  this.costs.resetPreview();
-  this.flushStripBacklog();
+  enterSubjectSession(
+    this,
+    fourD,
+    groundPlane,
+    { center: [0, 0, 0], radius: ballRadius },
+    depth,
+  );
 }
 
 /**
@@ -495,29 +502,13 @@ export function enterSurfaceComputeSphairahedronSession(
   ballRadius: number,
   depth: number,
 ): void {
-  this.host.renderNeeded = true;
-  this.surfaceComputeActive = true;
-  this.surfaceCompute4 = fourD;
-  this.surfaceComputeShapeTrap = false;
-  this.surfaceShapeTrapLive = false;
-  this.surfaceLightingBoundRadius = ballRadius;
-  this.surfaceFocusBall = {
-    center: [...ballCenter.slice(0, 3)] as Vec3,
-    radius: ballRadius,
-  };
-  this.surfaceBalloonBall = null;
-  this.surfaceComputeBalloon = false;
-  this.surfaceGroundBall = groundPlane
-    ? {
-        center: [...ballCenter.slice(0, 3)] as Vec3,
-        radius: ballRadius,
-      }
-    : null;
-  this.surfaceComputeGroundPlane = groundPlane;
-  this.installSurfaceDepth(depth, null);
-  this.resetSurfaceComputePreviews();
-  this.costs.resetPreview();
-  this.flushStripBacklog();
+  enterSubjectSession(
+    this,
+    fourD,
+    groundPlane,
+    { center: [...ballCenter.slice(0, 3)] as Vec3, radius: ballRadius },
+    depth,
+  );
 }
 
 /**
