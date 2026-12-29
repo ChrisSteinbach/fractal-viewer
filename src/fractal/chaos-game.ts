@@ -1,6 +1,7 @@
 /**
  * The IFS chaos game: `runChaosGame` records one orbit into a point cloud.
- * This module is the one import path for the 3D game.
+ * This module is the one import path for the 3D game, but for the tiled
+ * recorder: that one builds on it and is imported by its own name.
  *
  * WHERE IT LIVES: `chaos-game-prepare.ts` (what a run works out once, and the
  * plot policy), `chaos-game-orbit.ts` (the reference step and plot seam),
@@ -76,7 +77,6 @@ export {
   stepOrbit,
   plotPoint,
 } from "./chaos-game-orbit";
-export { runChaosGameTiledPoints } from "./chaos-game-tiled";
 
 /** Result of running the chaos game: a flat point cloud plus metadata. */
 export interface ChaosGameResult {

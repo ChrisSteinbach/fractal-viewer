@@ -1,4 +1,4 @@
-import type { Variation } from "./types";
+import type { Variation, VariationFn } from "./types";
 import { FLAM3_EPS, TWO_PI, EPS } from "./variation-constants";
 import type { ParametricVariationType } from "./variation-families";
 import {
@@ -53,7 +53,6 @@ import type {
   AugerParams,
   MobiusParams,
 } from "./variation-params";
-import type { VariationFn } from "./variations";
 import { clamp } from "./vec";
 
 /**

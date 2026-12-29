@@ -131,7 +131,6 @@ import type { Transform, SymmetryParams, ShapeTrap } from "./types";
 
 export { nearestAngle } from "./morph-lerp";
 export * from "./morph-blocks";
-export * from "./morph-set-path";
 
 /**
  * The attractor-shaping subset of a generation request that a morph

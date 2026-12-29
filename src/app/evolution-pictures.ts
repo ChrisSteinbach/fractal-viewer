@@ -8,7 +8,7 @@
  * shows its points, dimmed, where it has any, and a word where it has none.
  * Without WebGPU, which the Surface pictures need, it stays at that.
  */
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { PictureView } from "./picture-view";
 import type { pointsPicture } from "./points-picture";
 import type { SurfacePictures } from "./surface-picture";

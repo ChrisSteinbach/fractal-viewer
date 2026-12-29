@@ -12,7 +12,8 @@ import {
 
 /**
  * The set path: the second morph policy, for a renderer that draws every
- * active map's whole image (Surface). `morph.ts` re-exports this module.
+ * active map's whole image (Surface). It builds on `morph.ts`, so it is
+ * imported by its own name.
  */
 
 /**

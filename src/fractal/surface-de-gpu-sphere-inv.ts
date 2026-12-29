@@ -1,6 +1,6 @@
 import { sphereInversionWgslSource } from "./surface-sphere-inversion-gpu";
 
-import type { KernelContext, KernelCore } from "./surface-de-gpu-core";
+import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
 export function buildSphereInv(context: KernelContext): KernelCore {
   return sphereInvSource(context, "");

@@ -148,7 +148,7 @@ function wChannels(w: Record<string, unknown>, path: string): void {
 }
 
 /** A {@link Transform.post} affine: `{ m: 9 finite numbers, t: 3 finite
- * numbers }` — `affine.ts`'s `Affine` shape, validated structurally (the
+ * numbers }` — `types.ts`'s `Affine` shape, validated structurally (the
  * identity test is persist's encode-side concern; here any well-formed
  * affine is accepted). */
 function postAffine(value: unknown, path: string): void {

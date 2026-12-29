@@ -11,22 +11,7 @@ import { buildMenger4 } from "./surface-de-gpu-menger4";
 import { buildSphaira } from "./surface-de-gpu-sphaira";
 import { buildSphaira4 } from "./surface-de-gpu-sphaira4";
 import { buildSphereInv } from "./surface-de-gpu-sphere-inv";
-import type { SettingsSource } from "./surface-de-gpu-settings";
-import type { CondensationSource } from "./surface-de-gpu-condensation";
-import type { VariantsSource } from "./surface-de-gpu-variants";
-import type { SharedSource } from "./surface-de-gpu-shared";
-
-export type KernelContext = {
-  settings: SettingsSource;
-  condensation: CondensationSource;
-  variants: VariantsSource;
-  shared: SharedSource;
-};
-
-export interface KernelCore {
-  rawCoreHitInfoText: string;
-  rawDescentBlock: string;
-}
+import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
 export function buildCore(context: KernelContext): KernelCore {
   switch (context.settings.core) {

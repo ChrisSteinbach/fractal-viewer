@@ -366,6 +366,17 @@ export interface SceneSnapshot {
   composedLook?: true;
 }
 
+type DeepReadonly<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends readonly (infer Entry)[]
+    ? readonly DeepReadonly<Entry>[]
+    : T extends object
+      ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
+      : T;
+
+/** One that nobody may change: what the Evolution Lab keeps. */
+export type ImmutableSceneSnapshot = DeepReadonly<SceneSnapshot>;
+
 /**
  * Copy the same fields in both directions. Every authored key must be
  * present here, including absent optionals that clear a previous scene.

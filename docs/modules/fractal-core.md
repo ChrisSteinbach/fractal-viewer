@@ -91,8 +91,9 @@ they say more.
   `chaos-game-orbit.ts` the per-iteration reference (picks, `stepOrbit`,
   `plotPoint`, the warm-up, escape and re-fuse numbers),
   `chaos-game-emitters.ts` the emitters of both dimensions, and
-  `chaos-game-tiled.ts` the bounded tiled Points recorder. The tiled loop is
-  its own hand-inlined copy on purpose: it counts source attempts apart from
+  `chaos-game-tiled.ts` the bounded tiled Points recorder, which builds on
+  `chaos-game.ts` and is imported by its own name. The tiled loop is its own
+  hand-inlined copy on purpose: it counts source attempts apart from
   output points, stops at capacity or the `8N` cap and returns the tiling
   state, and the ordinary loop keeps none of that branch.
 - `chaos-game-4d.ts` — 4D twin (`runChaosGame4`), same loop unrolled to four
@@ -225,7 +226,8 @@ they say more.
   pattern and post. 3D and 4D maps share them.
 - `morph-blocks.ts` — the scene's subject and look blocks, and
   `canonicalJson`.
-- `morph-set-path.ts` — `setAdmissibleEnds`, the set path above.
+- `morph-set-path.ts` — `setAdmissibleEnds`, the set path above. It builds on
+  `morph.ts` and is imported by its own name.
 - `morph-lerp.ts` — the scalar, vector and nearest-turn primitives.
 - `mutate-system.ts` — one mutation child (`mutateSystemSeeded`): seeded
   nudge of every field, optional keys preserved; `wildcard` adds a structural
@@ -240,9 +242,9 @@ they say more.
   zero-default map is constant, but an authored PDJ still mutates.
   Quality-gated by `scoreSystem`. Drift and breeding never call it. Of a scene
   that is a Menger carve or a sphairahedron it varies the block, not the maps
-  behind it (`subject-variation.ts`). The file is the seeded child (version,
-  lockable domains, attempt gate) and re-exports
-  `mutateSphereInversionBlock`. The modules below hold the rules; a change to
+  behind it (`subject-variation.ts`). The file is the seeded child (attempt
+  gate) and the one import path: it passes on the version, the lockable domains
+  and `mutateSphereInversionBlock`. The modules below hold the rules; a change to
   any of them is a jitter-rule change.
 - `mutate-ranges.ts` — the jitter ranges and clamps that more than one rule
   reads, `clampFromSource` and `jitterWithinSpan`.
@@ -254,8 +256,9 @@ they say more.
   w block, finish, pattern), and what each lockable domain changes on a map.
 - `mutate-structure.ts` — the wildcard kick: its swap pool, the turn for a
   shape formula, and the domain that owns it.
-- `mutate-streams.ts` — the derived seed hash and stream names. 3D and 4D maps
-  share one draw sequence; the w block only adds `fourDExtension`'s stream.
+- `mutate-streams.ts` — the algorithm's version and its history, the lockable
+  domains, the derived seed hash and the stream names. 3D and 4D maps share one
+  draw sequence; the w block only adds `fourDExtension`'s stream.
 - `mutate-subject.ts` — the carve and sphairahedron child, and the unseeded
   sphere-inversion block.
 - `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
@@ -321,13 +324,13 @@ they say more.
   `PRESET_VIEWS` (saved camera + 4D rotor/slice landed with the cloud;
   absent means AUTO-FIT). Side tables rather than a wider `PRESETS` signature
   keep every preset from declaring what it does not carry.
-  WHERE IT LIVES: `presets.ts` is the one import path, holding the ordered
-  `PRESETS` catalog and add-transform and re-exporting the rest. Constructors:
+  WHERE IT LIVES: `presets.ts` is the one import path, holding add-transform
+  and re-exporting the rest. The ordered `PRESETS` catalog and the `Preset` type
+  it defines: `presets-catalog.ts`. Constructors:
   `presets-flakes.ts` (gaskets, 3D and 4D), `-fern.ts`, `-compositions.ts`
   (xaos, schedule, condensation), `-flame.ts`, `-escape.ts`, `-surface.ts`
   (lenses, finishes, pattern, fold systems) and `-scenes.ts` (the two
-  scene-only factories). Side tables and view types: `presets-tables.ts`,
-  whose import of the catalog is type-only.
+  scene-only factories). Side tables and view types: `presets-tables.ts`.
 - `project4.ts` — SO(4) rotor→matrix + camera projection, `FourDView`,
   `sliceWeight`, `SLICE_GHOST_FLOOR` (`0.06`). Two centres: the view turns
   about the pivot, while signed w is measured from the raw bounds box's
@@ -356,7 +359,7 @@ they say more.
 - `shapes.ts` — the multi-system epic's shape library: ONE document-facing
   `ShapeSpec` vocabulary (flat posed-part list, max 8 parts — no
   recursion, GPU packers need fixed blocks; Tier-1 primitives + the
-  parametric gear) with TWO evaluators so every consumer renders the same
+  parametric gear; its types stand in `types.ts`) with TWO evaluators so every consumer renders the same
   object: `shapeSdf` (exact f64 SDF oracle, conservative under the
   min/max fold) and `prepareShapeSampler` (uniform-by-volume, min-index
   overlap acceptance; intersect parts are SDF-only, it throws).
@@ -398,8 +401,11 @@ they say more.
   so does the size of a mixed shape. MEASURED, 360 children of the six
   sphairahedra: no empty tile, 0.74 to 1.22 of the parent's size. Sphere
   inversions stay out; the dialog refuses them on opening.
-- `types.ts` — type vocabulary: `Transform`/`Transform4`, `Vec3`/`Vec4`,
-  `Bounds`/`Bounds4`, `WExtension`; `VARIATION_TYPES`/`COLOR_MODES`/
+- `types.ts` — type vocabulary: `Transform`/`Transform4`, `Affine`/`Affine4`,
+  `ShapeSpec` and its parts, `VariationFn`/`VariationFn4`, `Bounds`/`Bounds4`,
+  `WExtension`, and `Vec3`/`Vec4` passed on from `vec.ts`. It imports only what
+  lies below it (`vec`, `rng`, `mesh-asset`, `surface-pattern`), so any module
+  can take a type from it; `VARIATION_TYPES`/`COLOR_MODES`/
   `FOUR_D_COLOR_MODES`/`SYMMETRY_PLANES` const arrays (single source of
   truth). `Transform.post`/`Transform4.post4` are optional general affines,
   applied after the variation sum and before symmetry; ABSENT MEANS
@@ -625,4 +631,5 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   coupled and weight-bound closures. A classic instance lives beside its
   builder and the catalog lists that same object, so classic parameters run
   the catalog's own function.
-- `vec.ts` — `clamp`, `wrapAngle`, `clone3`, `to255` helpers.
+- `vec.ts` — `Vec3`/`Vec4`, and the `clamp`, `wrapAngle`, `clone3`, `to255`
+  helpers. It imports nothing.

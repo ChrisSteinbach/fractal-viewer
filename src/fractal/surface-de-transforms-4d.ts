@@ -1,8 +1,7 @@
 import { composeAffine4, multiply4x4 } from "./affine4";
-import type { Affine4 } from "./affine4";
 import { pureFoldVariation, isActive } from "./surface-de-transforms";
 import type { MapSigmas } from "./surface-de-transforms";
-import type { Transform, Transform4, Variation, Vec4 } from "./types";
+import type { Transform, Transform4, Variation, Vec4, Affine4 } from "./types";
 import { activeExactFlam3VariationTypes, resolveFoldRadii } from "./variations";
 import { clamp } from "./vec";
 

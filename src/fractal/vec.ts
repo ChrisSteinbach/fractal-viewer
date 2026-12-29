@@ -1,4 +1,8 @@
-import type { Vec3 } from "./types";
+/** A 3-component vector: `[x, y, z]`. */
+export type Vec3 = [number, number, number];
+
+/** A 4-component vector: `[x, y, z, w]` (see `affine4.ts`). */
+export type Vec4 = [number, number, number, number];
 
 /** Clamp `value` into the closed interval `[min, max]`. */
 export function clamp(value: number, min: number, max: number): number {

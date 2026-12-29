@@ -26,11 +26,8 @@ import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,
 } from "./scene-mesh-assets";
-import {
-  ownEvolutionSceneSnapshot,
-  type ImmutableSceneSnapshot,
-} from "./evolution-candidate";
-import type { SceneSnapshot } from "./persist";
+import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import {
   canonical,
   evolutionSceneContentDigest,

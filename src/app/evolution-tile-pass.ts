@@ -11,15 +11,14 @@ import type { MutationDomain } from "../fractal/mutate-system";
 import {
   createEvolutionMutationCandidate,
   type EvolutionMutationCandidateResult,
-  type ImmutableSceneSnapshot,
 } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import {
   decideEvolutionMutationAttempt,
   evolutionChildOrdinal,
 } from "./evolution-generation";
 import { emptyTileReason, type EmptyTileRefusal } from "./evolution-lab-view";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
-import type { SceneSnapshot } from "./persist";
 
 export type MadeChild = EvolutionMutationCandidateResult & { accepted: true };
 

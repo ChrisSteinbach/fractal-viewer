@@ -47,7 +47,7 @@ import type {
   SymmetryParams,
   Transform,
 } from "../fractal/types";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type {
   SurfaceEligibilityResult,
   SurfaceEligibilityDocument,

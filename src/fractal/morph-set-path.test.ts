@@ -1,10 +1,7 @@
 import { applyAffine, composeAffine } from "./affine";
 import { applyAffine4, composeAffine4, toTransform4 } from "./affine4";
-import {
-  lerpSystem,
-  SET_PATH_NEUTRAL_MARGIN,
-  setAdmissibleEnds,
-} from "./morph";
+import { lerpSystem } from "./morph";
+import { SET_PATH_NEUTRAL_MARGIN, setAdmissibleEnds } from "./morph-set-path";
 import type { MorphSystem } from "./morph";
 import { mulberry32 } from "./rng";
 import type { Transform, Variation } from "./types";

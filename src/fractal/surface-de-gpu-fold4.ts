@@ -1,5 +1,5 @@
 import { buildFold4Hit } from "./surface-de-gpu-fold4-hit";
-import type { KernelContext, KernelCore } from "./surface-de-gpu-core";
+import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
 export function buildFold4(context: KernelContext): KernelCore {
   const { settings, variants, shared } = context;

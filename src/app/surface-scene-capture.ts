@@ -34,8 +34,17 @@ import {
   sizeTarget,
 } from "./surface-scene-job";
 import { exportImageFrom, type ExportImage } from "./scene-image";
-import type { SurfaceComputeCaptureBand } from "./scene";
 import type { SurfaceScene } from "./surface-scene";
+
+/** One compute-export band. `layers` is Surface's retained background
+ * sidecar; when present the scene composes it against the capture-frozen live
+ * source before bands are assembled. */
+export interface SurfaceComputeCaptureBand {
+  pixels: Uint8Array;
+  layers?: Uint8Array;
+  /** A lit band's averaged light, which a camera exposure develops. */
+  light?: SurfaceLight;
+}
 
 /**
  * Sphere-trace the surface DE from the CURRENT camera, filling the canvas

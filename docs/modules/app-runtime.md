@@ -776,7 +776,7 @@ they say more.
   as it plays where no encoder takes the canvas or a recording runs already. It
   awaits `CloudGenerator.settle()` per frame for determinism.
   The rate is the caller's: the timeline export reads its own session Clip
-  rate (`motion-export.ts`'s 1–60 band and 30 default) once per run, so the
+  rate (`clip-rate.ts`'s 1–60 band and 30 default) once per run, so the
   encoder and the frame clock agree; clip timing is authored milliseconds,
   so frame count = duration x fps and poses at equal times match across
   rates. The duration is `timeline.ts`'s `timelineDurationMs`, which leaves
@@ -849,6 +849,9 @@ they say more.
   mid-record: canvas sampling raced fast clips on a fast GPU. With the panel
   open, the last frame must line up with a PNG saved straight after the clip,
   and the pane must be back beside the panel.
+- `clip-rate.ts` — the frame rate of both kinds of clip: its band, its default,
+  what a slider's value stands for and what `?motionfps=N` asks for. The panel's
+  rate sliders take their ends from here. Tested.
 - `clip-notes.ts` — how long a clip or a Timeline with real light in it will
   take, said before it is asked for: from the last finished picture, and what a
   clip's frame takes of one (`REAL_LIGHT_CLIP_SHARE`). A camera move also

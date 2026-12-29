@@ -19,11 +19,8 @@
  * holds since the leg began, and the motion starts again there.
  */
 import type { SurfaceCalls } from "./surface-scene";
-import {
-  canonicalJson,
-  type MorphSystem,
-  type SetAdmissibleEnds,
-} from "../fractal/morph";
+import { canonicalJson, type MorphSystem } from "../fractal/morph";
+import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
 import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
 import {
   blockSegments,

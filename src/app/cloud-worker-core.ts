@@ -22,14 +22,12 @@ import {
   compactPoints,
   preparePlotWeights,
   runChaosGame,
-  runChaosGameTiledPoints,
   visiblePointIndices,
 } from "../fractal/chaos-game";
+import { runChaosGameTiledPoints } from "../fractal/chaos-game-tiled";
 import type { ChaosGameResult } from "../fractal/chaos-game";
-import {
-  runChaosGame4,
-  runChaosGame4TiledPoints,
-} from "../fractal/chaos-game-4d";
+import { runChaosGame4 } from "../fractal/chaos-game-4d";
+import { runChaosGame4TiledPoints } from "../fractal/chaos-game-tiled-4d";
 import type { ChaosGame4Result } from "../fractal/chaos-game-4d";
 import { toTransform4 } from "../fractal/affine4";
 import { cloudBalloonBall, surfaceBalloonBall } from "../fractal/balloon-ball";

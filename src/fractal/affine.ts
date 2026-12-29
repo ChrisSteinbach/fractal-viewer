@@ -1,11 +1,5 @@
-import type { Transform, Vec3 } from "./types";
+import type { Affine, Transform, Vec3 } from "./types";
 
-/**
- * A composed affine map, stored as a row-major 3x3 linear part (rotation scaled
- * per column) plus a translation. Applying it to a point `p` computes
- * `m · p + t`, equivalent to a Three.js `Matrix4.compose(position, rotation,
- * scale)` applied to `(x, y, z, 1)`.
- */
 /**
  * # One affine vocabulary, and where the post-affine does NOT live
  *
@@ -28,13 +22,6 @@ import type { Transform, Vec3 } from "./types";
  * rotation — composed with a general affine, the forward post stage
  * `Rot_k ∘ P` the WGSL packers and the descent construction both build).
  */
-export interface Affine {
-  /** Row-major 3x3 = R · diag(scale). */
-  m: number[];
-  /** Translation (the transform's position). */
-  t: Vec3;
-}
-
 /**
  * Row-major rotation matrix for intrinsic Euler angles in XYZ order. This
  * reproduces `THREE.Matrix4.makeRotationFromEuler(euler)` with `order = "XYZ"`

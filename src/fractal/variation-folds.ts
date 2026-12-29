@@ -1,5 +1,4 @@
-import type { Variation, VariationType } from "./types";
-import type { VariationFn } from "./variations";
+import type { Variation, VariationType, VariationFn } from "./types";
 import { clamp } from "./vec";
 
 /**

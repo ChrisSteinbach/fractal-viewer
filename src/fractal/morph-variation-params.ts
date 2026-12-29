@@ -1,5 +1,4 @@
 import { lerpOptional } from "./morph-lerp";
-import type { VariationInfo } from "./morph-variations";
 import type { Variation } from "./types";
 import {
   SPHERE_FOLD_MIN_RADIUS,
@@ -52,8 +51,127 @@ import {
 /**
  * The interpolation of every authored variation parameter: each through its
  * own classic value on the side that omits it. A new parameter is added here
- * and to `morph-variations.ts`'s pooled entry.
+ * and to {@link VariationInfo}.
  */
+
+/** One type's pooled data: the summed weight plus whichever fold lengths and
+ * authored variation parameters its entries carried — the shape
+ * `morph-variations.ts` unions across both sides. */
+export type VariationInfo = {
+  weight: number;
+  minRadius?: number;
+  fixedRadius?: number;
+  boxLimit?: number;
+  julianPower?: number;
+  julianDist?: number;
+  juliascopePower?: number;
+  juliascopeDist?: number;
+  curlC1?: number;
+  curlC2?: number;
+  bipolarShift?: number;
+  pdjA?: number;
+  pdjB?: number;
+  pdjC?: number;
+  pdjD?: number;
+  rectanglesX?: number;
+  rectanglesY?: number;
+  rings2Val?: number;
+  radialBlurAngle?: number;
+  perspectiveAngle?: number;
+  perspectiveDist?: number;
+  superShapeRnd?: number;
+  superShapeM?: number;
+  superShapeN1?: number;
+  superShapeN2?: number;
+  superShapeN3?: number;
+  superShapeHoles?: number;
+  parabolaHeight?: number;
+  parabolaWidth?: number;
+  waves2ScaleX?: number;
+  waves2ScaleY?: number;
+  waves2FreqX?: number;
+  waves2FreqY?: number;
+  disc2Rot?: number;
+  disc2Twist?: number;
+  flowerPetals?: number;
+  flowerHoles?: number;
+  blobLow?: number;
+  blobHigh?: number;
+  blobWaves?: number;
+  ngonSides?: number;
+  ngonPower?: number;
+  ngonCorners?: number;
+  ngonCircle?: number;
+  fan2X?: number;
+  fan2Y?: number;
+  pieSlices?: number;
+  pieRotation?: number;
+  pieThickness?: number;
+  conicEccentricity?: number;
+  conicHoles?: number;
+  splitXSize?: number;
+  splitYSize?: number;
+  bent2X?: number;
+  bent2Y?: number;
+  wedgeSphAngle?: number;
+  wedgeSphHole?: number;
+  wedgeSphCount?: number;
+  wedgeSphSwirl?: number;
+  cellSize?: number;
+  escherBeta?: number;
+  modulusX?: number;
+  modulusY?: number;
+  splitsX?: number;
+  splitsY?: number;
+  stripesSpace?: number;
+  stripesWarp?: number;
+  whorlInside?: number;
+  whorlOutside?: number;
+  fluxSpread?: number;
+  cpowR?: number;
+  cpowI?: number;
+  cpowPower?: number;
+  curveXAmp?: number;
+  curveYAmp?: number;
+  curveXLength?: number;
+  curveYLength?: number;
+  lazysusanSpace?: number;
+  lazysusanTwist?: number;
+  lazysusanSpin?: number;
+  lazysusanX?: number;
+  lazysusanY?: number;
+  oscilloscopeSeparation?: number;
+  oscilloscopeFrequency?: number;
+  oscilloscopeAmplitude?: number;
+  oscilloscopeDamping?: number;
+  popcorn2X?: number;
+  popcorn2Y?: number;
+  popcorn2C?: number;
+  separationX?: number;
+  separationXInside?: number;
+  separationY?: number;
+  separationYInside?: number;
+  wedgeAngle?: number;
+  wedgeHole?: number;
+  wedgeCount?: number;
+  wedgeSwirl?: number;
+  wedgeJuliaPower?: number;
+  wedgeJuliaDist?: number;
+  wedgeJuliaCount?: number;
+  wedgeJuliaAngle?: number;
+  augerFreq?: number;
+  augerWeight?: number;
+  augerSym?: number;
+  augerScale?: number;
+  mobiusReA?: number;
+  mobiusImA?: number;
+  mobiusReB?: number;
+  mobiusImB?: number;
+  mobiusReC?: number;
+  mobiusImC?: number;
+  mobiusReD?: number;
+  mobiusImD?: number;
+};
 
 /** Every authored parameter of one type, written onto `result` in the order
  * a sample carries them. Each goes through {@link lerpOptional} with its own

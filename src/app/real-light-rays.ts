@@ -20,10 +20,10 @@ import type { SeenPoint } from "./real-light-levels";
 import type {
   RealLightView,
   RealLightCopyPipelines,
+  RealLightPass,
   ShapeCopy,
 } from "./real-light-view";
 import { SURVEY_PASS } from "./real-light-view";
-import type { RealLightCopies } from "./real-light-copy";
 
 /** When every job of a round takes longer than this, it is not their size that
  * makes them long but single rays, which ask for too much at once. */
@@ -76,10 +76,15 @@ export function floorBuffers(jobs: RealLightJobs): void {
 }
 
 /** What binds the copy and its view for a set of rays. */
-export type RealLightBindings = Pick<
-  RealLightCopies,
-  "frameUniform" | "viewGroup"
->;
+export interface RealLightBindings {
+  frameUniform(
+    name: string,
+    view: RealLightView,
+    copy: Pick<ShapeCopy, "levels" | "floorY" | "floorColor">,
+    pass: RealLightPass,
+  ): void;
+  viewGroup(names: typeof FLOOR_NAMES): GPUBindGroup;
+}
 
 export class RealLightRays {
   private readonly atRest: Rays = { cost: "march", queries: 1 };

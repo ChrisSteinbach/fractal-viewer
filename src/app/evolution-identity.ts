@@ -6,9 +6,8 @@
  */
 import { drawnSettings, subjectOf } from "../fractal/subject-variation";
 import type { Transform } from "../fractal/types";
-import type { ImmutableSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
-import type { SceneSnapshot } from "./persist";
 
 /** Exact semantic SHA-256 identity. Canonicalization is synchronous and the
  * digest implementation is dependency-free, so the prepared-parent boundary

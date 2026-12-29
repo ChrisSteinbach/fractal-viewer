@@ -1,6 +1,7 @@
 import { depthLiftIsNonFlat } from "./depth-lift";
 import type {
   Affine,
+  Affine4,
   DepthLift,
   Rotation4,
   Shear4,
@@ -12,19 +13,6 @@ import type {
   Vec4,
   WPostExtension,
 } from "./types";
-
-/**
- * A composed 4D affine map, stored as a row-major 4x4 linear part
- * (rotation scaled per column) plus a translation. Applying it to a point `p`
- * computes `m · p + t`. Mirrors {@link import("./affine").Affine}, one dimension
- * up: `m` has 16 entries instead of 9, `t` has 4 instead of 3.
- */
-export interface Affine4 {
-  /** Row-major 4x4 = R · diag(scale). */
-  m: number[];
-  /** Translation (the transform's position). */
-  t: Vec4;
-}
 
 /**
  * # 4D rotation convention (documented verbatim so callers can rely on it)

@@ -1,19 +1,89 @@
-import type { ShapeSpec } from "./shapes";
+import type { MeshAssetId } from "./mesh-asset";
+import type { Rng } from "./rng";
 import type { SurfacePattern } from "./surface-pattern";
-import type { Affine } from "./affine";
-import type { Affine4 } from "./affine4";
+import type { Vec3, Vec4 } from "./vec";
 export type { SurfacePattern } from "./surface-pattern";
-// The affine shapes ride the document vocabulary: Transform.post is an
-// `Affine`, Transform4.post4 an `Affine4`, and the app-side validators and
-// UI import them from here like every other document-facing type.
-export type { Affine } from "./affine";
-export type { Affine4 } from "./affine4";
+export type { Vec3, Vec4 } from "./vec";
 
-/** A 3-component vector: `[x, y, z]`. */
-export type Vec3 = [number, number, number];
+/**
+ * A composed affine map, stored as a row-major 3x3 linear part (rotation scaled
+ * per column) plus a translation. Applying it to a point `p` computes
+ * `m · p + t`, equivalent to a Three.js `Matrix4.compose(position, rotation,
+ * scale)` applied to `(x, y, z, 1)`.
+ */
+export interface Affine {
+  /** Row-major 3x3 = R · diag(scale). */
+  m: number[];
+  /** Translation (the transform's position). */
+  t: Vec3;
+}
 
-/** A 4-component vector: `[x, y, z, w]` (the 4D spike — see `affine4.ts`). */
-export type Vec4 = [number, number, number, number];
+/**
+ * A composed 4D affine map, stored as a row-major 4x4 linear part
+ * (rotation scaled per column) plus a translation. Applying it to a point `p`
+ * computes `m · p + t`. Mirrors {@link Affine}, one dimension
+ * up: `m` has 16 entries instead of 9, `t` has 4 instead of 3.
+ */
+export interface Affine4 {
+  /** Row-major 4x4 = R · diag(scale). */
+  m: number[];
+  /** Translation (the transform's position). */
+  t: Vec4;
+}
+
+/** A primitive in its own frame, tagged on `kind`. */
+export type ShapePrimitive =
+  | { kind: "sphere"; radius: number }
+  | { kind: "box"; half: Vec3 }
+  /** Circle of radius `major` in the xy plane (axis z), tube radius
+   * `minor`. `minor <= major` is the supported domain; a spindle torus
+   * still evaluates but its sampler covers only the `major + ρcosφ > 0`
+   * sheet. */
+  | { kind: "torus"; major: number; minor: number }
+  | { kind: "capsule"; a: Vec3; b: Vec3; radius: number }
+  /** A stable built-in triangle mesh id. The document carries this id only;
+   * geometry, sampler CDF and conservative SDF bake share the catalog entry
+   * in `mesh-registry.ts`. */
+  | { kind: "mesh"; meshId: MeshAssetId }
+  /** The brief's parametric gear: `teeth` boxes of half-size
+   * `tooth = [halfRadial, halfTangential]` centered at distance `radius`
+   * (the root circle) on a body disc of the same radius, axle `hole`
+   * (0 = none), extruded to `±halfHeight`. Outer radius is
+   * `radius + tooth[0]`. */
+  | {
+      kind: "gear";
+      teeth: number;
+      radius: number;
+      tooth: [number, number];
+      hole: number;
+      halfHeight: number;
+    };
+
+/** A part's similarity pose. Absent fields are the identity. The posed
+ * field is the exact conjugation `scale * sd(Rᵀ(p - offset) / scale)`,
+ * with `R` = `affine.ts`'s `rotationMatrixXYZ` (orthonormal, so the
+ * inverse is the transpose). */
+export interface ShapePose {
+  offset?: Vec3;
+  /** Intrinsic Euler XYZ, radians — the `Transform.rotation` convention. */
+  rotate?: Vec3;
+  /** Uniform scale, `> 0`; non-finite or `<= 0` resolves to 1 (module
+   * doc's pose-domain rule). */
+  scale?: number;
+}
+
+export interface ShapePart {
+  primitive: ShapePrimitive;
+  /** How this part folds into the running distance: `min` / `max`.
+   * Part 0 must be `"union"`. */
+  combine: "union" | "intersect";
+  pose?: ShapePose;
+}
+
+/** The document-facing shape: a flat posed-part list (module doc). */
+export interface ShapeSpec {
+  parts: ShapePart[];
+}
 
 /**
  * The nonlinear variation functions, in UI order. Borrowed from the fractal
@@ -238,6 +308,24 @@ export const VARIATION_TYPES = [
 
 /** One nonlinear warp a transform can apply after its affine part. */
 export type VariationType = (typeof VARIATION_TYPES)[number];
+
+/**
+ * A nonlinear variation: it maps the point produced by a transform's affine
+ * part to a warped point. Borrowed from Draves & Reckase's fractal flame
+ * algorithm, where a "variation" is a fixed function `V(x, y)` applied after the
+ * affine map. Most ignore the {@link Rng}; the stochastic ones (e.g. `julia`)
+ * draw from it, so every variation takes it for a uniform signature.
+ */
+export type VariationFn = (x: number, y: number, z: number, rng: Rng) => Vec3;
+
+/** The same in 4D. `variations4.ts` says how each one is lifted. */
+export type VariationFn4 = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  rng: Rng,
+) => Vec4;
 
 /**
  * A single weighted variation. A transform's post-affine point is the weighted

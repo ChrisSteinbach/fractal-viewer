@@ -7,7 +7,7 @@
  * `chaos-game.ts` re-exports the public names.
  */
 
-import { composeAffine, rotationMatrixXYZ, type Affine } from "./affine";
+import { composeAffine, rotationMatrixXYZ } from "./affine";
 import { prepareEmitters } from "./chaos-game-emitters";
 import { inflateFinal, inflateTransforms } from "./depth-inflate";
 import { resolveDepthLift } from "./depth-lift";
@@ -19,6 +19,7 @@ import type {
   SymmetryParams,
   Transform,
   Vec3,
+  Affine,
 } from "./types";
 import {
   composeVariations,

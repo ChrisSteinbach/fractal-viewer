@@ -5,8 +5,8 @@ import {
   judgeEvolutionChild,
   type EvolutionCandidateQuality,
   type EvolutionChildRefusal,
-  type ImmutableSceneSnapshot,
 } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot } from "./scene-snapshot";
 import {
   CROSSOVER_ALGORITHM_VERSION,
   createEvolutionCrossoverAttempt,

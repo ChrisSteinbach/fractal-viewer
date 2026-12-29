@@ -1,4 +1,4 @@
-import type { MutationDomain } from "./mutate-system";
+import type { MutationDomain } from "./mutate-streams";
 import { uniform } from "./rng";
 import type { Rng } from "./rng";
 import { VARIATION_TYPES } from "./types";

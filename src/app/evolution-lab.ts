@@ -33,7 +33,7 @@ import {
   stillPinned,
   type EvolutionBreeding,
 } from "./evolution-breeding";
-import { type ImmutableSceneSnapshot } from "./evolution-candidate";
+import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import { acquireEvolutionCollectionParent } from "./evolution-collection-parent";
 import {
   EvolutionComparisonSession,
@@ -75,7 +75,7 @@ import {
   type EvolutionSelectionResult,
 } from "./evolution-workspace";
 import { runTilePass, type MadeChild } from "./evolution-tile-pass";
-import { encodeScene, type SceneSnapshot } from "./persist";
+import { encodeScene } from "./persist";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import {
   deriveSurfaceDocumentEligibility,
