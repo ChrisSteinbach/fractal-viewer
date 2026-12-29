@@ -2038,6 +2038,50 @@ session left a variable behind, and scenes with placed lights stopped drawing
 after it (`surface-session-facts.ts` in `docs/modules/app-surface-compute.md`).
 `scripts/source-size.test.ts` holds the sizes now.
 
+### What holds for the whole project
+
+A change can be fine for what it is meant to do while the project as a whole gets
+worse. In the four days after files got a size limit, 25 to 29 December 2026, those
+over 1,000 lines went from 35 to none. In the same days the files that import each
+other in a circle went from 12 to 80, because only the first number was looked at.
+So these limits are held together, in every test run and in the linter. They judge
+the project, not the change: one that goes over a limit makes room in the same
+pull request, in the part it works on or in any other.
+
+| What                                                                     | On 29 December 2026 |    Limit | Held by                          |
+| ------------------------------------------------------------------------ | ------------------: | -------: | -------------------------------- |
+| Lines of code in a file                                                  |     996 at the most |    1,000 | `scripts/source-size.test.ts`    |
+| What the fractal core takes from the app, a package or the page          |                none |     none | `eslint.config.mjs`              |
+| Files with Three.js that are not among the drawing files listed there    |                none |     none | `eslint.config.mjs`              |
+| Circles of files that load each other                                    |                none |     none | `scripts/project-limits.test.ts` |
+| Circles of files that import each other, types included                  |        one, 8 files | that one | `scripts/project-limits.test.ts` |
+| Exports that nobody uses                                                 |                none |     none | `scripts/project-limits.test.ts` |
+| Code inside functions of more than 200 lines of code                     |               19.8% |    20.5% | `scripts/project-limits.test.ts` |
+| Code in blocks of ten lines that are in two places, 3D/4D twins left out |                8.3% |       9% | `scripts/project-limits.test.ts` |
+
+The two shares have some room, so that a small change rarely meets them. When one
+falls well below its limit, the test asks for a lower limit. Raising one is for the
+owner to decide. `scripts/source-measures.ts` says how each is counted.
+
+**Where a shared type belongs.** There were 16 circles, all of types, and 15 of
+them had one cause: a type stood in a file that lies above the files that need it.
+Mostly that was the file that passes on the parts of a module family
+(`variations.ts`, `morph.ts`, `chaos-game.ts`, `evolution-candidate.ts`), and the
+parts imported it from there. So:
+
+- A type that several files share stands in the lowest of them, or in a file
+  below them all: `types.ts` for the core's vocabulary,
+  `surface-de-gpu-context.ts` for what the kernel builders are given.
+- A file that passes on the parts of its family is for the files outside it. A
+  part takes what it needs from the file that defines it.
+- A module that builds on its family's main file is imported by its own name, and
+  not passed on there (`morph-set-path.ts`, `chaos-game-tiled.ts`).
+
+**The circle that is left** is Surface's drawing: `surface-scene.ts` and the seven
+`surface-scene-*.ts` files with the functions of its one class. They work on the
+57 changeable fields of that class, so each of them needs its type. Moving the type
+would only hide that. It opens when the fields get owners of their own.
+
 ### Ownership review across 3D and 4D
 
 The comparison starts at `be91b0d4` and ends at `e50ed0a1`. Both revisions
@@ -2147,8 +2191,8 @@ lines, and import and re-export lines account for 4,168 of them. 315 files are
 new. None is over 897 lines.
 
 **Type-only cycles went up.** Neighbouring modules that were one file now
-import each other's types. Nothing loads in a circle at run time. Moving each
-family's shared types to a module of their own would remove them.
+import each other's types. Nothing loads in a circle at run time. All but one were
+opened afterwards ([What holds for the whole project](#what-holds-for-the-whole-project)).
 
 | File (baseline)                    | Before | After |
 | ---------------------------------- | -----: | ----: |

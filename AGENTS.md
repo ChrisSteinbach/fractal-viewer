@@ -258,8 +258,7 @@ math is unit-tested without a browser:
 - **`src/fractal/`** — Dependency-free core. No Three.js, no DOM.
 - **`src/app/`** — tested modules, wired to Three.js + DOM. Vite root
   (`root: "src/app"`).
-  Three.js is confined to `scene.ts`, `solid-scene.ts`, `picture-scene*.ts`, `guide-scene.ts`, `points-scene*.ts`, `surface-scene*.ts`, `interactions.ts`,
-  `voxel-material.ts` and `surface-material*.ts`.
+  Three.js is confined to the drawing files that `eslint.config.mjs` lists.
 
 Core algorithm: the chaos game on an IFS — repeatedly apply a randomly chosen
 affine map to a moving point and plot where it lands; the cloud converges on the
@@ -308,6 +307,9 @@ Each is stated in full, with its evidence, in the module entry named.
   something gets its own module, tested without a browser: logic that only a
   browser can check is in the wrong place. How: end of `docs/architecture.md`.
   No file may outgrow its limit (`scripts/source-size.test.ts`).
+- **NO IMPORT CIRCLES, TYPES INCLUDED.** A part never imports its family's
+  front door. This, unused exports, long functions and repeated code have
+  project-wide limits: `scripts/project-limits.test.ts`.
 - **A MEMO KEY MUST KEY EVERYTHING IT GUARDS.** `surface-force-frame-key.ts`
   keys every spec field that repaints a hit, and defaults each absent field
   to the packer's default.

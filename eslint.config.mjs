@@ -62,6 +62,60 @@ export default tseslint.config(
     },
   },
 
+  // Three.js stays in the files that draw. The rest can be tested without it.
+  {
+    files: ["src/**/*.ts"],
+    ignores: [
+      "**/*.{test,fixture}.ts",
+      "src/app/gpu-bench/**",
+      "src/app/scene.ts",
+      "src/app/{guide,picture,points,solid,surface}-scene*.ts",
+      "src/app/surface-material*.ts",
+      "src/app/{surface-lighting,voxel}-material.ts",
+      "src/app/interactions.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^three($|/)",
+              message:
+                "Only the files that draw use Three.js. Hand this one the numbers it needs.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // The fractal core knows nothing of the app, of packages or of a web page:
+  // here only the language's own names exist, and the two global ones below.
+  {
+    files: ["src/fractal/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    languageOptions: {
+      parserOptions: { lib: ["es2022"] },
+      globals: { crypto: "readonly", TextEncoder: "readonly" },
+    },
+    rules: {
+      "no-undef": "error",
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\./)",
+              message:
+                "The fractal core imports only its own files, so that it runs and is tested without the app.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // Test file overrides
   {
     files: ["**/*.test.ts"],

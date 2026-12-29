@@ -1,0 +1,450 @@
+/**
+ * What the project is measured by as a whole: files that import each other in a
+ * circle, exports that nobody uses, the share of the code that sits in long
+ * functions and the share that stands in two places. `project-limits.test.ts`
+ * holds the results, `source-size.test.ts` the size of each file.
+ *
+ * A measure takes the sources as a map from path to text, so a test can give it
+ * two short files.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import ts from "typescript";
+
+export type Sources = ReadonlyMap<string, string>;
+
+/** A function is long above this many lines of code. */
+export const LONG_FUNCTION = 200;
+/** This many lines of code in a row, found in a second place, are a repeat. */
+export const REPEATED_BLOCK = 10;
+
+const ROOT = join(import.meta.dirname, "..");
+
+/** Every file under `src/` and `scripts/` that can import another one. */
+export function readSources(): Sources {
+  return new Map(
+    ["src", "scripts"]
+      .flatMap((folder) =>
+        readdirSync(join(ROOT, folder), {
+          encoding: "utf8",
+          recursive: true,
+        }).map((path) => `${folder}/${path.replaceAll("\\", "/")}`),
+      )
+      // What the harness sheets write is not source.
+      .filter((path) => !path.startsWith("scripts/out/"))
+      .filter((path) => /\.(ts|mts|mjs)$/.test(path))
+      .sort()
+      .map((path) => [path, readFileSync(join(ROOT, path), "utf8")]),
+  );
+}
+
+/** What a visitor loads. The bench (`gpu-bench/`) is not: it is a list of
+ * checks, and gets longer with each. */
+export const isProduction = (path: string): boolean =>
+  path.startsWith("src/") &&
+  path.endsWith(".ts") &&
+  !/\/gpu-bench\/|\.(test|fixture|d)\.ts$/.test(path);
+
+/** The lines with code on them: not blank ones, and not comments. */
+export function codeLines(source: ts.SourceFile): Set<number> {
+  const lines = new Set<number>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isJSDoc(node)) return;
+    const children = node.getChildren(source);
+    children.forEach(visit);
+    if (children.length > 0 || node.getWidth(source) === 0) return;
+    addLines(lines, source, node);
+  };
+  visit(source);
+  return lines;
+}
+
+function addLines(
+  lines: Set<number>,
+  source: ts.SourceFile,
+  node: ts.Node,
+): void {
+  const lineAt = (position: number) =>
+    source.getLineAndCharacterOfPosition(position).line;
+  const last = lineAt(node.end - 1);
+  for (let line = lineAt(node.getStart(source)); line <= last; line++) {
+    lines.add(line);
+  }
+}
+
+export const parse = (path: string, text: string): ts.SourceFile =>
+  ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+
+/** One file taking names from another file of the project. */
+interface Taking {
+  from: string;
+  /** As the other file calls them. ALL stands for every one it has. */
+  names: string[];
+  /** It takes types only, so nothing is loaded. */
+  typesOnly: boolean;
+  /** It only passes them on (`export { … } from`). */
+  passesOn: boolean;
+}
+const ALL = "*";
+
+interface FileFacts {
+  takings: Taking[];
+  /** Each name it exports, and where it takes that from if it passes it on. */
+  exported: Map<string, { from: string; name: string } | null>;
+  /** The files it passes on whole (`export * from`). */
+  passedOnWhole: string[];
+  /** How often each name stands in its code. Comments do not count. */
+  uses: Map<string, number>;
+}
+
+function fileFacts(
+  path: string,
+  source: ts.SourceFile,
+  has: (path: string) => boolean,
+): FileFacts {
+  const facts: FileFacts = {
+    takings: [],
+    exported: new Map(),
+    passedOnWhole: [],
+    uses: new Map(),
+  };
+  /** The project's file that a specifier means; none for a package or a style. */
+  const fileOf = (specifier: ts.Expression | undefined): string | undefined => {
+    if (!specifier || !ts.isStringLiteralLike(specifier)) return undefined;
+    if (!specifier.text.startsWith(".")) return undefined;
+    const base = posix.join(posix.dirname(path), specifier.text);
+    return [base, `${base}.ts`, `${base}.mts`].find(has);
+  };
+  const take = (
+    from: string | undefined,
+    names: string[],
+    typesOnly: boolean,
+    passesOn = false,
+  ): void => {
+    if (from !== undefined && names.length > 0) {
+      facts.takings.push({ from, names, typesOnly, passesOn });
+    }
+  };
+  /** `{ a, type B }`: the types apart, because only the others load the file. */
+  const takeEach = (
+    from: string | undefined,
+    elements: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[],
+    typesOnly: boolean,
+    passesOn: boolean,
+  ): void => {
+    for (const types of [true, false]) {
+      const some = elements.filter(
+        (e) => (typesOnly || e.isTypeOnly) === types,
+      );
+      const names = some.map((e) => (e.propertyName ?? e.name).text);
+      take(from, names, types, passesOn);
+    }
+  };
+
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const from = fileOf(statement.moduleSpecifier);
+      const clause = statement.importClause;
+      const typesOnly = clause?.isTypeOnly ?? false;
+      const bindings = clause?.namedBindings;
+      if (
+        !clause ||
+        clause.name ||
+        (bindings && ts.isNamespaceImport(bindings))
+      )
+        take(from, [ALL], typesOnly);
+      if (bindings && ts.isNamedImports(bindings))
+        takeEach(from, bindings.elements, typesOnly, false);
+    } else if (ts.isExportDeclaration(statement)) {
+      const from = fileOf(statement.moduleSpecifier);
+      const clause = statement.exportClause;
+      if (clause && ts.isNamedExports(clause)) {
+        takeEach(from, clause.elements, statement.isTypeOnly, true);
+        for (const { name, propertyName } of clause.elements) {
+          facts.exported.set(
+            name.text,
+            from === undefined
+              ? null
+              : { from, name: (propertyName ?? name).text },
+          );
+        }
+      } else if (from !== undefined) {
+        take(from, [ALL], statement.isTypeOnly, true);
+        facts.passedOnWhole.push(from);
+      }
+    } else if (
+      ts.canHaveModifiers(statement) &&
+      ts
+        .getModifiers(statement)
+        ?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      const declared = ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations
+        : [statement as ts.DeclarationStatement];
+      for (const { name } of declared) {
+        if (name && ts.isIdentifier(name)) facts.exported.set(name.text, null);
+      }
+    }
+  }
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node)) {
+      facts.uses.set(node.text, (facts.uses.get(node.text) ?? 0) + 1);
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      take(fileOf(node.arguments[0]), [ALL], false);
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument)
+    ) {
+      take(fileOf(node.argument.literal), [ALL], true);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return facts;
+}
+
+/** Some files that can each be reached from each other by their imports. */
+export interface Circle {
+  files: string[];
+  /** The imports that make it one. */
+  imports: string[];
+}
+
+function circles(
+  facts: ReadonlyMap<string, FileFacts>,
+  counts: (taking: Taking) => boolean,
+): Circle[] {
+  const next = (path: string) =>
+    (facts.get(path)?.takings ?? []).filter(
+      (taking) => counts(taking) && taking.from !== path,
+    );
+  const order = new Map<string, number>();
+  const lowest = new Map<string, number>();
+  const open: string[] = [];
+  const found: Circle[] = [];
+  // Tarjan's strongly connected components.
+  const visit = (path: string): number => {
+    const own = order.size;
+    order.set(path, own);
+    lowest.set(path, own);
+    open.push(path);
+    for (const { from } of next(path)) {
+      if (!facts.has(from)) continue;
+      const seen = order.get(from);
+      const reached =
+        seen === undefined ? visit(from) : open.includes(from) ? seen : own;
+      lowest.set(path, Math.min(lowest.get(path)!, reached));
+    }
+    if (lowest.get(path) === own) {
+      const files = open.splice(open.indexOf(path)).sort();
+      if (files.length > 1) {
+        found.push({
+          files,
+          imports: files.flatMap((file) =>
+            next(file)
+              .filter(({ from }) => files.includes(from))
+              .map(({ from, names }) => `${file} <- ${from}: ${names.join()}`),
+          ),
+        });
+      }
+    }
+    return lowest.get(path)!;
+  };
+  for (const path of facts.keys()) if (!order.has(path)) visit(path);
+  return found.sort((a, b) => b.files.length - a.files.length);
+}
+
+/** Exports of production files that no file takes, and that their own file does
+ * not use either. A name that is only passed on counts where nobody takes it. */
+function unusedExports(facts: ReadonlyMap<string, FileFacts>): string[] {
+  const taken = new Map<string, Set<string>>();
+  const mark = (path: string, name: string): void => {
+    const names = taken.get(path) ?? new Set<string>();
+    if (names.has(name)) return;
+    taken.set(path, names.add(name));
+    // Whoever takes it here takes it from where this file has it.
+    const file = facts.get(path);
+    if (!file) return;
+    for (const [exported, origin] of file.exported) {
+      if (origin && (name === ALL || name === exported))
+        mark(origin.from, origin.name);
+    }
+    if (!file.exported.has(name)) {
+      for (const from of file.passedOnWhole) mark(from, name);
+    }
+  };
+  for (const { takings } of facts.values()) {
+    for (const { from, names, passesOn } of takings) {
+      if (!passesOn) for (const name of names) mark(from, name);
+    }
+  }
+  return [...facts]
+    .filter(([path]) => isProduction(path))
+    .flatMap(([path, { exported, uses }]) =>
+      [...exported]
+        .filter(([name, origin]) => {
+          const names = taken.get(path);
+          if (names?.has(name) || names?.has(ALL)) return false;
+          return origin !== null || (uses.get(name) ?? 0) < 2;
+        })
+        .map(([name]) => `${path}: ${name}`),
+    );
+}
+
+export interface LongFunction {
+  path: string;
+  name: string;
+  /** Lines of code, those of the functions inside it included. */
+  lines: number;
+}
+
+/** The file's long functions, and the lines that are inside one. */
+function longFunctions(
+  path: string,
+  source: ts.SourceFile,
+  code: ReadonlySet<number>,
+): { functions: LongFunction[]; inside: Set<number> } {
+  const functions: LongFunction[] = [];
+  const inside = new Set<number>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && "body" in node && node.body) {
+      const span = new Set<number>();
+      addLines(span, source, node);
+      const own = [...span].filter((line) => code.has(line));
+      if (own.length > LONG_FUNCTION) {
+        const name = node.name?.getText(source) ?? "(no name)";
+        functions.push({ path, name, lines: own.length });
+        for (const line of own) inside.add(line);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { functions, inside };
+}
+
+/** The name that a 4D file shares with its 3D twin. */
+const twinName = (path: string): string =>
+  path.replace(/-?4d/g, "").replace(/(?<!\d)4(?=[-.])/g, "");
+const areTwins = (a: string, b: string): boolean =>
+  a !== b && twinName(a) === twinName(b);
+
+/** Two places with the same code. */
+export interface Repeat {
+  files: string;
+  lines: number;
+}
+
+/** How many lines stand in a block that is somewhere else too, and which files
+ * share the most. A 3D file and its 4D twin may repeat each other: that the
+ * arithmetic is written out twice there is this project's rule. */
+function repeats(rows: ReadonlyMap<string, string[]>): {
+  lines: number;
+  repeated: Repeat[];
+} {
+  const numbers = new Map<string, number>();
+  const places = new Map<string, { path: string; row: number }[]>();
+  for (const [path, texts] of rows) {
+    const ids = texts.map((text) => {
+      const id = numbers.get(text) ?? numbers.size;
+      numbers.set(text, id);
+      return id;
+    });
+    for (let row = 0; row + REPEATED_BLOCK <= ids.length; row++) {
+      const block = ids.slice(row, row + REPEATED_BLOCK).join();
+      const same = places.get(block);
+      if (same) same.push({ path, row });
+      else places.set(block, [{ path, row }]);
+    }
+  }
+  const pairOf = new Map<string, string>();
+  for (const same of places.values()) {
+    for (const place of same) {
+      const other = same.find(
+        (one) => one !== place && !areTwins(one.path, place.path),
+      );
+      if (!other) continue;
+      const pair = [...new Set([place.path, other.path])].sort().join(" + ");
+      for (let row = place.row; row < place.row + REPEATED_BLOCK; row++) {
+        pairOf.set(`${place.path}:${String(row)}`, pair);
+      }
+    }
+  }
+  const lines = new Map<string, number>();
+  for (const pair of pairOf.values())
+    lines.set(pair, (lines.get(pair) ?? 0) + 1);
+  return {
+    lines: pairOf.size,
+    repeated: [...lines]
+      .map(([files, count]) => ({ files, lines: count }))
+      .sort((a, b) => b.lines - a.lines),
+  };
+}
+
+export interface ProjectMeasures {
+  /** Circles of files, imports of types included. */
+  circles: Circle[];
+  /** The circles in which loading one file loads all of them. */
+  loadedCircles: Circle[];
+  unused: string[];
+  /** Per cent of the code that is inside a long function, longest first. */
+  longShare: number;
+  long: LongFunction[];
+  /** Per cent of the code that stands in two places, imports left out. */
+  repeatedShare: number;
+  repeated: Repeat[];
+}
+
+/** Measure the production files. The others only count as users of them. */
+export function measureProject(sources: Sources): ProjectMeasures {
+  const facts = new Map<string, FileFacts>();
+  const rows = new Map<string, string[]>();
+  const long: LongFunction[] = [];
+  let allCode = 0;
+  let longCode = 0;
+  // One file at a time, so that no more than one syntax tree is in memory.
+  for (const [path, text] of sources) {
+    const source = parse(path, text);
+    facts.set(
+      path,
+      fileFacts(path, source, (other) => sources.has(other)),
+    );
+    if (!isProduction(path)) continue;
+    const code = codeLines(source);
+    const { functions, inside } = longFunctions(path, source, code);
+    long.push(...functions);
+    allCode += code.size;
+    longCode += inside.size;
+    const imports = new Set<number>();
+    for (const statement of source.statements) {
+      if (
+        ts.isImportDeclaration(statement) ||
+        (ts.isExportDeclaration(statement) && statement.moduleSpecifier)
+      )
+        addLines(imports, source, statement);
+    }
+    rows.set(
+      path,
+      text
+        .split("\n")
+        .filter((_, line) => code.has(line) && !imports.has(line))
+        .map((line) => line.trim()),
+    );
+  }
+  const compared = [...rows.values()].reduce((sum, r) => sum + r.length, 0);
+  const { lines, repeated } = repeats(rows);
+  const production = new Map([...facts].filter(([path]) => isProduction(path)));
+  return {
+    circles: circles(production, () => true),
+    loadedCircles: circles(production, ({ typesOnly }) => !typesOnly),
+    unused: unusedExports(facts),
+    longShare: (100 * longCode) / Math.max(1, allCode),
+    long: long.sort((a, b) => b.lines - a.lines),
+    repeatedShare: (100 * lines) / Math.max(1, compared),
+    repeated,
+  };
+}

@@ -1,6 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import ts from "typescript";
+import {
+  codeLines,
+  isProduction,
+  parse,
+  readSources,
+} from "./source-measures.ts";
 
 /**
  * NO FILE OF THE APP OR OF THE FRACTAL CORE MAY OUTGROW ITS LIMIT. Each new
@@ -26,45 +30,14 @@ const ROOM = 300;
  * impossible to move or test on its own. */
 const MAIN_SHARED_LETS = 1;
 
-const ROOT = join(import.meta.dirname, "..");
-/** What a visitor loads. The bench (`gpu-bench/`) is not: it is a list of
- * checks, and gets longer with each. */
-const FILES = ["src/app", "src/fractal"]
-  .flatMap((folder) =>
-    readdirSync(join(ROOT, folder), { encoding: "utf8", recursive: true }).map(
-      (path) => `${folder}/${path.replaceAll("\\", "/")}`,
-    ),
-  )
-  .filter((path) => path.endsWith(".ts"))
-  .filter((path) => !/\/gpu-bench\/|\.(test|fixture|d)\.ts$/.test(path));
-
-const parse = (text: string) =>
-  ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, true);
-const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
-
-/** The lines with code on them: not blank ones, and not comments. */
-function codeLines(text: string): number {
-  const source = parse(text);
-  const lineAt = (position: number) =>
-    source.getLineAndCharacterOfPosition(position).line;
-  const lines = new Set<number>();
-  const visit = (node: ts.Node): void => {
-    if (ts.isJSDoc(node)) return;
-    const children = node.getChildren(source);
-    children.forEach(visit);
-    if (children.length > 0 || node.getWidth(source) === 0) return;
-    const last = lineAt(node.end - 1);
-    for (let line = lineAt(node.getStart(source)); line <= last; line++) {
-      lines.add(line);
-    }
-  };
-  visit(source);
-  return lines.size;
-}
+const SOURCES = readSources();
+const FILES = [...SOURCES.keys()].filter(isProduction);
+const read = (path: string) => SOURCES.get(path)!;
+const sizeOf = (path: string) => codeLines(parse(path, read(path))).size;
 
 /** How many variables `let` declares directly in the function's own body. */
 function sharedLets(text: string, name: string): number {
-  const body = parse(text).statements.find(
+  const body = parse("source.ts", text).statements.find(
     (statement): statement is ts.FunctionDeclaration =>
       ts.isFunctionDeclaration(statement) && statement.name?.text === name,
   )?.body;
@@ -75,24 +48,6 @@ function sharedLets(text: string, name: string): number {
     .filter(({ flags }) => (flags & ts.NodeFlags.Let) !== 0)
     .reduce((sum, { declarations }) => sum + declarations.length, 0);
 }
-
-describe("codeLines", () => {
-  it("counts lines with code and passes over comments and blank lines", () => {
-    expect(
-      codeLines(
-        [
-          "/** What it is.",
-          " * And why. */",
-          "const a = 1; // the first",
-          "",
-          "// A remark.",
-          "const text = `one",
-          "two`;",
-        ].join("\n"),
-      ),
-    ).toBe(3);
-  });
-});
 
 describe("sharedLets", () => {
   it("counts the function's own lets and not those of its inner functions", () => {
@@ -109,7 +64,7 @@ describe("the size of the source files", () => {
   it.each(Object.entries(LIMITS))(
     "%s stays within its limit",
     (path, limit) => {
-      const size = codeLines(read(path));
+      const size = sizeOf(path);
       expect(
         size,
         `${path} has ${String(size)} lines of code and may have ${String(limit)}. ` +
@@ -132,7 +87,7 @@ describe("the size of the source files", () => {
     const big = FILES.filter((path) => !(path in LIMITS))
       // Parsing takes time, and a short file cannot be too long.
       .filter((path) => read(path).split("\n").length > ORDINARY)
-      .map((path) => ({ path, size: codeLines(read(path)) }))
+      .map((path) => ({ path, size: sizeOf(path) }))
       .filter(({ size }) => size > ORDINARY);
     expect(
       big,
@@ -160,7 +115,8 @@ describe("the size of the source files", () => {
  * Both installation paths set the placement of the active system. Live
  * jobs, previews, samples and retained pictures each have their own writer. */
 it("limits shared SurfaceScene writes to installation and real-light fallback", () => {
-  const declaration = parse(read("src/app/surface-scene.ts")).statements.find(
+  const surfaceScene = "src/app/surface-scene.ts";
+  const declaration = parse(surfaceScene, read(surfaceScene)).statements.find(
     (node): node is ts.ClassDeclaration =>
       ts.isClassDeclaration(node) && node.name?.text === "SurfaceScene",
   );
@@ -196,7 +152,7 @@ it("limits shared SurfaceScene writes to installation and real-light fallback", 
         writers.get(target.name.text)?.add(path);
       ts.forEachChild(node, visit);
     };
-    visit(parse(read(path)));
+    visit(parse(path, read(path)));
   }
   const shared = new Set([
     "surfaceBalloonBall",
