@@ -1,7 +1,7 @@
 import { solidEchoBall, solidFloorBall } from "./solid-placement";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 
-const cloud: SurfaceBall = { center: [1, 2, 3], radius: 4 };
+const cloud: Ball = { center: [1, 2, 3], radius: 4 };
 
 describe("Solid placement", () => {
   it("uses the landed sphere for an ordinary 3D floor", () => {

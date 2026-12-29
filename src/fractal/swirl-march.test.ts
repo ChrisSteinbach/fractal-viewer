@@ -1,14 +1,13 @@
 import { applyAffine, composeAffine } from "./affine";
 import { applyAffine4, composeAffine4, toTransform4 } from "./affine4";
 import {
-  buildBalloon,
-  buildBalloon4,
   estimateBalloonDistance,
   estimateBalloonDistance4,
   estimateBalloonDistanceSample,
   estimateBalloonDistance4Sample,
-  invertBalloon,
 } from "./balloon-de";
+import { buildBalloon, buildBalloon4 } from "./balloon-ball";
+import { invertBalloon } from "./balloon";
 import { pentatope, sierpinskiTetrahedron } from "./presets";
 import { mulberry32 } from "./rng";
 import {

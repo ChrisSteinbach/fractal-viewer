@@ -36,45 +36,9 @@
  * ball, so this same proof admits balloon-over-condensation in both
  * dimensions.
  *
- * BALLOON PALETTE COORDINATE. Every renderer samples an independently
- * selected balloon gradient at one renderer-neutral coordinate:
- *
- *     t = clamp(|source - c| / rho, 0, 1)
- *
- * `source` is the exact pre-inversion point whose image is being drawn:
- * the projected source point in Points and Flame, the inverted voxel query in
- * Solid, and the shell argmin's inverted query (`BalloonDistance.shell`'s
- * source) in Surface. Thus one source sample keeps one colour through the
- * inversion, the coordinate is independent of the balloon radius `R`, and
- * Points/Flame/Solid/Surface do not silently borrow four unrelated main-render
- * colour modes. The margined
- * `rho`, rather than raw ball radius, is deliberate: it is the one bound all
- * balloon paths already carry and keeps certified source samples inside the
- * gradient up to measured ball-fit slack. {@link balloonPaletteCoordinate}
- * is the CPU definition; GLSL/WGSL spell the same formula where moving the
- * coordinate itself would cost more than recomputing it. Palette lookup
- * replaces only the balloon term's base colour, then the existing balloon
- * tint mix runs, followed by each renderer's existing intensity,
- * accumulation, pattern, lighting, and fog operations.
- *
- * THE BALL is the DE's own ({@link balloonBall}): the probe-fit
- * `(boundCenter, boundingRadius)` for plain systems, the analytic
- * `([0,0,0], visibleBoundingRadius)` for lens systems (either final
- * shape) — the estimator measures distance to the VISIBLE set, which is
- * also what the chaos game plots. Every other renderer inverts through this
- * same ball (`balloon-ball.ts`). {@link BALLOON_RHO_MARGIN} multiplies
- * the raw radius before it becomes the bound's divisor: the shell bound
- * DIVIDES by `rho`, so a `rho` that under-covers the true set inflates
- * the bound into genuine overshoot. The DE ball's own radius is
- * `probe.maxR · 1.05 + 1e-3` over an 8192-point probe (`surface-de.ts`'s
- * `RADIUS_PAD`); the spike measured `sampleMax/ballR = 0.952−0.962` at 37x
- * that probe density (0 conservativeness violations in 6 systems x 3 R
- * regimes x 2 estimators x 950 off-set queries at margin 1), so the pad
- * already holds with ~4% headroom — but density independence is
- * MEASURED, not proven, and the margin buys insurance at a known price:
- * every shell value loosens by exactly the margin factor. 1.02 keeps the
- * certified divisor >= 1.06x the densest measured extent while costing 2%
- * shell tightness.
+ * THE BALL and its margin, and the coordinate that the balloon's own palette
+ * is read at: `balloon-ball.ts` and `balloon.ts`. The estimator measures
+ * distance to the VISIBLE set, so the ball is that set's.
  *
  * CUTOFF survives the wrapper verbatim: the shell term's inner
  * cutoff scales by the inverse of its value factor
@@ -134,86 +98,16 @@
  * session's own opening eye for R = 0.35 and 0.9 raw-ball radii, and a
  * flat featureless frame at every R.
  */
-import type {
-  SurfaceBall,
-  SurfaceDE,
-  SurfaceDistanceSample,
-} from "./surface-de";
-import type { SurfaceDE4 } from "./surface-de-4d";
-import type { Vec3, Vec4 } from "./types";
+import { BALLOON_CENTER_FLOOR, invertBalloon } from "./balloon";
+import type { Balloon } from "./balloon";
 import { inversionDistanceLowerBound } from "./inversion";
+import type { SurfaceDE, SurfaceDistanceSample } from "./surface-de-state";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 import {
   SURFACE_LENS_SWIRL,
   SWIRL_BALLOON_STRIDE_TRANSITION,
 } from "./swirl-lens";
-
-/** Provenance margin multiplied onto the DE ball's radius before it
- * becomes the shell bound's divisor `rho` (module doc: measured ~4%
- * headroom at 37x probe density; 2% margin = 2% shell looseness). */
-export const BALLOON_RHO_MARGIN = 1.02;
-
-/** Balloon-mode far cap, in units of `rho`: rays march to
- * `|cam − c| + BALLOON_FAR_CAP_RHO · rho`, then fall through to the
- * existing background modes. The spike's march section used exactly this
- * cap with zero step-budget cap-outs. */
-export const BALLOON_FAR_CAP_RHO = 10;
-
-/** `|p − c|` floor factor (of `rho`): a query exactly at `c` maps far
- * away instead of to NaN, and the shell scale never divides by zero. */
-export const BALLOON_CENTER_FLOOR = 1e-12;
-
-/** The inversion balloon: `center`/`rho` anchor the certified bound
- * (`rho` MARGINED — the divisor), `R` is the balloon radius in world
- * units. Build via {@link buildBalloon} so the ball choice and margin
- * stay one definition. */
-export interface Balloon {
-  center: Vec3;
-  rho: number;
-  R: number;
-}
-
-/**
- * Renderer-neutral balloon gradient coordinate (module doc): normalized
- * pre-inversion source radius about the balloon's certified, margined ball.
- * Clamping is part of the render contract: a probe-fit source may sit in the
- * small raw-ball slack that `rho` covers.
- */
-export function balloonPaletteCoordinate(b: Balloon, source: Vec3): number {
-  const dx = source[0] - b.center[0];
-  const dy = source[1] - b.center[1];
-  const dz = source[2] - b.center[2];
-  return Math.min(1, Math.hypot(dx, dy, dz) / b.rho);
-}
-
-/**
- * Build a balloon from an already-chosen RAW enclosing ball. This is the
- * shared `rMult`/rho-margin convention for renderers that hold the ball but
- * no surface DE (Points, Flame and Solid; `balloon-ball.ts`), while
- * {@link buildBalloon} and {@link buildBalloon4} remain the DE-specific
- * front doors.
- */
-export function buildBalloonFromBall(
-  ball: { center: Vec3; radius: number },
-  rMult: number,
-): Balloon {
-  return {
-    center: [ball.center[0], ball.center[1], ball.center[2]],
-    rho: ball.radius * BALLOON_RHO_MARGIN,
-    R: rMult * ball.radius,
-  };
-}
-
-/** What both Surface tracers march an echo with: {@link buildBalloonFromBall}
- * and how far out a ray is followed ({@link BALLOON_FAR_CAP_RHO}). */
-export function balloonMarch(
-  ball: { center: Vec3; radius: number },
-  rMult: number,
-): Balloon & { far: number } {
-  return {
-    ...buildBalloonFromBall(ball, rMult),
-    far: BALLOON_FAR_CAP_RHO * ball.radius,
-  };
-}
+import type { Vec3, Vec4 } from "./types";
 
 /** A wrapped estimate with its term attribution: `shell` when the echo
  * term won the min STRICTLY — ties go to the fractal term, the
@@ -245,63 +139,6 @@ export type BalloonSampleEstimator = (
   cutoff?: number,
   footprint?: number,
 ) => SurfaceDistanceSample;
-
-/** The ball the wrapper certifies against — the DE's own, RAW
- * (unmargined): lens systems (either final shape) descend to the
- * VISIBLE set, so their ball is the analytic origin-centered visible
- * bound; plain systems use the probe fit. Exposed raw so the UI
- * can normalize `R` against the same radius everywhere; the margin is
- * applied once, in {@link buildBalloon}. */
-export function balloonBall(de: SurfaceDE): { center: Vec3; radius: number } {
-  if (de.final !== null || de.foldFinal !== null) {
-    return { center: [0, 0, 0], radius: de.visibleBoundingRadius };
-  }
-  return { center: de.boundCenter, radius: de.boundingRadius };
-}
-
-/**
- * The ball a Surface block leg encloses this frame with: the build's
- * {@link SurfaceDE.enclosure} when the balloon encloses the raw attractor
- * (no final lens) and the build certified one, else {@link balloonBall}.
- * A lens system's ball is its origin-centred visible bound, and a leg
- * between lens systems places about the origin, so that ball is already
- * exact about the leg's centre.
- */
-export function balloonEnclosure(de: SurfaceDE): SurfaceBall {
-  if (de.final === null && de.foldFinal === null && de.enclosure) {
-    return de.enclosure;
-  }
-  return balloonBall(de);
-}
-
-/** Build the balloon for a DE at normalized radius `rMult` (multiples of
- * the RAW ball radius, so `rMult = 1` touches the attractor's certified
- * extent and the spike's regimes — 0.35 early, 0.9 mid, 1.6 rest — mean
- * the same thing here). */
-export function buildBalloon(de: SurfaceDE, rMult: number): Balloon {
-  return buildBalloonFromBall(balloonBall(de), rMult);
-}
-
-/** `I(p) = c + R²(p−c)/|p−c|²`, `|p−c|²` floored so a query at `c` maps
- * far away instead of to NaN. Self-inverse away from the floor. `out` is an
- * optional caller-owned tuple for allocation-free hot loops; omitted, the
- * long-standing return-a-fresh-tuple behavior is unchanged. */
-export function invertBalloon(
-  b: Balloon,
-  p: Vec3,
-  out: Vec3 = [0, 0, 0],
-): Vec3 {
-  const dx = p[0] - b.center[0];
-  const dy = p[1] - b.center[1];
-  const dz = p[2] - b.center[2];
-  const floor = BALLOON_CENTER_FLOOR * b.rho;
-  const r2 = Math.max(dx * dx + dy * dy + dz * dz, floor * floor);
-  const s = (b.R * b.R) / r2;
-  out[0] = b.center[0] + s * dx;
-  out[1] = b.center[1] + s * dy;
-  out[2] = b.center[2] + s * dz;
-  return out;
-}
 
 /**
  * The union DE: `min(DE(p), (|p−c|/rho) · DE(I(p)))` over the UNTOUCHED
@@ -446,25 +283,6 @@ export type BalloonSampleEstimator4 = (
   cutoff?: number,
   halfExtent?: Vec4 | null,
 ) => SurfaceDistanceSample;
-
-/** {@link balloonBall}'s 4D twin — the origin and the FULL 4D visible
- * radius, PROJECTED to the marched 3D space (see the section note above
- * for both choices). The final-transform fork 3D makes is absent because
- * the answer is the same either way here: 4D's ball is origin-anchored
- * with or without a lens, and `visibleBoundingRadius` already equals
- * `boundingRadius` when there is no final. */
-export function balloonBall4(de: SurfaceDE4): {
-  center: Vec3;
-  radius: number;
-} {
-  return { center: [0, 0, 0], radius: de.visibleBoundingRadius };
-}
-
-/** {@link buildBalloon}'s 4D twin — same margin, same `rMult`
- * normalization, over {@link balloonBall4}. */
-export function buildBalloon4(de: SurfaceDE4, rMult: number): Balloon {
-  return buildBalloonFromBall(balloonBall4(de), rMult);
-}
 
 /**
  * The 4D union DE — {@link estimateBalloonDistance} with the slice-then-

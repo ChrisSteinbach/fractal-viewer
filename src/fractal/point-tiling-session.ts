@@ -1,12 +1,12 @@
 import { chamberContentFit, poseTilingForContent } from "./chamber-content";
 import { resolvePointTilingPlan, type PointTilingPlan } from "./point-tiling";
 import { shapeMeshIds } from "./shapes";
+import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  surfaceOriginVisibleRadius,
-} from "./surface-de";
-import { analyzeSurfaceSystem4, buildSurfaceDE4 } from "./surface-de-4d";
+  analyzeSurfaceSystem4,
+  prepareSurface4,
+} from "./surface-de-prepare-4d";
+import { surfaceOriginVisibleRadius } from "./surface-de-state";
 import {
   isLatticeTilingSpec,
   resolveTiling,
@@ -63,7 +63,7 @@ function refused(note: string): PointTilingSessionRefused {
  * Kaleidoscope copies belong to the source attractor before chamber
  * membership and image selection. Its existing bound and content probe both
  * read that symmetry, so tiling needs no commutation rule between the two.
- * Document incompatibilities are classified before estimator construction.
+ * Document incompatibilities are classified before the system is prepared.
  * Throws after those gates are programming-invariant failures (for example a
  * malformed lattice scalar or an impossible plan closure), not user-facing
  * refusal transitions.
@@ -110,10 +110,10 @@ export function resolvePointTilingSession(
     );
   }
 
-  const de = fourD
-    ? buildSurfaceDE4(transforms, finalTransform, symmetry, { schedule })
-    : buildSurfaceDE(transforms, finalTransform, symmetry, { schedule });
-  const originVisibleRadius = surfaceOriginVisibleRadius(de);
+  const surface = fourD
+    ? prepareSurface4(transforms, finalTransform, symmetry, { schedule })
+    : prepareSurface(transforms, finalTransform, symmetry, { schedule });
+  const originVisibleRadius = surfaceOriginVisibleRadius(surface);
   const rawResolved = resolveTiling(tiling, originVisibleRadius);
   if (!rawResolved) {
     throw new Error("point tiling session: live tiling resolved to null");

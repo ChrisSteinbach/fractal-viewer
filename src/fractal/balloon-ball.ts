@@ -29,23 +29,89 @@
  * sphere at `project4.ts`'s `projectedOrigin4`, so the echo keeps one
  * relation to the object in every renderer.
  */
-import { balloonBall, balloonBall4 } from "./balloon-de";
+import { buildBalloonFromBall } from "./balloon";
+import type { Balloon } from "./balloon";
 import { depthLiftIsActive } from "./depth-lift";
+import { fitEnclosingBall } from "./surface-de-bounds";
+import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  fitEnclosingBall,
-  PROBE_POINTS,
-  RADIUS_PAD,
-} from "./surface-de";
-import type { SurfaceBall } from "./surface-de";
-import { analyzeSurfaceSystem4, buildSurfaceDE4 } from "./surface-de-4d";
+  analyzeSurfaceSystem4,
+  prepareSurface4,
+} from "./surface-de-prepare-4d";
+import { PROBE_POINTS, RADIUS_PAD } from "./surface-de-state";
+import type { SurfaceDE } from "./surface-de-state";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 import type {
+  Ball,
   DepthLift,
   HybridSchedule,
   SymmetryParams,
   Transform,
 } from "./types";
+
+/** What of a system decides its ball. */
+type Bounded = Pick<
+  SurfaceDE,
+  | "final"
+  | "foldFinal"
+  | "boundCenter"
+  | "boundingRadius"
+  | "visibleBoundingRadius"
+>;
+type Bounded4 = Pick<SurfaceDE4, "visibleBoundingRadius">;
+
+/** The ball the echo's estimate certifies against, RAW (unmargined): lens
+ * systems (either final shape) descend to the VISIBLE set, which is also what
+ * the chaos game plots, so their ball is the analytic origin-centered visible
+ * bound; plain systems use the probe fit. Exposed raw so the UI can normalize
+ * `R` against the same radius everywhere; the margin is applied once, in
+ * {@link buildBalloonFromBall}. */
+export function balloonBall(de: Bounded): Ball {
+  if (de.final !== null || de.foldFinal !== null) {
+    return { center: [0, 0, 0], radius: de.visibleBoundingRadius };
+  }
+  return { center: de.boundCenter, radius: de.boundingRadius };
+}
+
+/** {@link balloonBall}'s 4D twin — the origin and the FULL 4D visible
+ * radius, PROJECTED to the marched 3D space (`balloon-de.ts`'s 4D section
+ * gives the reasons for both choices). The final-transform fork 3D makes is
+ * absent because the answer is the same either way here: 4D's ball is
+ * origin-anchored with or without a lens, and `visibleBoundingRadius` already
+ * equals `boundingRadius` when there is no final. */
+export function balloonBall4(de: Bounded4): Ball {
+  return { center: [0, 0, 0], radius: de.visibleBoundingRadius };
+}
+
+/**
+ * The ball a Surface block leg encloses this frame with: the build's
+ * {@link SurfaceDE.enclosure} when the balloon encloses the raw attractor
+ * (no final lens) and the build certified one, else {@link balloonBall}.
+ * A lens system's ball is its origin-centred visible bound, and a leg
+ * between lens systems places about the origin, so that ball is already
+ * exact about the leg's centre.
+ */
+export function balloonEnclosure(
+  de: Bounded & Pick<SurfaceDE, "enclosure">,
+): Ball {
+  if (de.final === null && de.foldFinal === null && de.enclosure) {
+    return de.enclosure;
+  }
+  return balloonBall(de);
+}
+
+/** Build the balloon for a system at normalized radius `rMult` (multiples of
+ * the RAW ball radius, so `rMult = 1` touches the attractor's certified
+ * extent: 0.35 is early in the inflation, 0.9 the middle, 1.6 the rest). */
+export function buildBalloon(de: Bounded, rMult: number): Balloon {
+  return buildBalloonFromBall(balloonBall(de), rMult);
+}
+
+/** {@link buildBalloon}'s 4D twin — same margin, same `rMult`
+ * normalization, over {@link balloonBall4}. */
+export function buildBalloon4(de: Bounded4, rMult: number): Balloon {
+  return buildBalloonFromBall(balloonBall4(de), rMult);
+}
 
 /** The document half that decides the sphere. */
 export interface BalloonBallSystem {
@@ -59,16 +125,14 @@ export interface BalloonBallSystem {
 
 /** The last answer, keyed on the whole system: a colour or point-count
  * regeneration asks again for a sphere that cannot have moved. */
-let cached: { key: string; ball: SurfaceBall | null } | null = null;
+let cached: { key: string; ball: Ball | null } | null = null;
 
 /**
  * Surface's own balloon ball for a system, or `null` when the system has no
  * surface estimator. A live depth lift moves the plotted set off the one the
  * estimator describes, so it answers `null` too.
  */
-export function surfaceBalloonBall(
-  system: BalloonBallSystem,
-): SurfaceBall | null {
+export function surfaceBalloonBall(system: BalloonBallSystem): Ball | null {
   const { transforms, finalTransform, symmetry, schedule, fourD } = system;
   if (depthLiftIsActive(system.depthLift)) return null;
   const key = JSON.stringify([
@@ -82,15 +146,15 @@ export function surfaceBalloonBall(
   const analysis = fourD
     ? analyzeSurfaceSystem4(transforms, finalTransform, schedule, symmetry)
     : analyzeSurfaceSystem(transforms, finalTransform, schedule, symmetry);
-  let ball: SurfaceBall | null = null;
+  let ball: Ball | null = null;
   if (analysis.status !== "ineligible") {
-    const options = { schedule, boundsOnly: true };
+    const options = { schedule };
     ball = fourD
       ? balloonBall4(
-          buildSurfaceDE4(transforms, finalTransform, symmetry, options),
+          prepareSurface4(transforms, finalTransform, symmetry, options),
         )
       : balloonBall(
-          buildSurfaceDE(transforms, finalTransform, symmetry, options),
+          prepareSurface(transforms, finalTransform, symmetry, options),
         );
   }
   cached = { key, ball };
@@ -106,7 +170,7 @@ export function cloudBalloonBall(
   cloud:
     | { fourD: false; positions: Float32Array; count: number }
     | { fourD: true; originRadius: number; count: number },
-): SurfaceBall | null {
+): Ball | null {
   if (cloud.count === 0) return null;
   if (cloud.fourD) {
     return {

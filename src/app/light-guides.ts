@@ -7,7 +7,7 @@
  *
  * The other guides are `guides.ts`.
  */
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { Bounds } from "../fractal/types";
 import { boundsCenter } from "./orbit";
 import type { FractalScene } from "./scene";
@@ -29,7 +29,7 @@ export interface LightGuidesDeps {
   /** The box around the cloud on screen, or null before there is one. */
   readonly cloudBounds: () => Bounds | null;
   /** The ball around a scene's own spheres and walls ({@link Guides}). */
-  readonly subjectBall: () => SurfaceBall | null;
+  readonly subjectBall: () => Ball | null;
 }
 
 export class LightGuides {
@@ -70,7 +70,7 @@ export class LightGuides {
   }
 
   /** What the sun stands outside of. */
-  private ball(): SurfaceBall {
+  private ball(): Ball {
     const escape = this.app.escapeRadius();
     if (escape !== null) return { center: [0, 0, 0], radius: escape };
     const box = this.app.cloudBounds();

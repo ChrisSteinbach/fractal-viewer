@@ -17,12 +17,12 @@ import {
   RADIUS_PAD,
 } from "./surface-de-state";
 import type {
-  SurfaceBall,
   SurfaceChaosDE,
   SurfaceDEMap,
   SurfaceLevelBound,
   SurfaceScheduleDE,
 } from "./surface-de-state";
+
 import {
   foldLipschitz,
   isActive,
@@ -33,6 +33,7 @@ import {
 import type { MapSigmas } from "./surface-de-transforms";
 import { transformHidesAtRoot } from "./surface-opacity";
 import type {
+  Ball,
   Bounds,
   HybridSchedule,
   SymmetryParams,
@@ -61,10 +62,7 @@ import { foldVariationFn, resolveFoldRadii } from "./variations";
  * no randomness. Padding the result outward keeps the same
  * sample-vs-attractor safety convention as the origin ball.
  */
-export function fitEnclosingBall(positions: Float32Array): {
-  center: Vec3;
-  radius: number;
-} {
+export function fitEnclosingBall(positions: Float32Array): Ball {
   const n = positions.length / 3;
   if (n === 0) return { center: [0, 0, 0], radius: 0 };
   const farthestFrom = (x: number, y: number, z: number): number => {
@@ -764,7 +762,7 @@ export function boundSurfaceSystem({
     boundingRadius = bounds[0].radius;
     boundCenter = bounds[0].center;
   }
-  const enclosure: SurfaceBall | undefined = enclosureCenter
+  const enclosure: Ball | undefined = enclosureCenter
     ? {
         center: [enclosureCenter[0], enclosureCenter[1], enclosureCenter[2]],
         radius: certifiedRadiusAbout(probe, probeClosure, enclosureCenter),

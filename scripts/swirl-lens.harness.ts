@@ -65,13 +65,11 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { serialize, deserialize } from "node:v8";
 import {
-  BALLOON_FAR_CAP_RHO,
-  buildBalloon,
-  buildBalloon4,
   estimateBalloonDistanceSample,
   estimateBalloonDistance4Sample,
-  invertBalloon,
 } from "../src/fractal/balloon-de";
+import { buildBalloon, buildBalloon4 } from "../src/fractal/balloon-ball";
+import { BALLOON_FAR_CAP_RHO, invertBalloon } from "../src/fractal/balloon";
 import { runChaosGame } from "../src/fractal/chaos-game";
 import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
 import {

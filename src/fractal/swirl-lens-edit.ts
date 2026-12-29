@@ -11,16 +11,13 @@ import {
   toTransform4,
 } from "./affine4";
 import { transformHasEmitter } from "./chaos-game";
-import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  transformStageSigmas,
-} from "./surface-de";
+import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {
   analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  transformStageSigmas4,
-} from "./surface-de-4d";
+  prepareSurface4,
+} from "./surface-de-prepare-4d";
+import { transformStageSigmas } from "./surface-de-transforms";
+import { transformStageSigmas4 } from "./surface-de-transforms-4d";
 import {
   pureSwirlFinal,
   SWIRL_LENS_MAX_RADIUS,
@@ -104,10 +101,10 @@ export function analyzeSwirlLensRadius(
   const { affine, sigmaMax } = geometry;
   let radius: number;
   if (fourD) {
-    const raw = buildSurfaceDE4(transforms, null, symmetry, { schedule });
+    const raw = prepareSurface4(transforms, null, symmetry, { schedule });
     radius = swirlPreRadius(affine.m, affine.t, sigmaMax, raw.boundingRadius);
   } else {
-    const raw = buildSurfaceDE(transforms, null, symmetry, { schedule });
+    const raw = prepareSurface(transforms, null, symmetry, { schedule });
     radius = swirlPreRadius(
       affine.m,
       affine.t,

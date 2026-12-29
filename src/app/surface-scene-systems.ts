@@ -1,6 +1,7 @@
 /** Install and retarget both dimensions. The grid epoch belongs to its installed system. */
 import * as THREE from "three";
-import { balloonBall, balloonBall4, balloonMarch } from "../fractal/balloon-de";
+import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
+import { balloonMarch } from "../fractal/balloon";
 import { clamp } from "../fractal/vec";
 import type { ShapeTrap, Vec3, Vec4 } from "../fractal/types";
 import type { SphereInversionTables } from "../fractal/sphere-inversion";
@@ -750,7 +751,7 @@ export function setSurfaceLatticeScale(
 }
 
 /** The live balloon parameter block derived from the stored ball + rMult
- * (`balloon-de.ts`'s `balloonMarch`), for both the GLSL uniforms and the
+ * (`balloon.ts`'s `balloonMarch`), for both the GLSL uniforms and the
  * compute frame spec. Null without an installed ball. */
 export function surfaceBalloonSpec(
   this: SurfaceScene,

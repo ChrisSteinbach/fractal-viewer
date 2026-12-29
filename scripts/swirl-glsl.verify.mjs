@@ -28,6 +28,8 @@ import * as material4 from './src/app/surface-material-4d';
 import * as core3 from './src/fractal/surface-de';
 import * as core4 from './src/fractal/surface-de-4d';
 import * as balloon from './src/fractal/balloon-de';
+import {invertBalloon} from './src/fractal/balloon';
+import {buildBalloon,buildBalloon4} from './src/fractal/balloon-ball';
 import {sierpinskiTetrahedron,pentatope,swirlTetrahedronLens,swirlPentatopeLens} from './src/fractal/presets';
 import {mulberry32} from './src/fractal/rng';
 async function run() {
@@ -57,7 +59,7 @@ async function run() {
     const baseSample=(p,cutoff=0)=>fourD?core4.estimateDistance4RefinedSample(de,[...p,w0],cutoff):core3.estimateDistanceRefinedSample(de,p,cutoff);
     const baseScalar=(p,cutoff=0)=>fourD?core4.estimateDistance4Refined(de,[...p,w0],cutoff):core3.estimateDistanceRefined(de,p,cutoff);
     for (const echo of [false,true]) {
-      const b=fourD?balloon.buildBalloon4(de,1.6):balloon.buildBalloon(de,1.6);
+      const b=fourD?buildBalloon4(de,1.6):buildBalloon(de,1.6);
       const mat=fourD?material4.createSurfaceMaterial4():material3.createSurfaceMaterial();
       const colors=transforms.map(()=>[1,1,1]);
       if(fourD){material4.setSurfaceSystem4(mat,de,colors);material4.setSurfaceView4(mat,rotor,w0,0);material4.setSurface4Balloon(mat,echo?{...b,far:10*b.rho}:null);}
@@ -78,7 +80,7 @@ async function run() {
       const count=700;
       for(let i=0;i<count;i++){
         let p=Array.from({length:3},()=>Math.fround((rng()*2-1)*de.visibleBoundingRadius));
-        if(echo&&i%2)p=balloon.invertBalloon(b,p).map(Math.fround);
+        if(echo&&i%2)p=invertBalloon(b,p).map(Math.fround);
         const full=sample(p,0);
         const cutoff=i%11===0?Math.fround(full.d/1.125):i%3===0?Math.fround(.025*de.boundingRadius/G):0;
         const floor=i%7===0?cutoff*2:-1e20;

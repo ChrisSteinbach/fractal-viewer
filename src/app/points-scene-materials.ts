@@ -347,8 +347,8 @@ export const FOUR_D_FRAGMENT = /* glsl */ `
 // a different object.
 //
 // Both paths invert about the cloud's enclosing ball,
-// `I(p) = c + R²(p−c)/|p−c|²` (see fractal/balloon-de.ts's module doc for
-// the distance-bound math the render mirrors nothing of — this is a plain
+// `I(p) = c + R²(p−c)/|p−c|²` (fractal/balloon.ts; fractal/balloon-de.ts has
+// the distance-bound math, of which the render mirrors nothing — this is a plain
 // per-vertex position remap, not a distance estimator). Point-size attenuation
 // is DOF_VERTEX's formula verbatim; blending is the additive, non-depth-writing
 // recipe fourDMaterial uses below, so overlapping echo points glow together

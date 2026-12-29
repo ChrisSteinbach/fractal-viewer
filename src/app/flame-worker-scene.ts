@@ -9,10 +9,7 @@
 import { surfaceBalloonBall } from "../fractal/balloon-ball";
 import type { accumulateFlame } from "../fractal/flame";
 import type { FlameBalloonEcho, Mat4 } from "../fractal/flame";
-import {
-  BALLOON_RHO_MARGIN,
-  buildBalloonFromBall,
-} from "../fractal/balloon-de";
+import { BALLOON_RHO_MARGIN, buildBalloonFromBall } from "../fractal/balloon";
 import { symmetryIsNonFlat } from "../fractal/affine4";
 import { prepareChaosGame } from "../fractal/chaos-game";
 import type { PreparedChaosGame } from "../fractal/chaos-game";

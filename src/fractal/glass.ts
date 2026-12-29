@@ -15,8 +15,8 @@ import { transformColors } from "./color";
 import { resolveGlass } from "./glass-settings";
 import type { GlassOrbitSource, GlassSettings } from "./glass-settings";
 import { composeRotorProjection4 } from "./project4";
-import { buildSurfaceDE } from "./surface-de";
-import { buildSurfaceDE4 } from "./surface-de-4d";
+import { prepareSurface } from "./surface-de-prepare";
+import { prepareSurface4 } from "./surface-de-prepare-4d";
 import { mulberry32 } from "./rng";
 import type {
   DepthLift,
@@ -310,16 +310,16 @@ export function glassOrbitFrame(
   system: GlassSystem,
   ball: GlassBall,
 ): GlassOrbitFrame {
-  const options = { schedule: system.schedule ?? null, boundsOnly: true };
+  const options = { schedule: system.schedule ?? null };
   try {
     const de = system.fourD
-      ? buildSurfaceDE4(
+      ? prepareSurface4(
           system.transforms,
           system.finalTransform,
           system.symmetry,
           options,
         )
-      : buildSurfaceDE(
+      : prepareSurface(
           system.transforms,
           system.finalTransform,
           system.symmetry,

@@ -1,8 +1,8 @@
 import { limitGrowth, mutationNeeds } from "./mutation-needs";
 import type { GrowingTrait } from "./mutation-needs";
 import { hyperkifs, mandelboxKifs, presetTransforms } from "./presets";
-import { analyzeSurfaceSystem } from "./surface-de";
-import { analyzeSurfaceSystem4 } from "./surface-de-4d";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
+import { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
 import type { Transform, Vec3 } from "./types";
 
 const NO_SYMMETRY = { order: 1, plane: "xz" } as const;

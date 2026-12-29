@@ -21,7 +21,7 @@ import {
   balloonPaletteCoordinate,
   buildBalloonFromBall,
   invertBalloon,
-} from "./balloon-de";
+} from "./balloon";
 import {
   composeFlameProjection4,
   composeRotorProjection4,

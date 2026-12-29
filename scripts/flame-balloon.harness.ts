@@ -48,7 +48,7 @@ import {
   BALLOON_RHO_MARGIN,
   buildBalloonFromBall,
   invertBalloon,
-} from "../src/fractal/balloon-de";
+} from "../src/fractal/balloon";
 import {
   WARMUP_ITERATIONS,
   plotPoint,

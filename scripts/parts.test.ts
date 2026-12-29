@@ -5,26 +5,21 @@ import { linksOf, readSources } from "./source-measures.ts";
  * list only gets shorter. */
 const LEFT = `
   background <- constants
-  balloon-ball <- surface-de, surface-de-4d
-  balloon-de <- surface-de, surface-de-4d
-  camera-tween <- surface-de
   color <- chaos-game, chaos-game-4d
   flame-gpu <- flame-gpu-adaptive, flame-gpu-downsample, flame-gpu-histogram
   flame-gpu-4d <- flame-gpu-histogram
   flame-gpu-4d-pack <- flame
-  flame-gpu-pack <- balloon-de, flame
+  flame-gpu-pack <- flame
   flame-look-morph <- morph-lerp
   glass-compute <- glass-source, surface-compute
   glass-device <- surface-background-layer, surface-compute
   glass-gpu <- surface-background-layer
   morph-budget <- constants, state
   morph-tween <- orbit
-  mutation-needs <- bulb-de, surface-de, surface-de-4d
-  point-tiling-session <- surface-de, surface-de-4d
+  mutation-needs <- bulb-de
   points-scene <- guide-scene, picture-scene, solid-scene, state
   project4 <- flame
   solid-scene <- state
-  solid-tiling-session <- surface-de, surface-de-4d
   subject-variation <- morph
   surface-compute-frames <- scene, surface-session-facts
   surface-de-gpu-entry <- real-light
@@ -34,7 +29,6 @@ const LEFT = `
   surface-scene <- state
   surface-scene-compute <- voxel-material
   surface-scene-systems <- state, surface-optics-backend, voxel-material
-  swirl-lens-edit <- chaos-game, surface-de, surface-de-4d
   types <- surface-pattern
   voxel-material <- constants
   webgpu-access <- surface-compute-reprobe
@@ -44,8 +38,6 @@ const LEFT = `
 const LEFT_IN_TESTS = `
   affine4.test <- chaos-game, chaos-game-4d
   background.test <- constants
-  balloon-ball.test <- surface-de, surface-de-4d
-  balloon-de.test <- surface-de, surface-de-4d
   cloud-worker-core.test <- state
   color.test <- chaos-game, chaos-game-4d
   depth-inflate.test <- chaos-game, chaos-game-4d
@@ -53,8 +45,7 @@ const LEFT_IN_TESTS = `
   flame-gpu-4d.test <- flame
   flame-gpu.test <- flame, morph, surface-de-gpu
   morph-budget.test <- constants
-  mutate-system.test <- bulb-de, surface-de, surface-de-4d
-  mutation-needs.test <- surface-de, surface-de-4d
+  mutate-system.test <- bulb-de
   presets.test <- chaos-game, chaos-game-4d, escape-de, escape-de-4d, surface-de, surface-de-4d
   project4.test <- flame
   sphairahedron-sample.test <- sphairahedron-de, sphairahedron-de-4d
@@ -64,8 +55,6 @@ const LEFT_IN_TESTS = `
   surface-lighting.test <- surface-de-gpu
   surface-scene-pictures.test <- scene-surface.fixture
   surface-slots.test <- surface-system-program-4d
-  swirl-lens-edit.test <- surface-de, surface-de-4d
-  swirl-lens.test <- balloon-de, chaos-game, chaos-game-4d, point-tiling-session, solid-tiling-session, surface-de, surface-de-4d
   webgpu-access.test <- surface-compute-reprobe
 `;
 

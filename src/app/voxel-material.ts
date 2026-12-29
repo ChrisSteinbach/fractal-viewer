@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BALLOON_FAR_CAP_RHO } from "../fractal/balloon-de";
+import { BALLOON_FAR_CAP_RHO } from "../fractal/balloon";
 import { LATTICE_PRESENTATION_RADIUS_MULT } from "../fractal/lattice-march";
 import { shapeMeshIds } from "../fractal/shapes";
 import {

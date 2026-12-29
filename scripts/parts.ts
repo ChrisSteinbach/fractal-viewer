@@ -92,16 +92,16 @@ const FILES: [Part, RegExp][] = [
   ],
   [
     "bounds",
-    names(`surface-de-bounds* surface-de-inverses* surface-de-state*
-      surface-de-transforms* balloon-de balloon-ball point-tiling-session
-      solid-tiling-session`),
+    names(`surface-de-bounds* surface-de-inverses* surface-de-prepare*
+      surface-de-state* surface-de-transforms* balloon-ball swirl-lens-edit
+      point-tiling-session solid-tiling-session`),
   ],
   [
     "distance",
     names(`surface-de surface-de-* surface-grid surface-grid-worker*
       surface-slots surface-material-wire surface-pattern-shade
       surface-lighting-shader surface-sphere-inversion-gpu tiling-de escape-de*
-      bulb-de qjulia-de sphairahedron-de* sphere-inversion-de*
+      balloon-de bulb-de qjulia-de sphairahedron-de* sphere-inversion-de*
       sphere-inversion-oracle block-de swirl-lens-shader mesh-sdf-atlas-cache
       swirl-march custom-mesh-parity`),
   ],

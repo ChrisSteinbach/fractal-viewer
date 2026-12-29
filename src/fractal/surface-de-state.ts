@@ -3,6 +3,7 @@ import type { MapSigmas } from "./surface-de-transforms";
 import type { SurfaceNativeCalibration } from "./surface-pattern";
 import type { SURFACE_LENS_SWIRL } from "./swirl-lens";
 import type {
+  Ball,
   HybridSchedule,
   SymmetryParams,
   SymmetryPlane,
@@ -407,12 +408,6 @@ export const SYM_PLANE_CODE: Readonly<
   zw: 2,
 };
 
-/** An enclosing ball in the attractor's world space. */
-export interface SurfaceBall {
-  center: Vec3;
-  radius: number;
-}
-
 /** Everything the marcher needs, precomputed: the wire format the GLSL
  * uniforms are packed from. */
 export interface SurfaceDE {
@@ -457,7 +452,7 @@ export interface SurfaceDE {
    * balls from one frame to the next (`balloonEnclosure`,
    * `surfaceLegPlacementBall`).
    */
-  enclosure?: SurfaceBall;
+  enclosure?: Ball;
   /** Origin-centred radius bounding the VISIBLE set `F(attractor)`. Without a
    * final transform this is `|boundCenter| + boundingRadius`; a final lens
    * replaces it with the corresponding origin-visible image bound. */
@@ -544,21 +539,25 @@ export interface SurfaceDE {
   } | null;
 }
 
-/** CPU/build-only controls for condensation geometry. Persistence and UI
+/** What of a scene, besides its maps, decides its inverted maps and its ball.
+ * CPU/build-only controls for condensation geometry: persistence and UI
  * wiring deliberately land with the integration stage. */
-export interface SurfaceDEBuildOptions {
+export interface SurfacePrepareOptions {
   condensationDepthBand?: CondensationDepthBand;
   schedule?: HybridSchedule | null;
   /** Also certify the raw attractor about this centre
    * ({@link SurfaceDE.enclosure}). Absent builds no enclosure and leaves
    * every other field as it was. */
   enclosureCenter?: Vec3;
+}
+
+export interface SurfaceDEBuildOptions extends SurfacePrepareOptions {
   /** Skip the native-pattern pilot, nearly all of a build's cost, for a
-   * caller that reads only the bounds (`balloon-ball.ts`) or shades without
-   * patterns (`surface-block-frame.ts`). The descriptor's
-   * `patternCalibration` is then the disabled one, so no pattern may be
-   * rendered from it. */
-  boundsOnly?: boolean;
+   * caller that shades without patterns (`surface-block-frame.ts`). The
+   * descriptor's `patternCalibration` is then the disabled one, so no pattern
+   * may be rendered from it. A caller that needs only the ball asks
+   * `prepareSurface`. */
+  patternless?: boolean;
 }
 
 /** Minimal shared shape accepted by {@link surfaceOriginVisibleRadius}. The

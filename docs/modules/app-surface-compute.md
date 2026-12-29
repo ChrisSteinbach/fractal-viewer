@@ -538,7 +538,7 @@ they say more.
   Surface block installs: a leg sample's DE, its shade wire (slot colors
   and trap coordinates), its material wire, the compute create-target and
   the ball the frame certifies. Pure, and it derives nothing of its own:
-  the DE builders, `surface-slots.ts` and `balloon-de.ts` do it, called
+  the DE builders, `surface-slots.ts` and `balloon-ball.ts` do it, called
   exactly as the session's entry calls them, so a swapped frame and a
   fresh entry of the same system cannot disagree. ONE THING IS LEFT OUT: a
   descent no map of which wears a surface pattern skips the native-pattern

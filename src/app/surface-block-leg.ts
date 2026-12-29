@@ -104,7 +104,7 @@ import {
   singularValues3,
 } from "../fractal/surface-de";
 import { pureSwirlFinal } from "../fractal/swirl-lens";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { HybridSchedule, Vec3 } from "../fractal/types";
 import {
@@ -691,8 +691,8 @@ export function admitSurfaceBlockLeg<P>(
  * come back by reference.
  */
 export function surfaceLegPlacementCenter(
-  from: SurfaceBall,
-  to: SurfaceBall,
+  from: Ball,
+  to: Ball,
   t: number,
 ): Vec3 {
   if (t <= 0) return from.center;
@@ -719,11 +719,11 @@ export function surfaceLegPlacementCenter(
  * measures both. Endpoints come back by reference (`lerpSystem`'s contract).
  */
 export function surfaceLegPlacementBall(
-  from: SurfaceBall,
-  to: SurfaceBall,
-  frame: SurfaceBall,
+  from: Ball,
+  to: Ball,
+  frame: Ball,
   t: number,
-): SurfaceBall {
+): Ball {
   if (t <= 0) return from;
   if (t >= 1) return to;
   const center = surfaceLegPlacementCenter(from, to, t);

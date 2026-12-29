@@ -30,7 +30,7 @@ import {
   sliceColorRemap,
   sliceWeight,
 } from "../fractal/project4";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { Bounds, Vec3 } from "../fractal/types";
 import { clamp } from "../fractal/vec";
 import { fourDFramingBounds } from "./camera-tween";
@@ -537,7 +537,7 @@ function drawProjection(
 }
 
 /** The balloon echo: every point as it is shown, turned inside out. */
-function drawEcho(drawing: Drawing, state: AppState, ball: SurfaceBall): void {
+function drawEcho(drawing: Drawing, state: AppState, ball: Ball): void {
   if (!(ball.radius > 0)) return;
   const { raster, shown } = drawing;
   const { count, positions } = shown;

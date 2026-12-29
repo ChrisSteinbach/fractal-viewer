@@ -8,7 +8,7 @@
  * the ball the frame's own DE certifies for the leg's placement
  * (`surface-block-leg.ts`'s `surfaceLegPlacementBall`). Every
  * derivation is imported from its owner: the DE builders, `surface-slots.ts`
- * and `balloon-de.ts`. So a swapped frame and a fresh entry of the same
+ * and `balloon-ball.ts`. So a swapped frame and a fresh entry of the same
  * system cannot disagree.
  *
  * The session's entry fixes everything here but the system
@@ -35,7 +35,7 @@ import {
   balloonBall,
   balloonBall4,
   balloonEnclosure,
-} from "../fractal/balloon-de";
+} from "../fractal/balloon-ball";
 import { buildBulbDE } from "../fractal/bulb-de";
 import type { BulbDE } from "../fractal/bulb-de";
 import { buildEscapeDE } from "../fractal/escape-de";
@@ -51,7 +51,8 @@ import type { MorphSystem } from "../fractal/morph";
 import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { buildSurfaceDE } from "../fractal/surface-de";
-import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
 import type { SurfaceDE4 } from "../fractal/surface-de-4d";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
@@ -143,7 +144,7 @@ export interface SurfaceBlockFrame {
   materials: SurfaceMaterialSlots | null;
   /** The ball the frame's own DE certifies: what the leg's placement must
    * enclose ({@link surfaceBlockFrameBall}). */
-  ball: SurfaceBall;
+  ball: Ball;
 }
 
 /**
@@ -246,7 +247,7 @@ export function buildSurfaceBlockFrame(
       const de = buildSurfaceDE(transforms, finalTransform, symmetry, {
         condensationDepthBand: system.condensationDepthBand ?? undefined,
         schedule: session.schedule,
-        boundsOnly: patternless(transforms),
+        patternless: patternless(transforms),
         ...(enclosureCenter ? { enclosureCenter } : {}),
       });
       const slots = ifsShadeSlots(de);
@@ -266,7 +267,7 @@ export function buildSurfaceBlockFrame(
       const de = buildSurfaceDE4(transforms, finalTransform, symmetry, {
         condensationDepthBand: system.condensationDepthBand ?? undefined,
         schedule: session.schedule,
-        boundsOnly: patternless(transforms),
+        patternless: patternless(transforms),
       });
       const slots = ifsShadeSlots(de);
       const built: SurfaceBlockBuiltDE = { kind: "ifs4", de };
@@ -384,7 +385,7 @@ function forwardFrame(
  * exactly this (`placeSurfaceSystem`, `placeSurfaceSystem4`,
  * `placeForwardSystem` and their compute twins).
  */
-export function surfaceBlockEntryBall(built: SurfaceBlockBuiltDE): SurfaceBall {
+export function surfaceBlockEntryBall(built: SurfaceBlockBuiltDE): Ball {
   switch (built.kind) {
     case "ifs":
       return balloonBall(built.de);
@@ -401,7 +402,7 @@ export function surfaceBlockEntryBall(built: SurfaceBlockBuiltDE): SurfaceBall {
  * for (`balloonEnclosure`), else the kind's own origin-centred ball, which
  * is already exact about the origin every such leg places about.
  */
-export function surfaceBlockFrameBall(built: SurfaceBlockBuiltDE): SurfaceBall {
+export function surfaceBlockFrameBall(built: SurfaceBlockBuiltDE): Ball {
   return built.kind === "ifs"
     ? balloonEnclosure(built.de)
     : surfaceBlockEntryBall(built);

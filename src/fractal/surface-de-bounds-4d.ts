@@ -52,7 +52,7 @@ import type {
  * build and the native calibration read, plus the bounds-box center the
  * radius band normalizes against; a merged coverage cloud carries no
  * box/radius fields beyond that, and nothing downstream reads them. */
-interface SurfaceProbeCloud4 {
+export interface SurfaceProbeCloud4 {
   positions: Float32Array;
   w: Float32Array;
   transformIndices: Uint8Array;

@@ -17,7 +17,8 @@ import type { SurfaceDE4 } from "./surface-de-state-4d";
 import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 import type { Vec4 } from "./types";
 
-export { analyzeSurfaceSystem4, buildSurfaceDE4 } from "./surface-de-build-4d";
+export { buildSurfaceDE4 } from "./surface-de-build-4d";
+export { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
 export type { SurfaceDE4Map, SurfaceDE4 } from "./surface-de-state-4d";
 export {
   singularValues4,

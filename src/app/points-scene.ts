@@ -20,7 +20,7 @@ import {
   pointsFogColor,
 } from "./points-look";
 import type { RenderStyle } from "./state";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 
 import { PointsSceneMaterials } from "./points-scene-materials";
 import type { PointsSceneViews } from "./points-scene-views";
@@ -89,8 +89,8 @@ export class PointsScene {
   // the ball when the request had the echo on, and switching it on later
   // resolves it here, once. A 4D ball is centred on the 4D origin; see
   // balloonSphere for where that sits on screen.
-  private balloonBallSource: (() => SurfaceBall | null) | null = null;
-  private balloonBall: SurfaceBall | null = null;
+  private balloonBallSource: (() => Ball | null) | null = null;
+  private balloonBall: Ball | null = null;
   private _balloonBallIs4D = false;
   private landedPointTilingKind: "finite" | "lattice" | undefined;
   /** Whether the landed cloud is a sphere-inversion boundary sample. Balloon
@@ -99,7 +99,7 @@ export class PointsScene {
    * the user's intent. */
   private landedSphereInversionCloud = false;
   // Normalized multiple of the cloud's enclosing-ball radius (see
-  // fractal/balloon-de.ts's buildBalloon). Mirrors state.ts's
+  // fractal/balloon-ball.ts's buildBalloon). Mirrors state.ts's
   // DEFAULT_BALLOON_RADIUS as a plain literal rather than an import — the
   // balloon echo is off by default (this value is inert until
   // setBalloonEchoEnabled(true)), and control-spec.ts's checkbox effect
@@ -193,7 +193,7 @@ export class PointsScene {
     colors: Float32Array,
     tilingOriginRadius?: number,
     tilingKind?: "finite" | "lattice",
-    balloonSource: (() => SurfaceBall | null) | null = null,
+    balloonSource: (() => Ball | null) | null = null,
   ): void {
     this.host.renderNeeded = true;
     this.landedPointTilingKind = tilingKind;
@@ -270,7 +270,7 @@ export class PointsScene {
     boxCenter: Vec4,
     tilingOriginRadius?: number,
     tilingKind?: "finite" | "lattice",
-    balloonSource: (() => SurfaceBall | null) | null = null,
+    balloonSource: (() => Ball | null) | null = null,
   ): void {
     this.host.renderNeeded = true;
     this.landedPointTilingKind = tilingKind;
@@ -527,7 +527,7 @@ export class PointsScene {
   /**
    * Toggle the balloon echo: a second point cloud sharing the
    * explorer's own geometry, sphere-inverted about its enclosing ball — see
-   * {@link syncBalloonEchoUniforms} and fractal/balloon-de.ts's module doc.
+   * {@link syncBalloonEchoUniforms} and fractal/balloon.ts.
    * Visible when `on` and finite/ordinary geometry has landed; the shader
    * selects direct 3D inversion or 4D project-then-invert.
    */
@@ -553,7 +553,7 @@ export class PointsScene {
   /**
    * Set the balloon echo's radius as a NORMALIZED multiple of the cloud's
    * own enclosing-ball radius (`rMult = 1` touches the attractor's extent —
-   * see fractal/balloon-de.ts's `buildBalloon`, whose `rMult` carries the
+   * see fractal/balloon-ball.ts's `buildBalloon`, whose `rMult` carries the
    * same meaning). Live per-frame-updatable: the "Inflate" replay
    * (main.ts's `onBalloonInflate`) pushes it every tick of its sweep, and
    * this equality guard is what keeps that render-on-demand-correct.
@@ -653,7 +653,7 @@ export class PointsScene {
    * pivot about the cloud's centre carries to `projectedOrigin4`; a 3D ball
    * is already in display space.
    */
-  balloonSphere(): SurfaceBall | null {
+  balloonSphere(): Ball | null {
     if (this.balloonBallSource) {
       this.balloonBall = this.balloonBallSource();
       this.balloonBallSource = null;

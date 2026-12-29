@@ -106,7 +106,7 @@ import {
   BALLOON_FAR_CAP_RHO,
   buildBalloonFromBall,
   type Balloon,
-} from "../src/fractal/balloon-de";
+} from "../src/fractal/balloon";
 import {
   cloudBalloonBall,
   surfaceBalloonBall,

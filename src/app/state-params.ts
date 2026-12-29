@@ -488,7 +488,7 @@ export const MAX_W_SHEAR = 2;
  * extent (`rMult = 1` touches it) — the "rest" pose the Inflate replay
  * (`main.ts`) sweeps toward. The floor (0.05) is a visibly crumpled
  * near-center ball; the ceiling (2.5) keeps the echo's shell comfortably
- * inside `BALLOON_FAR_CAP_RHO`'s march cap (`fractal/balloon-de.ts`) at
+ * inside `BALLOON_FAR_CAP_RHO`'s march cap (`fractal/balloon.ts`) at
  * every slider position.
  */
 export const DEFAULT_BALLOON_RADIUS = 1.6;

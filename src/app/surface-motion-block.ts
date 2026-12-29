@@ -21,7 +21,8 @@
 import type { SurfaceCalls } from "./surface-scene";
 import { canonicalJson, type MorphSystem } from "../fractal/morph";
 import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
-import type { SurfaceBall, SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import {
   blockSegments,
   MOTION_BLOCK_LIVE_COMMIT_MS,
@@ -146,8 +147,8 @@ interface Leg {
   /** When the leg began to wait for the session that it entered. Its clock and
    * the block's motion stand still until that has drawn. */
   waitingSince: number | null;
-  fromBall: SurfaceBall;
-  toBall: SurfaceBall;
+  fromBall: Ball;
+  toBall: Ball;
   look: (t: number) => SurfaceLook;
   /** The keyframe it goes to. */
   arrival: number;

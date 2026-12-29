@@ -84,12 +84,8 @@ import type {
   SurfaceBalloonSpec,
   SurfaceGroundPlaneSpec,
 } from "./surface-material";
-import {
-  BALLOON_FAR_CAP_RHO,
-  BALLOON_RHO_MARGIN,
-  balloonBall,
-  buildBalloon,
-} from "../fractal/balloon-de";
+import { balloonBall, buildBalloon } from "../fractal/balloon-ball";
+import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "../fractal/balloon";
 import {
   buildSurfaceDE,
   surfaceFoldRadii,
@@ -3231,7 +3227,7 @@ describe("buildSurfaceFragment shade probe", () => {
 });
 
 describe("SURFACE_BALLOON variant", () => {
-  /** The spec scene.ts builds — fractal/balloon-de.ts's buildBalloon
+  /** The spec scene.ts builds — fractal/balloon-ball.ts's buildBalloon
    * convention (margined rho, world-unit R) plus the oracle's far cap. */
   function specFor(de: SurfaceDE, rMult: number): SurfaceBalloonSpec {
     const ball = balloonBall(de);

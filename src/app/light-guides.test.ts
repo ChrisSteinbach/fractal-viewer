@@ -1,4 +1,4 @@
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { Bounds } from "../fractal/types";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { LightGuides, type LightGuidesDeps } from "./light-guides";
@@ -30,7 +30,7 @@ function setUp({ overRenders = false } = {}) {
     clipRuns: false,
     escapeRadius: null as number | null,
     cloudBounds: box(-1, 3) as Bounds | null,
-    subjectBall: null as SurfaceBall | null,
+    subjectBall: null as Ball | null,
   };
   let drawn: Drawn[] = [];
   let leftOut = false;

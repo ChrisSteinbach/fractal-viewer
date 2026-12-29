@@ -12,7 +12,7 @@
  * turns away a grid whose system has been swapped since.
  */
 import type { SurfaceCalls } from "./surface-scene";
-import { buildBalloon } from "../fractal/balloon-de";
+import { buildBalloon } from "../fractal/balloon-ball";
 import type {
   SerializedMeshSdfBake,
   SerializedPreparedMeshAsset,

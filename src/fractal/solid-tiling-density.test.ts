@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBalloonFromBall, invertBalloon } from "./balloon-de";
+import { buildBalloonFromBall, invertBalloon } from "./balloon";
 import { sampleSolidTiledVoxelAlpha } from "./solid-tiling-density";
 import { enumerateOrbit, isInChamber, resolveTiling } from "./tiling";
 import type { Vec3 } from "./types";

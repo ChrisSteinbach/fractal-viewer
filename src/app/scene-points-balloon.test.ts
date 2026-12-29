@@ -2,9 +2,9 @@ import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
 import type { FractalScene } from "./scene";
 import { BALLOON_ECHO_VERTEX } from "./scene";
-import { BALLOON_RHO_MARGIN } from "../fractal/balloon-de";
+import { BALLOON_RHO_MARGIN } from "../fractal/balloon";
 import { projectedOrigin4 } from "../fractal/project4";
-import type { SurfaceBall } from "../fractal/surface-de";
+import type { Ball } from "../fractal/types";
 import type { Vec3, Vec4 } from "../fractal/types";
 
 type TestUniform = { value: unknown };
@@ -172,7 +172,7 @@ describe("Points balloon palette shader", () => {
 });
 
 describe("the one Balloon sphere over landed geometry", () => {
-  const BALL: SurfaceBall = { center: [0.5, 0, -0.25], radius: 2 };
+  const BALL: Ball = { center: [0.5, 0, -0.25], radius: 2 };
   const POSITIONS = new Float32Array([0.5, 0.3, 0.1, -0.2, 0.7, -0.1]);
   const XW_QUARTER_TURN = [0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0];
   const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -218,7 +218,7 @@ describe("the one Balloon sphere over landed geometry", () => {
 
   function upload3(
     scene: FractalScene,
-    ball: SurfaceBall | null,
+    ball: Ball | null,
     kind?: "finite" | "lattice",
     positions = POSITIONS,
   ) {

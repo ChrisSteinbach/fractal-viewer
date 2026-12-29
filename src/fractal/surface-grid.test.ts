@@ -7,8 +7,9 @@ import {
   surfaceGridEstimator,
   surfaceGridSpec,
 } from "./surface-grid";
-import { BALLOON_RHO_MARGIN, buildBalloon } from "./balloon-de";
-import type { Balloon } from "./balloon-de";
+import { buildBalloon } from "./balloon-ball";
+import { BALLOON_RHO_MARGIN } from "./balloon";
+import type { Balloon } from "./balloon";
 import type { SurfaceGrid, SurfaceGridSpec } from "./surface-grid";
 import { buildSurfaceDE } from "./surface-de";
 import { runChaosGame } from "./chaos-game";

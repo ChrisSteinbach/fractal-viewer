@@ -4,7 +4,7 @@ import {
   surfaceLightingAmbientLevel,
   surfaceLightingRuntime,
 } from "../fractal/surface-lighting";
-import { balloonBall, balloonBall4 } from "../fractal/balloon-de";
+import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
 import type { ShapeTrap, Vec3 } from "../fractal/types";
 
 import { lightDirection } from "./voxel-material";

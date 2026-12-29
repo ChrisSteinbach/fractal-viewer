@@ -161,12 +161,9 @@ import {
   estimateDistanceRefined,
   type SurfaceDE,
 } from "../src/fractal/surface-de";
-import {
-  buildBalloon,
-  estimateBalloonDistance,
-  invertBalloon,
-  type Balloon,
-} from "../src/fractal/balloon-de";
+import { estimateBalloonDistance } from "../src/fractal/balloon-de";
+import { buildBalloon } from "../src/fractal/balloon-ball";
+import { invertBalloon, type Balloon } from "../src/fractal/balloon";
 import {
   CLASSIC_SURFACE_FINISH,
   finishShadeTs,

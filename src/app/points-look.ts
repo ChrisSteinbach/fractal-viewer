@@ -2,8 +2,8 @@
  * How Points draws a cloud, in numbers: what the live view (`scene.ts`) and a
  * small picture made without it (`points-picture.ts`) have to agree on.
  */
-import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "../fractal/balloon-de";
-import type { SurfaceBall } from "../fractal/surface-de";
+import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "../fractal/balloon";
+import type { Ball } from "../fractal/types";
 import type { Vec3 } from "../fractal/types";
 
 // Authored base point size per render style, in world units. The UI scales all
@@ -100,12 +100,12 @@ export interface BalloonEcho {
 }
 
 export function balloonEcho(
-  ball: SurfaceBall,
+  ball: Ball,
   radiusMultiplier: number,
   fogDensity: number,
 ): BalloonEcho {
   // The vertex shader runs in float32, unlike the CPU DE oracle's float64
-  // (fractal/balloon-de.ts's BALLOON_CENTER_FLOOR, 1e-12): a point landing
+  // (fractal/balloon.ts's BALLOON_CENTER_FLOOR, 1e-12): a point landing
   // near the true center accumulates float32 rounding noise in `dot(d, d)`
   // well above `(1e-12 * rho)²`, which would swamp that floor and let a
   // near-center point invert to an enormous (or NaN-adjacent) position.

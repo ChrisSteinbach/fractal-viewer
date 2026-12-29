@@ -12,10 +12,8 @@
  * The color lookups skip pieces the same way. They have no CPU version, so
  * they are held to today's, from the same generator.
  */
-import {
-  buildBalloon,
-  estimateBalloonDistance,
-} from "../../fractal/balloon-de";
+import { estimateBalloonDistance } from "../../fractal/balloon-de";
+import { buildBalloon } from "../../fractal/balloon-ball";
 import {
   blockTree,
   estimateBlockDistance,
