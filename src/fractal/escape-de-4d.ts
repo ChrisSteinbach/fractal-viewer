@@ -128,6 +128,8 @@ import {
   ESCAPE_TIME_ITERATIONS,
   ESCAPE_TIME_RADIUS,
   escapeLinkPower,
+  activeMaps,
+  linkVariation,
 } from "./escape-de";
 import type { EscapeEligibility, EscapeLinkKind } from "./escape-de";
 import {
@@ -148,14 +150,9 @@ import type {
   SurfaceNativeCalibration,
   SurfaceNativeCarrierSample,
 } from "./surface-pattern";
-import { CONTRACTION_LIMIT } from "./surface-de";
+import { CONTRACTION_LIMIT, foldLipschitz } from "./surface-de";
 import { transformSeparatedSigmas4 } from "./surface-de-4d";
-import {
-  activeExactFlam3VariationTypes,
-  resolveFoldRadii,
-  sphereFoldLipschitz,
-  isActiveVariation,
-} from "./variations";
+import { activeExactFlam3VariationTypes, resolveFoldRadii } from "./variations";
 import type {
   SymmetryParams,
   SymmetryPlane,
@@ -241,24 +238,6 @@ export interface EscapeDE4 extends EscapeLink4 {
 
 type EscapeCalibrationDE4 = Omit<EscapeDE4, "patternCalibration">;
 
-/** {@link import("./escape-de").EscapeDE}'s `linkVariation` one dimension up
- * — the single active entry a link may carry. `bulb` is RECOGNISED here so
- * the gate can refuse it by name (module doc) rather than reporting the
- * generic "not a pure fold or power map". Exact flam3 warps that are not
- * links are likewise refused by name through {@link exactFlam3Link4Refusal}. */
-function linkVariation4(t: Transform): Variation | null {
-  const active = (t.variations ?? []).filter(isActiveVariation);
-  if (active.length !== 1) return null;
-  const v = active[0];
-  return v.type === "boxfold" ||
-    v.type === "spherefold" ||
-    v.type === "mandelbox" ||
-    v.type === "bulb" ||
-    v.type === "qsquare"
-    ? v
-    : null;
-}
-
 /** The named clause appended beside the generic link refusal when the map
  * carries an exact flam3 warp — 3D's `exactFlam3LinkRefusal` one dimension
  * up, `surface-eligibility-forward.ts`'s qsquare-hint precedent. */
@@ -272,25 +251,12 @@ function exactFlam3Link4Refusal(label: string, t: Transform): string | null {
   );
 }
 
-/** The maps that make up the chain: active, in DOCUMENT ORDER — 3D's
- * `activeMaps`, and `weight` is read as on/off there for the same reason (a
- * sequenced orbit has no selection probability). */
-function activeMaps(transforms: Transform[]): Transform[] {
-  return transforms.filter((t) => (t.weight ?? 1) > 0);
-}
-
 /** A lifted map's composite forward Lipschitz bound `|w|·L_V·sigma_max(M4)`
- * — 3D's `foldLipschitz` against the 4x4 sigma, so the 4D escape gate and
+ * — 3D's `linkLipschitz` against the 4x4 sigma, so the 4D escape gate and
  * `analyzeSurfaceSystem4` cannot disagree about which side of
  * {@link CONTRACTION_LIMIT} a map falls. */
-function foldLipschitz4(fold: Variation, map: Transform): number {
-  return (
-    Math.abs(fold.weight) *
-    (fold.type === "boxfold"
-      ? 1
-      : sphereFoldLipschitz(resolveFoldRadii(fold))) *
-    transformSeparatedSigmas4(toTransform4(map)).max
-  );
+function linkLipschitz4(fold: Variation, map: Transform): number {
+  return foldLipschitz(fold) * transformSeparatedSigmas4(toTransform4(map)).max;
 }
 
 /**
@@ -320,7 +286,7 @@ export function analyzeEscapeSystem4(
   transforms.forEach((map, i) => {
     if ((map.weight ?? 1) <= 0) return;
     const label = `map ${i + 1}`;
-    const v = linkVariation4(map);
+    const v = linkVariation(map);
     if (!v) {
       reasons.push(`${label} is not a pure fold or power map`);
       const clause = exactFlam3Link4Refusal(label, map);
@@ -345,7 +311,7 @@ export function analyzeEscapeSystem4(
         // variation outright).
         anyExpands = true;
       }
-    } else if (foldLipschitz4(v, map) >= CONTRACTION_LIMIT) {
+    } else if (linkLipschitz4(v, map) >= CONTRACTION_LIMIT) {
       anyExpands = true;
     }
   });
@@ -382,7 +348,7 @@ export function analyzeEscapeSystem4(
  * classic fold lengths for the reason 3D's does: no branch reads them, and
  * zeros would be a stray divisor. */
 function buildEscapeLink4(map: Transform): EscapeLink4 {
-  const v = linkVariation4(map)!;
+  const v = linkVariation(map)!;
   const lifted = toTransform4(map);
   const affine = composeAffine4(lifted);
   const radii = resolveFoldRadii(v);

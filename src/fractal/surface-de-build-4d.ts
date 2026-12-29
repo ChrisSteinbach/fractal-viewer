@@ -46,12 +46,12 @@ import {
   emitterOnlySurfaceBandRefusal,
   emitterOnlySurfaceScheduleRefusal,
   pureFoldVariation,
-} from "./surface-de-transforms";
-import {
-  exactFlam3Refusal4,
   foldLipschitz,
   hasActiveVariations,
   isActive,
+} from "./surface-de-transforms";
+import {
+  exactFlam3Refusal4,
   transformSeparatedSigmas4,
   transformSigmas4,
   transformStageSigmas4,

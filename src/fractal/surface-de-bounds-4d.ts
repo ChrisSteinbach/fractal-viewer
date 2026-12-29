@@ -20,12 +20,14 @@ import type {
   SurfaceLevelBound4,
   SurfaceScheduleDE4,
 } from "./surface-de-state-4d";
-import { pureFoldVariation } from "./surface-de-transforms";
+import {
+  pureFoldVariation,
+  foldLipschitz,
+  isActive,
+} from "./surface-de-transforms";
 import type { MapSigmas } from "./surface-de-transforms";
 import {
   applyPureFold4,
-  foldLipschitz,
-  isActive,
   isIdentityAffine4,
   singularValues4,
   transformSigmas4,

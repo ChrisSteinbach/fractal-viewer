@@ -1,20 +1,18 @@
 import { composeAffine4, multiply4x4 } from "./affine4";
 import type { Affine4 } from "./affine4";
-import { pureFoldVariation } from "./surface-de-transforms";
+import { pureFoldVariation, isActive } from "./surface-de-transforms";
 import type { MapSigmas } from "./surface-de-transforms";
 import type { Transform, Transform4, Variation, Vec4 } from "./types";
-import {
-  activeExactFlam3VariationTypes,
-  resolveFoldRadii,
-  sphereFoldLipschitz,
-} from "./variations";
+import { activeExactFlam3VariationTypes, resolveFoldRadii } from "./variations";
 import { clamp } from "./vec";
 
 /**
  * What 4D Surface reads off a document's maps before preparing anything:
  * the Jacobi singular values with and without the post stage, the 4x4
  * inverse and transpose, the pure fold applied to a point, and the
- * variation classification. The 3D twin is `surface-de-transforms.ts`.
+ * variation classification that names 4D. The 3D twin is
+ * `surface-de-transforms.ts`, and what a map asks for in either dimension
+ * (is it active, does it warp, how far can its fold stretch) is read there.
  *
  * "The module doc" in a comment here is the header of `surface-de-4d.ts`.
  */
@@ -230,26 +228,6 @@ export function isIdentityAffine4(a: Affine4): boolean {
   );
 }
 
-/** Mirrors `composeVariations`' active filter exactly (copied from
- * `surface-de.ts`, which cannot export a private helper): a variation entry
- * only warps space when its weight is finite and nonzero. `Transform` and
- * `Transform4` share the exact same `variations?: Variation[]` shape, but
- * this is only ever called on the INPUT `Transform`s here (never the lifted
- * `Transform4`s) — reasons are reported against what the caller authored,
- * mirroring 3D's `analyzeSurfaceSystem`. */
-export function hasActiveVariations(t: Transform): boolean {
-  return (
-    t.variations?.some((v) => Number.isFinite(v.weight) && v.weight !== 0) ??
-    false
-  );
-}
-
-/** `transform.weight ?? 1 > 0` — copied from `surface-de.ts` for the same
- * reason as {@link hasActiveVariations}. */
-export function isActive(t: Transform): boolean {
-  return (t.weight ?? 1) > 0;
-}
-
 /** The named clause for a variation list the 4D fold-branch sweep cannot
  * decompose: when the list carries an exact flam3 warp, name it — 3D's
  * `exactFlam3Refusal` one dimension up, same helper, same wording up
@@ -262,20 +240,6 @@ export function exactFlam3Refusal4(label: string, t: Transform): string | null {
   return (
     `${label} uses the variation${plural} ${types.join(", ")}, ` +
     `which the 4D fold descent has no branch for`
-  );
-}
-
-/** Forward Lipschitz bound of a pure-fold variation, weight folded in —
- * copied from `surface-de.ts`. The constants are dimension-free: a boxfold
- * branch is a reflection isometry per axis (L = 1) in any dimension at any
- * `boxLimit`, and the spherefold's magnification `fR²/mR²`
- * ({@link sphereFoldLipschitz}) is the same radial statement whatever the
- * ambient dimension — so the fold's own radii move the contraction gate
- * with them exactly as in 3D. */
-export function foldLipschitz(v: Variation): number {
-  return (
-    Math.abs(v.weight) *
-    (v.type === "boxfold" ? 1 : sphereFoldLipschitz(resolveFoldRadii(v)))
   );
 }
 
