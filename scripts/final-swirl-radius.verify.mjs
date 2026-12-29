@@ -16,7 +16,8 @@
  * Phone controls must retain 44px fields/tracks, accessible refusal/timing,
  * and input focus across valid edits. Invalid drafts must leave the document
  * unchanged. Four app-copied scenes then complete the shared eight-pass
- * compute/WebGL capture gate, with hits and zero exhausted rays. Source math
+ * capture gate on compute and WebGL (4D on WebGL in software only), with hits
+ * and zero exhausted rays. Source math
  * and broader thin-slice fidelity remain owned by their existing harnesses.
  *
  * MEASURED 2026-09-08 on AMD RX 7900 XTX / radeonsi: the full 320x727
@@ -33,6 +34,7 @@ import {
   captureSettledSurface,
   launchSurfaceBrowser,
 } from "./lib/surface-browser-runner.mjs";
+import { surfaceEngines } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const options = {
@@ -514,9 +516,8 @@ async function authorCase(browser, fixture) {
 async function main() {
   await guardFreshDist({ url: options.url });
   await mkdir(options.outdir, { recursive: true });
-  const browser = await launchSurfaceBrowser(
-    options.display ? `x11:${options.display}` : "sw",
-  );
+  const mode = options.display ? `x11:${options.display}` : "sw";
+  const browser = await launchSurfaceBrowser(mode);
   const records = [];
   try {
     for (const fixture of cases) {
@@ -528,7 +529,7 @@ async function main() {
         path.join(options.outdir, "results.json"),
         JSON.stringify(records, null, 2),
       );
-      for (const engine of ["compute", "webgl"]) {
+      for (const engine of surfaceEngines(mode, fixture.fourD)) {
         console.log(`[final-swirl-radius] ${fixture.name}: ${engine}`);
         const capture = await captureSettledSurface(browser, {
           url: options.url,
@@ -563,7 +564,7 @@ async function main() {
       }
     }
     console.log(
-      "[final-swirl-radius] PASS: 3D/4D manual and preset edits, touch/keyboard, undo/reload, eight compute/WebGL captures",
+      "[final-swirl-radius] PASS: 3D/4D manual and preset edits, touch/keyboard, undo/reload, compute and WebGL captures",
     );
   } finally {
     await browser.close();

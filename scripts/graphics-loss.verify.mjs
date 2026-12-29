@@ -18,7 +18,7 @@
  */
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { gateArgs } from "./lib/gate-args.mjs";
 import { click, modeNow, set } from "./lib/page-controls.mjs";

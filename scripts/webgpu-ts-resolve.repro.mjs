@@ -46,7 +46,7 @@
  * re-read. Exit 2 = INCONCLUSIVE (no adapter, a software one, or the
  * feature absent). Exit 1 = harness failure.
  */
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 
 const args = Object.fromEntries(
@@ -217,7 +217,7 @@ async function main() {
   const quiet = await quietBaseline(log);
   const contended = contendedReason(quiet);
   if (contended) log(`UNCERTIFIED: ${contended} — correctness rows only`);
-  const { chromium } = await import("playwright-core");
+  const { chromium } = await import("./lib/browser.mjs");
   const browser = await chromium.launch({
     executablePath: chromium.executablePath(),
     headless: false,

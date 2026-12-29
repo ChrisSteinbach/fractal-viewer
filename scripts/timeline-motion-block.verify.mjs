@@ -265,7 +265,7 @@
  * Serve a production build first (`npm run build && npm run preview`); the
  * dev server works too. Exit 0 = every assertion held. Exit 1 = a failure.
  */
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { decodeClip as decodeClipIn } from "./lib/clip-decode.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";

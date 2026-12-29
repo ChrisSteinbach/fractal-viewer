@@ -94,7 +94,7 @@
  */
 import fs from "node:fs";
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const args = Object.fromEntries(

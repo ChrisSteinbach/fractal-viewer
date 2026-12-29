@@ -128,7 +128,7 @@
  *        --toggleId=__modeExit --toggles=20 --toggleGapMs=900
  */
 import fs from "node:fs";
-import { firefox } from "playwright-core";
+import { firefox } from "./lib/browser.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {

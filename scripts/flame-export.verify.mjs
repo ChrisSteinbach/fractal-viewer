@@ -79,7 +79,7 @@
  * Exit 0 = every assertion held. Exit 1 = a real failure.
  */
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { sidewaysShift } from "./lib/picture-shift.mjs";
 import {

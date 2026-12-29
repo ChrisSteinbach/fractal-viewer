@@ -88,7 +88,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 
 const DEFAULT_URL = "https://fractal-4d.com";
 const DEFAULT_TIMEOUT_MS = 90_000;

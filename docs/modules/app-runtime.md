@@ -844,7 +844,7 @@ they say more.
   tier clock never sees; the unwind re-invalidates or the settled latch
   sticks false. Tested. Gate:
   `scripts/motion-export.verify.mjs` (surface legs
-  need `--mode=x11::0`; `--surfacegl` = that arm alone). Its motion row
+  need `--mode=x11::0`). Its motion row
   judges the DECODED FILE's first and last frames, never the live canvas
   mid-record: canvas sampling raced fast clips on a fast GPU. With the panel
   open, the last frame must line up with a PNG saved straight after the clip,

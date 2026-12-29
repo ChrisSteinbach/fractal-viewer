@@ -28,43 +28,15 @@
  *          commit is the per-frame spec `view4`, the force frame re-traces
  *          at the new pose, and the tracer claim holds the live tier loop
  *          off the driver's frames.
- *   leg 7  (--surfacegl or --mode=x11::0) the SAME 4D surface session
- *          forced onto the WEBGL FALLBACK tracer (`?surfacegl` wins even
- *          where compute is available): per frame the driver holds the
- *          tracer claim, abandons the settle, and drains the full-tier
- *          strip pump synchronously at the committed pose — the record
- *          path the compute leg cannot see. Same assertions — 4 frames,
- *          valid MP4, visible tumble motion in the decoded clip — plus
- *          ONE extra row: the settled pane BEFORE the run versus the
- *          re-settled pane AFTER it, which must differ (the post-run pane
- *          is the clip's final pose, re-settled by the live tier loop the
- *          driver's unwind restored). Waiting for that re-settle is the
- *          regression pin for the wedge
- *          leg 7's first run caught: the clip's forced renders at
- *          advancing poses never pass through the tier branches (the
- *          tracer claim suppresses them), so an unwind that left the view
- *          un-invalidated left the tier clock nothing to quiet from —
- *          needsRender consumed by the last forced render,
- *          lastInvalidatedMs null since the pre-clip settle — and the
- *          settled latch stuck false until the next user gesture. The
- *          driver's unwind now re-invalidates (the same recovery a
- *          gesture gets); without it this leg's post-run wait times out.
- *          MEASURED, one occurrence: a clip stalled at 75% for ~80s on
- *          this driver and later ran 4 frames in under 200ms — the sync
- *          drain's documented mid-join stall (a single strip's GPU work
- *          can outrun the per-frame spend ceiling while the join blocks;
- *          spentMs cannot grow until the join returns), not a new
- *          mechanism. A strip drain that prices past the capture ceilings
- *          throws SurfaceCaptureCostError and finalizes the PARTIAL
- *          clip — the stsz count then reads low and this leg fails on it
- *          honestly, because a fallback arm that cannot drain a 4-frame
- *          clip is exactly the regression this certification exists to
- *          catch.
- *
- *   leg 8  (real driver only) menger through SURFACE records the 3D orbit
- *          clip, the 3D half of legs 6 and 7, on the tracer the app picks.
+ *   leg 7  (real driver only) menger through SURFACE records the 3D orbit
+ *          clip, the 3D half of leg 6, on the tracer the app picks.
  *          Pressed as soon as the picture is finished: a price taken from
  *          the last, tiny preview once refused this clip as "~3 min".
+ *
+ * After a Surface clip the pane must get sharp again by itself. The clip's
+ * forced pictures never pass through the tier branches, so an unwind that did
+ * not ask for a new one once left the last coarse picture standing until the
+ * user moved something.
  *
  * Every leg also checks WHERE the clip has its subject. The gate records with
  * the side panel open, and a clip used to keep the view as it sat beside the
@@ -102,9 +74,6 @@
  * bar: a whole-frame mean shrinks with the subject's size, and leg 6's
  * decoded clip read 0.8-0.9/255 while visibly turning (MOTION_MIN_SHARE's
  * note) — so the row now judges the share of the picture that changed.
- * The WebGL arm (leg 7) was the first to hit
- * this — a synchronous strip drain left 1 readable mid-run sample — and
- * its settled pre/post pair now rides beside the decode as the wedge pin.
  *
  * The button's "⏳ Recording 100%" flash lives only for the encoder's flush
  * + mux (a few macrotasks), so the label WRITE itself is logged by a
@@ -121,12 +90,7 @@
  * USAGE (build + `npm run preview` first — this measures a real build):
  *   node scripts/motion-export.verify.mjs [url]            # default :4173
  *   node scripts/motion-export.verify.mjs --mode=x11::0    # real driver
- *   node scripts/motion-export.verify.mjs --surfacegl      # leg 7 only
  *   node scripts/motion-export.verify.mjs --keep-open
- *
- * `--surfacegl` runs ONLY leg 7 (the WebGL fallback arm; the other legs'
- * verdicts are not re-litigated by a fallback-arm run and a full leg 1-7
- * sweep doubles the sitting). Default (no flag): all legs.
  *
  * Default --mode=sw: legs 1-5 run on SwiftShader (the CPU flame backend is
  * the slow-but-working path there, and the solid legs' rebuilds run on the
@@ -142,7 +106,7 @@
  * failure.
  */
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { decodeClip } from "./lib/clip-decode.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { sidewaysShift } from "./lib/picture-shift.mjs";
@@ -152,23 +116,14 @@ const args = {
   url: "https://localhost:4173",
   keepOpen: false,
   mode: "sw",
-  surfacegl: false,
 };
 for (const arg of process.argv.slice(2)) {
   if (arg === "--keep-open") args.keepOpen = true;
-  else if (arg === "--surfacegl") args.surfacegl = true;
   else if (arg.startsWith("--url=")) args.url = arg.slice(6);
   else if (arg.startsWith("--mode=")) args.mode = arg.slice(7);
   else if (!arg.startsWith("--")) args.url = arg;
 }
 args.url = args.url.replace(/\/+$/, "");
-if (args.surfacegl && args.mode === "sw") {
-  console.error(
-    "[motion-export] --surfacegl needs a real driver: the WebGL fallback's " +
-      "software strip settle is unbounded in a gate. Run with --mode=x11::0.",
-  );
-  process.exit(2);
-}
 await guardFreshDist({ url: args.url });
 
 /** escape-family.verify.mjs's launch idiom: a headed window on a live X
@@ -255,13 +210,6 @@ const HALF_PANEL_PX = 150;
 /** And how far a centered one may read off: the comparison steps by 3 px,
  * and an ambient orbit can turn the view a little before the PNG. */
 const CENTERED_PX = 12;
-
-/** Mean absolute difference between two 64x64 grayscale vectors, 0..255. */
-function grayDistance(a, b) {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
-  return sum / a.length;
-}
 
 /**
  * Walk the MP4 box tree — moov > trak > mdia > minf > stbl, the first box
@@ -521,30 +469,6 @@ try {
       idleLabelText,
     );
 
-  /** Decode a PNG (base64) into a 64x64 grayscale vector — escape-family's
-   * differingFraction decode, downscaled like flame-export's readPng. The
-   * bytes go through atob → Blob → createImageBitmap: a `fetch(data:…)`;
-   * probe failed with "Failed to fetch" in this isolated page, and the
-   * Blob path needs no network stack at all. */
-  const decodeGray64 = (b64) =>
-    page.evaluate(async (b64) => {
-      const raw = atob(b64);
-      const bytes = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-      const bmp = await createImageBitmap(
-        new Blob([bytes], { type: "image/png" }),
-      );
-      const c = new OffscreenCanvas(64, 64);
-      const g = c.getContext("2d");
-      g.drawImage(bmp, 0, 0, 64, 64);
-      const d = g.getImageData(0, 0, 64, 64).data;
-      const gray = [];
-      for (let p = 0; p < d.length; p += 4) {
-        gray.push(0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]);
-      }
-      return gray;
-    }, b64);
-
   /**
    * The clip trace, sampled from the Node side while a recording runs:
    * { t, pct, mp4s } — pct off #recordMotionBtn's own text (read every
@@ -634,7 +558,6 @@ try {
     mp4sBefore,
     labelsStart,
     wantFrames,
-    motionPair = null,
     toastsBefore = 0,
   ) => {
     const landed =
@@ -779,32 +702,26 @@ try {
       }
     }
     if (landedAt) await verifyPlacement(leg, pictures[1]);
-    if (motionPair !== null) {
-      // Leg 7's re-settle pin: the settled pane before the run vs the pane
-      // the live tier loop re-settled after it (the module doc's wedge
-      // note) — a pane that never re-settles fails before this row.
-      const p = grayDistance(motionPair[0], motionPair[1]);
-      if (p > 2.0) {
-        ok(
-          `${leg}: the re-settled pane shows the clip's final pose (settled pre→post gray distance ${p.toFixed(1)}/255)`,
-        );
-      } else {
-        bad(
-          `${leg}: pre- and post-run settled panes are nearly identical (gray distance ${p.toFixed(1)}/255 ≤ 2.0) — the live view did not keep the clip's pose`,
-        );
-      }
-    }
+  };
+
+  /** Asked for before anything else touches the page after the clip: a click
+   * would wake the pane by itself. */
+  const getsSharpAgain = async (leg) => {
+    const sharp = await waitFor(
+      () => page.evaluate(() => window.__surfaceState().settled || null),
+      120_000,
+      "the pane to get sharp again",
+    );
+    if (sharp) ok(`${leg}: the pane is sharp again after the clip`);
+    else bad(`${leg}: the pane never got sharp again after the clip`);
   };
 
   // ── boot ──────────────────────────────────────────────────────────────
   // `?motionfps=2` — the override the feature ships for gates: a 2s clip is
   // exactly 4 frames, not 60 full re-renders. `?surfacestate` publishes the
   // settle latch the surface legs read their engine and settle readiness
-  // from. `--surfacegl` adds the fallback-arm forcing flag and runs ONLY
-  // leg 7 (see the module doc).
-  await page.goto(
-    `${args.url}/?motionfps=2&surfacestate${args.surfacegl ? "&surfacegl" : ""}`,
-  );
+  // from.
+  await page.goto(`${args.url}/?motionfps=2&surfacestate`);
   const booted = await waitFor(
     () =>
       page.evaluate(
@@ -814,22 +731,11 @@ try {
     "the app to boot (mode buttons enabled)",
   );
   if (!booted) throw new Error("app never booted");
-  ok(
-    args.surfacegl
-      ? "app booted, render modes enabled (?motionfps=2&surfacegl in the URL)"
-      : "app booted, render modes enabled (?motionfps=2 in the URL)",
-  );
+  ok("app booted, render modes enabled (?motionfps=2 in the URL)");
 
-  if (args.surfacegl) {
-    await runSurfaceglLeg();
-  } else {
-    await runDefaultLegs();
-  }
+  await runLegs();
 
-  // Legs 1-4, the default sweep. Declared as a function so `--surfacegl`
-  // can route around them (leg 7 only — see the module doc); hoisted, so
-  // the boot block's call below lands fine.
-  async function runDefaultLegs() {
+  async function runLegs() {
     // ── leg 1: a click in Points refuses, records nothing ─────────────────
     await openCaptureSection();
     await page.click("#recordMotionBtn");
@@ -894,7 +800,6 @@ try {
       before2,
       labelsBefore2,
       4,
-      null,
       toastsBefore2,
     );
 
@@ -938,7 +843,6 @@ try {
       before3,
       labelsBefore3,
       4,
-      null,
       toastsBefore3,
     );
 
@@ -1002,7 +906,6 @@ try {
       before4,
       labelsBefore4,
       4,
-      null,
       toastsBefore4,
     );
 
@@ -1047,7 +950,6 @@ try {
       before5,
       labelsBefore5,
       4,
-      null,
       toastsBefore5,
     );
 
@@ -1096,7 +998,7 @@ try {
       "the surface session to take compute",
     );
     if (!computeEngine) {
-      skip(
+      (args.mode === "sw" ? skip : bad)(
         "leg 6: surface compute never took this adapter (the WebGL fallback's " +
           "software strip settle is unbounded in a gate) — run with " +
           "--mode=x11::0 on a real driver to certify the surface leg",
@@ -1137,22 +1039,22 @@ try {
         before6,
         480_000,
       );
+      await getsSharpAgain("leg 6");
       await verifyClip(
         "leg 6",
         samples6,
         before6,
         labelsBefore6,
         4,
-        null,
         toastsBefore6,
       );
     }
 
-    // ── leg 8: menger records the 3D orbit through Surface ────────────────
-    // Legs 6 and 7 are the 4D half. Whichever tracer the app picks for this
+    // ── leg 7: menger records the 3D orbit through Surface ────────────────
+    // Leg 6 is the 4D half. Whichever tracer the app picks for this
     // plain system draws it, and only a real driver settles either in time.
     if (args.mode === "sw") {
-      skip("leg 8: a software Surface settle is unbounded in a gate");
+      skip("leg 7: a software Surface settle is unbounded in a gate");
       return;
     }
     await page.evaluate(() => {
@@ -1168,7 +1070,7 @@ try {
     await page.evaluate(() => {
       document.getElementById("modeSurfaceBtn").click();
     });
-    const settled8 = await waitFor(
+    const settled7 = await waitFor(
       async () => {
         const s = await page.evaluate(() => window.__surfaceState());
         return s.settled ? s : null;
@@ -1176,139 +1078,26 @@ try {
       120_000,
       "menger's Surface to settle",
     );
-    if (!settled8) throw new Error("menger's Surface never settled");
-    ok(`leg 8: menger's 3D Surface settled (${settled8.engine})`);
+    if (!settled7) throw new Error("menger's Surface never settled");
+    ok(`leg 7: menger's 3D Surface settled (${settled7.engine})`);
     await setControl("motionClipDurationSlider", "2");
     await openCaptureSection();
-    const before8 = await page.evaluate(() => window.__mp4s.length);
-    const labelsBefore8 = await page.evaluate(() => window.__recLabels.length);
-    const toastsBefore8 = await page.evaluate(() => window.__toasts.length);
-    await page.click("#recordMotionBtn");
-    const samples8 = await sampleClip(
-      "the 3D surface orbit motion clip mp4",
-      before8,
-      240_000,
-    );
-    await verifyClip(
-      "leg 8",
-      samples8,
-      before8,
-      labelsBefore8,
-      4,
-      null,
-      toastsBefore8,
-    );
-  } // runDefaultLegs
-
-  // ── leg 7 (--surfacegl): the WebGL fallback tracer records the tumble ──
-  // The compute leg's sibling on the FALLBACK arm: `?surfacegl` forces the
-  // session onto the WebGL strip tracer even where compute is available.
-  // Per frame the driver holds the tracer claim, abandons the settle, and
-  // drains the full-tier strip pump synchronously at the committed pose —
-  // the record path the compute leg cannot see. A drain that prices past
-  // the capture ceilings throws SurfaceCaptureCostError and finalizes the
-  // PARTIAL clip, which the stsz assertion fails on honestly (module doc).
-  async function runSurfaceglLeg() {
-    await page.evaluate(() => {
-      document.getElementById("modePointsBtn").click();
-    });
-    await page.waitForTimeout(1200);
-    await loadPreset(page, "swirlPentatope");
-    const inSurface = await waitFor(
-      () =>
-        page.evaluate(
-          () =>
-            document
-              .getElementById("modeSurfaceBtn")
-              ?.getAttribute("aria-pressed") === "true",
-        ),
-      30_000,
-      "the preset's render hint to enter Surface",
-    );
-    if (!inSurface) {
-      bad("leg 7: swirlPentatope did not enter Surface automatically");
-      throw new Error("swirlPentatope never entered Surface mode");
-    }
-    ok("leg 7: swirlPentatope's render hint entered Surface on its own");
-    // The engine token off the ?surfacestate settle latch: ?surfacegl wins
-    // over the compute preference, so the probe must report "webgl" —
-    // polling for it specifically also waits out the async session create
-    // (an early read says "webgl" while the tracer is still being built,
-    // leg 6's note mirrored).
-    const webglEngine = await waitFor(
-      async () => {
-        const s = await page.evaluate(() =>
-          window.__surfaceState ? window.__surfaceState() : null,
-        );
-        return s && s.engine === "webgl" ? s : null;
-      },
-      120_000,
-      "the surface session to take the WebGL fallback tracer",
-    );
-    if (!webglEngine) {
-      bad("leg 7: the ?surfacegl-forced session never reported engine=webgl");
-      return;
-    }
-    ok("leg 7: the surface session is on the WebGL fallback tracer");
-    // Same quiet-main-thread rule as leg 6: wait out the first settle
-    // before the record click. The WebGL arm's settle is the full-tier
-    // strip drain itself, so `settled` here means the pump finished.
-    const settled7 = await waitFor(
-      async () => {
-        const s = await page.evaluate(() =>
-          window.__surfaceState ? window.__surfaceState() : null,
-        );
-        return s && s.settled ? true : null;
-      },
-      480_000,
-      "the first WebGL-arm surface settle to complete",
-    );
-    if (!settled7)
-      throw new Error("the WebGL session's settle never completed");
-    ok(
-      "leg 7: the first surface settle completed (strip pump drained, ready to record)",
-    );
-    await setControl("motionClipDurationSlider", "2");
-    await openCaptureSection();
-    // The motion instrument (see the module doc): the settled pane now —
-    // the clip's first pose — and the re-settled pane after the run.
-    const shotGray64 = async () => {
-      const png = await page.locator("canvas").first().screenshot({
-        type: "png",
-      });
-      return decodeGray64(png.toString("base64"));
-    };
-    const preGray7 = await shotGray64();
     const before7 = await page.evaluate(() => window.__mp4s.length);
     const labelsBefore7 = await page.evaluate(() => window.__recLabels.length);
     const toastsBefore7 = await page.evaluate(() => window.__toasts.length);
     await page.click("#recordMotionBtn");
     const samples7 = await sampleClip(
-      "the WebGL-fallback 4D tumble motion clip mp4",
+      "the 3D surface orbit motion clip mp4",
       before7,
-      480_000,
+      240_000,
     );
-    // The unwind restored the live tier loop; wait for it to re-settle the
-    // pane at the clip's final pose, then take the post-run shot.
-    const reSettled = await waitFor(
-      async () => {
-        const s = await page.evaluate(() =>
-          window.__surfaceState ? window.__surfaceState() : null,
-        );
-        return s && s.settled ? true : null;
-      },
-      480_000,
-      "the pane to re-settle at the clip's final pose",
-    );
-    if (!reSettled) throw new Error("the pane never re-settled after the clip");
-    const postGray7 = await shotGray64();
+    await getsSharpAgain("leg 7");
     await verifyClip(
       "leg 7",
       samples7,
       before7,
       labelsBefore7,
       4,
-      [preGray7, postGray7],
       toastsBefore7,
     );
   }

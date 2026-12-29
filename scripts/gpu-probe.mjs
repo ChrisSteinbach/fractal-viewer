@@ -37,7 +37,7 @@ import { writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { chromium, firefox } from "playwright-core";
+import { chromium, firefox } from "./lib/browser.mjs";
 
 function parseArgs(argv) {
   const args = {

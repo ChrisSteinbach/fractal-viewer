@@ -126,7 +126,7 @@
  * are drawn from the same tick-aligned population as every real
  * frame-loop dispatch, instead of mixing in one random-phase draw.
  */
-import { firefox, chromium } from "playwright-core";
+import { firefox, chromium } from "./lib/browser.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 
 const args = Object.fromEntries(

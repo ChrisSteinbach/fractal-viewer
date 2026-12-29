@@ -27,7 +27,7 @@
  *
  * Usage: node scripts/webgl-under-xvfb.probe.mjs [--url=https://localhost:4173]
  */
-import { firefox } from "playwright-core";
+import { firefox } from "./lib/browser.mjs";
 
 function flag(name, fallback) {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));

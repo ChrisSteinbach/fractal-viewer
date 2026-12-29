@@ -77,6 +77,7 @@ import {
   launchSurfaceBrowser,
   RELEASE_VIEWPORT,
 } from "./lib/surface-browser-runner.mjs";
+import { surfaceEngines } from "./lib/browser.mjs";
 import { decodePng } from "./lib/pattern-release-artifacts.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
@@ -516,9 +517,8 @@ async function main() {
   await guardFreshDist({ url: options.url });
   verifyBackdropMetric();
   await mkdir(options.outdir, { recursive: true });
-  const browser = await launchSurfaceBrowser(
-    options.display ? `x11:${options.display}` : "sw",
-  );
+  const mode = options.display ? `x11:${options.display}` : "sw";
+  const browser = await launchSurfaceBrowser(mode);
   const records = [];
   const failures = [];
   const software = !options.display;
@@ -542,7 +542,7 @@ async function main() {
         continue;
       }
       const hash = await persistFixture(browser, fixture);
-      for (const engine of ["compute", "webgl"]) {
+      for (const engine of surfaceEngines(mode, fixture.fourD)) {
         const name = `${fixture.name}-${engine}`;
         console.log(`[surface-swirl] ${name}`);
         const result = await captureSettledSurface(browser, {

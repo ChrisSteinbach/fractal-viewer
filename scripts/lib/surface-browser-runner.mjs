@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./browser.mjs";
 import { contendedReason, quietBaseline } from "./machine-quiet.mjs";
 
 /**

@@ -234,7 +234,7 @@
  * over work you have not saved.
  */
 
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {

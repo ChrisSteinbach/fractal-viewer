@@ -88,7 +88,8 @@
  *
  *   --url       app origin (default https://localhost:4173)
  *   --mode      sw (default) | x11:<display>
- *   --scene     lens3 (default) | escape3 | ifs4plane | all
+ *   --scene     lens3 | escape3 | ifs4plane | all (default). A real card does
+ *               not get ifs4plane (scripts/lib/browser.mjs)
  *   --viewport  WxH (default 640x360)
  *   --settle    per-leg budget in ms for reaching the target stage
  *               (default 300000)
@@ -112,7 +113,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, surfaceEngines } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -166,6 +167,7 @@ const SCENES = [
   },
   {
     name: "ifs4plane",
+    fourD: true,
     baseHash: IFS4PLANE_HASH,
     what: "4D IFS + floor — rotor lift before the final inverse, floor unpatterned",
     patterns: AUTHORED_PATTERNS.ifs4plane,
@@ -215,7 +217,7 @@ function parseArgs(argv) {
   const args = {
     url: "https://localhost:4173",
     mode: "sw",
-    scene: "lens3",
+    scene: "all",
     viewport: "640x360",
     settle: 300_000,
     stage: 1,
@@ -760,14 +762,18 @@ async function main() {
   await guardFreshDist({ url: args.url });
   await mkdir(args.outdir, { recursive: true });
   const scenes = SCENES.filter(
-    (s) => args.scene === "all" || s.name === args.scene,
+    (s) =>
+      (args.scene === "all" || s.name === args.scene) &&
+      surfaceEngines(args.mode, s.fourD).includes("webgl"),
   );
+  if (scenes.length === 0)
+    throw new Error(`--mode=${args.mode} has no scene ${args.scene}`);
   const legsByScene = new Map(scenes.map((scene) => [scene, buildLegs(scene)]));
   const log = (line) => console.error(`[pattern] ${line}`);
   const region = centralRegion(args.width, args.height);
 
   log(
-    `scenes=${args.scene}, ${args.width}x${args.height}, mode=${args.mode}, ` +
+    `scenes=${scenes.map((s) => s.name)}, ${args.width}x${args.height}, mode=${args.mode}, ` +
       `target stage ${stageName(args.stage)}, budget ${args.settle / 1000}s/leg, ` +
       `pattern floor ${(args.floor * 100).toFixed(2)}% structural (>${STRUCTURAL_DELTA}/255) ` +
       `over the central ${CENTER_FRACTION * 100}% region, ` +

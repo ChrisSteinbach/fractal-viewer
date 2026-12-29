@@ -73,7 +73,7 @@
  * cold on this hardware.
  */
 import process from "node:process";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 

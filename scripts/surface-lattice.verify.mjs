@@ -71,7 +71,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, surfaceEngines } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -875,8 +875,10 @@ async function run() {
   let verdictFailed = false;
   try {
     let index = 0;
+    const mode = args.display === undefined ? "sw" : `x11:${args.display}`;
     for (const fixture of FIXTURES) {
-      for (const arm of fixture.arms) {
+      const engines = surfaceEngines(mode, / 4D\b/.test(fixture.family));
+      for (const arm of fixture.arms.filter((arm) => engines.includes(arm))) {
         const result = await runLeg(browser, args, fixture, arm, index++);
         results.set(`${fixture.name}:${arm}`, result);
         printLeg(result);

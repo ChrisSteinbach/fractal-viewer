@@ -72,7 +72,7 @@
  * a real failure (the numbers are printed either way).
  */
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 import {

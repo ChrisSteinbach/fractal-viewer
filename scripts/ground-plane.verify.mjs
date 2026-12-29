@@ -14,7 +14,7 @@
  *
  * Screenshots land in bench-results/ground-plane-*.png for eyeballing.
  */
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { mkdirSync } from "node:fs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 

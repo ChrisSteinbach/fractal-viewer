@@ -91,7 +91,7 @@ import https from "node:https";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { startBenchDiagnostics } from "./gpu-bench-diagnostics.ts";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 import {

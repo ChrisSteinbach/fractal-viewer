@@ -189,7 +189,7 @@
  * mid-storm — reported as an anomaly in the summary row, not folded into
  * the crash verdict.
  */
-import { firefox } from "playwright-core";
+import { firefox } from "./lib/browser.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {

@@ -26,7 +26,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { build } from "esbuild";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
 

@@ -27,7 +27,7 @@
  * a machine where all fifteen compile.
  */
 import { createServer } from "node:http";
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 import {
   SURFACE_LIGHTING_LANE_COUNT,

@@ -12,7 +12,7 @@
 // banners and console errors fail the run.
 //
 // Usage: node scripts/balloon-real-driver.verify.mjs --url=https://localhost:5174 [--display=:0]
-import { chromium } from "playwright-core";
+import { chromium } from "./lib/browser.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 
 const args = Object.fromEntries(
