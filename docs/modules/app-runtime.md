@@ -391,7 +391,7 @@ they say more.
 - `state-probes.ts` — the diagnostics a verification script reads
   (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the
-  read-only settle latch `scripts/surface-repro.verify.mjs` — and any
+  read-only settle latch `scripts/surface-repro.probe.mjs` — and any
   future visual-regression script — waits on: the surface renderer is
   bit-reproducible run to run once truly settled, PROVIDED the scene
   document pins its camera (a pose-less scene deterministically auto-fits,

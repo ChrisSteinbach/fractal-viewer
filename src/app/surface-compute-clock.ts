@@ -23,7 +23,7 @@ export class SurfaceComputeClock {
    * ({@link SURFACE_COMPUTE_TS_FENCE_COST_MS}) the sizers do not read
    * fence-subtracted wall, but the calibration still runs: the fallback
    * groups (slot exhaustion under a group pin, a broken instrument) need
-   * it, and `scripts/surface-fence-cost.verify.mjs` reads the calibrated
+   * it, and `scripts/surface-fence-cost.probe.mjs` reads the calibrated
    * figure as its regression signal in both currencies. It is also the
    * instrument's ENGAGEMENT gate — a fence expensive enough that the
    * resolve's own submission+map would cost a second poll keeps the wall
@@ -82,7 +82,7 @@ export class SurfaceComputeClock {
    * but the calibration is once per session, it keeps the fallback
    * currency calibrated for the groups that must still use it (slot
    * exhaustion under a group pin, a mid-session instrument failure),
-   * and `scripts/surface-fence-cost.verify.mjs` reads the calibrated
+   * and `scripts/surface-fence-cost.probe.mjs` reads the calibrated
    * figure as its own regression signal in both currencies.
    *
    * Answers "cancelled" when the frame was cancelled mid-calibration,

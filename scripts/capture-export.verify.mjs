@@ -6,7 +6,7 @@
  * the yielding Save-PNG drain (drainStripsAsync) and the
  * synchronous thumbnail/offline drain (drainStripsSync, via
  * captureThumbnail("surface") -> renderSurface("full")). Unlike
- * scripts/capture-drain.verify.mjs — a MEASUREMENT harness that reports A/B
+ * scripts/capture-drain.probe.mjs — a MEASUREMENT harness that reports A/B
  * timing numbers and treats a refused/timed-out export as a valid,
  * reportable outcome — this script is a strict PASS/FAIL GATE: every
  * assertion below must hold, and a partial or refused export is a script
@@ -100,7 +100,7 @@
  *
  * Usage: node scripts/capture-export.verify.mjs [url] [--tiling=a3]
  * (url defaults to https://localhost:4173 — `npm run build && npm run
- * preview` first, per capture-drain.verify.mjs.)
+ * preview` first, per capture-drain.probe.mjs.)
  */
 import { stat } from "node:fs/promises";
 import process from "node:process";

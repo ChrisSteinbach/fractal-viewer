@@ -27,8 +27,8 @@ References:
 
 - `docs/modules/*.md` — one entry per module: what it owns, its invariants
   and settled verdicts, by subsystem.
-- `docs/gates.md` — the hand-run browser gates and the harness-sheet
-  conventions.
+- `docs/gates.md` — the browser checks: which must pass, when, and what happens
+  when one fails; the harness-sheet conventions.
 - `docs/architecture.md` — how the whole thing works (narrative).
 - `docs/surface-gpu-kernels.md` — `surface-de-gpu.ts`: the thirteen WGSL
   cores, the params wire, bench legs and classifiers.
@@ -138,13 +138,13 @@ npm run format:fix    # Prettier auto-fix only
 npm run dev           # Start Vite dev server (HTTPS, binds 0.0.0.0 for phones)
 npm run build         # Production build → dist/app/
 npm run smoke         # Headless WebGL smoke test (SwiftShader) — boots the app, asserts it renders
-npm run verify        # Warm gate runner (docs/gate-velocity.md): one build+preview+browser per gate batch
+npm run verify        # Browser checks by name, or --night / --card for a whole set (docs/gates.md)
 npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*, glass-* or real-light-gpu kernels (CI runs it on SwiftShader)
 npm run bench:surface # WebGPU fold-DE kernel agreement/timing — pins surface-de-gpu.ts (all cores) to its CPU oracles; add --display=:0 for real-driver timing (WITHOUT it the run is headless SwiftShader). Run it QUIET (below), never beside the test suite: a contended software device corrupts mid-run readbacks; the canary reports verdict=device-unreliable (exit 2, rerun). JUDGE THE ESCAPE ROWS ON --display=:0 — escChainKaleido's known SwiftShader-only false failure is the realization-coin-flip class the forward legs' boundary rings exclude pre-hoc; the flip cap stays untouched. Fixtures, caps, rows: docs/gpu-bench-surface.md
 npm run gpu:scratch   # Seconds-scale kernel-edit loop (docs/gate-velocity.md): one scene, one production frame + eval probe; never a gate
 npm run bench:mesh-sdf # 64³ trefoil cold-bake vs its 2s budget, BVH-vs-exact agreement
 npm run verify:pattern-release # Owner gate: drives the built app -> blinded owner deck; verify:pattern-release-review scores it, only "approve" passes
-npm run gate:affected # Map a dirty tree or base diff onto the gates and sheets that exercise it (docs/gate-velocity.md)
+npm run gate:affected # The browser checks to run by hand for this branch, five at most (docs/gates.md)
 ```
 
 **`--display=:0` NEEDS AN X COOKIE, and without it every gate that offers it
@@ -184,56 +184,19 @@ READS AS QUIET.
 
 Requires **Node.js 22+** (.nvmrc pins 22; the compile target is ES2022).
 
-**Hand-run browser gates** (not npm scripts), each `scripts/<name>.verify.mjs`.
-Each one's invocation, what it gates and its record are in `docs/gates.md`. Run
-the one that covers what you touched; `npm run gate:affected` maps a diff onto
-them.
+**Browser checks** are `scripts/<name>.verify.mjs`, each with an entry in
+`scripts/lib/gate-registry.mjs` that says when it runs and what it covers. The rule
+is `docs/gates.md`:
 
-- `escape-family` — escape-time presets from the menu: entry, distinct objects,
-  `PRESET_FINALS`, which engine.
-- `surface-4d-lift`, `surface-slab-4d` — the 4D lifts and the nonlinear slab's
-  reload/capture.
-- `explorer-balloon-4d` — the 4D explorer balloon echo.
-- `sphere-inversion-family` (+ `-glass`) — the sphere-inversion presets, link
-  reload, export, refusals.
-- `glass`, `glass-controls` — the rounded skin and its own controls; the shared
-  ones in every kind of Glass, 3D and 4D.
-- `panel-numeric-control` — the panel's exact-numeric companions under trusted
-  touch.
-- `scene-floor` — the one scene floor across Solid, Surface and Glass:
-  switching, Sealed, reload, saved floor pairs.
-- `flame-backdrop-view` — the flame background follows hand view moves, the
-  panel and Save PNG, every mode, 3D and 4D.
-- `graphics-loss` — the picture outlives the browser's graphics process:
-  backdrop, points, finished flame and glass, 3D and 4D.
-- `isolation-reload` — the COOP/COEP first-visit reload.
-- `live-site`, `live-4d-presets` — post-deploy checks of the live origin (also
-  run by `deploy.yml`).
-- `surface-teardown`, `flame-teardown` — WebGPU session teardown on real
-  Firefox.
-- `flame-export` — what a flame Save-PNG actually contains.
-- `cinematic-lighting` — authored Surface lighting on both engines; 4D WebGL on
-  a real driver only with `--unsafe-4d-webgl`.
-- `surface-exposure` — a lit scene's camera exposure recolors without tracing;
-  PNG, bands, clip and both engines agree, 3D and 4D.
-- `surface-real-light` — Real light on, off, saved, moving, in a clip and
-  against exact light, 3D and 4D.
-- `ready-made-scenes` — the menu's Real light scenes open as authored, and the
-  next preset starts clean, 3D and 4D.
-- `evolution-lab` — the Evolve dialog's controls, and its previews against the
-  live view, 3D and 4D.
-- `guides` — the boxes and the 4D wireframes around the cloud in Points, and
-  what they stay through, 3D and 4D.
-- `scene-restore` — Undo, Redo, the collection, a pasted link and Back bring the
-  right scene and view, 3D and 4D.
-- `shared-link` — a link opens in the renderer it asks for and holds its view,
-  close-ups and a first visit included, 3D and 4D.
-- `surface-dof` — Depth of Field in the ordinary light, and picking what is
-  sharp, 3D and 4D.
-- `surface-camera-keep` — a forward Surface session keeps the user's camera:
-  zoom through a Points round trip, keyframe pose on playback.
-- `timeline-motion-block` — continuous-motion timeline blocks export as
-  converged moving flames and in-place Surface swaps, 3D and 4D.
+- A CHECK PASSES ON `main`. One that fails there is mended or deleted before other
+  work goes on; "inconclusive" is a failure too.
+- The `"night"` ones run every night on SwiftShader. Look at that run when a session
+  starts: a deploy refuses while the last one is red.
+- Before a merge, run the `"card"` ones that `npm run gate:affected` names, on a real
+  graphics card. It names five at most.
+- What only measures is `scripts/<name>.probe.mjs`, and nobody has to keep it green.
+- EVERY SCRIPT TAKES ITS BROWSER FROM `scripts/lib/browser.mjs`, which keeps
+  Surface's 4D WebGL program off a real card: it has reset the whole desktop.
 
 **Harness sheets** (`scripts/*.harness.ts`) are the executable measurement
 records. They share ONE CPU marcher (`scripts/de-preview.ts`, parallelised

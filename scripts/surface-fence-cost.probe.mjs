@@ -131,8 +131,8 @@
  *
  * USAGE (needs a served build — `npm run build && npm run preview &`):
  *
- *   node scripts/surface-fence-cost.verify.mjs --browser=firefox
- *   node scripts/surface-fence-cost.verify.mjs --browser=chrome --lighting
+ *   node scripts/surface-fence-cost.probe.mjs --browser=firefox
+ *   node scripts/surface-fence-cost.probe.mjs --browser=chrome --lighting
  *
  * Flags: --browser=firefox|chrome, --url=, --display=:0, --viewport=WxH,
  * --fencegroup=N (pin the fence group; 1 = one fence per dispatch, the

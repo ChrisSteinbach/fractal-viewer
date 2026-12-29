@@ -187,11 +187,11 @@ function resolveLocal(tree: SourceTree, from: string, spec: string): string {
 }
 
 /** One root's import closure over `tree`, memoizing the per-file edge lists
- * in `cache` across CALLS — `npm run gate:affected` walks ~140 root scripts
- * whose closures overlap heavily, and the TS parse dominates, so one parse
- * per file is the difference between seconds and tens of seconds. Pass one
- * shared Map across calls; omit it (or pass nothing) and the walk behaves
- * exactly as before. */
+ * in `cache` across CALLS — `test-select.ts` walks every test file, whose
+ * closures overlap heavily, and the TS parse dominates, so one parse per file
+ * is the difference between seconds and tens of seconds. Pass one shared Map
+ * across calls; omit it (or pass nothing) and the walk behaves exactly as
+ * before. */
 export function importClosure(
   tree: SourceTree,
   root: string,

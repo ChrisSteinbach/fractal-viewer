@@ -58,7 +58,7 @@
  *   - The export modal's own DOM (#exportModal/#exportDetail/#exportProgress)
  *     — its disclosed-coverage text, scraped every poll.
  *   - A `webglcontextlost` tripwire on the canvas (house convention, see
- *     capture-drain.verify.mjs / surface-tier.verify.mjs) — the actual
+ *     capture-drain.probe.mjs / surface-tier.verify.mjs) — the actual
  *     definition of "the renderer crashed" for a WebGL context.
  *   - Playwright's `page.on("crash")` (renderer process crash / OOM) and
  *     `browser.on("disconnected")` (whole browser process died) — the
@@ -251,7 +251,7 @@ async function runScenario(ticks) {
     });
     await page.waitForTimeout(4000);
 
-    // Context-loss tripwire (house convention — capture-drain.verify.mjs,
+    // Context-loss tripwire (house convention — capture-drain.probe.mjs,
     // surface-tier.verify.mjs), armed before any driving happens.
     await page.evaluate(() => {
       window.__glLost = false;

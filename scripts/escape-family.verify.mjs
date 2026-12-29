@@ -176,7 +176,7 @@ function parseArgs(argv) {
 function launchOptions(mode) {
   const env = { ...process.env };
   if (mode.startsWith("x11:")) {
-    // surface-repro.verify.mjs's idiom: a headed window on a live X display
+    // surface-repro.probe.mjs's idiom: a headed window on a live X display
     // is the only route to the real driver, and WebGPU reaches it through
     // Vulkan. Deliberately NO SwiftShader/ANGLE flags.
     env.DISPLAY = mode.slice(4);
@@ -329,7 +329,7 @@ async function enterSurface(page) {
 }
 
 /** Wait for the app's own settle latch, held for `dwell` — see
- * surface-repro.verify.mjs's module doc for why a pixel-stability poll is not
+ * surface-repro.probe.mjs's module doc for why a pixel-stability poll is not
  * an answer here. */
 async function waitSettled(page, args) {
   const deadline = Date.now() + args.settle;

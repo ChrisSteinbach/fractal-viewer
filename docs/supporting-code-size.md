@@ -14,7 +14,7 @@ It is a review. It changes no harness and no verdict.
 | Bench          |     3 |  24,040 | Cut the entry point by leg family           |
 | Browser gates  |     9 |  14,082 | Cut one; keep the others whole              |
 | Harness sheets |     9 |  14,196 | Keep whole                                  |
-| Other scripts  |     4 |   5,366 | Keep the gate map and the three probe files |
+| Other scripts  |     3 |   3,766 | Keep the three probe files                  |
 
 ## Before any of these cuts
 
@@ -101,8 +101,7 @@ read together, and the recorded numbers come from that text. Keep them whole.
 
 ## Other scripts
 
-`gate-map.ts` (1,600, up 265 from the new module paths) is one table that one
-test checks. Keep it. Keep the other three too:
+Keep the three:
 `pattern-release-fixtures.mjs` is imported by the pattern release check and
 four Surface gates, and `video-export-quality.probe.mjs` and
 `march-readback-ab.mjs` are the instruments behind recorded measurements

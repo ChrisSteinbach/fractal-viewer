@@ -44,7 +44,7 @@
  * eyeball.
  *
  * Usage (dev server already running):
- *   node scripts/surface-fold.verify.mjs --url=https://localhost:5174 \
+ *   node scripts/surface-fold.probe.mjs --url=https://localhost:5174 \
  *     --mode=x11::0 --scenario=preset --wait=60000 --shot=/tmp/fold.png
  *
  *   --mode      x11:<display> = headed on that X display (REAL driver);

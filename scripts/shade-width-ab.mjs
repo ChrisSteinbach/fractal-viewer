@@ -27,7 +27,7 @@
  *     quiet-ms/cap-ms stop conditions with a 30s heartbeat, vite preview
  *     spawn/stop/`pollUntilUp`, SIGINT/SIGTERM cleanup, JSON-out + summary
  *     table style.
- *   - scripts/surface-fold.verify.mjs: the "hash" scenario (its
+ *   - scripts/surface-fold.probe.mjs: the "hash" scenario (its
  *     `BOXFOLD_HASH` deep-link constant, copied verbatim) and how an extra
  *     query string is inserted BEFORE the `#v1=` scene hash rather than
  *     appended after it.
@@ -125,7 +125,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const VITE_BIN = path.join(REPO_ROOT, "node_modules/vite/bin/vite.js");
 
-/** scripts/surface-fold.verify.mjs's boxfold-pair deep link, copied
+/** scripts/surface-fold.probe.mjs's boxfold-pair deep link, copied
  * verbatim: a 2-map pure-boxfold system whose render hint does NOT
  * auto-enter Surface mode (unlike the Mandelbox KIFS preset), so the
  * "hash" scenario drives the Surface button explicitly like "preset" does. */
@@ -373,7 +373,7 @@ function pollUntilUp(url, timeoutMs) {
 
 // ---------------------------------------------------------------------------
 // Browser driving — launch mechanics copied verbatim from
-// scripts/surface-fold.verify.mjs / scripts/fold-width-sweep.mjs; scenario
+// scripts/surface-fold.probe.mjs / scripts/fold-width-sweep.mjs; scenario
 // mechanics (preset select + Surface button, hash deep link) likewise.
 // ---------------------------------------------------------------------------
 
@@ -506,7 +506,7 @@ async function driveSession(
     // `?surfperf` turns on the settle/compile logging this script parses;
     // `surfshadewidth` is this script's own A/B knob. For "hash", the query
     // goes BEFORE the `#v1=` scene hash, exactly like
-    // surface-fold.verify.mjs's `--query` mechanics.
+    // surface-fold.probe.mjs's `--query` mechanics.
     const query = `surfacegl&surfperf&surfshadewidth=${arm}`;
     const target =
       scenario === "hash"

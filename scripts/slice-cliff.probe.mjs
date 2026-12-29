@@ -66,11 +66,9 @@
  * own superlinear cost in symmetry order, paid by both arms alike, not
  * anything the slice slider does.
  *
- * One consequence worth knowing before running the 4D gate on this machine:
- * `scripts/surface-4d.verify.mjs` allows itself `ARM_BUDGET_MS = 90_000` per
- * arm, at the same 1024x640 and the same scene. That budget is 1.6-6.7x
- * under what the WebGL arm measured here, so its kaleido4 leg cannot settle
- * cold on this hardware.
+ * One consequence worth knowing before a check draws these scenes on this
+ * machine: 90 s per picture at 1024x640 is 1.6-6.7x under what the WebGL arm
+ * measured here, so kaleido4 cannot settle cold on this hardware.
  */
 import process from "node:process";
 import { chromium } from "./lib/browser.mjs";
@@ -106,14 +104,15 @@ const LIVE = flag("live", "0") === "1";
 /** Milliseconds of ambient 4D TUMBLE to let run before parking it. 0 — the
  * default — pairs with `emulateMedia({reducedMotion: "reduce"})` so the
  * session boots with auto-motion OFF and the rotor still at its identity
- * default, which is what `scripts/surface-4d.verify.mjs` pins and what makes
- * two cells comparable. Anything above 0 deliberately DRIFTS the rotor
- * first: the pose picks which 3D hyperplane is cut, so this is the knob that
- * separates a slice-offset effect from a rotor effect. */
+ * default, which is what makes two cells comparable. Anything above 0
+ * deliberately DRIFTS the rotor first: the pose picks which 3D hyperplane is
+ * cut, so this is the knob that separates a slice-offset effect from a rotor
+ * effect. */
 const TUMBLE_MS = Number(flag("tumble", "0"));
 
-/** The two affine 4D scenes `scripts/surface-4d.verify.mjs` mints, verbatim —
- * `kaleido4` is the scene the cliff was measured on. */
+/** Two affine 4D scenes: `plain4` has three contracting maps, one with a live
+ * `w` block; `kaleido4` two maps under an order-6 `xz` kaleidoscope with a
+ * twist-1 double rotation. The cliff was measured on `kaleido4`. */
 const SCENES = {
   plain4:
     "v1=eyJ0cmFuc2Zvcm1zIjpbeyJwb3NpdGlvbiI6WzAuNSwwLDBdLCJyb3RhdGlvbiI6WzAsMCwwXSwic2NhbGUiOlswLjUsMC41LDAuNV0sInciOnsicG9zaXRpb24iOjAuNSwicm90YXRpb24iOnsieHciOjAuM319fSx7InBvc2l0aW9uIjpbLTAuMjUsMC40MywwXSwicm90YXRpb24iOlswLDAsMF0sInNjYWxlIjpbMC41LDAuNSwwLjVdfSx7InBvc2l0aW9uIjpbLTAuMjUsLTAuNDMsMF0sInJvdGF0aW9uIjpbMCwwLDBdLCJzY2FsZSI6WzAuNSwwLjUsMC41XX1dLCJudW1Qb2ludHMiOjEwMDAwMCwicG9pbnRTaXplIjoxLCJjb2xvck1vZGUiOiJ0cmFuc2Zvcm0iLCJjb2xvckdhbW1hIjoxLCJyYW1wUGFsZXR0ZUlkIjoibGVnYWN5IiwiZm91ckRDb2xvciI6IndCbHVlT3JhbmdlIiwiZm91ckREZXB0aEZhZGUiOmZhbHNlLCJyZW5kZXJTdHlsZSI6ImRlcHRoRmFkZSIsInNob3dHdWlkZXMiOnRydWUsImZsYW1lIjp7ImV4cG9zdXJlIjoxLCJpdGVyYXRpb25zIjoyMDAwMDAwMCwiZ2FtbWEiOjIuNCwidmlicmFuY3kiOjEsInN1cGVyc2FtcGxlIjoyLCJlc3RpbWF0b3JSYWRpdXMiOjYsImVzdGltYXRvck1pbmltdW1SYWRpdXMiOjAsImVzdGltYXRvckN1cnZlIjowLjQsInBhbGV0dGVJZCI6InNwZWN0cnVtIn0sInNvbGlkIjp7InJlc29sdXRpb24iOjE5MiwiaXRlcmF0aW9ucyI6MjAwMDAwMDAsInRocmVzaG9sZCI6MC4zLCJsaWdodEF6aW11dGgiOjEzNSwibGlnaHRFbGV2YXRpb24iOjUwLCJhbWJpZW50IjowLjI1LCJwYWxldHRlSWQiOiJzcGVjdHJ1bSJ9LCJzdXJmYWNlIjp7ImxpZ2h0QXppbXV0aCI6MTM1LCJsaWdodEVsZXZhdGlvbiI6NTAsImFtYmllbnQiOjAuMjUsImNvbG9yU291cmNlIjoidHJhbnNmb3JtIiwicGFsZXR0ZUlkIjoic3BlY3RydW0iLCJjb2xvclNwZWVkIjowLjV9LCJzeW1tZXRyeSI6eyJvcmRlciI6MSwicGxhbmUiOiJ4eiJ9LCJnbG93QnJpZ2h0bmVzcyI6MX0",

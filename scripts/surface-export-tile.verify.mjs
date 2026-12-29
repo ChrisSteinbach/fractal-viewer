@@ -42,7 +42,7 @@ function pngDimensions(bytes) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-/** The boxfold PAIR (surface-fold.verify.mjs's BOXFOLD_HASH: two
+/** The boxfold PAIR (surface-fold.probe.mjs's BOXFOLD_HASH: two
  * single-variation boxfold maps, `deHasFolds` true, eligibility
  * "eligible") with three things pinned on top:
  *   - an explicit CAMERA, freezing the exact gate viewpoint independently

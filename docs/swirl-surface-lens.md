@@ -126,9 +126,9 @@ G. These are stride-policy measurements, not changes to comparison limits.
 ### Fixed camera and Balloon ball controls
 
 The production-browser baseline was preserved before any renderer edit.
-`surface-swirl-stride-control.verify.mjs` verifies a frozen source tree and
-exactly three diagnostic-only primary-advance substitutions. It replays the
-same production-copied document and checks equal camera, rotor, raw/visible
+A one-off instrument, since deleted, verified a frozen source tree and
+exactly three diagnostic-only primary-advance substitutions. It replayed the
+same production-copied document and checked equal camera, rotor, raw/visible
 bounds, lens coefficients, G, step scale and Balloon centre/rho/R. Multiplying
 only the advance by G is an **unsound counterfactual**, never a candidate or a
 qualification pass. It isolates the stride cost without changing geometry,
@@ -164,7 +164,7 @@ Measured on the AMD Radeon RX 7900 XTX (WebGPU `amd rdna-3`,
   stride eval rows, and all eight swirl app-ray rows. Optional timing sweeps
   are disabled; every numeric and production-frame gate still runs. The 3D
   Balloon ray row uses 5 of the existing 7 permitted hit-corridor matches.
-- `node scripts/swirl-glsl.verify.mjs --display=:0` passes 2,800 actual
+- `scripts/swirl-glsl.verify.mjs` passed 2,800 actual
   float-target queries through the production 3D/4D materials and packers,
   with scalar acceptance, paired stride, cutoff and clip-floor comparisons.
   Both Balloon rows exercise the transition (30/29 queries) as well as hits

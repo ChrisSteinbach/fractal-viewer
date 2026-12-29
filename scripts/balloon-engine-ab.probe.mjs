@@ -5,7 +5,7 @@
  * just slower here?
  *
  *   npm run build && npm run preview &
- *   node scripts/balloon-engine-ab.verify.mjs [--display=:0] [--scale=…] [--url=…]
+ *   node scripts/balloon-engine-ab.probe.mjs [--display=:0] [--scale=…] [--url=…]
  *
  * THE OBSERVATION THIS EXISTS TO REPLACE was made off four
  * real-Iris legs that were NOT matched — boxfoldPair on WebGL WITH a
@@ -33,7 +33,7 @@
  *
  * ONE SYSTEM, from a `#v1=` HASH. `harness-profiles`' foldBoxfoldPair (two
  * boxfolds, `--system=boxfoldPair`, the default) — the same fixture
- * `scripts/balloon-real-driver.verify.mjs` and
+ * `scripts/balloon-real-driver.probe.mjs` and
  * `scripts/surface-balloon-tint.verify.mjs` drive, so the numbers here can
  * be read beside theirs. It is the LIGHT fold-frontier system on purpose:
  * `deHasFolds(de)` is what routes a 3D session to compute at all (a plain
@@ -369,7 +369,7 @@ function sceneDoc({ system, balloon, radius, pose }) {
 
 /** Terse restatement of the header's FLAGS block, for `--help` and for an
  * unknown argument — the header stays the authority on WHY each exists. */
-const USAGE = `usage: node scripts/balloon-engine-ab.verify.mjs [flags]
+const USAGE = `usage: node scripts/balloon-engine-ab.probe.mjs [flags]
   --url=…          preview origin (default https://localhost:4173)
   --display=:0     headed, real driver (the only mode whose TIMES mean anything)
   --scale=N        device scale = the ray-count lever (default 0.25)

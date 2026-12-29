@@ -55,13 +55,7 @@ import {
   frameCachePut,
   hashBundleDir,
 } from "./frame-cache.mjs";
-
-/** MIRROR of src/app/render-backend.ts's SOFTWARE_RENDERER_RE — kept
- * character-for-character, because this module classifies the same strings
- * the app's own disclosure will carry, and a drift here would key frames
- * under a device class the app would then contradict. The app side owns the
- * definition; this copy exists because scripts cannot import TS. */
-const SOFTWARE_RENDERER_RE = /swiftshader|llvmpipe|software|basic render/i;
+import { SOFTWARE_RENDERER_RE } from "../../src/app/render-backend.ts";
 
 function isSoftwareRendererLabel(label) {
   return typeof label === "string" && SOFTWARE_RENDERER_RE.test(label);

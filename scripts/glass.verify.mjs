@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-/** Built-app Glass gate. --all covers the entire preset menu.
- * --hd includes a 1920 × 1080 download. For timing use --mode=x11::0. */
+/** Glass in the built app: the refusal without WebGPU, all three looks, every
+ * control of its own, Undo and Redo, Sealed's 4D turn, slice, close-up and zoom
+ * limit, a link's reload, a timeline keyframe, and PNGs that agree at 1× and 2×.
+ * `--hd` makes the 2× PNG 1920 × 1080 and `--all` walks the whole preset menu. It
+ * prints moving and settled times, which count on `--mode=x11::0` only. Record:
+ * docs/rounded-glass.md. */
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";

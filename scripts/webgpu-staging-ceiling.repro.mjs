@@ -102,7 +102,7 @@
  * staging and command resources until a poll observes its fence. That
  * 100 ms tick is the same one this repository already measured from the
  * outside as Firefox's ~100 ms `onSubmittedWorkDone` round-trip
- * (`scripts/surface-fence-cost.verify.mjs`), and Mozilla's own bug 1870699
+ * (`scripts/surface-fence-cost.probe.mjs`), and Mozilla's own bug 1870699
  * ("Don't poll WebGPU from a timer") is where it is written down.
  * `Not enough memory left` is wgpu's `DeviceError::OutOfMemory` text, a
  * generic exhaustion signal rather than a report about VRAM: this machine

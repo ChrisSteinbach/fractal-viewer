@@ -94,7 +94,7 @@ import type { SymmetryParams, Transform, Vec4 } from "../src/fractal/types";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 
-/** `scripts/surface-4d.verify.mjs`'s `plain4` scene, transcribed from its
+/** `scripts/slice-cliff.probe.mjs`'s `plain4` scene, transcribed from its
  * `#v1=` hash: three maps, one with a live `w` block, no kaleidoscope. */
 function plain4(): Transform[] {
   return [

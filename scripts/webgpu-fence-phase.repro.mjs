@@ -10,7 +10,7 @@
  * `onSubmittedWorkDone` (and `mapAsync`) only when `WebGPUParent`'s
  * `MaintainDevices` timer fires — a ~100 ms poll (Mozilla bug 1870699),
  * not at submit time. Eight runs of the app's own calibration
- * (`scripts/surface-fence-cost.verify.mjs`) on this machine read 77.84,
+ * (`scripts/surface-fence-cost.probe.mjs`) on this machine read 77.84,
  * 78.30, 18.64, 81.40, 37.18, 3.32, 59.04, 67.24 ms — a spread the tick
  * model predicts if the FIRST probe lands at a random phase of the poll
  * (uniform on (0, 100]) while every later back-to-back probe is
@@ -94,7 +94,7 @@
  * confirming wall = ceil((delta+W)/T)*T - delta at delta~0.
  *
  * IN-APP CONFIRMATION (Task 2 of the session that wrote this script):
- * every one of 9 `surface-fence-cost.verify.mjs` runs on this build
+ * every one of 9 `surface-fence-cost.probe.mjs` runs on this build
  * traced a `probes=` list of the exact same shape — one low, variable
  * first probe followed by four ~100ms probes — e.g.
  * `16.42,100.56,100.26,100.12,100.16` and `91.18,100.14,100.24,99.62,

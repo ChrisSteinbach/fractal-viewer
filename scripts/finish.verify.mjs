@@ -30,7 +30,7 @@
  * formula). A pixel diff can only say "nothing moved" to within a
  * screenshot; those tests say it to the byte.
  *
- * THE DEFAULT SCENE is `surface-repro.verify.mjs`'s lens3 — the fold-FINAL
+ * THE DEFAULT SCENE is `surface-repro.probe.mjs`'s lens3 — the fold-FINAL
  * lens archetype (a 4-map Sierpinski base under a boxfold final transform), so
  * the compute path takes the `lens:true` wrapper and the WebGL arm compiles
  * SURFACE_FOLD_LENS, and the one scenario in that harness whose render
@@ -258,7 +258,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUT_DIR = path.resolve(__dirname, "..", ".playwright-mcp");
 
-/** surface-repro.verify.mjs's lens3 scenario hash, verbatim: LENS_BASE_HASH
+/** surface-repro.probe.mjs's lens3 scenario hash, verbatim: LENS_BASE_HASH
  * after its boot auto-frame, re-encoded with the resulting camera pose (the
  * 2026-08-10 --mint). The ONE embedded document; both legs derive from it. */
 const LENS3_HASH =

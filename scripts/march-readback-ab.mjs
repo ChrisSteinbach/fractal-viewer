@@ -207,7 +207,7 @@
  *     window it was measured reaching only ~9% of one settle in 90s on the
  *     hardware this was written for, which makes a COMPLETED settle
  *     impractical per arm and pushes every run to the `--capMs` fallback.
- *   boxfoldPair — scripts/surface-repro.verify.mjs's `SCENARIOS` boxfold3
+ *   boxfoldPair — scripts/surface-repro.probe.mjs's `SCENARIOS` boxfold3
  *     entry: the same 2-map boxfold pair, but MINTED with a pinned camera
  *     pose rather than pose-less (see the `BOXFOLD_PINNED_HASH` comment
  *     below for why that matters here). Settles in a fraction of the
@@ -218,7 +218,7 @@
  *     Its render is thin dust (that script measures ~1.8k hit pixels), so
  *     it says little about the HIT batch sizer's own cost model — most
  *     of a settle here is march and free-queue background, not hit shade.
- *   lens3 — scripts/surface-repro.verify.mjs's `SCENARIOS` lens3 entry:
+ *   lens3 — scripts/surface-repro.probe.mjs's `SCENARIOS` lens3 entry:
  *     the fold-FINAL lens archetype, a Sierpinski-shaped 4-map
  *     affine base under a boxfold FINAL transform, so it reaches the
  *     compute path through `foldFinal` rather than `deHasFolds` — a
@@ -363,7 +363,7 @@ const sceneBase = {
 // The REAL mandelboxKifs preset (presets.ts:722) — the surface fold
 // monster; eligibility depends on these exact numbers. Copied verbatim
 // from scripts/fold-settle-park.repro.mjs (itself copied from
-// scripts/balloon-real-driver.verify.mjs).
+// scripts/balloon-real-driver.probe.mjs).
 const mandelboxKifs = (() => {
   const transforms = [];
   for (const x of [1, -1])
@@ -390,14 +390,14 @@ const mandelboxKifs = (() => {
   return { ...sceneBase, transforms };
 })();
 
-/** scripts/surface-repro.verify.mjs's `SCENARIOS` table, the `boxfold3`
+/** scripts/surface-repro.probe.mjs's `SCENARIOS` table, the `boxfold3`
  * entry's minted hash — copied verbatim. The CHEAP scene
  * (`--scene=boxfoldPair`, see the module doc's "SCENE CHOICE"): the same
- * 2-map boxfold pair as surface-fold.verify.mjs's `BOXFOLD_HASH`
+ * 2-map boxfold pair as surface-fold.probe.mjs's `BOXFOLD_HASH`
  * (this constant's transforms are bit-identical to it), fold-shaped like
  * mandelboxKifs (`deHasFolds(de) === true`, same WebGPU compute path) but
  * settling in a fraction of the time — EXCEPT that hash is pose-less,
- * where this one is POSE-PINNED: surface-repro.verify.mjs's own `--mint`
+ * where this one is POSE-PINNED: surface-repro.probe.mjs's own `--mint`
  * mode booted the pose-less document, let it auto-frame, and re-encoded
  * the result with the resulting `camera` block baked in.
  *
@@ -407,7 +407,7 @@ const mandelboxKifs = (() => {
  * their PER-SWEEP MEANS. Current direct pose-less boots use main.ts's
  * deterministic `BOOT_SEED` and would repeat on one build. The older
  * random-boot behavior remains relevant historical context: the exact drift
- * measured in surface-repro.verify.mjs (radius/target a few tenths of a
+ * measured in surface-repro.probe.mjs (radius/target a few tenths of a
  * percent apart) changed the ray set and its empty-space/fold-branch mix,
  * making only per-sweep means safe. The stored camera keeps this instrument
  * independent of either seed or fit implementation.
@@ -418,7 +418,7 @@ const mandelboxKifs = (() => {
 const BOXFOLD_PINNED_HASH =
   "#v1=eyJ0cmFuc2Zvcm1zIjpbeyJwb3NpdGlvbiI6WzAuNCwwLjEsMF0sInJvdGF0aW9uIjpbMC4zLDAuMiwwXSwic2NhbGUiOlswLjQ1LDAuNDUsMC40NV0sInZhcmlhdGlvbnMiOlt7InR5cGUiOiJib3hmb2xkIiwid2VpZ2h0IjoxfV19LHsicG9zaXRpb24iOlstMC4zNSwtMC4yLDAuM10sInJvdGF0aW9uIjpbMCwwLjUsMC4xXSwic2NhbGUiOlswLjUsMC41LDAuNV0sInZhcmlhdGlvbnMiOlt7InR5cGUiOiJib3hmb2xkIiwid2VpZ2h0IjowLjl9XX1dLCJudW1Qb2ludHMiOjEwMDAwMCwicG9pbnRTaXplIjoxLCJjb2xvck1vZGUiOiJ0cmFuc2Zvcm0iLCJjb2xvckdhbW1hIjoxLCJyYW1wUGFsZXR0ZUlkIjoibGVnYWN5IiwiZm91ckRDb2xvciI6IndCbHVlT3JhbmdlIiwiZm91ckREZXB0aEZhZGUiOmZhbHNlLCJyZW5kZXJTdHlsZSI6ImRlcHRoRmFkZSIsInNob3dHdWlkZXMiOnRydWUsImZsYW1lIjp7ImV4cG9zdXJlIjoxLCJpdGVyYXRpb25zIjoyMDAwMDAwMCwiZ2FtbWEiOjIuNCwidmlicmFuY3kiOjEsInN1cGVyc2FtcGxlIjoyLCJlc3RpbWF0b3JSYWRpdXMiOjYsImVzdGltYXRvck1pbmltdW1SYWRpdXMiOjAsImVzdGltYXRvckN1cnZlIjowLjQsInBhbGV0dGVJZCI6InNwZWN0cnVtIn0sInNvbGlkIjp7InJlc29sdXRpb24iOjE5MiwiaXRlcmF0aW9ucyI6MjAwMDAwMDAsInRocmVzaG9sZCI6MC4zLCJsaWdodEF6aW11dGgiOjEzNSwibGlnaHRFbGV2YXRpb24iOjUwLCJhbWJpZW50IjowLjI1LCJwYWxldHRlSWQiOiJzcGVjdHJ1bSJ9LCJzdXJmYWNlIjp7ImxpZ2h0QXppbXV0aCI6MTM1LCJsaWdodEVsZXZhdGlvbiI6NTAsImFtYmllbnQiOjAuMjUsImNvbG9yU291cmNlIjoidHJhbnNmb3JtIiwicGFsZXR0ZUlkIjoic3BlY3RydW0iLCJjb2xvclNwZWVkIjowLjV9LCJzeW1tZXRyeSI6eyJvcmRlciI6MSwicGxhbmUiOiJ4eiJ9LCJnbG93QnJpZ2h0bmVzcyI6MSwiY2FtZXJhIjp7InRhcmdldCI6WzAuMTcyNiwtMC4wNjYsMC4yNDUyXSwicmFkaXVzIjoxLjQ2MDEsInRoZXRhIjowLjc4NTQsInBoaSI6MS4wNTZ9fQ";
 
-/** scripts/surface-repro.verify.mjs's `SCENARIOS` table, the `lens3`
+/** scripts/surface-repro.probe.mjs's `SCENARIOS` table, the `lens3`
  * entry's minted hash — copied verbatim, POSE-PINNED for the same reason
  * BOXFOLD_PINNED_HASH above is (see its comment): the stored camera freezes
  * the exact ray set across both `git stash` arms. A current pose-less direct
@@ -1054,7 +1054,7 @@ async function driveSession() {
     const ctx = await browser.newContext({
       ignoreHTTPSErrors: true,
       viewport: { width: WIDTH, height: HEIGHT },
-      // scripts/surface-repro.verify.mjs's idiom: kills the entry glide and
+      // scripts/surface-repro.probe.mjs's idiom: kills the entry glide and
       // the 3D auto-orbit (prefers-reduced-motion), either of which would
       // keep invalidating the settle and adding un-comparable frames/sweeps
       // to the trace this script is trying to measure.

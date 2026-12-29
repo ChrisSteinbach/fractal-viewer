@@ -202,7 +202,7 @@ they say more.
   program variant, and the gate defers activate()'s guide/selection
   refresh so no other re-link joins the driver's compile queue behind it.
   Gated by `scripts/capture-export.verify.mjs`,
-  `scripts/capture-drain.verify.mjs` and `scripts/surface-tier.verify.mjs`
+  `scripts/capture-drain.probe.mjs` and `scripts/surface-tier.verify.mjs`
   (whose mid-drag softness check is that rule's);
   `scripts/fold-settle-park.repro.mjs` and `?surfacetrace` sit one module
   over.

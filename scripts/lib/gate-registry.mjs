@@ -1,343 +1,487 @@
 /**
- * THE WARM-RUNNER GATE REGISTRY — which verify gates `npm run verify` can
- * drive, and what each one wants to be told.
+ * EVERY BROWSER CHECK, one entry each: when it runs, what it covers and how it is
+ * started. `scripts/<name>.verify.mjs` is the check itself, and says at its top
+ * what it holds. The rule for all of them is in docs/gates.md.
  *
- * The orchestrator (scripts/verify.mjs) runs gates it can name here. Any
- * other `scripts/*.mjs` path gets NO forwarded flags, so it runs only under
- * `--mode=sw` (on its own default URL) and is skipped under any other mode
- * rather than silently swapping to its own SwiftShader browser. Entries are
- * keyed by the bare gate name (the script filename minus `.verify.mjs`).
+ * `runs`
+ *   "night"  every night on SwiftShader, .github/workflows/browser-checks.yml
+ *   "card"   on a real graphics card, in the health check
+ *   "ci"     in ci.yml or deploy.yml, by a step of its own
+ *            Both "night" and "card" where a check looks at other things on each.
+ * `covers`   the files under src/ that it says something about, by the start of
+ *            their path. `npm run gate:affected` chooses by it. Leave out what
+ *            every check needs to start the app at all.
+ * `modeFlag` "--mode" when left out; "--display" for a check that takes
+ *            `--display=:0` for a real card and nothing for SwiftShader; null for
+ *            one that takes neither.
+ * `only`     "sw" or "x11" for a check that cannot run on the other.
+ * `url`      "--url" when left out; "positional"; "none" for one that serves its
+ *            own pages.
+ * `args`     anything else it is started with.
+ * `swArgs`   anything else it is started with on SwiftShader.
  *
- * THE UPDATE RULE IS THE PRESET SIDE TABLES' RULE: adding a gate means
- * adding its entry in the SAME change. An unlisted gate is left out of
- * real-driver warm runs, and gate:affected prints it as a standalone
- * command instead of putting it on the hand-off line. The registry is
- * cheap, fill it in.
+ * What only measures is no check: `<name>.probe.mjs`, without an entry here.
  *
- * FIELDS
- *   script     filename under `scripts/`.
- *   modeFlag   how the gate selects its browser mode:
- *                "--mode"    — append `--mode=<mode>`; the gate accepts
- *                              `sw` and `x11:<display>` directly.
- *                "--display" — append `--display=<display>` for an
- *                              `x11:<display>` mode and NOTHING for `sw`
- *                              (omitting the flag IS the gate's
- *                              SwiftShader default).
- *                null        — the gate pins its browser mode in source
- *                              (`pinnedMode`); the orchestrator skips it
- *                              under a contradicting `--mode` rather
- *                              than running it in a mode its author never
- *                              intended.
- *   urlFlag    how the gate learns the preview URL:
- *                "--url"      — append `--url=<previewUrl>`.
- *                "positional" — append `<previewUrl>` as a bare argument.
- *                "none"       — the gate never loads from the preview
- *                               server (self-contained pages); correct at
- *                               any preview URL.
- *                null         — the gate hardcodes the default URL; the
- *                               orchestrator only routes it when the
- *                               preview server IS that default.
- *
- * Whether a gate SHARES the orchestrator's warm browser is NOT decided
- * here: every gate gets the shared-session environment, and the runner's
- * browser-signature comparison (surface-browser-runner.mjs) is the single
- * gatekeeper — a gate with private launch options or a pinned mode that
- * differs from the orchestrator's simply launches its own browser.
+ * @typedef {object} BrowserCheck
+ * @property {readonly ("night" | "card" | "ci")[]} runs
+ * @property {readonly string[]} covers
+ * @property {"--mode" | "--display" | null} [modeFlag]
+ * @property {"sw" | "x11"} [only]
+ * @property {"--url" | "positional" | "none"} [url]
+ * @property {readonly string[]} [args]
+ * @property {readonly string[]} [swArgs]
  */
 
-export const DEFAULT_PREVIEW_URL = "https://localhost:4173";
+const EDITOR = ["app/editor-", "app/map-editor", "app/transform-"];
+const PANEL = [
+  ...EDITOR,
+  "app/color-",
+  "app/control-",
+  "app/panel-",
+  "app/renderer-sections",
+  "app/scalar-controls",
+  "app/scene-rows",
+  "app/subject-sections",
+  "app/ui",
+  "app/view-rows",
+];
+/** What turns a Surface scene into a picture, on each engine. */
+const COMPUTE = ["app/surface-compute", "fractal/surface-de-gpu"];
+const WEBGL = ["app/surface-material", "app/surface-scene"];
+const TILING = ["fractal/tiling", "fractal/point-tiling", "fractal/lattice-"];
 
-/**
- * @typedef {object} GateSpec
- * @property {string} script filename under `scripts/`.
- * @property {"--mode"|"--display"|null} modeFlag how the gate selects its
- *   browser mode (see the module doc's field table).
- * @property {"--url"|"positional"|"none"|null} urlFlag how the gate learns
- *   the preview URL.
- * @property {string} [pinnedMode] the gate's own mode when modeFlag is null.
- */
-
-/** @type {Record<string, GateSpec>} */
+/** @type {Record<string, BrowserCheck>} */
 export const GATES = {
-  // --mode + --url gates ---------------------------------------------------
-  glass: {
-    script: "glass.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "glass-controls": {
-    script: "glass-controls.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "scene-floor": {
-    script: "scene-floor.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "flame-backdrop-view": {
-    script: "flame-backdrop-view.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "graphics-loss": {
-    script: "graphics-loss.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  // ---- every night, on SwiftShader ------------------------------------------
+  "capture-export": {
+    runs: ["night"],
+    covers: ["app/still-export", "app/strip-", "app/surface-scene-capture"],
+    modeFlag: null,
+    only: "sw",
+    url: "positional",
   },
   "evolution-lab": {
-    script: "evolution-lab.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+    runs: ["night"],
+    covers: ["app/evolution-", "app/thumbnail-patch", "fractal/mutat"],
   },
-  "surface-exposure": {
-    script: "surface-exposure.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  "explorer-balloon-4d": {
+    runs: ["night"],
+    covers: [
+      "app/points-scene-materials",
+      "fractal/balloon-",
+      "fractal/project4",
+    ],
+    only: "sw",
   },
-  "surface-real-light": {
-    script: "surface-real-light.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  "flame-backdrop-view": {
+    runs: ["night"],
+    covers: ["app/flame-backdrop", "app/panel-inset", "app/picture-"],
   },
-  "ready-made-scenes": {
-    script: "ready-made-scenes.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  "flame-export": {
+    runs: ["night"],
+    covers: [
+      "app/capture-cost",
+      "app/download",
+      "app/export-",
+      "app/flame-session",
+      "app/still-export",
+    ],
+    modeFlag: null,
+    only: "sw",
+  },
+  "gpu-bench-diagnostics": {
+    runs: ["night"],
+    covers: ["app/gpu-bench/"],
+    modeFlag: null,
+    url: "none",
+  },
+  "graphics-loss": {
+    runs: ["night"],
+    covers: [
+      "app/guide-scene",
+      "app/picture-scene",
+      "app/points-scene",
+      "app/worker-host",
+    ],
   },
   guides: {
-    script: "guides.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+    runs: ["night"],
+    covers: [
+      "app/four-d-view",
+      "app/guide",
+      "app/rotor4",
+      "app/subject-guides",
+      "fractal/polytopes",
+    ],
+  },
+  "isolation-reload": {
+    runs: ["night"],
+    covers: ["app/isolation-handoff", "app/register-sw", "app/sw/"],
+    url: "none",
+  },
+  "panel-numeric-control": {
+    runs: ["night"],
+    covers: ["app/range-number-control", ...PANEL],
+    modeFlag: null,
+    only: "sw",
+  },
+  "ready-made-scenes": {
+    runs: ["night"],
+    covers: ["app/preset-", "fractal/presets-scenes", "fractal/presets-tables"],
   },
   "scene-restore": {
-    script: "scene-restore.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+    runs: ["night"],
+    covers: [
+      "app/address-scenes",
+      "app/cloud-",
+      "app/collection",
+      "app/edit-session",
+      "app/gallery-panel",
+      "app/history",
+      "app/scene-navigation",
+      "app/scene-restore",
+      "app/scene-snapshot",
+    ],
   },
   "shared-link": {
-    script: "shared-link.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+    runs: ["night"],
+    covers: [
+      "app/address-scenes",
+      "app/describe",
+      "app/isolation-handoff",
+      "app/load-hints",
+      "app/opened-link",
+      "app/persist",
+    ],
   },
-  "surface-chaos": {
-    script: "surface-chaos.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  "surface-camera-keep": {
+    runs: ["night"],
+    covers: [
+      "app/camera-tween",
+      "app/live-camera",
+      "app/orbit",
+      "app/surface-session",
+      "app/timeline-play",
+    ],
+    modeFlag: null,
+    only: "sw",
+    url: "positional",
   },
-  "surface-schedule": {
-    script: "surface-schedule.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  "surface-engines": {
+    runs: ["night"],
+    covers: [...COMPUTE, ...WEBGL, "fractal/surface-de"],
+    modeFlag: null,
+    only: "sw",
   },
-  "surface-emitter-only": {
-    script: "surface-emitter-only.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
+  "surface-fallback": {
+    runs: ["night"],
+    covers: [
+      "app/render-backend",
+      "app/surface-door",
+      "app/surface-eligibility",
+      "app/surface-frames",
+      "app/webgpu-access",
+    ],
+    modeFlag: null,
+    only: "sw",
+    url: "positional",
   },
-  "live-4d-presets": {
-    script: "live-4d-presets.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  // The Flame rows are judged on SwiftShader, so an x11 mode runs the
-  // Surface rows alone (the gate says so in its own output).
-  // Legs 6 and 8 (Surface) SKIP on sw; x11 certifies them.
-  "motion-export": {
-    script: "motion-export.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "timeline-motion-block": {
-    script: "timeline-motion-block.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-
-  finish: {
-    script: "finish.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "escape-family": {
-    script: "escape-family.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "sphairahedron-family": {
-    script: "sphairahedron-family.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  "tiling-ui": {
-    script: "tiling-ui.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: "--url",
-  },
-  // --mode gates that hardcode the default preview URL ----------------------
-  "sphere-inversion-family": {
-    script: "sphere-inversion-family.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: null,
-  },
-  "sphere-inversion-glass": {
-    script: "sphere-inversion-glass.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: null,
-  },
-  "sphere-inversion-presets": {
-    script: "sphere-inversion-presets.verify.mjs",
-    modeFlag: "--mode",
-    urlFlag: null,
-  },
-
-  // --display gates (omit the flag for SwiftShader) + --url -----------------
-  "tiling-symmetry": {
-    script: "tiling-symmetry.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "tiling-balloon": {
-    script: "tiling-balloon.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-swirl": {
-    script: "surface-swirl.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "final-swirl-radius": {
-    script: "final-swirl-radius.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
+  "surface-light-guides": {
+    runs: ["night"],
+    covers: ["app/light-guides", "app/surface-lighting-"],
+    modeFlag: null,
+    only: "sw",
+    url: "positional",
   },
   "surface-lighting-ui": {
-    script: "surface-lighting-ui.verify.mjs",
+    runs: ["night"],
+    covers: ["app/surface-lighting-", "fractal/surface-lighting"],
     modeFlag: "--display",
-    urlFlag: "--url",
   },
-  "cinematic-lighting": {
-    script: "cinematic-lighting.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-swirl-stride-control": {
-    script: "surface-swirl-stride-control.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-
-  "surface-4d-lift": {
-    script: "surface-4d-lift.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-slab-4d": {
-    script: "surface-slab-4d.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-tiled-slab": {
-    script: "surface-tiled-slab.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-balloon-tint": {
-    script: "surface-balloon-tint.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "balloon-engine-ab": {
-    script: "balloon-engine-ab.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-post": {
-    script: "surface-post.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-tiling": {
-    script: "surface-tiling.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-lattice": {
-    script: "surface-lattice.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "lattice-presentation": {
-    script: "lattice-presentation.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "surface-transport-invalidation": {
-    script: "surface-transport-invalidation.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  "flame-adaptive": {
-    script: "flame-adaptive.verify.mjs",
-    modeFlag: "--display",
-    urlFlag: "--url",
-  },
-  // self-contained or pinned gates ------------------------------------------
-  "surface-light-guides": {
-    script: "surface-light-guides.verify.mjs",
+  "surface-tier": {
+    runs: ["night"],
+    covers: [
+      "app/render-tier",
+      "app/strip-",
+      "app/surface-scene-preview",
+      "app/surface-scene-pump",
+      "app/surface-scene-settle",
+    ],
     modeFlag: null,
-    pinnedMode: "sw",
-    urlFlag: "positional",
-  },
-  // The forward Surface camera: a zoom survives a Points round trip and a
-  // timeline keyframe's pose survives playback. SwiftShader only: it asserts
-  // where the camera sits at session entry, never what the trace draws.
-  "surface-camera-keep": {
-    script: "surface-camera-keep.verify.mjs",
-    modeFlag: null,
-    pinnedMode: "sw",
-    urlFlag: "positional",
+    only: "sw",
   },
   "swirl-glsl": {
-    script: "swirl-glsl.verify.mjs",
+    runs: ["night"],
+    covers: ["fractal/swirl-", "app/surface-material"],
+    modeFlag: null,
+    only: "sw",
+    url: "none",
+  },
+
+  // ---- on a real graphics card, in the health check -------------------------
+  "cinematic-lighting": {
+    runs: ["card"],
+    covers: ["app/surface-lighting-", "fractal/surface-lighting"],
     modeFlag: "--display",
-    urlFlag: "none",
+  },
+  "escape-family": {
+    runs: ["card"],
+    covers: [
+      "app/formula-panel",
+      "fractal/bulb-de",
+      "fractal/escape-de",
+      "fractal/presets-escape",
+      "fractal/qjulia-de",
+    ],
+  },
+  "final-swirl-radius": {
+    runs: ["card"],
+    covers: ["app/swirl-radius-control", "app/variation-", "fractal/swirl-"],
+    modeFlag: "--display",
+  },
+  finish: {
+    runs: ["card"],
+    covers: [
+      "app/editor-material",
+      "app/surface-slots",
+      "fractal/surface-finish",
+    ],
+  },
+  "flame-adaptive": {
+    runs: ["card"],
+    covers: [
+      "app/flame-accum",
+      "app/flame-gpu",
+      "app/flame-worker",
+      "fractal/flame-adaptive",
+      "fractal/flame-gpu-adaptive",
+    ],
+    modeFlag: "--display",
+  },
+  "flame-teardown": {
+    runs: ["card"],
+    covers: ["app/flame-gpu", "app/flame-session"],
+    modeFlag: null,
+    only: "x11",
+    args: ["--toggles=12"],
+  },
+  glass: {
+    runs: ["card"],
+    covers: ["app/glass-", "fractal/glass"],
+  },
+  "glass-controls": {
+    runs: ["card"],
+    covers: ["app/control-spec-glass", "app/glass-", "fractal/glass"],
+  },
+  "motion-export": {
+    runs: ["card"],
+    covers: [
+      "app/clip-",
+      "app/drift",
+      "app/motion-export",
+      "app/mp4-",
+      "app/offline-export",
+      "app/video-encode",
+    ],
+  },
+  pattern: {
+    runs: ["card"],
+    covers: ["fractal/surface-pattern", ...WEBGL],
+  },
+  "pattern.compute": {
+    runs: ["card"],
+    covers: ["fractal/surface-pattern", ...COMPUTE],
+  },
+  "pattern-ui": {
+    runs: ["card"],
+    covers: ["app/editor-material", "fractal/surface-pattern"],
+  },
+  "scene-floor": {
+    runs: ["card"],
+    covers: [
+      "app/control-spec-floor",
+      "app/glass-room",
+      "app/state-floor",
+      "fractal/pentagrid-floor",
+      "fractal/presentation-floor",
+    ],
+  },
+  "solid-hierarchy": {
+    runs: ["card"],
+    covers: ["app/solid-", "app/voxel-", "fractal/voxel"],
+    modeFlag: null,
+    only: "x11",
+    args: [
+      "--driver=hardware",
+      "--display=:0",
+      "--fixtures=affine,nonlinear,stochastic,nonlinear4d",
+    ],
+  },
+  "sphairahedron-family": {
+    runs: ["card"],
+    covers: [
+      "app/sphairahedron-",
+      "fractal/chamber-content",
+      "fractal/sphairahedron",
+    ],
+  },
+  "sphere-inversion-family": {
+    runs: ["card"],
+    covers: ["app/sphere-inversion-", "fractal/sphere-inversion"],
+  },
+  "sphere-inversion-glass": {
+    runs: ["card"],
+    covers: [
+      "fractal/finite-transport",
+      "fractal/sphere-inversion",
+      "fractal/surface-optics",
+    ],
+  },
+  "sphere-inversion-presets": {
+    runs: ["card"],
+    covers: ["fractal/presets-surface", "fractal/sphere-inversion"],
+  },
+  "surface-4d-lift": {
+    runs: ["card"],
+    covers: ["app/four-d-", "fractal/surface-de-4d", ...COMPUTE],
+    modeFlag: "--display",
+  },
+  "surface-balloon-tint": {
+    runs: ["card"],
+    covers: ["fractal/balloon-", ...COMPUTE, ...WEBGL],
+    modeFlag: "--display",
+  },
+  "surface-chaos": {
+    runs: ["card"],
+    covers: ["app/xaos-", "fractal/chaos-game", ...COMPUTE, ...WEBGL],
+  },
+  "surface-dof": {
+    runs: ["card"],
+    covers: ["app/canvas-pick", "app/focus-picker", "app/surface-focus"],
+    modeFlag: "--display",
+  },
+  "surface-emitter-only": {
+    runs: ["card"],
+    covers: [
+      "app/shape-composer-panel",
+      "fractal/chaos-game-emitters",
+      "fractal/condensation-de",
+      "fractal/shapes",
+    ],
+  },
+  "surface-export-tile": {
+    runs: ["card"],
+    covers: ["app/capture-cost", "app/still-export", "app/surface-picture"],
+    modeFlag: "--display",
+  },
+  "surface-exposure": {
+    runs: ["card"],
+    covers: ["app/exposure", "app/surface-picture", "fractal/surface-exposure"],
+  },
+  "surface-lattice": {
+    runs: ["card"],
+    covers: [...TILING, ...COMPUTE, ...WEBGL],
+    modeFlag: "--display",
+  },
+  "surface-post": {
+    runs: ["card"],
+    covers: ["app/editor-affine", ...WEBGL],
+    modeFlag: "--display",
+  },
+  "surface-real-light": {
+    runs: ["card"],
+    covers: [
+      "app/gpu-wait",
+      "app/job-pacer",
+      "app/real-light-",
+      "fractal/real-light",
+    ],
+  },
+  "surface-schedule": {
+    runs: ["card"],
+    covers: ["app/composition-source", "app/schedule-", ...COMPUTE, ...WEBGL],
+  },
+  "surface-slab-4d": {
+    runs: ["card"],
+    covers: ["app/four-d-", "fractal/surface-de-4d"],
+    modeFlag: "--display",
+  },
+  "surface-swirl": {
+    runs: ["card"],
+    covers: ["fractal/swirl-", ...COMPUTE, ...WEBGL],
+    modeFlag: "--display",
+  },
+  "surface-teardown": {
+    runs: ["card"],
+    covers: ["app/gpu-wait", "app/surface-compute", "app/surface-session"],
+    modeFlag: null,
+    only: "x11",
+    args: ["--lens", "--toggleId=__modeExit", "--toggles=20"],
+  },
+  "surface-tiled-slab": {
+    runs: ["card"],
+    covers: ["fractal/surface-de-4d", ...TILING],
+    modeFlag: "--display",
+  },
+  "surface-tiling": {
+    runs: ["card"],
+    covers: [...TILING, ...COMPUTE, ...WEBGL],
+    modeFlag: "--display",
+  },
+  "surface-transport-invalidation": {
+    runs: ["card"],
+    covers: ["app/surface-compute-transport", "fractal/finite-transport"],
+    modeFlag: "--display",
+  },
+  "tiling-balloon": {
+    runs: ["card"],
+    covers: ["fractal/balloon-", ...TILING],
+    modeFlag: "--display",
+  },
+  "tiling-symmetry": {
+    runs: ["card"],
+    covers: [...TILING, "fractal/solid-tiling-"],
+    modeFlag: "--display",
+  },
+  "tiling-ui": {
+    runs: ["card"],
+    covers: ["app/tiling-section", ...TILING],
+  },
+  // The Flame clips are judged on SwiftShader, where the Surface clips take a
+  // quarter of an hour; those are the card's.
+  "timeline-motion-block": {
+    runs: ["night", "card"],
+    covers: [
+      "app/block-",
+      "app/flame-motion-block",
+      "app/morph-",
+      "app/surface-block-",
+      "app/surface-motion-block",
+      "app/timeline",
+      "fractal/morph",
+    ],
+    swArgs: ["--only=flame"],
+  },
+
+  // ---- by a step of their own in ci.yml and deploy.yml ----------------------
+  "live-4d-presets": {
+    runs: ["ci"],
+    covers: ["app/surface-eligibility", "fractal/presets"],
+  },
+  "live-site": {
+    runs: ["ci"],
+    covers: ["app/register-sw", "app/sw/"],
+    modeFlag: null,
+    only: "sw",
+    url: "positional",
+  },
+  "panel-contrast": {
+    runs: ["ci"],
+    covers: ["app/index.html", "app/style", ...PANEL],
+    modeFlag: null,
   },
 };
 
-/** PURE. Build one gate's CLI args for an orchestrator mode and preview
- * URL, or `{ args, skipped: null }` / `{ args: [], skipped: <reason> }`.
- * The skip reasons are user-facing: they name the registry field that
- * contradicts the requested run. */
-export function gatePlanStep(spec, mode, previewUrl) {
-  const args = [];
-  if (spec.modeFlag === "--mode") {
-    args.push(`--mode=${mode}`);
-  } else if (spec.modeFlag === "--display") {
-    if (mode !== "sw") {
-      if (!/^x11:.+/.test(mode)) {
-        return { args, skipped: `unsupported mode ${mode}` };
-      }
-      args.push(`--display=${mode.slice(4)}`);
-    }
-  } else if (spec.modeFlag === null) {
-    if (spec.pinnedMode !== mode) {
-      return {
-        args,
-        skipped: `pins its own mode (${spec.pinnedMode}); not run under --mode=${mode}`,
-      };
-    }
-  }
-  if (spec.urlFlag === "--url") {
-    args.push(`--url=${previewUrl}`);
-  } else if (spec.urlFlag === "positional") {
-    args.push(previewUrl);
-  } else if (spec.urlFlag === null && previewUrl !== DEFAULT_PREVIEW_URL) {
-    return {
-      args,
-      skipped: `loads its hardcoded default URL; the preview server is ${previewUrl}`,
-    };
-  }
-  return { args, skipped: null };
-}
+/** @param {BrowserCheck["runs"][number]} when */
+export const checksThatRun = (when) =>
+  Object.keys(GATES).filter((name) => GATES[name].runs.includes(when));

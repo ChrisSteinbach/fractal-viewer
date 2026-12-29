@@ -38,8 +38,8 @@
  *     swiftshader + --use-angle=swiftshader, DISPLAY removed) and console
  *     forwarding: scripts/surface-tier.verify.mjs.
  *   - window.__surfaceState()'s settle latch (?surfacestate) and its
- *     waitForSettled polling shape: scripts/surface-repro.verify.mjs.
- *   - ?surfacegl / ?surfperf query-flag wiring: scripts/surface-fold.verify.mjs.
+ *     waitForSettled polling shape: scripts/surface-repro.probe.mjs.
+ *   - ?surfacegl / ?surfperf query-flag wiring: scripts/surface-fold.probe.mjs.
  *   - reducedMotion so camera glides SNAP instead of easing (a software-GL
  *     exponential chase can keep invalidating for minutes otherwise and pin
  *     the tier scheduler in preview forever) — every script above.
@@ -54,7 +54,7 @@
  * a plain boot with no user interaction never calls beginEdit() and the hash
  * never gets written (camera motion schedules no per-frame save — its pose is
  * captured fresh only at the moment something DOES persist). So this script mints its
- * pinned document the way surface-repro.verify.mjs's `--mint` mode does:
+ * pinned document the way surface-repro.probe.mjs's `--mint` mode does:
  * click "Save to collection" (onSaveToCollection encodes currentDocument()
  * — the scene PLUS the live camera pose — independent of the hash/autosave
  * path) and read the resulting entry's `.encoded` field back out of
@@ -94,7 +94,7 @@
  * ("...export skipped", "...export aborted", "Export cancelled",
  * "Couldn't encode the PNG") as their respective terminal signals.
  *
- * Usage: node scripts/capture-drain.verify.mjs [url] [--mode=x11::0]
+ * Usage: node scripts/capture-drain.probe.mjs [url] [--mode=x11::0]
  * The optional real-driver mode runs the same 3D comparison at 1280x720
  * on machines where the default SwiftShader settle exceeds the time budget.
  * (url defaults to https://localhost:4173. Build once with `npm run build`,
@@ -219,7 +219,7 @@ async function openPanelSection(page, sectionId) {
 }
 
 /**
- * Mint a pose-pinned document the way surface-repro.verify.mjs's --mint
+ * Mint a pose-pinned document the way surface-repro.probe.mjs's --mint
  * mode does (see the module doc for why a passive hash-read does not work):
  * click "Save to collection" and read the resulting entry's `.encoded`
  * field back out of localStorage. Returns a navigable "#v1=..." string, or
@@ -248,7 +248,7 @@ async function mintPinnedHash(page) {
 
 /**
  * Wait for the TRUE settled state via window.__surfaceState(),
- * held continuously for dwellMs — see surface-repro.verify.mjs's module doc
+ * held continuously for dwellMs — see surface-repro.probe.mjs's module doc
  * for why neither the canvas nor the #surfaceProgress row can answer this
  * question. Never throws on timeout: returns {ok:false, ...} so the caller
  * can still attempt the capture phase and report a partial measurement.

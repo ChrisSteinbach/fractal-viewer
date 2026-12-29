@@ -10,7 +10,7 @@
  *
  * An earlier pass REPAIRED that after the fact — snapshot the value on
  * pointerdown, restore it once the browser claimed the gesture for panning.
- * Measured against real Chromium (scripts/panel-touch-scroll.verify.mjs),
+ * Measured against real Chromium (scripts/panel-touch-scroll.probe.mjs),
  * the repair still let the jump commit mid-gesture (fogSlider 1 -> 1.25
  * from a centre start, 1 -> 0 from a left-edge start, its [0, 2.5] track
  * position exactly) and fired `input` TWICE — once for the jump, once for

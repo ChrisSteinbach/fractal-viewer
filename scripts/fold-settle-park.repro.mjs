@@ -1,7 +1,7 @@
 // Repro for the 3D fold-core WebGPU compute settle park bug —
 // "Full detail" (compute) surface renders advance to a pose-dependent
 // percent then stop retiring rays forever, with rAF still ticking at 60Hz
-// and the GPU idle. Modeled on scripts/balloon-real-driver.verify.mjs:
+// and the GPU idle. Modeled on scripts/balloon-real-driver.probe.mjs:
 // same headed-Chrome launch recipe (real Vulkan, not the headless
 // SwiftShader path), same `enc()` scene-hash encoder, same embedded
 // mandelboxKifs preset, same `#modeSurfaceBtn` click + `#surfaceProgress`
@@ -79,7 +79,7 @@ const sceneBase = {
 
 // The REAL mandelboxKifs preset (presets.ts:722) — the surface fold
 // monster; eligibility depends on these exact numbers. Copied verbatim
-// from scripts/balloon-real-driver.verify.mjs.
+// from scripts/balloon-real-driver.probe.mjs.
 const mandelboxKifs = (() => {
   const transforms = [];
   for (const x of [1, -1])

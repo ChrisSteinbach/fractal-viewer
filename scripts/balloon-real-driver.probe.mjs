@@ -11,7 +11,7 @@
 // non-settling leg is a measurement, not a crash; only render-error
 // banners and console errors fail the run.
 //
-// Usage: node scripts/balloon-real-driver.verify.mjs --url=https://localhost:5174 [--display=:0]
+// Usage: node scripts/balloon-real-driver.probe.mjs --url=https://localhost:5174 [--display=:0]
 import { chromium } from "./lib/browser.mjs";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 

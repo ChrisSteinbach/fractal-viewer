@@ -311,7 +311,7 @@ renders the collection thumbnail through the sync drain in 2.5s (main:
 4.3s parked, 6.8s after a drag) — a byte-identical image either way.
 
 `scripts/capture-export.verify.mjs` is the gate for this behavior;
-`scripts/capture-drain.verify.mjs` is the measurement harness beside it.
+`scripts/capture-drain.probe.mjs` is the measurement harness beside it.
 
 ## What a save can replace
 
@@ -501,11 +501,11 @@ balloon scene): two 2.1s truncated floor previews resolving 5% of their
 disclosing coverage climbing 3.9% -> 97% as it did, while the settle
 behind it was still at only 48% after 179s — that completion pass supplied
 ~4% of the wall-clock time for the only whole image seen in the first
-several minutes. `scripts/surface-preview-completion.verify.mjs` is that
-gate, and it is necessarily Firefox-shaped: Chrome's preview completes
-inside the budget on this hardware, so the bug is device-speed-dependent
-(slow adapters, software devices, big viewports) rather than
-browser-specific.
+several minutes. `src/app/surface-compute-frames.test.ts` holds this
+("runs without a limit where none smaller is left, and tells how far"). No
+browser check can: whether a preview misses its budget is up to the device
+(slow adapters, software devices, big viewports), and one written around
+Firefox could no longer bring it about on a faster machine.
 
 ## Preview coalescing
 
@@ -854,8 +854,8 @@ Build and verify the observer without starting a browser:
 
 ```bash
 node scripts/native-gl-trace.build.mjs
-node scripts/native-gl-trace.verify.mjs
-node scripts/native-gl-trace.analyze.verify.mjs
+node scripts/native-gl-trace.probe.mjs
+node scripts/native-gl-trace.analyze.probe.mjs
 ```
 
 After building and previewing the production app, and verifying the actual

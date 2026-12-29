@@ -10,7 +10,7 @@
  * check after the run); then the same document under ?surfacegl exercises
  * the fold GLSL arm with the plane define through its ~25s Mesa link.
  *
- *   node scripts/ground-plane.verify.mjs --url=https://localhost:5174 [--display=:0]
+ *   node scripts/ground-plane.probe.mjs --url=https://localhost:5174 [--display=:0]
  *
  * Screenshots land in bench-results/ground-plane-*.png for eyeballing.
  */
@@ -31,7 +31,7 @@ for (const arg of process.argv.slice(2)) {
 // checkbox, then patch the persisted camera above the floor. Hand-built
 // documents are a trap: the strict decoder drops a partial one wholesale.
 
-const log = (s) => console.log(`[ground-plane.verify] ${s}`);
+const log = (s) => console.log(`[ground-plane.probe] ${s}`);
 mkdirSync("bench-results", { recursive: true });
 
 // The machine's conditions, before this gate puts its own browser on the
