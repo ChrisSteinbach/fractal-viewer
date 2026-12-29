@@ -39,21 +39,17 @@
  * numbers are diagnostics and carry their own conditions.
  */
 
-import { spawn } from "node:child_process";
-import https from "node:https";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "./lib/browser.mjs";
+import { startDevServer } from "./lib/dev-server.ts";
 import { formatQuietLine, quietBaseline } from "./lib/machine-quiet.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const DEV_SERVER_PORT = 5173;
-const DEV_SERVER_TIMEOUT_MS = 60_000;
 const DEFAULT_CHROME = "/usr/bin/google-chrome";
-const VITE_LOCAL_URL_RE = /Local:\s+https?:\/\/[^/\s]+:(\d+)/;
 
 function parseArgs(argv) {
   const args = {
@@ -123,98 +119,14 @@ function parseArgs(argv) {
   return args;
 }
 
-function pollUntilUp(url, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  return new Promise((resolve, reject) => {
-    function attempt() {
-      const req = https.get(
-        url,
-        { rejectUnauthorized: false, timeout: 5_000 },
-        (res) => {
-          res.resume(); // drain — we only care that something answered.
-          resolve();
-        },
-      );
-      req.on("error", () => {
-        if (Date.now() >= deadline) {
-          reject(
-            new Error(
-              `Timed out waiting for ${url} to respond after ${timeoutMs}ms`,
-            ),
-          );
-          return;
-        }
-        setTimeout(attempt, 500);
-      });
-      req.on("timeout", () => req.destroy());
-    }
-    attempt();
-  });
-}
-
-/** Spawn `npm run dev` in its own process group and resolve the port Vite
- * actually announces — the gpu-flame-bench runner's pattern verbatim (a
- * fixed-port guess silently succeeds against ANOTHER server when 5173 is
- * already held, which is exactly the looks-fine-measures-wrong failure). */
-function spawnDevServer() {
-  const child = spawn("npm", ["run", "dev"], {
-    cwd: REPO_ROOT,
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let resolvePort;
-  const portPromise = new Promise((resolve) => {
-    resolvePort = resolve;
-  });
-  child.stdout.on("data", (chunk) => {
-    const text = chunk.toString();
-    process.stderr.write(`[dev-server] ${text}`);
-    const match = VITE_LOCAL_URL_RE.exec(text);
-    if (match) resolvePort(Number(match[1]));
-  });
-  child.stderr.on("data", (chunk) =>
-    process.stderr.write(`[dev-server] ${chunk}`),
-  );
-  return { child, portPromise };
-}
-
-function killDevServer(child) {
-  if (!child || child.killed || child.pid === undefined) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    // Already gone.
-  }
-}
-
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const outDir = path.resolve(REPO_ROOT, args.out);
   await mkdir(outDir, { recursive: true });
 
-  let devServer = null;
-  let base = args.url;
-  if (!base) {
-    console.error("[gpu-scratch] no --url given; spawning `npm run dev`...");
-    const spawned = spawnDevServer();
-    devServer = spawned.child;
-    const announcedPort = await Promise.race([
-      spawned.portPromise,
-      new Promise((resolve) =>
-        setTimeout(() => resolve(null), DEV_SERVER_TIMEOUT_MS),
-      ),
-    ]);
-    base = `https://localhost:${announcedPort ?? DEV_SERVER_PORT}`;
-    try {
-      await pollUntilUp(`${base}/gpu-bench/index.html`, DEV_SERVER_TIMEOUT_MS);
-    } catch (err) {
-      killDevServer(devServer);
-      throw err;
-    }
-    console.error(`[gpu-scratch] dev server responding at ${base}`);
-  } else {
-    console.error(`[gpu-scratch] using existing server at ${base}`);
-  }
+  const server = args.url ? null : await startDevServer();
+  const base = args.url ?? server.base;
+  console.error(`[gpu-scratch] the page is served at ${base}`);
 
   // The run's conditions, printed rather than asserted. A --no-quiet run
   // spells UNMEASURED out — never silently reading as quiet.
@@ -329,7 +241,7 @@ async function main() {
     );
   } finally {
     await browser.close();
-    killDevServer(devServer);
+    server?.stop();
   }
 }
 

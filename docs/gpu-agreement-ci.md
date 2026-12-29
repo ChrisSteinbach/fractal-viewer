@@ -174,6 +174,16 @@ nothing was selected by mistake, because GitHub skips the jobs then.
 
 ## Measurement record
 
+### The minute that every job waited, until 2026-12-29
+
+The scripts that serve the page themselves read the port from Vite's announcement
+and, without one, went on with the usual port after a minute. On GitHub Vite
+colours what it prints, and the codes stand between the colon and the digits: no
+job there ever read the port. Each of the 64 jobs of a comparison waited 60 seconds
+for nothing, and so did the smoke test in CI, which every pull request waits for.
+Nobody saw it, because nothing failed. `scripts/lib/dev-server.ts` reads past the
+codes, and a server that has not said where it serves is now an error.
+
 ### scripts/ outside the bench's closure, 2026-09-11
 
 Every file under `scripts/` used to read as `unclassified configuration/asset`,

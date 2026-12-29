@@ -85,13 +85,12 @@
  * script meaningful in CI: a passing exit code means the shipped kernel's
  * output statistically agrees with the CPU oracle on every scenario that ran.
  */
-import { spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import https from "node:https";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "./lib/browser.mjs";
+import { startDevServer } from "./lib/dev-server.ts";
 import { startBenchDiagnostics } from "./gpu-bench-diagnostics.ts";
 import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 import {
@@ -103,11 +102,6 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-/** Vite's conventional default port — used only as a last-resort fallback if
- * spawnDevServer's own stdout-announced port is somehow never seen (see its
- * doc); the normal case uses whatever port Vite actually reports. */
-const DEV_SERVER_PORT = 5173;
-const DEV_SERVER_TIMEOUT_MS = 60_000;
 const DEFAULT_CHROME = "/usr/bin/google-chrome";
 
 /** `--surface-*` passthrough flags → the page's URL params (defaults and
@@ -543,81 +537,6 @@ function printSurfaceSummary(surfaceDe) {
   }
 }
 
-/** Poll `url` (ignoring the dev server's self-signed cert) until it responds
- * with any HTTP status, or throw after `timeoutMs`. */
-function pollUntilUp(url, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  return new Promise((resolve, reject) => {
-    function attempt() {
-      const req = https.get(
-        url,
-        { rejectUnauthorized: false, timeout: 5_000 },
-        (res) => {
-          res.resume(); // drain and discard — we only care that something answered.
-          resolve();
-        },
-      );
-      req.on("error", () => {
-        if (Date.now() >= deadline) {
-          reject(
-            new Error(
-              `Timed out waiting for ${url} to respond after ${timeoutMs}ms`,
-            ),
-          );
-          return;
-        }
-        setTimeout(attempt, 500);
-      });
-      req.on("timeout", () => req.destroy());
-    }
-    attempt();
-  });
-}
-
-/** Vite's own "Local: https://host:PORT/" announcement — parsed out of its
- * stdout so this script talks to whatever port Vite ACTUALLY bound, not a
- * hardcoded guess. Matters because `npm run dev` auto-increments past 5173
- * when something else already holds it (observed in the wild: a stray dev
- * server left running from an unrelated earlier session) — polling a fixed
- * port would then silently succeed against THAT other server instead of the
- * one this script just spawned, which is exactly the kind of "looks fine,
- * measures the wrong thing" failure a benchmark script must not have. */
-const VITE_LOCAL_URL_RE = /Local:\s+https?:\/\/[^/\s]+:(\d+)/;
-
-/** Spawn `npm run dev` in its own process group (so `killDevServer` can take
- * down Vite's own child processes too, not just the `npm` wrapper). Returns
- * the child plus a promise for the port Vite reports listening on. */
-function spawnDevServer() {
-  const child = spawn("npm", ["run", "dev"], {
-    cwd: REPO_ROOT,
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let resolvePort;
-  const portPromise = new Promise((resolve) => {
-    resolvePort = resolve;
-  });
-  child.stdout.on("data", (chunk) => {
-    const text = chunk.toString();
-    process.stderr.write(`[dev-server] ${text}`);
-    const match = VITE_LOCAL_URL_RE.exec(text);
-    if (match) resolvePort(Number(match[1]));
-  });
-  child.stderr.on("data", (chunk) =>
-    process.stderr.write(`[dev-server] ${chunk}`),
-  );
-  return { child, portPromise };
-}
-
-function killDevServer(child) {
-  if (!child || child.killed || child.pid === undefined) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    // Already gone — nothing to do.
-  }
-}
-
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -708,37 +627,9 @@ async function main() {
   // new run that never reached completion.
   await rm(path.join(outDir, "results.json"), { force: true });
 
-  let devServer = null;
-  let base = args.url;
-  if (!base) {
-    console.error(
-      "[gpu-flame-bench] no --url given; spawning `npm run dev`...",
-    );
-    const spawned = spawnDevServer();
-    devServer = spawned.child;
-    // Prefer the port Vite actually announces (see spawnDevServer's doc);
-    // fall back to the conventional default only if that announcement is
-    // somehow never seen within the startup timeout.
-    let timer;
-    const announcedPort = await Promise.race([
-      spawned.portPromise,
-      new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), DEV_SERVER_TIMEOUT_MS);
-      }),
-    ]);
-    // Left running, it would keep this process alive for the whole minute.
-    clearTimeout(timer);
-    base = `https://localhost:${announcedPort ?? DEV_SERVER_PORT}`;
-    try {
-      await pollUntilUp(`${base}/gpu-bench/index.html`, DEV_SERVER_TIMEOUT_MS);
-    } catch (err) {
-      killDevServer(devServer);
-      throw err;
-    }
-    console.error(`[gpu-flame-bench] dev server responding at ${base}`);
-  } else {
-    console.error(`[gpu-flame-bench] using existing server at ${base}`);
-  }
+  const server = args.url ? null : await startDevServer();
+  const base = args.url ?? server.base;
+  console.error(`[gpu-flame-bench] the page is served at ${base}`);
 
   let browser = null;
   let browserServer = null;
@@ -1098,7 +989,7 @@ async function main() {
       if (browserServer) await browserServer.close();
       else if (browser) await browser.close();
     } finally {
-      killDevServer(devServer);
+      server?.stop();
       await diagnostics?.drain();
     }
   }
