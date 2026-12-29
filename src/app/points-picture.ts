@@ -73,12 +73,8 @@ import {
   pointsFogColor,
 } from "./points-look";
 import { wSupport } from "./rotor4";
-import {
-  initialState,
-  resolveBalloonPalette,
-  resolveSceneBackground,
-  type AppState,
-} from "./state";
+import { initialState, resolveBalloonPalette, type AppState } from "./state";
+import { resolveSceneBackground } from "./on-screen";
 
 /** Enough to tell two shapes apart on a tile, few enough for one a frame. The
  * shapes that are sampled rather than iterated cost several times as much a

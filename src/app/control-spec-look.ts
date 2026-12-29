@@ -9,7 +9,6 @@ import {
   DEFAULT_SOLID_PALETTE,
   PARAM,
   setBackgroundFlamePaletteId,
-  setBackgroundMode,
   setBackgroundShape,
   setBalloonEcho,
   setBalloonPaletteId,
@@ -26,6 +25,7 @@ import {
   setSolidPaletteId,
   systemIsNonFlat,
 } from "./state";
+import { setBackgroundMode } from "./on-screen";
 import type { AppState, BalloonPaletteSelection, RenderStyle } from "./state";
 import type { BackgroundMode, BackgroundShape } from "./background";
 import {

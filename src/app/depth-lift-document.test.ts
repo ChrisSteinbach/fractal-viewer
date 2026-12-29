@@ -1,11 +1,7 @@
 import { encodeFlameFile } from "./flame-file";
 import { decodeScene, encodeScene, toSnapshot } from "./persist";
-import {
-  displayedIsNonFlat,
-  initialState,
-  setDepthLift,
-  systemIsNonFlat,
-} from "./state";
+import { initialState, setDepthLift, systemIsNonFlat } from "./state";
+import { displayedIsNonFlat } from "./on-screen";
 import { classifyTransformEdit } from "./transform-edit-effects";
 
 describe("depth lift — document", () => {

@@ -20,12 +20,8 @@ import type { Vec3 } from "../fractal/types";
 import { lightFrom } from "../fractal/vec";
 import { hexToRgb01 } from "./constants";
 import { createGlassStudioBackground } from "./preset-background";
-import {
-  resolveSceneBackground,
-  sceneFloor,
-  SURFACE_FLOOR_PATTERNS,
-  type AppState,
-} from "./state";
+import { sceneFloor, SURFACE_FLOOR_PATTERNS, type AppState } from "./state";
+import { resolveSceneBackground } from "./on-screen";
 import { focusMovedTo, type FocusInView } from "./surface-focus";
 
 const studioBackground = createGlassStudioBackground().custom!;

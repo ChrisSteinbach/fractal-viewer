@@ -32,7 +32,8 @@ import type { createCanvasRecorder } from "./recorder";
 
 import type { PanelInset } from "./panel-inset";
 import type { AdaptiveResolution } from "./resolution-governor";
-import { resolveFloorPaletteAlbedo, systemIsNonFlat } from "./state";
+import { systemIsNonFlat } from "./state";
+import { resolveFloorPaletteAlbedo } from "./on-screen";
 import type { AppState } from "./state";
 import type { Vec3 } from "../fractal/types";
 import type { CameraTween } from "./camera-tween";

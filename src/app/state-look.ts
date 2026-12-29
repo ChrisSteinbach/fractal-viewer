@@ -5,7 +5,7 @@ import {
   type BalloonPaletteSelection,
   BALLOON_PALETTE_INHERIT,
 } from "./state-model";
-import type { ColorMode, FourDColorMode, Vec3 } from "../fractal/types";
+import type { ColorMode, FourDColorMode } from "../fractal/types";
 import { clampToSpec, PARAM, DEFAULT_FLAME_PALETTE } from "./state-params";
 import {
   type PaletteSelection,
@@ -23,17 +23,7 @@ import {
   isLegacyPositionAxisColors,
 } from "../fractal/color";
 import { clamp } from "../fractal/vec";
-import { glassForwardCore } from "./surface-eligibility";
-import {
-  type BackgroundGradient,
-  resolveBackground,
-  autoFloorAlbedo,
-  stopFloorAlbedo,
-  DARK_GRADIENT,
-  HAZE_GRADIENT,
-  type BackgroundMode,
-  type BackgroundShape,
-} from "./background";
+import { type BackgroundGradient, type BackgroundShape } from "./background";
 
 export function setColorMode(state: AppState, colorMode: ColorMode): AppState {
   return { ...state, colorMode };
@@ -337,52 +327,6 @@ function sanitizeRamp(ramp: RampPalette): RampPalette | null {
 }
 
 /**
- * The palette the `"auto"` backdrop tracks: the ACTIVE render's
- * own palette select — the flame/solid/surface `paletteId` while that
- * render is showing, else the explorer's `AppState.rampPaletteId`.
- * Deliberately COARSE: it reads only `AppState.renderMode`, never the
- * color mode / color source that decides whether the palette is visible in
- * the current frame, so the backdrop has one stable answer per render mode
- * instead of re-deriving on every color-mode flip. (The explorer's default
- * ramp is `"legacy"` — no gradient — so a fresh scene's auto backdrop is
- * the dark ground until a palette actually enters the picture.)
- *
- * Glass shows two of those selects, so there the color source decides: one
- * that samples Surface's palette brings that palette, and every other keeps
- * the explorer's ramp. The look decides nothing, so the sky stays as it is
- * when Clear glass turns Colored.
- */
-export function activeScenePalette(state: AppState): PaletteSpec {
-  const id =
-    state.renderMode === "flame"
-      ? state.flame.paletteId
-      : state.renderMode === "solid"
-        ? state.solid.paletteId
-        : state.renderMode === "surface" || glassSamplesSurfacePalette(state)
-          ? state.surface.paletteId
-          : state.rampPaletteId;
-  return resolvePalette(id, state.customPalette);
-}
-
-/** Whether Surface's palette colors the glass, in 3D and 4D: a formula takes
- * Surface's own color source, and points may take one of its orbit sources. */
-function glassSamplesSurfacePalette(state: AppState): boolean {
-  if (state.renderMode !== "glass") return false;
-  const formula =
-    state.sphereInversion ??
-    state.mengerTwist ??
-    state.sphairahedron ??
-    glassForwardCore(state);
-  const source = formula ? state.surface.colorSource : state.glass?.colorSource;
-  return (
-    source === "palette" ||
-    source === "rings" ||
-    source === "sheets" ||
-    source === "shapeTrap"
-  );
-}
-
-/**
  * Resolve the balloon-only gradient for renderer consumers. `null` is the
  * explicit Inherit signal; every concrete selection resolves through the
  * balloon's independent Custom slot and can be passed directly to the shared
@@ -396,7 +340,7 @@ export function resolveBalloonPalette(state: AppState): PaletteSpec | null {
 
 /**
  * Resolve the generated Flame backdrop's own authored palette. Unlike
- * {@link activeScenePalette}, this never follows the renderer currently in
+ * `on-screen.ts`'s `activeScenePalette`, this never follows the renderer in
  * front of the backdrop: a points renderer whose ramp is `"legacy"` must not
  * force the decorative flame back to per-transform coloring. An absent field
  * is the persisted-default shorthand for `DEFAULT_FLAME_PALETTE`.
@@ -406,98 +350,6 @@ export function resolveFlameBackdropPalette(state: AppState): PaletteSpec {
     state.background.flamePaletteId ?? DEFAULT_FLAME_PALETTE,
     state.customPalette,
   );
-}
-
-/**
- * The one state-aware gradient/placeholder backdrop resolution:
- * `resolveBackground`
- * with the {@link activeScenePalette} supplied, so `"auto"` derives from
- * what the scene is actually showing. Every consumer that holds an
- * `AppState` resolves through THIS (main.ts's pushes, the
- * custom-slot seeding below); the palette-less `resolveBackground` overload
- * stays only for callers with no state in hand. In `"flame"` mode this is the
- * dark placeholder, not the generated bitmap (which is transient render
- * state).
- */
-export function resolveSceneBackground(state: AppState): BackgroundGradient {
-  return resolveBackground(state.background, activeScenePalette(state));
-}
-
-/**
- * The presentation floor's palette tie — the albedo the floor's neutral
- * grey takes while the backdrop ON SCREEN can supply one, `null` (stay
- * neutral) otherwise. The tie is OPT-IN per floor: `mode`'s own
- * `floorPaletteTie` flag must be authored (`true`), so a document that
- * never checked the box renders the neutral grey under every backdrop.
- * WHAT TIES FOLLOWS WHAT IS ACTUALLY ON SCREEN, `source` being main.ts's
- * `liveBackgroundSource`: in `"flame"` mode a delivered Flame echo image
- * ties to its own authored palette ({@link resolveFlameBackdropPalette}),
- * an `"auto"` gradient ties to the active render's palette
- * ({@link activeScenePalette}), and the STATIC backdrops tie to the bottom
- * stop they themselves render — `"dark"`/`"haze"`'s authored pair
- * (a subtle cool cast; the stops are near-neutral) and `"custom"`'s
- * authored gradient. The one state that stays neutral is a `"flame"` mode
- * still showing its dark placeholder (`source === "gradient"`): a loading
- * state, not an authored choice, so the tie waits for the real echo rather
- * than flashing a dark-tinted floor before the palette-tinted one. The
- * curve is `background.ts`'s {@link autoFloorAlbedo} / {@link stopFloorAlbedo};
- * the derived value is session-only, never persisted — the document keeps
- * the mode, the flag and the palette ids it already carries, and the tie
- * re-derives from them on every load exactly like the `"auto"` backdrop's
- * own stops.
- */
-export function resolveFloorPaletteAlbedo(
-  state: AppState,
-  source: "gradient" | "flame",
-  mode: "solid" | "surface",
-): Vec3 | null {
-  const tie = mode === "solid" ? state.solid : state.surface;
-  if (!tie.floorPaletteTie) return null;
-  if (state.background.mode === "flame" && source === "flame") {
-    return autoFloorAlbedo(resolveFlameBackdropPalette(state));
-  }
-  if (state.background.mode === "auto") {
-    return autoFloorAlbedo(activeScenePalette(state));
-  }
-  if (state.background.mode === "dark") {
-    return stopFloorAlbedo(DARK_GRADIENT.bottom);
-  }
-  if (state.background.mode === "haze") {
-    return stopFloorAlbedo(HAZE_GRADIENT.bottom);
-  }
-  if (state.background.mode === "custom" && state.background.custom) {
-    return stopFloorAlbedo(state.background.custom.bottom);
-  }
-  return null;
-}
-
-/**
- * Set which backdrop the scene renders — see
- * `AppState.background`. Not clamped — it is an enum (see
- * `background.ts`'s `BACKGROUND_MODES`), and the UI only offers valid values
- * (persistence validates untrusted input in `decodeScene`), like
- * {@link setRenderStyle}.
- *
- * A fresh switch TO `"custom"` — no authored gradient yet — seeds the custom
- * slot from the backdrop being REPLACED (the resolved stops of the previous
- * mode, an `"auto"` predecessor's derived stops included), so
- * Custom starts as a tweakable copy of the current look: the exact
- * {@link setFlamePaletteId}/`seedRamp` discipline, applied to the
- * backdrop. Picking a built-in or generated mode, or re-picking Custom when a
- * payload already exists, leaves the authored slot untouched — selecting a
- * backdrop must never clear authored colors. Since a generated image is not a
- * two-stop gradient, switching from Flame to a never-authored Custom slot
- * seeds the dark placeholder returned by {@link resolveSceneBackground}.
- */
-export function setBackgroundMode(
-  state: AppState,
-  mode: BackgroundMode,
-): AppState {
-  const seed =
-    mode === "custom" && state.background.custom === undefined
-      ? { custom: resolveSceneBackground(state) }
-      : {};
-  return { ...state, background: { ...state.background, mode, ...seed } };
 }
 
 /**
@@ -520,7 +372,7 @@ export function setBackgroundCustom(
 /**
  * Set the backdrop's gradient SHAPE — orthogonal to `mode` (see
  * {@link BackgroundParams.shape}). Not clamped, same enum discipline as
- * {@link setBackgroundMode} (`background-shape.ts`'s `BACKGROUND_SHAPES`;
+ * `on-screen.ts`'s `setBackgroundMode` (`background-shape.ts`'s `BACKGROUND_SHAPES`;
  * persistence validates untrusted input). Leaves `mode`/`custom` untouched.
  */
 export function setBackgroundShape(

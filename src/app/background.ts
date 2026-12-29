@@ -108,7 +108,7 @@ export const DEFAULT_BACKGROUND: BackgroundParams = { mode: "dark" };
 
 /** The built-in backdrops as resolved stops — `constants.ts`'s authored hex
  * pairs, converted once. Exported for the floor tie's static half
- * (`state.ts`'s `resolveFloorPaletteAlbedo` samples the bottom stop the
+ * (`on-screen.ts`'s `resolveFloorPaletteAlbedo` samples the bottom stop the
  * backdrop actually renders). */
 export const DARK_GRADIENT: BackgroundGradient = {
   top: hexToRgb01(DARK_BACKDROP.top),
@@ -279,7 +279,7 @@ export function stopFloorAlbedo(bottom: RgbStop): Vec3 {
  * (`buildPaletteLUT` returns `null`) and a below-floor sample carries no
  * usable hue — both keep the neutral {@link PRESENTATION_FLOOR_ALBEDO}
  * exactly, so an untied scene renders byte for byte as before. Pure and
- * palette-total: the caller (state.ts's `resolveFloorPaletteAlbedo`) owns
+ * palette-total: the caller (on-screen.ts's `resolveFloorPaletteAlbedo`) owns
  * WHICH palette ties and whether the scene ties at all.
  */
 export function autoFloorAlbedo(palette: PaletteSpec): Vec3 {
@@ -298,7 +298,7 @@ export function autoFloorAlbedo(palette: PaletteSpec): Vec3 {
  * defensive stance as `persist.ts`'s quiet fallbacks. `"auto"`
  * derives from the caller's active palette ({@link autoBackground}); callers
  * with no palette in hand (boot placeholders, the hidden custom-picker sync)
- * get the same dark fallback — `state.ts`'s `resolveSceneBackground` is the
+ * get the same dark fallback — `on-screen.ts`'s `resolveSceneBackground` is the
  * form that always supplies one. `"flame"` also returns the dark stops here,
  * but only as the placeholder beneath its asynchronously generated image; the
  * image itself is owned by the render-side backdrop controller.

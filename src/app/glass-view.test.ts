@@ -12,12 +12,12 @@ import { glassShapeKey } from "./glass-compute";
 import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
 import {
-  displayedIsNonFlat,
   initialState,
   setGlass,
   setRenderMode,
   systemIsNonFlat,
 } from "./state";
+import { displayedIsNonFlat } from "./on-screen";
 import { sanitizeMotionSpeed } from "./timeline";
 
 describe("Glass documents", () => {

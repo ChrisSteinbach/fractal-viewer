@@ -62,11 +62,10 @@ import { rotatedW, wSupport } from "./rotor4";
 import {
   morphSystemOf,
   resolveBalloonPalette,
-  resolveFloorPaletteAlbedo,
-  resolveSceneBackground,
   SURFACE_COLOR_SOURCES,
   type AppState,
 } from "./state";
+import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
 import {
   buildSurfaceBlockFrame,
   surfaceBlockEntryBall,

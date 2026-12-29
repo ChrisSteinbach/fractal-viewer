@@ -1,5 +1,6 @@
 import { describeScene } from "./describe";
-import { displayedIsNonFlat, initialState } from "./state";
+import { initialState } from "./state";
+import { displayedIsNonFlat } from "./on-screen";
 import type { AppState, RenderMode } from "./state";
 import type { LegendPaletteControl } from "./legend-spec";
 import { mulberry32 } from "../fractal/rng";

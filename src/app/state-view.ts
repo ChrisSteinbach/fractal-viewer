@@ -7,7 +7,6 @@ import type {
 } from "./state-model";
 import { systemPartsAreNonFlat } from "../fractal/affine4";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
-import { glassForwardCore } from "./surface-eligibility";
 
 export function selectTransform(
   state: AppState,
@@ -110,32 +109,4 @@ export function sceneIsNonFlat(state: AppState): boolean {
     state.mengerTwist,
     state.sphairahedron,
   );
-}
-
-/** The active renderer's dimensionality for View controls and the legend.
- * Surface, Points and Glass all read the scene's subject. Points and rounded
- * Glass also draw the point lift when the subject is a transform system. */
-export function displayedIsNonFlat(state: AppState): boolean {
-  if (state.renderMode === "surface") return sceneIsNonFlat(state);
-  if (
-    state.renderMode === "glass" &&
-    !state.sphereInversion &&
-    !state.mengerTwist &&
-    !state.sphairahedron
-  ) {
-    const formula = glassForwardCore(state);
-    if (formula) return formula === "escape4";
-  }
-  if (state.renderMode === "points" || state.renderMode === "glass") {
-    return scenePartsAreNonFlat(
-      state.transforms,
-      state.finalTransform ?? null,
-      state.symmetry,
-      state.depthLift,
-      state.sphereInversion,
-      state.mengerTwist,
-      state.sphairahedron,
-    );
-  }
-  return systemIsNonFlat(state);
 }

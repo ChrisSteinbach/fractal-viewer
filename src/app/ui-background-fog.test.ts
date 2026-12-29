@@ -3,9 +3,9 @@ import { Ui } from "./ui";
 import {
   initialState,
   setBackgroundFlamePaletteId,
-  setBackgroundMode,
   setBackgroundShape,
 } from "./state";
+import { setBackgroundMode } from "./on-screen";
 import type { AppState } from "./state";
 import { BACKGROUND_MODES } from "./background";
 import { BACKGROUND_SHAPES } from "../fractal/background-shape";
