@@ -2,7 +2,9 @@
  * What the project is measured by as a whole: files that import each other in a
  * circle, exports that nobody uses, the share of the code that sits in long
  * functions and the share that stands in two places. `project-limits.test.ts`
- * holds the results, `source-size.test.ts` the size of each file.
+ * holds these four, `source-size.test.ts` the size of each file. How much a
+ * module is handed, and what only tests use, have no limit: `npm run health`
+ * shows them beside the last health check's (`docs/health-check.md`).
  *
  * A measure takes the sources as a map from path to text, so a test can give it
  * two short files.
@@ -44,6 +46,8 @@ export const isProduction = (path: string): boolean =>
   path.startsWith("src/") &&
   path.endsWith(".ts") &&
   !/\/gpu-bench\/|\.(test|fixture|d)\.ts$/.test(path);
+
+const isTest = (path: string): boolean => /\.(test|fixture)\.ts$/.test(path);
 
 /** The lines with code on them: not blank ones, and not comments. */
 export function codeLines(source: ts.SourceFile): Set<number> {
@@ -260,7 +264,9 @@ function circles(
 
 /** Exports of production files that no file takes, and that their own file does
  * not use either. A name that is only passed on counts where nobody takes it. */
-function unusedExports(facts: ReadonlyMap<string, FileFacts>): string[] {
+function unusedExports(
+  facts: ReadonlyMap<string, FileFacts>,
+): { path: string; name: string; passedOn: boolean }[] {
   const taken = new Map<string, Set<string>>();
   const mark = (path: string, name: string): void => {
     const names = taken.get(path) ?? new Set<string>();
@@ -291,8 +297,63 @@ function unusedExports(facts: ReadonlyMap<string, FileFacts>): string[] {
           if (names?.has(name) || names?.has(ALL)) return false;
           return origin !== null || (uses.get(name) ?? 0) < 2;
         })
-        .map(([name]) => `${path}: ${name}`),
+        .map(([name, origin]) => ({ path, name, passedOn: origin !== null })),
     );
+}
+
+/** What a module needs from outside stands in one interface or type, and that
+ * has a name like these. */
+const HANDED = /(Deps|Host|Env|Context|Options|Parts|Needs|App|Init)$/;
+/** A class with this many methods and fields is a big one. */
+const BIG_CLASS = 100;
+
+/** What one module is handed when it is made. */
+export interface HandedList {
+  path: string;
+  name: string;
+  entries: number;
+}
+
+interface Handovers {
+  lists: HandedList[];
+  bigClasses: string[];
+  /** The types that a parameter, a field or an entry of a list has as a whole. */
+  whole: Set<string>;
+}
+
+function handovers(path: string, source: ts.SourceFile): Handovers {
+  const found: Handovers = { lists: [], bigClasses: [], whole: new Set() };
+  const entriesOf = (type: ts.Node): number =>
+    ts.isTypeLiteralNode(type)
+      ? type.members.length
+      : ts.isIntersectionTypeNode(type)
+        ? type.types.reduce((sum, part) => sum + entriesOf(part), 0)
+        : 0;
+  const visit = (node: ts.Node): void => {
+    const entries = ts.isInterfaceDeclaration(node)
+      ? node.members.length
+      : ts.isTypeAliasDeclaration(node)
+        ? entriesOf(node.type)
+        : 0;
+    if (entries > 0) {
+      const { text } = (node as ts.InterfaceDeclaration).name;
+      if (HANDED.test(text)) found.lists.push({ path, name: text, entries });
+    }
+    if (ts.isClassDeclaration(node) && node.members.length >= BIG_CLASS)
+      found.bigClasses.push(node.name?.text ?? "(no name)");
+    if (
+      (ts.isParameter(node) ||
+        ts.isPropertySignature(node) ||
+        ts.isPropertyDeclaration(node)) &&
+      node.type &&
+      ts.isTypeReferenceNode(node.type) &&
+      ts.isIdentifier(node.type.typeName)
+    )
+      found.whole.add(node.type.typeName.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
 }
 
 export interface LongFunction {
@@ -385,18 +446,30 @@ function repeats(rows: ReadonlyMap<string, string[]>): {
   };
 }
 
+const nameOf = ({ path, name }: { path: string; name: string }): string =>
+  `${path}: ${name}`;
+
 export interface ProjectMeasures {
   /** Circles of files, imports of types included. */
   circles: Circle[];
   /** The circles in which loading one file loads all of them. */
   loadedCircles: Circle[];
   unused: string[];
+  /** Exports that production code defines and only tests take. */
+  onlyTests: string[];
   /** Per cent of the code that is inside a long function, longest first. */
   longShare: number;
   long: LongFunction[];
   /** Per cent of the code that stands in two places, imports left out. */
   repeatedShare: number;
   repeated: Repeat[];
+  /** Each production file: its lines of code, and how many others it takes from
+   * and is taken by. */
+  files: Map<string, { lines: number; takes: number; takenBy: number }>;
+  /** What modules are handed, longest list first. */
+  handed: HandedList[];
+  /** The files that take the whole of a big class, by class. */
+  whole: Map<string, string[]>;
 }
 
 /** Measure the production files. The others only count as users of them. */
@@ -404,6 +477,8 @@ export function measureProject(sources: Sources): ProjectMeasures {
   const facts = new Map<string, FileFacts>();
   const rows = new Map<string, string[]>();
   const long: LongFunction[] = [];
+  const lines = new Map<string, number>();
+  const handed = new Map<string, Handovers>();
   let allCode = 0;
   let longCode = 0;
   // One file at a time, so that no more than one syntax tree is in memory.
@@ -415,6 +490,8 @@ export function measureProject(sources: Sources): ProjectMeasures {
     );
     if (!isProduction(path)) continue;
     const code = codeLines(source);
+    lines.set(path, code.size);
+    handed.set(path, handovers(path, source));
     const { functions, inside } = longFunctions(path, source, code);
     long.push(...functions);
     allCode += code.size;
@@ -436,15 +513,51 @@ export function measureProject(sources: Sources): ProjectMeasures {
     );
   }
   const compared = [...rows.values()].reduce((sum, r) => sum + r.length, 0);
-  const { lines, repeated } = repeats(rows);
-  const production = new Map([...facts].filter(([path]) => isProduction(path)));
+  const { lines: repeatedLines, repeated } = repeats(rows);
+  const only = (counts: (path: string) => boolean) =>
+    new Map([...facts].filter(([path]) => counts(path)));
+  const production = only(isProduction);
+  const unused = unusedExports(facts).map(nameOf);
+  const takes = new Map(
+    [...production].map(([path, { takings }]) => [
+      path,
+      new Set(takings.map(({ from }) => from).filter((from) => from !== path)),
+    ]),
+  );
   return {
     circles: circles(production, () => true),
     loadedCircles: circles(production, ({ typesOnly }) => !typesOnly),
-    unused: unusedExports(facts),
+    unused,
+    onlyTests: unusedExports(only((path) => !isTest(path)))
+      .filter(({ passedOn }) => !passedOn)
+      .map(nameOf)
+      .filter((name) => !unused.includes(name)),
     longShare: (100 * longCode) / Math.max(1, allCode),
     long: long.sort((a, b) => b.lines - a.lines),
-    repeatedShare: (100 * lines) / Math.max(1, compared),
+    repeatedShare: (100 * repeatedLines) / Math.max(1, compared),
     repeated,
+    files: new Map(
+      [...lines].map(([path, count]) => [
+        path,
+        {
+          lines: count,
+          takes: takes.get(path)!.size,
+          takenBy: [...takes.values()].filter((from) => from.has(path)).length,
+        },
+      ]),
+    ),
+    handed: [...handed.values()]
+      .flatMap(({ lists }) => lists)
+      .sort((a, b) => b.entries - a.entries),
+    whole: new Map(
+      [...handed].flatMap(([home, { bigClasses }]) =>
+        bigClasses.map((name): [string, string[]] => [
+          name,
+          [...handed]
+            .filter(([path, { whole }]) => path !== home && whole.has(name))
+            .map(([path]) => path),
+        ]),
+      ),
+    ),
   };
 }

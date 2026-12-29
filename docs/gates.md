@@ -12,8 +12,10 @@ holds, how it is narrowed and what it has measured. Its entry in
 | every pull request     | what `ci.yml` runs                    | nobody                                         |
 | before a merge         | the card checks `gate:affected` names | you, on a real graphics card: five at most     |
 | every night, on `main` | the `"night"` checks, on SwiftShader  | nobody: `.github/workflows/browser-checks.yml` |
-| the health check       | the `"card"` checks                   | you: `npm run verify -- --card`                |
+| [health check]         | the `"card"` checks                   | you: `npm run verify -- --card`                |
 | every deploy           | the site itself                       | nobody: `deploy.yml`                           |
+
+[health check]: health-check.md
 
 - **A check passes on `main`.** One that fails there is mended or deleted before
   other work goes on. There is no list of failures that everybody knows about: a

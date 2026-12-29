@@ -51,6 +51,8 @@ References:
   focus blur.
 - `docs/ci-test-selection.md` — what a PR runs and skips, and the nightly
   backstop.
+- `docs/health-check.md` — the whole project's numbers over time, and how a
+  health check is done.
 - `docs/harness-sheets.md` — the `scripts/*.harness.ts` catalogue and each
   sheet's verdict.
 - `docs/supporting-code-size.md` — the large tests, harnesses and panel files
@@ -145,6 +147,7 @@ npm run gpu:scratch   # Seconds-scale kernel-edit loop (docs/gate-velocity.md): 
 npm run bench:mesh-sdf # 64³ trefoil cold-bake vs its 2s budget, BVH-vs-exact agreement
 npm run verify:pattern-release # Owner gate: drives the built app -> blinded owner deck; verify:pattern-release-review scores it, only "approve" passes
 npm run gate:affected # The browser checks to run by hand for this branch, five at most (docs/gates.md)
+npm run health        # The whole project's numbers beside the last health check's (docs/health-check.md)
 ```
 
 **`--display=:0` NEEDS AN X COOKIE, and without it every gate that offers it
