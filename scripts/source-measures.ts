@@ -211,6 +211,20 @@ function fileFacts(
   return facts;
 }
 
+/** The project's files that each file takes from, types included. */
+export function linksOf(sources: Sources): Map<string, Set<string>> {
+  return new Map(
+    [...sources].map(([path, text]) => [
+      path,
+      new Set(
+        fileFacts(path, parse(path, text), (other) => sources.has(other))
+          .takings.map(({ from }) => from)
+          .filter((from) => from !== path),
+      ),
+    ]),
+  );
+}
+
 /** Some files that can each be reached from each other by their imports. */
 export interface Circle {
   files: string[];

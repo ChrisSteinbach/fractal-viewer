@@ -277,6 +277,9 @@ Each is stated in full, with its evidence, in the module entry named.
 - **NO IMPORT CIRCLES, TYPES INCLUDED.** A part never imports its family's
   front door. This, unused exports, long functions and repeated code have
   project-wide limits: `scripts/project-limits.test.ts`.
+- **WHAT TWO RENDERERS NEED BELONGS TO NEITHER.** A renderer uses no other one
+  and nothing of the app; shared code is a part of its own. The parts and what
+  each may use: `scripts/parts.ts`; why: "The parts" in `docs/architecture.md`.
 - **A MEMO KEY MUST KEY EVERYTHING IT GUARDS.** `surface-force-frame-key.ts`
   keys every spec field that repaints a hit, and defaults each absent field
   to the packer's default.
