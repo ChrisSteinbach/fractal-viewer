@@ -1,10 +1,9 @@
 /** How many frames a second a clip has: a motion clip's (`motion-export.ts`)
  * and a timeline's (`timeline-clip.ts`). */
 
-/** Default frame rate of BOTH frame-exact exports — this motion clip and
- * the timeline's Export clip (`offline-export.ts`'s loop drives both) — so
- * "30 fps" has one meaning on every machine. Each export's own session
- * rate slider starts here. 30 halves the per-clip generation work of 60
+/** Default frame rate of BOTH frame-exact exports (`offline-export.ts`'s loop
+ * drives both), so "30 fps" has one meaning on every machine. Each export's
+ * own session rate slider starts here. 30 halves the per-clip generation work of 60
  * while staying a standard smooth video rate, and unlike the realtime
  * capture the rate is exact: every frame is authored, none are dropped. */
 export const MOTION_EXPORT_FPS = 30;
