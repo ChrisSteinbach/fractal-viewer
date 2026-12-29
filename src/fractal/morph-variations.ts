@@ -1,4 +1,4 @@
-import { lerp } from "./morph-lerp";
+import { lerp } from "./vec";
 import { lerpVariationParams } from "./morph-variation-params";
 import type { VariationInfo } from "./morph-variation-params";
 import type { Variation, VariationType } from "./types";

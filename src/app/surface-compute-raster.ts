@@ -147,55 +147,6 @@ export function surfaceComputeMaxFrameRays(limits: {
 }
 
 /**
- * Rays one CAPTURE tile may cost, however much the device would allow. A
- * frame's buffers are 44 B/ray and its host mirrors another ~28 B/ray, so
- * an untiled 4x export of a 1920x1057 pane (32.5M rays) commits ~1.43 GB
- * of GPU memory plus its host mirrors and reads back up to 130 MB of ray status per march sweep
- * (a flat 520 MB of ray STATE before the status side-channel) — a device
- * that reports gigabytes of `maxBufferSize` will still refuse or thrash.
- * At this cap a tile is ~176 MB of GPU buffers, comfortably above the live
- * rasters the same code paths run all session (a 1920x1057 pane is 2.0M
- * rays), so tiling costs an export nothing it was not already paying per
- * frame.
- */
-export const SURFACE_COMPUTE_MAX_TILE_RAYS = 4_000_000;
-
-/**
- * Rows per capture tile: as tall a band as {@link
- * SURFACE_COMPUTE_MAX_TILE_RAYS} and the device's own ceiling allow,
- * BALANCED across the tiles it takes (so the last band is never a
- * one-row remainder, and the export modal's per-tile progress advances
- * evenly). Full-width bands on purpose — rows are the raster's own
- * contiguous unit, so a tile's pixels land in the assembled image with
- * one `set`. Floored at ONE row, which no real device can refuse: an
- * export row is at most EXPORT_MAX_LONG_SIDE rays (~131 KB of ray
- * state) against a `maxStorageBufferBindingSize` whose SPEC MINIMUM is
- * 128 MiB. Real light works in square blocks of pixels: given their side, every
- * band starts on one's edge, as they lie in the whole image. A band that is
- * traced with rows `beyond` its own ({@link surfaceComputeLensRows}) leaves room
- * for them, but has no fewer of its own, or the export would hardly get on.
- * Pure so the bound is unit-tested.
- */
-export function surfaceComputeTileRows(
-  width: number,
-  height: number,
-  maxFrameRays: number,
-  block = 1,
-  beyond = 0,
-): number {
-  const cap = Math.max(
-    1,
-    Math.min(maxFrameRays, SURFACE_COMPUTE_MAX_TILE_RAYS),
-  );
-  const fits = Math.max(1, Math.floor(cap / Math.max(1, width)));
-  if (fits >= height) return height;
-  const perTile = Math.max(1, fits - 2 * beyond, Math.min(fits, beyond));
-  const rows = Math.ceil(height / Math.ceil(height / perTile));
-  const up = Math.ceil(rows / block) * block;
-  return up <= perTile ? up : Math.floor(rows / block) * block || rows;
-}
-
-/**
  * Shrink a raster to fit a device's own frame ceiling, keeping its
  * aspect. The live pane cannot tile the way a capture can — one frame IS the
  * image — so an enormous drawing buffer (a hidpi 5K desktop) that would

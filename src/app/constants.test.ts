@@ -1,4 +1,5 @@
-import { contextAntialias, hexToRgb01 } from "./constants";
+import { contextAntialias } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 
 describe("hexToRgb01", () => {
   it("parses the channel extremes", () => {

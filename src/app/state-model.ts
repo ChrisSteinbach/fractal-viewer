@@ -7,11 +7,7 @@ import {
   type CustomPalette,
   type RampPalette,
 } from "../fractal/palette";
-import type { FloorPentagrid } from "../fractal/pentagrid-floor";
-import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { SurfaceRealLight } from "../fractal/real-light";
 import type {
-  Vec3,
   Transform,
   HybridSchedule,
   DepthLift,
@@ -29,6 +25,10 @@ import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";
 import type { PositionAxisColors } from "../fractal/color";
 import type { BackgroundParams } from "./background";
+import type { SolidParams } from "./solid-params";
+import type { SurfaceParams } from "./surface-params";
+import type { MorphDetail } from "./morph-budget";
+import type { RenderStyle } from "./points-style";
 
 /**
  * Balloon-only palette sentinel: keep each renderer's existing balloon color
@@ -64,27 +64,6 @@ export const DEFAULT_BALLOON_PALETTE: BalloonPaletteSelection =
   BALLOON_PALETTE_INHERIT;
 
 /**
- * How the point cloud conveys depth. `depthFade` is the original look (fog to
- * the dark background); the rest are experiments compared via the UI switcher.
- * Kept here (plain strings, no Three.js) so state stays pure and `scene.ts`
- * maps each style to a renderer configuration.
- *
- * This array is the single source of truth for both the {@link RenderStyle}
- * type and the persistence validator (`VALID_RENDER_STYLES` in `persist.ts`),
- * so adding a style is one edit and the runtime guard can never silently drift
- * from the type.
- */
-export const RENDER_STYLES = [
-  "depthFade",
-  "aerial",
-  "glow",
-  "dof",
-  "edl",
-] as const;
-
-export type RenderStyle = (typeof RENDER_STYLES)[number];
-
-/**
  * The render-mode switch selects the live point cloud, an accumulation
  * renderer (Flame or Solid), a traced Surface, or the Glass view.
  *
@@ -112,34 +91,6 @@ export const RENDERER_NAMES: Readonly<Record<RenderMode, string>> = {
   surface: "Surface",
   glass: "Glass",
 };
-
-/**
- * The user's morph-detail preference: how a system morph's
- * INTERMEDIATE point clouds trade density against shape-update rate. The
- * adaptive budget (`morph-budget.ts`, which implements these semantics)
- * reads fine live, but on a video recording a sparse intermediate cloud
- * encodes to near-black — the glow auto-exposure clamps long before it can
- * compensate a 10×+ density drop, and the solid point style compensates not
- * at all — so the density is user-selectable:
- *
- * - `"adaptive"` — the default: one frame's worth of points per update, the
- *   smoothest motion.
- * - `"dense"` — several frames' worth per update (`MORPH_DENSE_FACTOR`):
- *   markedly brighter, still fluid across a multi-second Drift leg.
- * - `"full"` — every intermediate runs the scene's own point count; the
- *   update rate is whatever full generations cost on this device. What a
- *   recording wants.
- *
- * This array is the single source of truth for the {@link MorphDetail} type,
- * and ui-timeline.test.ts pins the panel select's options against it — the same
- * discipline as {@link RENDER_STYLES}. The preference is session-only, like
- * `autoUpdate` / {@link AppState.renderMode}: a viewing preference for THIS
- * device/sitting, not scene content, so `persist.ts`'s `SceneSnapshot`
- * omits it and the app always boots back to `"adaptive"`.
- */
-export const MORPH_DETAILS = ["adaptive", "dense", "full"] as const;
-
-export type MorphDetail = (typeof MORPH_DETAILS)[number];
 
 /**
  * The Save-PNG export-size multipliers: the drawing-buffer
@@ -216,258 +167,6 @@ export interface FlameParams {
    * is nothing to keep (see `main.ts`).
    */
   paletteId: PaletteSelection;
-}
-
-/**
- * Settings for the solid render (`src/fractal/voxel.ts` + the GPU
- * raymarcher in `scene.ts`). Persists as a render-settings block like
- * {@link FlameParams}, independent of whether a render is active.
- * Its lighting fields deliberately remain independent from
- * {@link SurfaceParams}: this look shades an accumulated voxel volume through
- * Solid's own material/effect lane, even where the controls share vocabulary.
- */
-export interface SolidParams {
-  /**
-   * Voxels per axis of the density grid. Memory and detail are O(n^3), so
-   * this is stepped in multiples of `VOXEL_RESOLUTION_STEP`; changing it
-   * restarts accumulation (the grid's dimensions change, nothing to keep).
-   */
-  resolution: number;
-  /** Total chaos-game iterations to accumulate before the grid is "done". */
-  iterations: number;
-  /**
-   * Isosurface level on the log-normalized density in [0, 1]: lower carves
-   * the surface out of fainter density (bulkier, noisier), higher keeps only
-   * the hottest structure (thinner, crisper). A GPU uniform — live-reactive
-   * at full frame rate, never re-accumulates.
-   */
-  threshold: number;
-  /** Light's horizontal angle in degrees. Live-reactive like `threshold`. */
-  lightAzimuth: number;
-  /** Light's height above the horizon in degrees. Live-reactive. */
-  lightElevation: number;
-  /** Fill-light floor in [0, 1]: how bright fully shadowed/occluded surfaces
-   * stay. Live-reactive. */
-  ambient: number;
-  /**
-   * Environment-light strength in [0, 1], independent from Surface's
-   * identically named setting. Zero preserves Solid's original neutral-light
-   * shader exactly. Live-reactive presentation only.
-   */
-  envLight: number;
-  /** Solid's copy of the scene floor's on/off (`SceneFloor`); every
-   * floor edit writes it together with {@link AppState.groundPlane}. */
-  floorEnabled: boolean;
-  /** Solid, checker, or pentagrid floor. */
-  floorPattern: SurfaceFloorPattern;
-  /** Checker cell width as a fraction of the retained cloud sphere radius;
-   * the pentagrid reads the same knob as its rhombus edge metric. */
-  floorTileScale: number;
-  /** Emitted floor radiance in linear light. Zero preserves the neutral floor. */
-  floorEmission: number;
-  /** The pentagrid floor's sparse authored block (the look's own form —
-   * absent fields resolve to the defaults, a field is authored only once
-   * its control moves). Absent until authored; presentation-floor.ts's
-   * `presentationFloorSpec` is the ONE resolution site. */
-  floorPentagrid?: Partial<FloorPentagrid>;
-  /** The scene-palette tie's intent: the grey floor tints toward a
-   * palette-linked backdrop (`background.ts`'s `autoFloorAlbedo` — an
-   * "auto" gradient or a delivered Flame echo). Sparse like the pentagrid
-   * block: absent/false = the neutral grey, byte-identical to every
-   * document predating the tie. The DERIVED albedo itself is never
-   * persisted — the document carries this intent plus the palette ids the
-   * tie re-derives from on every load. */
-  floorPaletteTie?: boolean;
-  /**
-   * Structural-coloring palette (shares the flame render's
-   * `PaletteSelection` union — see `palette.ts`). A cosine-gradient id
-   * paints continuous color along the orbit, overriding colorMode entirely;
-   * `"legacy"` keeps the colorMode-driven coloring; `"custom"` selects the
-   * user-authored gradient in {@link AppState.customPalette}. Defaults to a
-   * gradient (`DEFAULT_SOLID_PALETTE`) — an absent or unrecognized
-   * decoded value falls back to the same default (see `persist.ts`).
-   * Changing it restarts accumulation — the accumulated avgRGB bakes in the
-   * palette, so there is nothing to keep (see `main.ts`).
-   */
-  paletteId: PaletteSelection;
-}
-
-/**
- * The surface render's base-color source (see
- * {@link SurfaceParams.colorSource}). `"transform"` keys each map's own
- * By-Transform color, exactly like the explorer's colorMode of the same
- * name; `"palette"` paints an orbit-trap coordinate through a cosine-gradient
- * palette — the flame's structural-coloring idea (`palette.ts`), one
- * dimension over; `"height"`/`"radius"` reuse the explorer's ONE ramp
- * definition (`color.ts`'s `buildColorModeLUT`), the same ramp the solid
- * render's `"legacy"`-palette path and the panel legend already share;
- * `"rings"` is the classic geometric orbit trap — the descent's
- * closest radial approach to the attractor's center, painted through the
- * same palette as `"palette"`, reading as concentric structure-following
- * shells; `"sheets"` is its plane-trap sibling — the descent's closest
- * approach to the attractor frame's y = 0 plane, through the same palette,
- * reading as nested laminar bands cutting across the structure. (An
- * escape-depth source was tried here first and swapped out pre-release:
- * on uniform-contraction systems the escape level is pinned by the hit
- * epsilon, not local structure, and it rendered one flat hue.)
- *
- * This array is the single source of truth for the {@link SurfaceColorSource}
- * type and the persistence validator (`VALID_SURFACE_COLOR_SOURCES` in
- * `persist.ts`) — the same discipline {@link RENDER_STYLES}/
- * {@link MORPH_DETAILS} use above. The surface tracer's GLSL `uColorSource`
- * uniform (`surface-material.ts`) currently dispatches on this exact 0-5
- * order, so keep it append-only unless that shader dispatch moves too.
- */
-export const SURFACE_COLOR_SOURCES = [
-  "transform",
-  "palette",
-  "height",
-  "radius",
-  "rings",
-  "sheets",
-  // The escape family's SHAPE-TRAP channel (Pickover shape-trapping —
-  // `types.ts`'s ShapeTrap block): the orbit's accumulated distance to the
-  // document's posed trap shape, through the same palette as
-  // "palette"/"rings"/"sheets". Appended per this array's own append-only
-  // rule; index 6 in both engines' dispatch. Selected without a live trap
-  // (no document block, or a session outside the escape family) it
-  // RESOLVES to "transform" at the one packing site per engine
-  // (scene.ts's surfaceColorSourceIndex) — the pinned honest fallback.
-  "shapeTrap",
-] as const;
-
-export type SurfaceColorSource = (typeof SURFACE_COLOR_SOURCES)[number];
-
-/** Authorable floor appearance. The pattern is evaluated in world space,
- * scaled from the surface session's certified visible ball, so resizing the
- * panel never changes the material. `"pentagrid"` — the de Bruijn
- * pentagrid's Penrose-rhombus floor (`fractal/pentagrid-floor.ts`) —
- * dispatches as pattern id 2; the GLSL `uGroundPattern` uniform and the
- * WGSL floor pattern lane both read the id, so the order is append-only. */
-export const SURFACE_FLOOR_PATTERNS = [
-  "solid",
-  "checker",
-  "pentagrid",
-] as const;
-
-export type SurfaceFloorPattern = (typeof SURFACE_FLOOR_PATTERNS)[number];
-
-/**
- * Settings for the surface render (the sphere-traced implicit
- * surface — `surface-material.ts`'s GLSL tracer over `surface-de.ts`'s
- * analytic distance estimator). Persists as a render-settings block like
- * {@link FlameParams}/{@link SolidParams}, independent of whether the render
- * is active.
- * Its lighting fields deliberately remain independent from Solid's: this look
- * shades an analytic surface through its own material/effect lane, and
- * {@link envLight} has no Solid counterpart.
- *
- * Most appearance fields here are live GPU uniforms. {@link depthOfField} is
- * instead a retained-frame presentation choice, while
- * {@link antialiasSamples} controls the next parked-view settle and capture;
- * neither belongs to the Surface distance estimator itself.
- */
-export interface SurfaceParams {
-  /**
-   * Authored finite lights in displayed world space for both dimensional paths.
-   * Absence preserves legacy lighting. Points authors the next Surface entry
-   * with live placement guides; Surface edits restart its settle. Flame/Solid
-   * retain the block. Sampling quality remains renderer state.
-   */
-  lighting?: SurfaceLighting;
-  /**
-   * Light the finished picture for real: sun and sky, or the rig above, with
-   * light bouncing between surfaces (`fractal/real-light.ts`). Present means
-   * on. WebGPU only; elsewhere the scene keeps its classic light.
-   */
-  realLight?: SurfaceRealLight;
-  /** Samples per pixel used by the parked Surface settle and Save-PNG. */
-  antialiasSamples: number;
-  /**
-   * Blur what is nearer or farther than {@link focus}. In ordinary light this
-   * is a bounded blur over the finished picture, and changing it never runs
-   * the tracer again; in real light it is the lens of the camera
-   * (`realLight.blur`), and part of the picture. Off is the legacy identity
-   * path and the default for new and decoded documents.
-   */
-  depthOfField: boolean;
-  /**
-   * The place that is sharp under {@link depthOfField}, and with it everything
-   * as far off along the camera's view. It is a place in the picture's own
-   * space, so it stays put while the camera moves and while a 4D shape turns.
-   * Absent is the centre of the shape. Switching the blur off keeps it.
-   */
-  focus?: Vec3;
-  /** Light's horizontal angle in degrees. Same physical meaning as
-   * {@link SolidParams.lightAzimuth} — `PARAM.surfaceLightAzimuth` reuses its
-   * `MIN_SOLID_LIGHT_AZIMUTH`/`MAX_SOLID_LIGHT_AZIMUTH` range. Live-reactive
-   * (see the interface doc). */
-  lightAzimuth: number;
-  /** Light's height above the horizon in degrees. Same physical meaning as
-   * {@link SolidParams.lightElevation} — `PARAM.surfaceLightElevation`
-   * reuses its `MIN_SOLID_LIGHT_ELEVATION`/`MAX_SOLID_LIGHT_ELEVATION` range.
-   * Live-reactive. */
-  lightElevation: number;
-  /** Fill-light floor in [0, 1]: how bright fully shadowed/occluded surfaces
-   * stay. Same physical meaning as {@link SolidParams.ambient} —
-   * `PARAM.surfaceAmbient` reuses its `MIN_SOLID_AMBIENT`/`MAX_SOLID_AMBIENT`
-   * range. Live-reactive. */
-  ambient: number;
-  /**
-   * Base-color source — see {@link SurfaceColorSource} for what
-   * each value means. Live-reactive, like every field here.
-   */
-  colorSource: SurfaceColorSource;
-  /**
-   * Structural-coloring palette for the `"palette"`, `"rings"`, `"sheets"`,
-   * and `"shapeTrap"` color sources (shares the flame render's
-   * `PaletteSelection` union — see `palette.ts`), sampled along each source's
-   * orbit/shape-trap coordinate. `"custom"` selects the user-authored gradient
-   * in {@link AppState.customPalette}. Defaults to
-   * `DEFAULT_SOLID_PALETTE` — the same gradient the solid render
-   * defaults to, reused rather than redeclared, so a fresh session's two
-   * converging renders share one default look; an absent or unrecognized
-   * decoded value falls back to the same default (see `persist.ts`). Inert
-   * while `colorSource` does not use Surface's own palette, but stored
-   * regardless so it is ready the moment the user switches to one. Live-reactive, unlike
-   * {@link FlameParams.paletteId}/{@link SolidParams.paletteId}: there is no
-   * accumulation for the old palette to be baked into, so nothing restarts.
-   */
-  paletteId: PaletteSelection;
-  /**
-   * Per-level decay of the `"palette"` source's orbit-trap blend weight —
-   * flam3's "color speed" one render over; see
-   * `DEFAULT_SURFACE_COLOR_SPEED` for the endpoints. Inert for every
-   * other colorSource, but stored regardless (like {@link paletteId}).
-   * Live-reactive.
-   */
-  colorSpeed: number;
-  /**
-   * Environment-light strength in [0, 1]: how far the surface
-   * render's LIGHT is tinted toward the backdrop sampled along the shading
-   * normal, hue only (never brightness) — the render sits IN its background
-   * instead of floating in front of it. 0 is the bit-exact identity of the
-   * neutral light it replaced. Specular is outside the product on purpose.
-   * The default (`DEFAULT_SURFACE_ENV_LIGHT`) is deliberately
-   * NON-zero, so this is a look change for existing shared links — that
-   * is intended, the feature ships on. Live-reactive, like every field
-   * here.
-   */
-  envLight: number;
-  /** Solid, checker, or pentagrid floor. */
-  floorPattern: SurfaceFloorPattern;
-  /** Checker cell width as a fraction of the session ball radius; the
-   * pentagrid reads the same knob as its rhombus edge metric. */
-  floorTileScale: number;
-  /** Emitted floor radiance in linear light. Zero is the legacy floor. */
-  floorEmission: number;
-  /** The pentagrid floor's sparse authored block. Surface's copy of the
-   * scene floor's Penrose details (`SceneFloor`): every floor edit
-   * writes Solid's copy with it. Absent until authored. */
-  floorPentagrid?: Partial<FloorPentagrid>;
-  /** Surface's copy of the scene floor's Backdrop tint intent — same
-   * sparse rule and same re-derivation as {@link SolidState.floorPaletteTie}. */
-  floorPaletteTie?: boolean;
 }
 
 /** Snapshot of everything the UI and renderer need to draw a frame. */

@@ -1,6 +1,6 @@
 /**
  * The document domain and accepted CPU oracle for per-transform surface
- * patterns. This module is deliberately dependency-free: persistence keeps
+ * patterns. This module depends on the document's types alone: persistence keeps
  * authored values faithfully, while this module alone owns defaults, clamps,
  * stable wire ids, and the V3 pattern arithmetic. The field SHIPS end to
  * end: persistence round-trips it (encode/decodeSurfacePattern),
@@ -9,23 +9,14 @@
  * tracers and the WGSL compute kernel — embed surface-pattern-shade.ts's
  * emitted mirror of this module's arithmetic.
  */
-type Vec3 = [number, number, number];
-
-export const SURFACE_PATTERN_KINDS = ["wood", "marble", "strata"] as const;
-export type SurfacePatternKind = (typeof SURFACE_PATTERN_KINDS)[number];
-export const SURFACE_PATTERN_AXES = ["x", "y", "z"] as const;
-export type SurfacePatternAxis = (typeof SURFACE_PATTERN_AXES)[number];
-
-/** Sparse authored state. Absence of the whole object means no pattern. */
-export interface SurfacePattern {
-  kind: SurfacePatternKind;
-  /** Cylinder/plane orientation. Hostile in-memory input falls back to y. */
-  axis: SurfacePatternAxis;
-  /** Periods across one normalized object-space unit. */
-  scale?: number;
-  /** Patterned-albedo blend. Absent resolves to 1. */
-  strength?: number;
-}
+import {
+  SURFACE_PATTERN_AXES,
+  SURFACE_PATTERN_KINDS,
+  type SurfacePattern,
+  type SurfacePatternAxis,
+  type SurfacePatternKind,
+} from "./types";
+import type { Vec3 } from "./vec";
 
 export type PatternKind = "none" | SurfacePatternKind;
 export type PatternAxis = SurfacePatternAxis;

@@ -3,7 +3,7 @@
  * Mandelbulb, tried when the attractor tracer refuses a document.
  */
 import { toTransform4 } from "../fractal/affine4";
-import { analyzeBulbSystem } from "../fractal/bulb-de";
+import { analyzeBulbSystem } from "../fractal/bulb-system";
 import { analyzeEscapeSystem, systemHasPowerLink } from "../fractal/escape-de";
 import { analyzeEscapeSystem4 } from "../fractal/escape-de-4d";
 import { twistWIsNonTrivial } from "../fractal/twist";

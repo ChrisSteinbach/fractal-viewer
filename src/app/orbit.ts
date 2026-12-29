@@ -1,5 +1,4 @@
 import type { Bounds, Vec3 } from "../fractal/types";
-import { clamp } from "../fractal/vec";
 
 export const MIN_RADIUS = 1;
 export const MAX_RADIUS = 100;
@@ -354,13 +353,20 @@ export function fitRadius(
   return clampRadius((r * margin) / Math.tan(halfAngle));
 }
 
-/**
- * Cubic ease with a clamped input: 0 at `x <= 0`, 1 at `x >= 1`, smooth
- * (zero slope at both ends) in between. Used to animate the camera tween's
- * progress ratio (`elapsed / CAMERA_TWEEN_MS`) in `camera-tween.ts`'s
- * `CameraTween.advance`.
- */
-export function smoothstep(x: number): number {
-  const t = clamp(x, 0, 1);
-  return t * t * (3 - 2 * t);
+/** The direction a camera looks in at a place in its picture, from -1 to 1
+ * across and up. */
+export function viewDirection(
+  m: ArrayLike<number>,
+  x: number,
+  y: number,
+): Vec3 {
+  const [near, far] = [-1, 1].map((z) => {
+    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return [0, 1, 2].map(
+      (r) => (m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]) / w,
+    );
+  });
+  const d = far.map((v, a) => v - near[a]);
+  const len = Math.hypot(...d);
+  return d.map((v) => v / len) as Vec3;
 }

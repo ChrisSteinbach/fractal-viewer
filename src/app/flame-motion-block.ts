@@ -29,7 +29,7 @@ import {
 import type { BlockView, SavedBlockView } from "./block-view";
 import type { BlockViews } from "./block-views";
 import type { FlameWorkerCommand } from "./flame-worker-core";
-import { smoothstep } from "./orbit";
+import { smoothstep } from "../fractal/vec";
 import { toSnapshot } from "./persist";
 import type { FractalScene } from "./scene";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";

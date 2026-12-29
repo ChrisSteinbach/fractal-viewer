@@ -24,7 +24,7 @@ import {
 } from "./background";
 import type { BackgroundGradient, BackgroundShape } from "./background";
 import { rgbToHex } from "../fractal/palette";
-import { type TraceBackgroundImage } from "../fractal/surface-background-layer";
+import { type TraceBackgroundImage } from "../fractal/background-shape";
 import { flameBackdropWindow } from "./flame-backdrop-generator";
 import type {
   FlameBackdropImage,

@@ -1,5 +1,6 @@
 /** Present compute pictures and save either engine while holding the live view aside. */
 
+import { tileRows } from "./capture-tiles";
 import { SurfaceCaptureCostError } from "./capture-cost";
 import { type RenderTier, type PreviewGovernor } from "./render-tier";
 import { createStripPlanner } from "./strip-planner";
@@ -12,10 +13,7 @@ import {
 import type { SurfaceLight } from "../fractal/surface-exposure";
 import { REAL_LIGHT_TILE } from "../fractal/real-light-gpu";
 import type { SurfaceComputeFrameSpec } from "./surface-compute";
-import {
-  surfaceComputeLensRows,
-  surfaceComputeTileRows,
-} from "./surface-compute";
+import { surfaceComputeLensRows } from "./surface-compute";
 import {
   compositeSurfaceBackgroundLayer,
   snapshotTraceBackground,
@@ -645,7 +643,7 @@ export function sampleSurfaceComputeCost(
  * SAME whole-image projection at the same eps — the band's place in the
  * image rides `bgOffset`/`bgExtent`, and the kernels derive every
  * full-image quantity from that pair — sized under the device's own
- * ceiling ({@link surfaceComputeTileRows}) and assembled here. One tile
+ * ceiling ({@link tileRows}) and assembled here. One tile
  * is the whole image on any ordinary export, and that path is
  * byte-identical to the untiled one; so, now, is a banded one.
  */
@@ -685,7 +683,7 @@ export async function captureSurfaceComputeFrame(
         bottom,
         fullHeight: height,
       });
-    const rows = surfaceComputeTileRows(
+    const rows = tileRows(
       width,
       height,
       this.surfaceComputeRayCap,

@@ -8,7 +8,7 @@ import type {
 } from "./surface-compute";
 import { SurfaceFrames, type SurfaceFramesDeps } from "./surface-frames";
 import { noSurfaceSession } from "./surface-session-facts";
-import type { SurfaceParams } from "./state";
+import type { SurfaceParams } from "./surface-params";
 
 const turn = () => new Promise<void>((resolve) => setTimeout(resolve));
 

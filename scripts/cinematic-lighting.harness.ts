@@ -45,7 +45,7 @@ import {
   DEFAULT_SOLID_LIGHT_ELEVATION,
   DEFAULT_SURFACE_ENV_LIGHT,
 } from "../src/app/state";
-import { lightDirection } from "../src/app/voxel-material";
+import { lightDirection } from "../src/fractal/vec";
 import {
   classicOcclusion,
   createCinematicLighting,
@@ -107,7 +107,7 @@ function legacyShade(scene: CinematicScene, size: number) {
   const direction = lightDirection(
     DEFAULT_SOLID_LIGHT_AZIMUTH,
     DEFAULT_SOLID_LIGHT_ELEVATION,
-  ).toArray();
+  );
   const bgTop = encoded(spec.background.top);
   const bgBottom = encoded(spec.background.bottom);
   const R = spec.geometry.boundingRadius;

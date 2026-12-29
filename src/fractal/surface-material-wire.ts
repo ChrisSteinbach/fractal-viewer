@@ -16,8 +16,8 @@ import {
   surfacePatternKindFromWireId,
   type ResolvedSurfacePattern,
   type SurfaceNativeCalibration,
-  type SurfacePattern,
 } from "./surface-pattern";
+import { type SurfacePattern } from "./types";
 import type { SurfaceFinish, SurfaceOptics } from "./types";
 
 /** One resolved per-transform material. Finish controls lighting response;

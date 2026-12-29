@@ -24,7 +24,8 @@ import type {
 import { prepareSurface } from "./surface-de-prepare";
 import { calibrateSurfaceNativeCarriers } from "./surface-pattern";
 import { applyAffine, composeAffine } from "./affine";
-import { runChaosGame, symmetryRotation } from "./chaos-game";
+import { runChaosGame } from "./chaos-game";
+import { symmetryRotation } from "./affine";
 import type { ChaosGameResult } from "./chaos-game";
 import {
   defaultTransforms,

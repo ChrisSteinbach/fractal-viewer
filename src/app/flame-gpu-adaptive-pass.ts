@@ -11,8 +11,8 @@ import {
   ADAPTIVE_SCAN_WORKGROUP_SIZE,
   ADAPTIVE_WORKGROUP_SIZE,
   packGpuAdaptive,
-} from "../fractal/flame-gpu";
-import type { PackedGpuAdaptive } from "../fractal/flame-gpu";
+} from "../fractal/flame-gpu-adaptive";
+import type { PackedGpuAdaptive } from "../fractal/flame-gpu-adaptive";
 import type { DensityEstimatorParams, FlameHistogram } from "../fractal/flame";
 import { FlameGpuAdaptiveAbortError } from "./flame-worker-core";
 import { ceilDiv } from "./flame-gpu-resources";

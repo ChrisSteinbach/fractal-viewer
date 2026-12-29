@@ -1,10 +1,10 @@
 /** Shared and balloon palettes, background, position colors, fog and glow. */
 import {
   type AppState,
-  type RenderStyle,
   type BalloonPaletteSelection,
   BALLOON_PALETTE_INHERIT,
 } from "./state-model";
+import { type RenderStyle } from "./points-style";
 import type { ColorMode, FourDColorMode } from "../fractal/types";
 import { clampToSpec, PARAM, DEFAULT_FLAME_PALETTE } from "./state-params";
 import {

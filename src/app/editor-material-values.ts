@@ -12,12 +12,12 @@ import {
   SURFACE_PATTERN_DEFAULT_AXIS,
   SURFACE_PATTERN_DEFAULT_STRENGTH,
 } from "../fractal/surface-pattern";
+import type { ResolvedSurfacePattern } from "../fractal/surface-pattern";
 import type {
-  ResolvedSurfacePattern,
   SurfacePattern,
   SurfacePatternAxis,
   SurfacePatternKind,
-} from "../fractal/surface-pattern";
+} from "../fractal/types";
 import type { SurfaceFinish, Transform } from "../fractal/types";
 
 /** The surface finish's six authored fields, in row order. */

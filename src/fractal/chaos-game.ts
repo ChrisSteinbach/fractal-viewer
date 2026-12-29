@@ -63,7 +63,6 @@ export {
   prepareSchedule,
   effectiveSymmetryOrder,
   expandedSlotWeights,
-  symmetryRotation,
   prepareChaosGame,
   type ChaosSelection,
   type PreparedChaosGame,

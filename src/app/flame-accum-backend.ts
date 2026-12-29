@@ -9,8 +9,8 @@ import type {
   DensityEstimatorParams,
   FlameBalloonEcho,
   FlameHistogram,
-  Mat4,
 } from "../fractal/flame";
+import type { Mat4 } from "../fractal/vec";
 import type { PreparedChaosGame } from "../fractal/chaos-game";
 import type { PreparedChaosGame4 } from "../fractal/chaos-game-4d";
 import { accumulateFlame4 } from "../fractal/flame-4d";

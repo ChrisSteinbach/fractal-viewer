@@ -45,7 +45,7 @@ import {
   glassNormalFootprint,
 } from "../fractal/glass-formula";
 import type { Vec3 } from "../fractal/types";
-import type { GlassFormula } from "./glass-source";
+import type { GlassFormula } from "../fractal/glass-formula";
 import {
   GlassDevice,
   type Groups,
@@ -53,7 +53,7 @@ import {
   type Resources,
 } from "./glass-device";
 import { webgpuAdapterStatus } from "./render-backend";
-import { surfaceComputeTileRows } from "./surface-compute";
+import { tileRows } from "./capture-tiles";
 
 export interface GlassQuality {
   size: number;
@@ -788,7 +788,7 @@ export class GlassCompute {
     maxPixels = this.gpu.maxPixels,
   ): Promise<void> {
     const { width, height } = picture.frame;
-    const rows = surfaceComputeTileRows(
+    const rows = tileRows(
       width,
       height,
       Math.min(maxPixels, this.gpu.maxPixels),

@@ -3,10 +3,7 @@
 
 import { isIdentityAffine } from "../fractal/affine";
 import { wPostIsIdentity } from "../fractal/affine4";
-import {
-  SURFACE_PATTERN_AXES,
-  SURFACE_PATTERN_KINDS,
-} from "../fractal/surface-pattern";
+import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "../fractal/types";
 import type {
   SurfaceFinish,
   SurfacePattern,

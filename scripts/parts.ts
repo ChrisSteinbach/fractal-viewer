@@ -93,13 +93,14 @@ const FILES: [Part, RegExp][] = [
   [
     "bounds",
     names(`surface-de-bounds* surface-de-inverses* surface-de-prepare*
-      surface-de-state* surface-de-transforms* balloon-ball swirl-lens-edit
+      surface-de-state* surface-de-transforms* balloon-ball bulb-system
+      swirl-lens-edit
       point-tiling-session solid-tiling-session`),
   ],
   [
     "distance",
     names(`surface-de surface-de-* surface-grid surface-grid-worker*
-      surface-slots surface-material-wire surface-pattern-shade
+      surface-slots surface-material-wire mesh-sdf-texture surface-pattern-shade
       surface-lighting-shader surface-sphere-inversion-gpu tiling-de escape-de*
       balloon-de bulb-de qjulia-de sphairahedron-de* sphere-inversion-de*
       sphere-inversion-oracle block-de swirl-lens-shader mesh-sdf-atlas-cache
@@ -114,8 +115,8 @@ const FILES: [Part, RegExp][] = [
   ],
   [
     "browser",
-    names(`webgpu-access render-backend browser-queries gpu-wait job-pacer
-      lru-map scene-image export-progress capture-cost`),
+    names(`webgpu-access webgpu-reprobe render-backend browser-queries gpu-wait
+      job-pacer lru-map scene-image export-progress capture-*`),
   ],
   ["glass", names("glass glass-*")],
   ["flame", names("flame flame-*")],

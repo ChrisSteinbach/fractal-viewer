@@ -544,12 +544,12 @@
  *         magnitude left to right)
  */
 import {
-  analyzeBulbSystem,
   BULB_ITERATIONS,
   BULB_POWER,
   buildBulbDE,
   estimateBulbDistance,
 } from "../src/fractal/bulb-de";
+import { analyzeBulbSystem } from "../src/fractal/bulb-system";
 import {
   analyzeEscapeSystem,
   buildEscapeDE,

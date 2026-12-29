@@ -17,11 +17,8 @@ import {
 } from "../../fractal/color";
 import type { FourDRenderColor } from "../../fractal/color";
 import { accumulateFlame } from "../../fractal/flame";
-import type {
-  FlameBalloonEcho,
-  FlameHistogram,
-  Mat4,
-} from "../../fractal/flame";
+import type { FlameBalloonEcho, FlameHistogram } from "../../fractal/flame";
+import type { Mat4 } from "../../fractal/vec";
 import { accumulateFlame4 } from "../../fractal/flame-4d";
 import { buildPaletteLUT } from "../../fractal/palette";
 import {

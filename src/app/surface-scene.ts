@@ -27,11 +27,9 @@ import { createSurfaceMaterial4 } from "./surface-material-4d";
 import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import type { SurfaceExposure } from "../fractal/surface-exposure";
 import { type SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import type { SurfaceParams } from "./state";
-import {
-  type TraceBackgroundImage,
-  type TraceBackgroundReference,
-} from "../fractal/surface-background-layer";
+import type { SurfaceParams } from "./surface-params";
+import { type TraceBackgroundReference } from "../fractal/surface-background-layer";
+import { type TraceBackgroundImage } from "../fractal/background-shape";
 import type { SurfaceStripJob } from "./surface-scene-job";
 import * as capture from "./surface-scene-capture";
 import * as compute from "./surface-scene-compute";
@@ -361,7 +359,7 @@ export class SurfaceScene {
    * create by {@link setSurfaceComputeRayCap}. Infinity until then (and
    * again after exit), which reads as "unbounded" everywhere it is
    * consulted: {@link captureSurfaceComputeFrame} still tiles at
-   * SURFACE_COMPUTE_MAX_TILE_RAYS, and the live fit becomes a no-op. */
+   * MAX_TILE_PIXELS (capture-tiles.ts), and the live fit becomes a no-op. */
   surfaceComputeRayCap = Number.POSITIVE_INFINITY;
   /** Whether a live frame has already been fitted under
    * {@link surfaceComputeRayCap} this session — the one-shot latch behind

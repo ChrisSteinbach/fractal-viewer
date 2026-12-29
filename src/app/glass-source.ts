@@ -20,11 +20,11 @@ import {
   escapeShapeTrap4,
   estimateEscapeDistance4,
 } from "../fractal/escape-de-4d";
-import { type GlassPose, type GlassBall } from "../fractal/glass";
+import { type GlassPose } from "../fractal/glass";
 import {
   glassFormulaKernels,
-  type GlassEstimator,
   type GlassFamily,
+  type GlassFormula,
 } from "../fractal/glass-formula";
 import { buildMengerDE, estimateMengerDistance } from "../fractal/menger-de";
 import {
@@ -33,7 +33,6 @@ import {
 } from "../fractal/menger-de-4d";
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
-import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
 import type { ResolvedShapeTrap } from "../fractal/shape-trap";
 import { shapeMeshIds } from "../fractal/shapes";
 import {
@@ -91,19 +90,6 @@ import {
 import type { AppState } from "./state";
 import { glassForwardCore, glassForwardRefusal } from "./surface-eligibility";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
-
-export interface GlassFormula extends ReturnType<typeof glassFormulaKernels> {
-  key: string;
-  /** Baked distances for the mesh shapes of a trap, and whether they are part
-   * of the object or only color it. */
-  meshes?: { atlas: MeshSdfAtlas; geometry: boolean };
-  ball: GlassBall;
-  fourD: boolean;
-  palette: Vec3[];
-  maps?: Float32Array;
-  params: (pose: GlassPose | null) => ArrayBuffer;
-  oracle: (pose: GlassPose | null) => GlassEstimator;
-}
 
 /** The trap that a formula's skin shows: as a shape of its own, or as the
  * chosen color. An authored trap that is neither costs nothing. */

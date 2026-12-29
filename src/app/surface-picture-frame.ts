@@ -44,7 +44,7 @@ import type { ShapeTrap, Vec3 } from "../fractal/types";
 import { clamp } from "../fractal/vec";
 import { documentCloudParams } from "./cloud-request";
 import { cloudHalfExtents4, generateCloud } from "./cloud-worker-core";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import { surfaceColorLUT } from "./control-spec";
 import { FourDView } from "./four-d-view";
 import { adaptiveSurfaceDetail } from "./orbit";
@@ -57,12 +57,8 @@ import {
   type PictureView,
 } from "./picture-view";
 import { rotatedW, wSupport } from "./rotor4";
-import {
-  morphSystemOf,
-  resolveBalloonPalette,
-  SURFACE_COLOR_SOURCES,
-  type AppState,
-} from "./state";
+import { morphSystemOf, resolveBalloonPalette, type AppState } from "./state";
+import { SURFACE_COLOR_SOURCES } from "./surface-params";
 import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
 import {
   buildSurfaceBlockFrame,
@@ -87,7 +83,7 @@ import {
   SURFACE_FULL_SHADOW_STEPS,
 } from "./surface-material";
 import { sphairahedronShadeSlots } from "./surface-slots";
-import { lightDirection } from "./voxel-material";
+import { lightDirection } from "../fractal/vec";
 
 /** Points that tell how far a 4D cloud reaches. */
 const REACH_POINTS = 20_000;
@@ -147,7 +143,6 @@ export function surfacePictureFrame(
   const { position, forward } = camera;
   const { extent, offset } = pictureOnCanvas(view, pixels);
   const backdrop = resolveSceneBackground(state);
-  const light = lightDirection(surface.lightAzimuth, surface.lightElevation);
   const away = (surface.focus ?? ball.center).map(
     (v, axis) => v - position[axis],
   );
@@ -204,7 +199,7 @@ export function surfacePictureFrame(
           ? SURFACE_FULL_AO_TAPS
           : 0,
       hitFloor: Math.max(1e-7, SURFACE_FULL_HIT_FLOOR / camera.zoom),
-      lightDir: [light.x, light.y, light.z],
+      lightDir: lightDirection(surface.lightAzimuth, surface.lightElevation),
       ...(surface.lighting
         ? {
             lighting: surface.lighting,

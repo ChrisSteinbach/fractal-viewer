@@ -35,10 +35,10 @@ import {
   clampCameraFov,
   fitRadius,
   normalizeRoll,
-  smoothstep,
   type CameraPose,
   type OrbitCamera,
 } from "./orbit";
+import { smoothstep } from "../fractal/vec";
 
 /** Duration of the auto-fit glide, in milliseconds. */
 export const CAMERA_TWEEN_MS = 600;

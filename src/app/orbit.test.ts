@@ -13,9 +13,9 @@ import {
   adaptiveSurfaceDetail,
   boundsCenter,
   fitRadius,
-  smoothstep,
   sphericalToCartesian,
 } from "./orbit";
+import { smoothstep } from "../fractal/vec";
 
 function expectVecClose(actual: number[], expected: number[]): void {
   expected.forEach((value, i) => expect(actual[i]).toBeCloseTo(value, 10));

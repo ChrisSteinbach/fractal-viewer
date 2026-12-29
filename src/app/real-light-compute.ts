@@ -41,7 +41,7 @@ import {
   type ShapeCopy,
 } from "./real-light-copy";
 import { RealLightJobs, type RealLightTimings } from "./real-light-jobs";
-import { lookAt } from "./real-light-levels";
+import { viewDirection } from "./orbit";
 import { RealLightLit, type LitPipelines } from "./real-light-lit";
 import {
   litCellsAcross,
@@ -354,7 +354,7 @@ export class RealLightCompute {
     const at = ([0, 1] as const).map(
       (a) => ((view.imageOffset[a] + 0.5) / view.imageExtent[a]) * 2 - 1,
     );
-    const rd = lookAt(view.invProjView, at[0], at[1]);
+    const rd = viewDirection(view.invProjView, at[0], at[1]);
     return view.eye.map((e, a) => e + rd[a] * t) as Vec3;
   }
 

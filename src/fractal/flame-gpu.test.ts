@@ -1,12 +1,7 @@
 import {
-  ADAPTIVE_CLASS_U32S,
-  ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,
-  ADAPTIVE_PARAMS_BYTES,
   CHAIN_STRIDE_BYTES,
   COLOR_FIXED_POINT_SCALE,
-  DOWNSAMPLE_PARAMS_BYTES,
   EMITTER_OVERLAP_ATTEMPTS,
-  FLAME_GPU_ADAPTIVE_WGSL,
   FLAME_GPU_KERNEL_WGSL,
   HIST_U32_PER_BUCKET,
   KERNEL_VARIATION_INDEX,
@@ -18,16 +13,12 @@ import {
   PARAMS_BYTES,
   SLOT_STRIDE_BYTES,
   WEIGHT_FIXED_POINT_SCALE,
-  convertGpuDisplayHistogram,
-  convertGpuHistogram,
   buildGearTriangleTable,
   buildMeshTriangleTable,
   createGearTableBuilder,
   packChaosRowsTable,
-  packGpuAdaptive,
   packGpuChains,
   packGpuColorLUT,
-  packGpuDownsample,
   packGpuParams,
   packGpuSystem,
   planGpuDispatches,
@@ -36,6 +27,21 @@ import {
   variationLaneParams,
   writeSlotLanes,
 } from "./flame-gpu";
+import {
+  DOWNSAMPLE_PARAMS_BYTES,
+  packGpuDownsample,
+} from "./flame-gpu-downsample";
+import {
+  ADAPTIVE_CLASS_U32S,
+  ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,
+  ADAPTIVE_PARAMS_BYTES,
+  FLAME_GPU_ADAPTIVE_WGSL,
+  packGpuAdaptive,
+} from "./flame-gpu-adaptive";
+import {
+  convertGpuDisplayHistogram,
+  convertGpuHistogram,
+} from "./flame-gpu-histogram";
 import type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu";
 import { FLAME_GPU_KERNEL_4D_WGSL, packGpuSystem4 } from "./flame-gpu-4d";
 import { surfaceDeKernelWgsl } from "./surface-de-gpu";
@@ -54,7 +60,8 @@ import {
   adaptiveDownsampleFlame,
   createFlameHistogram,
 } from "./flame";
-import type { FlameHistogram, Mat4 } from "./flame";
+import type { FlameHistogram } from "./flame";
+import type { Mat4 } from "./vec";
 import { lerpSystem } from "./morph";
 import type { MorphSystem } from "./morph";
 import { buildPaletteLUT } from "./palette";

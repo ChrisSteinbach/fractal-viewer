@@ -19,9 +19,10 @@ import {
 import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
 import type { Vec3 } from "../fractal/types";
 import { lightFrom } from "../fractal/vec";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import { createGlassStudioBackground } from "./preset-background";
-import { sceneFloor, SURFACE_FLOOR_PATTERNS, type AppState } from "./state";
+import { sceneFloor, type AppState } from "./state";
+import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
 import { resolveSceneBackground } from "./on-screen";
 import { focusMovedTo, type FocusInView } from "./surface-focus";
 
@@ -39,7 +40,7 @@ export function glassRoom(
   // with two different floors showed in Glass before.
   const floor = sceneFloor(state, "surface");
   const pattern = floor.enabled
-    ? SURFACE_FLOOR_PATTERNS.indexOf(floor.pattern)
+    ? PRESENTATION_FLOOR_PATTERNS.indexOf(floor.pattern)
     : -1;
   const block =
     pattern === 2 ? resolveFloorPentagrid(floor.pentagrid) : undefined;

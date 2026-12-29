@@ -123,10 +123,6 @@ export type {
   GpuFlameSystemSpec4,
   GpuParams4Fields,
 } from "./flame-gpu-4d-pack";
-export {
-  convertGpuDisplayHistogram4,
-  convertGpuHistogram4,
-} from "./flame-gpu-histogram";
 
 export const FLAME_GPU_KERNEL_4D_WGSL =
   FLAME_GPU_PRELUDE_4D_WGSL +

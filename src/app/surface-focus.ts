@@ -2,7 +2,7 @@
  * Where Surface's Depth of Field is sharp (`SurfaceParams.focus`), told from a
  * picture and a camera: which place a pixel shows, and which one is so far off.
  */
-import { lookAt } from "./real-light-levels";
+import { viewDirection } from "./orbit";
 import type { Vec3 } from "../fractal/types";
 
 /** A camera as the tracers are told of it. */
@@ -56,7 +56,7 @@ export function placeAtDepth(
   [x, y]: readonly [number, number],
   depth: number,
 ): Vec3 {
-  const rd = lookAt(invProjView, x, y);
+  const rd = viewDirection(invProjView, x, y);
   const ahead = rd.reduce((sum, r, a) => sum + r * camForward[a], 0);
   return camPos.map((e, a) => e + (rd[a] * depth) / ahead) as Vec3;
 }

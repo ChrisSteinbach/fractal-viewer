@@ -8,7 +8,8 @@
  */
 import { surfaceBalloonBall } from "../fractal/balloon-ball";
 import type { accumulateFlame } from "../fractal/flame";
-import type { FlameBalloonEcho, Mat4 } from "../fractal/flame";
+import type { FlameBalloonEcho } from "../fractal/flame";
+import type { Mat4 } from "../fractal/vec";
 import { BALLOON_RHO_MARGIN, buildBalloonFromBall } from "../fractal/balloon";
 import { symmetryIsNonFlat } from "../fractal/affine4";
 import { prepareChaosGame } from "../fractal/chaos-game";
@@ -215,7 +216,7 @@ export class FlameWorkerScene {
   /**
    * {@link symmetry} as the 3D `prepareChaosGame` can express it: a 4D
    * kaleidoscope (a w-plane, or a twist) has no 3D expansion at
-   * all, and `chaos-game.ts`'s `symmetryRotation` THROWS on a w-plane rather
+   * all, and `affine.ts`'s `symmetryRotation` THROWS on a w-plane rather
    * than degrade, so the 3D prepare is asked for the identity instead.
    * Authoring one also makes the SYSTEM non-flat, so in a 4D session that
    * prepare goes unread anyway (`prepared4` carries the real kaleidoscope);

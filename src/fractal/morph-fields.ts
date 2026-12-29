@@ -1,6 +1,5 @@
 import { isFlatTransform, meanContraction } from "./affine4";
 import {
-  lerp,
   lerpOptionalVec3,
   lerpRotation,
   ZERO_VEC3,
@@ -8,6 +7,7 @@ import {
   lerpVec3,
   lerpWPlanes,
 } from "./morph-lerp";
+import { lerp } from "./vec";
 import type { ShapeSpec, ShapePose, ShapePart } from "./shapes";
 import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
 import {

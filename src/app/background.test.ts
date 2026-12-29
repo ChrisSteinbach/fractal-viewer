@@ -12,7 +12,8 @@ import {
   stopFloorAlbedo,
 } from "./background";
 import type { BackgroundGradient } from "./background";
-import { DARK_BACKDROP, HAZE_BACKDROP, hexToRgb01 } from "./constants";
+import { DARK_BACKDROP, HAZE_BACKDROP } from "./background";
+import { hexToRgb01 } from "../fractal/color";
 import { FLAME_PALETTE_IDS } from "../fractal/palette";
 import { PRESENTATION_FLOOR_ALBEDO } from "../fractal/presentation-floor";
 

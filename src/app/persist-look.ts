@@ -24,7 +24,7 @@ import {
   PARAM,
   clampToSpec,
 } from "./state";
-import type { RenderStyle } from "./state";
+import type { RenderStyle } from "./points-style";
 import { BACKGROUND_MODES } from "./background";
 import type {
   BackgroundGradient,
@@ -54,7 +54,7 @@ const VALID_SYMMETRY_PLANES = new Set<string>(SYMMETRY_PLANES);
  * The legacy `symmetry.axis` vocabulary, as the plane each axis named
  * from the other side (a simple rotation ABOUT an axis is a rotation IN the
  * orthogonal plane). Every mapping is the SAME matrix, same sign — see
- * `chaos-game.ts`'s `symmetryRotation` — so a legacy document decoded through
+ * `affine.ts`'s `symmetryRotation` — so a legacy document decoded through
  * this table renders bit-identically to what it always rendered.
  */
 const LEGACY_AXIS_PLANE: Readonly<Record<string, SymmetryPlane>> = {

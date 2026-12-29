@@ -7,12 +7,14 @@ import {
   SLOT4_STRIDE_BYTES,
   WEIGHT_FIXED_POINT_SCALE,
   buildFlameGpuPointTilingKernel4,
-  convertGpuDisplayHistogram4,
-  convertGpuHistogram4,
   packGpuChains4,
   packGpuParams4,
   packGpuSystem4,
 } from "./flame-gpu-4d";
+import {
+  convertGpuDisplayHistogram4,
+  convertGpuHistogram4,
+} from "./flame-gpu-histogram";
 import type { GpuFlameSystemSpec4, GpuParams4Fields } from "./flame-gpu-4d";
 import { composeAffine4, symmetryRotation4, toTransform4 } from "./affine4";
 import { prepareChaosGame4 } from "./chaos-game-4d";
@@ -26,7 +28,7 @@ import {
   packGpuSystem,
 } from "./flame-gpu";
 import { createFlameHistogram } from "./flame";
-import type { Mat4 } from "./flame";
+import type { Mat4 } from "./vec";
 import { mulberry32 } from "./rng";
 import {
   MESH_ASSET_IDS,

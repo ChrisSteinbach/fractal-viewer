@@ -73,7 +73,7 @@
  * frames.
  */
 import { lerpSystem, type MorphSystem } from "../fractal/morph";
-import { smoothstep } from "./orbit";
+import { smoothstep } from "../fractal/vec";
 
 /** Default duration of a system morph, in milliseconds — used when {@link
  * MorphTween.start} isn't given its own `durationMs` (the replace-load

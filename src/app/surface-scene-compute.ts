@@ -7,7 +7,7 @@ import {
 import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
 import type { ShapeTrap, Vec3 } from "../fractal/types";
 
-import { lightDirection } from "./voxel-material";
+import { lightDirection } from "../fractal/vec";
 import {
   SURFACE_FULL_AO_TAPS,
   SURFACE_FULL_MARCH_STEPS,
@@ -723,7 +723,6 @@ export function surfaceComputeFrameSpecAt(
     .invert();
   const angularPerPixel = 2 * Math.tan((this.host.camera.fov * Math.PI) / 360);
   const preview = tier === "preview";
-  const light = lightDirection(params.lightAzimuth, params.lightElevation);
   const focus = this.surfaceFocusPlane();
   const realLight = this.surfaceRealLightShown;
   // A band traces the full image's pixels through a sub-frustum, so its
@@ -732,7 +731,7 @@ export function surfaceComputeFrameSpecAt(
   // This raster's place in the full image the shared shape is
   // evaluated over — (0, 0)/(width, height) for an ordinary frame,
   // (0, band.bottom)/(width, band.fullHeight) for one capture tile of
-  // several (bands are always full-width — surfaceComputeTileRows).
+  // several (bands are always full-width — tileRows in capture-tiles.ts).
   const bgOffset: [number, number] = [0, band ? band.bottom : 0];
   const bgExtent: [number, number] = [width, band ? band.fullHeight : height];
   const traceBackground = this.surfaceTraceBackground(bgExtent[0], bgExtent[1]);
@@ -786,7 +785,7 @@ export function surfaceComputeFrameSpecAt(
       preview && realLight === 0
         ? SURFACE_PREVIEW_HIT_FLOOR
         : this.surfaceFullHitFloor(),
-    lightDir: [light.x, light.y, light.z],
+    lightDir: lightDirection(params.lightAzimuth, params.lightElevation),
     ...(params.lighting
       ? {
           lighting: structuredClone(params.lighting),

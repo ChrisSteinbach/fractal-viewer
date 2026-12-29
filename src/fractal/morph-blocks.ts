@@ -1,13 +1,13 @@
 import { resolveMengerTwist, MENGER_TWIST_DEFAULTS } from "./menger-twist";
 import type { MengerTwistAuthored } from "./menger-twist";
 import {
-  lerp,
   lerpOptionalVec3,
   lerpRotation,
   ZERO_VEC3,
   lerpOptional,
   nearestAngle,
 } from "./morph-lerp";
+import { lerp } from "./vec";
 import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "./shape-trap";
 import type { SphairahedronAuthored } from "./sphairahedron";
 import { isLatticeTilingSpec } from "./tiling";

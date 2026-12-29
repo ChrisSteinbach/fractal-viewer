@@ -4,7 +4,8 @@
  * events and the shared frame slots. Types only. The transports are described
  * in `flame-worker-core.ts`.
  */
-import type { accumulateFlame, FlameBalloonEcho, Mat4 } from "../fractal/flame";
+import type { accumulateFlame, FlameBalloonEcho } from "../fractal/flame";
+import type { Mat4 } from "../fractal/vec";
 import type { RenderColorInputs, PositionAxisColors } from "../fractal/color";
 import type { FlameLook } from "../fractal/flame-look-morph";
 import type { PaletteSpec } from "../fractal/palette";

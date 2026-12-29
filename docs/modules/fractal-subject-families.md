@@ -237,6 +237,10 @@ they say more.
   carries every settled verdict: the conjugacy, the CERTIFIED estimate,
   the smooth-alone renderer refusal (CLOSED won't-do, measured), the
   hybrid-chain reuse, the cost figures; a nonidentity post is REFUSED.
+- `bulb-system.ts` — whether a system is a Mandelbulb at all
+  (`analyzeBulbSystem`): one map that is a pure triplex power, with the reason
+  when it is not. It stands apart from the estimator because the
+  mutations and the scene's description ask it and estimate nothing.
 - `bulb-de.ts` — the Mandelbulb CPU oracle. Its module doc carries every
   settled verdict: the Mandelbrot form and `y`-space orbit, the Böttcher
   estimate with the `dr` floor, measured step scale 1.0, the

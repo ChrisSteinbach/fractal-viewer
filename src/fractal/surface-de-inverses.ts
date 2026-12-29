@@ -3,10 +3,10 @@ import {
   buildChaosSelection,
   effectiveSymmetryOrder,
   prepareSchedule,
-  symmetryRotation,
   systemHasChaos,
   transformHasEmitter,
 } from "./chaos-game";
+import { symmetryRotation } from "./affine";
 import { resolveCondensationDepthBand } from "./condensation-de";
 import type {
   CondensationDE3,

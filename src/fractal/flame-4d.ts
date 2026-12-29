@@ -72,7 +72,8 @@ import { pickIndex4, stepOrbit4 } from "./chaos-game-4d";
 import type { PreparedChaosGame4 } from "./chaos-game-4d";
 import { balloonPaletteCoordinate, invertBalloon } from "./balloon";
 import { createFlameHistogram } from "./flame";
-import type { FlameBalloonEcho, FlameHistogram, Mat4 } from "./flame";
+import type { FlameBalloonEcho, FlameHistogram } from "./flame";
+import type { Mat4 } from "./vec";
 import {
   POSITION_COLOR_OFFSET,
   POSITION_COLOR_SCALE,

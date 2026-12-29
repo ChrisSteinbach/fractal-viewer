@@ -1,6 +1,6 @@
 /** Map and final lens editing without DOM or selection ownership. */
 
-import type { SurfacePattern } from "../fractal/surface-pattern";
+import type { SurfacePattern } from "../fractal/types";
 import type {
   SurfaceFinish,
   Variation,

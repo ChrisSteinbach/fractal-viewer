@@ -6,14 +6,13 @@
  * `flame-gpu-backend.ts` owns the device, and destroying that reclaims
  * whatever a failed build left behind.
  */
+import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../fractal/flame-gpu";
+import { FLAME_GPU_ADAPTIVE_WGSL } from "../fractal/flame-gpu-adaptive";
 import {
-  BYTES_PER_GPU_BUCKET,
   DOWNSAMPLE_PARAMS_BYTES,
-  FLAME_GPU_ADAPTIVE_WGSL,
   FLAME_GPU_DOWNSAMPLE_WGSL,
-  WORKGROUP_SIZE,
   packGpuDownsample,
-} from "../fractal/flame-gpu";
+} from "../fractal/flame-gpu-downsample";
 import { FlameGpuSizeError } from "./flame-worker-core";
 import { NUM_CHAINS } from "./flame-gpu-program";
 import type { GpuProgramSpec } from "./flame-gpu-program";

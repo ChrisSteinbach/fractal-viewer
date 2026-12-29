@@ -8,7 +8,8 @@ import {
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { Vec3 } from "../fractal/types";
 import { initialState } from "./state";
-import type { AppState, SurfaceParams } from "./state";
+import type { AppState } from "./state";
+import type { SurfaceParams } from "./surface-params";
 import { surfaceLookMorph, surfaceLookOf } from "./surface-look-morph";
 
 /** A fresh document with `overrides` on top and `surface` merged into its

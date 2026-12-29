@@ -1318,7 +1318,7 @@ function foldAxis(t: number, wall: number): number {
  * identity, copied through untouched, which is what keeps an unsymmetrised
  * document bit-identical to the single-map cut's.
  *
- * Throws on a `w`-plane, exactly as `chaos-game.ts`'s `symmetryRotation`
+ * Throws on a `w`-plane, exactly as `affine.ts`'s `symmetryRotation`
  * does and for the same reason: a 4D kaleidoscope has no 3x3, and
  * {@link analyzeEscapeSystem} already refuses one, so reaching here with
  * one is a bug rather than a case to degrade. `escape-de-4d.ts`'s

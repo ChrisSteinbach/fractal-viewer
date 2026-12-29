@@ -23,7 +23,7 @@ import { buildSphereInversionDE } from "../../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../../fractal/sphere-inversion-de-4d";
 import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
 import type { SurfaceMaterialSlots } from "../../fractal/surface-material-wire";
-import { hexToRgb01 } from "../constants";
+import { hexToRgb01 } from "../../fractal/color";
 import { createGlassStudioBackground } from "../preset-background";
 import { presetCameraPose, presetRotorPair } from "../preset-view";
 import { rotorMatrix } from "../rotor4";
@@ -36,8 +36,8 @@ import {
   DEFAULT_SOLID_LIGHT_ELEVATION,
   DEFAULT_SURFACE_COLOR_SPEED,
   DEFAULT_SURFACE_ENV_LIGHT,
-  SURFACE_COLOR_SOURCES,
 } from "../state";
+import { SURFACE_COLOR_SOURCES } from "../surface-params";
 import {
   SURFACE_COMPUTE_JOINT_RAY_BYTES,
   SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
@@ -62,7 +62,7 @@ import {
 } from "../surface-material";
 import { SPHERE_INVERSION_GLASS_MAX_DEPTH } from "../surface-optics-backend";
 import { sphereInversionShadeSlots } from "../surface-slots";
-import { lightDirection } from "../voxel-material";
+import { lightDirection } from "../../fractal/vec";
 import type { ActivityBadge } from "./page";
 import {
   drawSurfaceComputeFrame,
@@ -274,10 +274,6 @@ export async function runSurfaceTransportEnvelopeLeg(
         : buildSphereInversionDE(resolution.construction);
     };
     const siDe = siBuild();
-    const light = lightDirection(
-      DEFAULT_SOLID_LIGHT_AZIMUTH,
-      DEFAULT_SOLID_LIGHT_ELEVATION,
-    );
     const bounds = {
       boundingRadius: siDe.boundingRadius,
       visibleBoundingRadius: siDe.boundingRadius,
@@ -395,7 +391,10 @@ export async function runSurfaceTransportEnvelopeLeg(
           hitFloor: preview
             ? SURFACE_PREVIEW_HIT_FLOOR
             : SURFACE_FULL_HIT_FLOOR,
-          lightDir: [light.x, light.y, light.z],
+          lightDir: lightDirection(
+            DEFAULT_SOLID_LIGHT_AZIMUTH,
+            DEFAULT_SOLID_LIGHT_ELEVATION,
+          ),
           ambient: DEFAULT_SOLID_AMBIENT,
           bgTop: [...studio.top],
           bgBottom: [...studio.bottom],

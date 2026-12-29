@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { sceneWithSurface } from "./scene-surface.fixture";
 import { FOUR_D_FRAGMENT, FOUR_D_VERTEX, type FractalScene } from "./scene";
-import type { RenderStyle } from "./state";
+import type { RenderStyle } from "./points-style";
 
 type TestUniform = { value: unknown };
 

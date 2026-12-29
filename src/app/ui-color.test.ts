@@ -8,8 +8,8 @@ import {
   setSolidPaletteId,
   setSurfaceColorSource,
   setSurfacePaletteId,
-  SURFACE_COLOR_SOURCES,
 } from "./state";
+import { SURFACE_COLOR_SOURCES } from "./surface-params";
 import type { AppState } from "./state";
 import { defaultTransforms } from "../fractal/presets";
 import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";

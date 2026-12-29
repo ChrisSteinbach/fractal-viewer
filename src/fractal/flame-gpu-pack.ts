@@ -13,13 +13,9 @@ import type {
   Vec3,
 } from "./types";
 import type { Balloon } from "./balloon";
-import type { Mat4 } from "./flame";
+import type { Mat4 } from "./vec";
 import type { PaletteSpec } from "./palette";
-import {
-  composeAffine,
-  composeLinearAffine,
-  rotationMatrixXYZ,
-} from "./affine";
+import { composeAffine, composeLinearAffine, symmetryRotation } from "./affine";
 import {
   DEFAULT_COLOR_SPEED,
   MAX_TRANSFORMS,
@@ -165,36 +161,6 @@ const PARAMS_SCHEDULE_TOTAL_WEIGHT = 36;
 const PARAMS_CHAOS_ENABLED = 37;
 const PARAMS_EMITTER_OVERLAP_ATTEMPTS = 38;
 const PARAMS_DEPTH_Z = 39;
-
-/**
- * `chaos-game.ts`'s `symmetryRotation`, restated here (a deliberate
- * restatement of that module's private function): one
- * nonzero Euler angle for the requested w-free plane, matching
- * `prepareChaosGame`'s per-copy post-rotation exactly, including the plane →
- * Euler mapping the 4D kaleidoscope's axis migration pins there
- * (`yz`/`xz`/`xy` ← the legacy `x`/`y`/`z`, same matrices, same signs).
- *
- * Throws on a `w`-plane for the same reason the oracle does: this kernel is
- * the 3D flame's, and a 4D symmetry routes to `flame-gpu-4d.ts` instead.
- */
-function symmetryPostRotation(
-  plane: SymmetryParams["plane"],
-  angle: number,
-): number[] {
-  switch (plane) {
-    case "yz":
-      return rotationMatrixXYZ(angle, 0, 0);
-    case "xz":
-      return rotationMatrixXYZ(0, angle, 0);
-    case "xy":
-      return rotationMatrixXYZ(0, 0, angle);
-    default:
-      throw new Error(
-        `symmetryPostRotation: "${plane}" mixes w and has no 3x3 — a 4D ` +
-          `symmetry plane must route to the 4D kernel`,
-      );
-  }
-}
 
 /**
  * Write one slot's affine rows ({@link SLOT_ROW_X} et al.) from a
@@ -465,8 +431,8 @@ export interface PackedGpuSystem {
  * packed instance — a deliberate, harmless redundancy that mirrors
  * `prepareChaosGame` sharing one composed affine/variation BY REFERENCE
  * across copies), plus copy `k`'s post-rotation: `null`/zeroed for `k = 0`,
- * `rotationMatrixXYZ` in `symmetry.plane` by `2π·k / order` otherwise (see
- * {@link symmetryPostRotation}) — `hasPost` is set only in the latter case.
+ * `symmetryRotation` in `symmetry.plane` by `2π·k / order` otherwise (see
+ * {@link symmetryRotation}) — `hasPost` is set only in the latter case.
  *
  * **Weights**: slot `s`'s weight is `transforms[s % baseTransformCount]
  * .weight ?? 1` (every copy of a base map shares its weight), `cumWeight` is
@@ -604,7 +570,7 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
     const rot =
       k === 0
         ? null
-        : symmetryPostRotation(symmetry.plane, (2 * Math.PI * k) / order);
+        : symmetryRotation(symmetry.plane, (2 * Math.PI * k) / order);
     for (let i = 0; i < baseTransformCount; i++) {
       const s = k * baseTransformCount + i;
       const base = s * F32_PER_SLOT;

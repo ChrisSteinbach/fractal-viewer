@@ -32,7 +32,8 @@ import {
   setSurfaceColorSource,
   setSurfacePaletteId,
 } from "./state";
-import type { AppState, SurfaceColorSource } from "./state";
+import type { AppState } from "./state";
+import type { SurfaceColorSource } from "./surface-params";
 
 describe("displayedIsNonFlat", () => {
   it("uses the scene dimension in Surface, Points and Glass", () => {

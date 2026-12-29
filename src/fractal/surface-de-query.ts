@@ -77,7 +77,7 @@ export function surfaceChaosAllows(
  * BACKWARD by `2*pi/order` in `plane`, writing into `out` so the descent's
  * hot loop never allocates.
  *
- * This is the TRANSPOSE of `chaos-game.ts`'s `symmetryRotation(plane, +step)`
+ * This is the TRANSPOSE of `affine.ts`'s `symmetryRotation(plane, +step)`
  * — copy `k` rotates forward after its base map, so descending through that
  * copy un-rotates first — and `symmetryRotation` is `rotationMatrixXYZ` with
  * a single nonzero Euler angle, i.e. the plain right-handed rotation fixing

@@ -1,6 +1,6 @@
 import { systemPartsAreNonFlat } from "../fractal/affine4";
 import type { SymmetryParams, Transform } from "../fractal/types";
-import type { SurfaceColorSource } from "./state";
+import type { SurfaceColorSource } from "./surface-params";
 import {
   classifyTransformEdit,
   cloudShapeEdited,

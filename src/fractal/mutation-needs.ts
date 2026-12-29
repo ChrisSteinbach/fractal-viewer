@@ -8,7 +8,7 @@
  * child as it was.
  */
 import { toTransform4 } from "./affine4";
-import { analyzeBulbSystem } from "./bulb-de";
+import { analyzeBulbSystem } from "./bulb-system";
 import { transformHasEmitter } from "./chaos-game";
 import type { MorphSystem } from "./morph";
 import {

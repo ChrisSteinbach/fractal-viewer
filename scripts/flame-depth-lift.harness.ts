@@ -37,7 +37,8 @@ import {
   accumulateFlame,
   tonemapFlame,
 } from "../src/fractal/flame";
-import type { FlameHistogram, Mat4 } from "../src/fractal/flame";
+import type { FlameHistogram } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { accumulateFlame4 } from "../src/fractal/flame-4d";
 import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
 import type { FourDView } from "../src/fractal/project4";

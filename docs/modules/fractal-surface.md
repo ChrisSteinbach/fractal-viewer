@@ -447,8 +447,8 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   under (`surfaceExposureStops`), the copy's grid and every constant the
   shaders and the CPU version share. It also says how a finish is read there:
   `realLightGloss` makes a metal ten times as tight as its number, so that Metal
-  comes out nearly polished, and `REAL_LIGHT_CHROME` is what one without a color
-  reflects. The ordinary light asks neither. `realLightMistDensity` turns
+  comes out nearly polished, and `surface-finish.ts`'s `CHROME_COLOR` is what one
+  without a color reflects. The ordinary light asks neither. `realLightMistDensity` turns
   the Mist slider into what a unit of the way takes, by the size of the shape.
   And `realLightBlur` makes Depth of Field and its Blur slider into the lens
   of one picture: how large, how far a point is spread, and in which cells.

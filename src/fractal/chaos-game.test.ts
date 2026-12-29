@@ -23,11 +23,11 @@ import {
   visiblePointIndices,
   runChaosGame,
   stepOrbit,
-  symmetryRotation,
   systemHasChaos,
   systemHasEmitters,
   transformHasEmitter,
 } from "./chaos-game";
+import { symmetryRotation } from "./affine";
 import { runChaosGameTiledPoints } from "./chaos-game-tiled";
 import type { PreparedChaosGame } from "./chaos-game";
 import { applyAffine, composeAffine, rotationMatrixXYZ } from "./affine";

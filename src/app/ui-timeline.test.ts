@@ -6,7 +6,8 @@ import {
   progressSampledSolidStatus,
   resolveSampledSolidResolution,
 } from "./solid-render-status";
-import { EXPORT_SCALES, MORPH_DETAILS } from "./state";
+import { EXPORT_SCALES } from "./state";
+import { MORPH_DETAILS } from "./morph-budget";
 import {
   usePanelMarkup,
   exactInput,

@@ -11,7 +11,7 @@ import { clone3 } from "../fractal/vec";
 import type { Transform, Vec3, Vec4 } from "../fractal/types";
 import type { SubjectGuideSpec } from "./subject-guides";
 
-import { lightDirection } from "./voxel-material";
+import { lightDirection } from "../fractal/vec";
 
 interface GuideHost {
   readonly scene: THREE.Scene;
@@ -699,7 +699,7 @@ function classicLightGuide(): {
     root,
     sprites: [sun.entry, label.entry],
     update({ azimuth, elevation, center, radius }) {
-      const toLight = lightDirection(azimuth, elevation);
+      const toLight = new THREE.Vector3(...lightDirection(azimuth, elevation));
       root.position.fromArray(center).addScaledVector(toLight, radius * 1.1);
       arrow.quaternion.setFromUnitVectors(zAxis, toLight.negate());
       arrow.scale.setScalar(radius * 0.35);

@@ -1,4 +1,5 @@
 import type { Vec3 } from "./types";
+import { lerp } from "./vec";
 
 /**
  * The interpolation primitives every part of a morph uses: the endpoint-exact
@@ -14,14 +15,6 @@ type WPlanes = { xw?: number; yw?: number; zw?: number };
 export const ZERO_VEC3: Vec3 = [0, 0, 0];
 
 const TWO_PI = Math.PI * 2;
-
-/** `a + (b - a) * t`, not `(1 - t) * a + t * b`: when `a === b` this form
- * returns that value EXACTLY (`x + 0 * t === x`), which the surplus-map
- * padding and flat-pair geometry pinning both rely on to stay bit-exact
- * across the whole morph. */
-export function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
 /** Shift `angle` by a multiple of `period` (default 2π) so it lands within
  * half a period of `reference` — the nearest representative of the same

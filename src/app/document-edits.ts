@@ -4,7 +4,7 @@
  * scene, and the selection and mesh pins that must not outlive their maps.
  */
 import { setPinnedCustomMeshAssets } from "../fractal/mesh-shapes";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import type { PendingLoadHints } from "./load-hints";
 import type { OpenedLink } from "./opened-link";
 import { toSnapshot } from "./persist";

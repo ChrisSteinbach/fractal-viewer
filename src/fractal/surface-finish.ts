@@ -26,6 +26,10 @@ import {
  * classic entry.
  */
 
+/** What a metal without a color of its own reflects, head on: chrome's share of
+ * red, green and blue. As a perfect mirror it would look like frosted glass. */
+export const CHROME_COLOR: Vec3 = [0.549, 0.556, 0.554];
+
 /** A finish's six fields, resolved: never absent, never non-finite, and
  * always in the domain {@link resolveSurfaceFinish} enforces. */
 export interface ResolvedSurfaceFinish {

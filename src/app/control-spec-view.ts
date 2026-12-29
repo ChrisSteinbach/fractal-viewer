@@ -12,7 +12,8 @@ import {
   setPointSize,
   setShowGuides,
 } from "./state";
-import type { ExportScale, MorphDetail } from "./state";
+import type { ExportScale } from "./state";
+import type { MorphDetail } from "./morph-budget";
 import {
   detentValue,
   type SelectControlSpec,

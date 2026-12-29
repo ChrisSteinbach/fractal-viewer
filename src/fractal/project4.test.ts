@@ -6,7 +6,7 @@ import {
   sliceWeight,
 } from "./project4";
 import type { RotorProjection4 } from "./project4";
-import type { Mat4 } from "./flame";
+import type { Mat4 } from "./vec";
 import type { Vec4 } from "./types";
 
 /** Evaluate a 20-entry row-major projection (4 rows x [x,y,z,w,constant]) at

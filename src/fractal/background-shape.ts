@@ -64,6 +64,19 @@
 import { clamp } from "./vec";
 import type { RgbStop } from "./palette";
 
+/**
+ * One immutable image background. `rgba` uses the ImageData convention: row
+ * zero is the TOP row. `revision` is part of the rendered-content identity, so
+ * replacing pixels in a long-lived owner means publishing a new object and a
+ * new revision rather than mutating this one in place.
+ */
+export interface TraceBackgroundImage {
+  readonly width: number;
+  readonly height: number;
+  readonly rgba: Uint8Array | Uint8ClampedArray;
+  readonly revision: number;
+}
+
 /** The shipped shapes, in `backgroundShapeCode`'s index order. A future shape
  * APPENDS here — never inserts, since the numeric code is read by shader
  * mirrors that must not have an existing shape's code move. */

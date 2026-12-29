@@ -27,17 +27,14 @@ import {
   DEFAULT_SOLID_PALETTE,
   DEFAULT_SURFACE_DEPTH_OF_FIELD,
   PARAM,
-  SURFACE_COLOR_SOURCES,
-  SURFACE_FLOOR_PATTERNS,
   clampToSpec,
 } from "./state";
-import type {
-  FlameParams,
-  SolidParams,
-  SurfaceColorSource,
-  SurfaceFloorPattern,
-  SurfaceParams,
-} from "./state";
+import { SURFACE_COLOR_SOURCES } from "./surface-params";
+import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
+import type { FlameParams } from "./state";
+import type { SurfaceColorSource, SurfaceParams } from "./surface-params";
+import type { SolidParams } from "./solid-params";
+import type { PresentationFloorPattern } from "../fractal/presentation-floor";
 import {
   PENTAGRID_COLOR_RULES,
   PENTAGRID_PALETTES,
@@ -352,10 +349,10 @@ export function decodeSolidParams(
       (s.paletteId === CUSTOM_PALETTE_ID && hasCustomPalette))
       ? (s.paletteId as PaletteSelection)
       : DEFAULT_SOLID_PALETTE;
-  const floorPattern: SurfaceFloorPattern =
+  const floorPattern: PresentationFloorPattern =
     typeof s.floorPattern === "string" &&
-    (SURFACE_FLOOR_PATTERNS as readonly string[]).includes(s.floorPattern)
-      ? (s.floorPattern as SurfaceFloorPattern)
+    (PRESENTATION_FLOOR_PATTERNS as readonly string[]).includes(s.floorPattern)
+      ? (s.floorPattern as PresentationFloorPattern)
       : DEFAULT_SOLID_FLOOR_PATTERN;
 
   // The pentagrid floor's sparse authored block: written only when a field
@@ -561,10 +558,10 @@ export function decodeSurfaceParams(
     VALID_SURFACE_COLOR_SOURCES.has(s.colorSource)
       ? (s.colorSource as SurfaceColorSource)
       : "transform";
-  const floorPattern: SurfaceFloorPattern =
+  const floorPattern: PresentationFloorPattern =
     typeof s.floorPattern === "string" &&
-    (SURFACE_FLOOR_PATTERNS as readonly string[]).includes(s.floorPattern)
-      ? (s.floorPattern as SurfaceFloorPattern)
+    (PRESENTATION_FLOOR_PATTERNS as readonly string[]).includes(s.floorPattern)
+      ? (s.floorPattern as PresentationFloorPattern)
       : "solid";
 
   // paletteId: unknown or missing quietly becomes the default —

@@ -1,4 +1,4 @@
-import type { Affine, Transform, Vec3 } from "./types";
+import type { Affine, SymmetryPlane, Transform, Vec3 } from "./types";
 
 /**
  * # One affine vocabulary, and where the post-affine does NOT live
@@ -51,6 +51,72 @@ export function rotationMatrixXYZ(x: number, y: number, z: number): number[] {
     be + af * d,
     a * c,
   ];
+}
+
+/**
+ * Row-major 3x3 rotation by `angle` radians in one of the three w-free
+ * coordinate planes — one nonzero Euler angle into {@link rotationMatrixXYZ}
+ * gives exactly that, since the other two axes' sin/cos terms all collapse to
+ * 0/1. The chaos game rotates a kaleidoscope's copies by it, `surface-de.ts`
+ * sweeps the sectors against it and the flame file writes the copies out with
+ * it, so that all three mean the same copies. `affine4.ts`'s
+ * `symmetryRotation4` is its 4D twin.
+ *
+ * ## The axis → plane migration, entry for entry
+ *
+ * `SymmetryParams` named an AXIS before the kaleidoscope went 4D. A simple
+ * rotation fixes the orthogonal complement — an axis in 3D, a plane in 4D —
+ * so the same three rotations renamed to the planes they turn IN, and each
+ * is the SAME matrix it always was:
+ *
+ *     legacy axis "x"  →  plane "yz"  =  rotationMatrixXYZ(angle, 0, 0)
+ *     legacy axis "y"  →  plane "xz"  =  rotationMatrixXYZ(0, angle, 0)
+ *     legacy axis "z"  →  plane "xy"  =  rotationMatrixXYZ(0, 0, angle)
+ *
+ * so every document predating the migration renders bit-identically (pinned
+ * by `affine.test.ts`, entry for entry).
+ *
+ * ## One sign that is NOT `affine4.ts`'s `R_ab`
+ *
+ * Worth stating outright, because it is a live trap for the 4D generator this
+ * vocabulary exists for: `Rotation4`/`rotationMatrix4` define `R_ab(θ)` as
+ * rotating `+a` TOWARD `+b`, and "rotation about the `+y` axis" is the
+ * right-handed rotation that carries `+z` toward `+x` — i.e. `R_zx(θ)`, which
+ * is `R_xz(−θ)`. So of the three:
+ *
+ *     symmetryRotation("yz", θ) === upper-3x3 of rotationMatrix4({ yz:  θ })
+ *     symmetryRotation("xy", θ) === upper-3x3 of rotationMatrix4({ xy:  θ })
+ *     symmetryRotation("xz", θ) === upper-3x3 of rotationMatrix4({ xz: −θ })
+ *
+ * — exactly the `xz: -ry` that `affine4.ts`'s `embedTransform3` already
+ * writes when it lifts a 3D Euler triple, for exactly this reason. This
+ * function keeps the LEGACY sign in all three planes, because the migration's
+ * first phase must not move a single rendered point; a 4D generator built on
+ * `rotationMatrix4` has to negate the `xz` angle to agree with it (or adopt
+ * this sign), and the tests pin both relations so the choice cannot be made
+ * by accident.
+ *
+ * Throws on a `w`-plane: the 3D chaos game only ever sees w-free planes with
+ * twist 0 (`affine4.ts`'s `symmetryIsNonFlat` routes anything else to the 4D
+ * path), so reaching here with one is a bug, not a case to degrade.
+ */
+export function symmetryRotation(
+  plane: SymmetryPlane,
+  angle: number,
+): number[] {
+  switch (plane) {
+    case "yz":
+      return rotationMatrixXYZ(angle, 0, 0);
+    case "xz":
+      return rotationMatrixXYZ(0, angle, 0);
+    case "xy":
+      return rotationMatrixXYZ(0, 0, angle);
+    default:
+      throw new Error(
+        `symmetryRotation: "${plane}" mixes w and has no 3x3 — a 4D ` +
+          `symmetry plane must route to the 4D path (symmetryIsNonFlat)`,
+      );
+  }
 }
 
 /** Compose a {@link Transform} into an {@link Affine} (`M = T · R · S`). */

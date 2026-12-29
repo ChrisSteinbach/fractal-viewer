@@ -21,10 +21,10 @@
  *    well inside that window, so the latch becomes the rare outcome it
  *    should have been all along.
  *
- * 2. THE SESSION DOOR. {@link surfaceComputeReprobeDue} gates a one-shot
+ * 2. THE SESSION DOOR. {@link reprobeDue} gates a one-shot
  *    re-probe at a Surface session entry: when the block still reads
  *    "unavailable" and the verdict is older than
- *    {@link SURFACE_REPROBE_MIN_AGE_MS}, the door awaits one fresh probe
+ *    {@link REPROBE_MIN_AGE_MS}, the door awaits one fresh probe
  *    before the routing decision — a page that lost the race recovers on
  *    its first Surface click instead of needing a reload. A failed
  *    re-probe re-stamps the verdict time, which throttles the next door
@@ -39,27 +39,27 @@
 
 import type { SurfaceComputeBlock } from "./render-backend";
 
-/** Boot-ladder attempts including the first (at t=0). Three is the bead's
- * own shape: enough to ride out Chrome's GPU-process init, short enough
+/** Boot-ladder attempts including the first (at t=0). Three is
+ * enough to ride out Chrome's GPU-process init, short enough
  * that a genuinely adapterless Firefox latches the honest note without a
  * long dead boot. */
-export const SURFACE_PROBE_ATTEMPTS = 3;
+export const PROBE_ATTEMPTS = 3;
 
 /** The ladder's backoff base, DOUBLED per retry: 250ms then 500ms — the
  * whole ladder spans ~0.75s of waiting. */
-export const SURFACE_PROBE_BACKOFF_MS = 250;
+export const PROBE_BACKOFF_MS = 250;
 
 /** A session-door re-probe fires only when the "unavailable" verdict is at
  * least this old: a verdict stamped moments ago (a create() failure that
  * just latched, the boot ladder's own final failure) is fresh evidence,
  * and re-asking it per re-enter would spend probes on a question the page
  * just answered. */
-export const SURFACE_REPROBE_MIN_AGE_MS = 2000;
+export const REPROBE_MIN_AGE_MS = 2000;
 
 /** What a probe attempt looks like: one `requestAdapter()` round-trip and
  * the wait between attempts. Injected so the ladder is testable without a
  * browser or real timers. */
-export interface SurfaceComputeProbeHarness {
+export interface ProbeHarness {
   probe: () => Promise<boolean>;
   delay?: (ms: number) => Promise<void>;
 }
@@ -77,11 +77,11 @@ const defaultDelay = (ms: number): Promise<void> =>
  * rejection), and `false` resolves only after the full ladder.
  */
 export async function probeAdapterWithRetries(
-  harness: SurfaceComputeProbeHarness,
+  harness: ProbeHarness,
   opts: { attempts?: number; backoffMs?: number } = {},
 ): Promise<boolean> {
-  const attempts = opts.attempts ?? SURFACE_PROBE_ATTEMPTS;
-  const backoffMs = opts.backoffMs ?? SURFACE_PROBE_BACKOFF_MS;
+  const attempts = opts.attempts ?? PROBE_ATTEMPTS;
+  const backoffMs = opts.backoffMs ?? PROBE_BACKOFF_MS;
   const wait = harness.delay ?? defaultDelay;
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await wait(backoffMs * 2 ** (attempt - 1));
@@ -101,9 +101,9 @@ export async function probeAdapterWithRetries(
  * dead device never returns — and a clear block has nothing to recover),
  * the context even exposes `navigator.gpu` (an absent API is a permanent
  * verdict, not a stale one), and the verdict is at least
- * {@link SURFACE_REPROBE_MIN_AGE_MS} old.
+ * {@link REPROBE_MIN_AGE_MS} old.
  */
-export function surfaceComputeReprobeDue(args: {
+export function reprobeDue(args: {
   block: SurfaceComputeBlock | null;
   supported: boolean;
   unavailableAt: number;
@@ -112,6 +112,6 @@ export function surfaceComputeReprobeDue(args: {
   return (
     args.block === "unavailable" &&
     args.supported &&
-    args.now - args.unavailableAt >= SURFACE_REPROBE_MIN_AGE_MS
+    args.now - args.unavailableAt >= REPROBE_MIN_AGE_MS
   );
 }

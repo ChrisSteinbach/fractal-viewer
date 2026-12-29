@@ -5,7 +5,7 @@ import {
   MORPH_UNCALIBRATED_POINTS,
   MorphBudget,
 } from "./morph-budget";
-import { MORPH_MAX_POINTS } from "./constants";
+import { MORPH_MAX_POINTS } from "./morph-budget";
 
 describe("MorphBudget", () => {
   it("budgets the conservative uncalibrated cap before any measurement", () => {

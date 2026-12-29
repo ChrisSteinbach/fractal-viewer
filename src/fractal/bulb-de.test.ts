@@ -1,11 +1,11 @@
 import {
-  analyzeBulbSystem,
   buildBulbDE,
   bulbShapeTrap,
   estimateBulbDistance,
   BULB_ITERATIONS,
   BULB_STEP_SCALE,
 } from "./bulb-de";
+import { analyzeBulbSystem } from "./bulb-system";
 import type { BulbDE } from "./bulb-de";
 import type { TwistAuthored } from "./twist";
 import { analyzeEscapeSystem } from "./escape-de";

@@ -1,10 +1,7 @@
 /** The viewed floor and edits that reconcile both persisted floor blocks. */
-import type {
-  SurfaceFloorPattern,
-  RenderMode,
-  AppState,
-  SurfaceParams,
-} from "./state-model";
+import type { RenderMode, AppState } from "./state-model";
+import type { SurfaceParams } from "./surface-params";
+import type { PresentationFloorPattern } from "../fractal/presentation-floor";
 import {
   type FloorPentagrid,
   resolveFloorPentagrid,
@@ -27,7 +24,7 @@ import { clampToSpec, PARAM } from "./state-params";
 export interface SceneFloor {
   /** Solid's `floorEnabled`, Surface's top-level `groundPlane`. */
   enabled: boolean;
-  pattern: SurfaceFloorPattern;
+  pattern: PresentationFloorPattern;
   /** Tile width as a fraction of the radius of the ball the viewing
    * renderer frames the object with; the Penrose floor's edge reads it too. */
   tileScale: number;
@@ -93,7 +90,7 @@ export function sceneFloorsDiffer(state: AppState): boolean {
  * sparse fields; an omitted key keeps the viewed floor's value. */
 export interface SceneFloorEdit {
   enabled?: boolean;
-  pattern?: SurfaceFloorPattern;
+  pattern?: PresentationFloorPattern;
   tileScale?: number;
   emission?: number;
   pentagrid?: Partial<FloorPentagrid> | null;

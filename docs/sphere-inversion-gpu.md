@@ -498,7 +498,7 @@ escape4 rows. That turns the CPU ratios above into the real-driver claim.
   argument.
 - **Capture tiling: no change.** Rays derive from full-image pixels in the shared
   entry, and the tables are per-session rather than per-ray, so `maxFrameRays`
-  and `surfaceComputeTileRows` are unaffected.
+  and `tileRows` are unaffected.
 - **Teardown: no new lifecycle.** The larger maps buffer (up to about 461 KiB)
   is created with the session inside the existing error-scoped creation path and
   released by the deferred `device.destroy()`.

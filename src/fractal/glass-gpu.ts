@@ -49,7 +49,7 @@ import {
   pentagridFloorAlbedoSource,
   PENTAGRID_FLOOR_WGSL,
 } from "./pentagrid-floor";
-import type { TraceBackgroundImage } from "./surface-background-layer";
+import type { TraceBackgroundImage } from "./background-shape";
 import type { GlassCamera, GlassRoom } from "./glass-optics";
 import {
   GLASS_FLOOR_ALBEDO,

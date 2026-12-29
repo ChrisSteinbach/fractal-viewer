@@ -1,9 +1,6 @@
 /** Points sampling, Flame, Solid, Surface and Glass renderer settings. */
-import type {
-  AppState,
-  SurfaceParams,
-  SurfaceColorSource,
-} from "./state-model";
+import type { AppState } from "./state-model";
+import type { SurfaceParams, SurfaceColorSource } from "./surface-params";
 import {
   clampToSpec,
   PARAM,

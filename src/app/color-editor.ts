@@ -3,7 +3,7 @@
 import type { PositionAxisColors } from "../fractal/color";
 import { CUSTOM_PALETTE_ID, type RampPalette } from "../fractal/palette";
 import type { BackgroundGradient } from "./background";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import {
   applyPrimaryCustomPaletteEffects,
   applyRenderColorInputEffects,

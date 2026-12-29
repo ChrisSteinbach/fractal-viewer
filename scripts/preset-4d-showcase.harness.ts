@@ -49,7 +49,7 @@ import {
 import { prepareChaosGame4, runChaosGame4 } from "../src/fractal/chaos-game-4d";
 import { accumulateFlame4 } from "../src/fractal/flame-4d";
 import { createFlameHistogram, tonemapFlame } from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/flame";
+import type { Mat4 } from "../src/fractal/vec";
 import { encodePng, renderPreview } from "./de-preview";
 import type { Vec3 } from "./de-preview";
 import { buildPaletteLUT, type FlamePaletteId } from "../src/fractal/palette";

@@ -10,18 +10,17 @@ import {
 } from "../fractal/surface-finish";
 import {
   resolveSurfacePattern,
-  SURFACE_PATTERN_AXES,
   SURFACE_PATTERN_DEFAULT_AXIS,
   SURFACE_PATTERN_DEFAULT_STRENGTH,
-  SURFACE_PATTERN_KINDS,
   SURFACE_PATTERN_SCALE_MAX,
   SURFACE_PATTERN_SCALE_MIN,
 } from "../fractal/surface-pattern";
+import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "../fractal/types";
 import type {
   SurfacePattern,
   SurfacePatternAxis,
   SurfacePatternKind,
-} from "../fractal/surface-pattern";
+} from "../fractal/types";
 import type { SurfaceFinish } from "../fractal/types";
 import { REAL_LIGHT_SMOOTHEST, realLightGloss } from "../fractal/real-light";
 

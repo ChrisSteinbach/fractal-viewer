@@ -2,7 +2,7 @@
 import type { ColorMode, FourDColorMode } from "../fractal/types";
 import { resolvePalette } from "../fractal/palette";
 import type { PaletteSelection } from "../fractal/palette";
-import { hexToRgb01 } from "./constants";
+import { hexToRgb01 } from "../fractal/color";
 import { isLatticeTilingSpec } from "../fractal/tiling";
 import {
   DEFAULT_FLAME_PALETTE,
@@ -26,7 +26,8 @@ import {
   systemIsNonFlat,
 } from "./state";
 import { setBackgroundMode } from "./on-screen";
-import type { AppState, BalloonPaletteSelection, RenderStyle } from "./state";
+import type { AppState, BalloonPaletteSelection } from "./state";
+import type { RenderStyle } from "./points-style";
 import type { BackgroundMode, BackgroundShape } from "./background";
 import {
   sliderToColorGamma,

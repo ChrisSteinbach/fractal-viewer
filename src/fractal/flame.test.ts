@@ -15,9 +15,9 @@ import {
 import type {
   DensityEstimatorParams,
   FlameHistogram,
-  Mat4,
   TonemapParams,
 } from "./flame";
+import type { Mat4 } from "./vec";
 import {
   CHAOS_SUB_ORBIT_POINTS,
   DEFAULT_COLOR_SPEED,

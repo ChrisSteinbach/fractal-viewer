@@ -19,7 +19,7 @@ import {
 } from "./escape-de";
 import type { EscapeDE } from "./escape-de";
 import { composeAffine } from "./affine";
-import { analyzeBulbSystem } from "./bulb-de";
+import { analyzeBulbSystem } from "./bulb-system";
 import { resolveShapeTrap } from "./shape-trap";
 import { PEACE_SIGN_SHAPE, SHAPE_MARCH_SAFETY } from "./shapes";
 import {

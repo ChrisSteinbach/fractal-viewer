@@ -15,17 +15,17 @@ import { buildBalloonFromBall } from "../fractal/balloon";
 import type { Balloon } from "../fractal/balloon";
 import { clamp } from "../fractal/vec";
 import type { Vec3 } from "../fractal/types";
-import type { Mat4 } from "../fractal/flame";
+import type { Mat4 } from "../fractal/vec";
 import { type PresentationFloorSpec } from "../fractal/presentation-floor";
 
 import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
 import { contextAntialias } from "./constants";
 import { SurfaceCaptureCostError } from "./capture-cost";
 import type { BackgroundGradient, BackgroundShape } from "./background";
-import type { SolidParams } from "./state";
+import type { SolidParams } from "./solid-params";
 import type { SurfaceGroundPlaneSpec } from "./surface-material";
 import { unmaskedWebglRenderer } from "./render-backend";
-import { type TraceBackgroundImage } from "../fractal/surface-background-layer";
+import { type TraceBackgroundImage } from "../fractal/background-shape";
 import type { FlameBackdropImage } from "./flame-backdrop-generator";
 
 // Authored point/guide colors are already sRGB, so render them verbatim

@@ -12,13 +12,14 @@ import {
 } from "../fractal/tiling";
 import type { PresentationFloorSpec } from "../fractal/presentation-floor";
 import type { Vec3 } from "../fractal/types";
-import { lightFrom } from "../fractal/vec";
+import { lightDirection } from "../fractal/vec";
 import {
   VOXEL_MAX_HIERARCHY_TRAVERSAL_CELL_SPAN,
   type VoxelMaxHierarchy,
 } from "../fractal/voxel-max-hierarchy";
 export { sampleVoxelAlpha } from "../fractal/voxel-raymarch";
-import { DARK_BACKDROP, hexToRgb01 } from "./constants";
+import { DARK_BACKDROP } from "./background";
+import { hexToRgb01 } from "../fractal/color";
 import { VOXEL_VERTEX } from "./voxel-shader-base";
 import { SOLID_BALLOON_ECHO_WEIGHT } from "./voxel-shader-balloon";
 import { voxelFragmentFor } from "./voxel-shader";
@@ -348,15 +349,6 @@ export function configureVoxelTexture(texture: THREE.Data3DTexture): void {
   texture.needsUpdate = true;
 }
 
-/** Unit vector toward a light at the given horizontal angle and height above
- * the horizon (both degrees) — the app-facing parametrization of uLightDir. */
-export function lightDirection(
-  azimuthDeg: number,
-  elevationDeg: number,
-): THREE.Vector3 {
-  return new THREE.Vector3(...lightFrom(azimuthDeg, elevationDeg)).normalize();
-}
-
 /**
  * Primary march step count for a `gridSize`³ density volume. 220 steps was
  * tuned for 256³ (≈1.16 voxels per stride on a face-on ray, 256/220);
@@ -504,7 +496,7 @@ export function createVoxelMaterial(
       uBoundsSize: { value: new THREE.Vector3(2, 2, 2) },
       uTexel: { value: 1 },
       uThreshold: { value: 0.3 },
-      uLightDir: { value: lightDirection(135, 50) },
+      uLightDir: { value: new THREE.Vector3(...lightDirection(135, 50)) },
       uAmbient: { value: 0.25 },
       uCamPos: { value: new THREE.Vector3() },
       uInvProjView: { value: new THREE.Matrix4() },

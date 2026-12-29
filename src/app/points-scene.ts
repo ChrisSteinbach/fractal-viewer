@@ -1,10 +1,7 @@
-import type { GuideScene } from "./guide-scene";
-import type { PictureScene } from "./picture-scene";
-import type { SolidScene } from "./solid-scene";
 import * as THREE from "three";
 import { projectedOrigin4, sliceColorRemap } from "../fractal/project4";
 import { clamp } from "../fractal/vec";
-import type { Vec3, Vec4 } from "../fractal/types";
+import type { Ball, Vec3, Vec4 } from "../fractal/types";
 
 import { wSupport } from "./rotor4";
 import { sliceMiddle } from "./four-d-view";
@@ -19,8 +16,7 @@ import {
   GLOW_POINT_SIZE,
   pointsFogColor,
 } from "./points-look";
-import type { RenderStyle } from "./state";
-import type { Ball } from "../fractal/types";
+import type { RenderStyle } from "./points-style";
 
 import { PointsSceneMaterials } from "./points-scene-materials";
 import type { PointsSceneViews } from "./points-scene-views";
@@ -31,18 +27,25 @@ export interface PointsHost {
   readonly viewportWidth: number;
   readonly viewportHeight: number;
   readonly views: PointsSceneViews;
-  landCloud: SolidScene["landCloud"];
+  /** New points have landed in this ball. Finite tiles reach out to a radius
+   * of their own. */
+  landCloud(ball: Ball | null, finiteRadius?: number): void;
   echoChanged(): void;
   publishPalette(texture: THREE.DataTexture | null): void;
   publishBalloonTint(tint: Vec3, strength: number): void;
   publishFogTint(tint: Vec3, strength: number): void;
   publishFogDensity(density: number): void;
   readonly surfaceBalloonOn: boolean;
-  readonly guides: Pick<
-    GuideScene,
-    "updateFourDScaffoldPositions" | "renderSurfaceLightGuides"
-  >;
-  readonly picture: Pick<PictureScene, "meanColor" | "renderBackdrop">;
+  /** The lines and markers around the points. */
+  readonly guides: {
+    updateFourDScaffoldPositions(): void;
+    renderSurfaceLightGuides(camera: THREE.Camera, cssHeight: number): void;
+  };
+  /** The picture behind them. */
+  readonly picture: {
+    meanColor(): readonly [number, number, number];
+    renderBackdrop(): void;
+  };
   set renderNeeded(value: boolean);
 }
 /** The landed Points buffer and its display state. Frame and projection

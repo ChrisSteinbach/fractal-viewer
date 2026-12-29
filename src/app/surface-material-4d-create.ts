@@ -6,7 +6,8 @@ import {
   CLASSIC_SURFACE_MATERIAL,
   surfaceMaterialLanes,
 } from "../fractal/surface-material-wire";
-import { DARK_BACKDROP, hexToRgb01 } from "./constants";
+import { DARK_BACKDROP } from "./background";
+import { hexToRgb01 } from "../fractal/color";
 import { LATTICE_PRESENTATION_RADIUS_MULT } from "../fractal/lattice-march";
 import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 import { SURFACE4_MAX_SCHEDULE_DEPTH } from "./surface-material-limits";
@@ -21,7 +22,7 @@ import {
   configureSurfaceLUTTexture,
   surfaceShapeMeshSdfUniform,
 } from "./surface-material-textures";
-import { lightDirection } from "./voxel-material";
+import { lightDirection } from "../fractal/vec";
 import { surface4FragmentFor } from "./surface-material-4d-assembler";
 import { surfaceLightingUniforms } from "./surface-lighting-material";
 
@@ -269,7 +270,7 @@ export function createSurfaceMaterial4(): THREE.ShaderMaterial {
       uColorSource: { value: 0 },
       uColorSpeed: { value: 0.5 },
       uColorLUT: { value: placeholderLUT },
-      uLightDir: { value: lightDirection(135, 50) },
+      uLightDir: { value: new THREE.Vector3(...lightDirection(135, 50)) },
       uAmbient: { value: 0.25 },
       uCamPos: { value: new THREE.Vector3() },
       uInvProjView: { value: new THREE.Matrix4() },

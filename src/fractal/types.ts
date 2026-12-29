@@ -1,8 +1,6 @@
 import type { MeshAssetId } from "./mesh-asset";
 import type { Rng } from "./rng";
-import type { SurfacePattern } from "./surface-pattern";
 import type { Vec3, Vec4 } from "./vec";
-export type { SurfacePattern } from "./surface-pattern";
 export type { Vec3, Vec4 } from "./vec";
 
 /**
@@ -917,6 +915,23 @@ export interface SurfaceOptics {
   ior?: number;
 }
 
+export const SURFACE_PATTERN_KINDS = ["wood", "marble", "strata"] as const;
+export type SurfacePatternKind = (typeof SURFACE_PATTERN_KINDS)[number];
+export const SURFACE_PATTERN_AXES = ["x", "y", "z"] as const;
+export type SurfacePatternAxis = (typeof SURFACE_PATTERN_AXES)[number];
+
+/** Optional per-transform procedural color, as the document writes it. Absence
+ * of the whole object means no pattern. `surface-pattern.ts` resolves it. */
+export interface SurfacePattern {
+  kind: SurfacePatternKind;
+  /** Cylinder/plane orientation. Hostile in-memory input falls back to y. */
+  axis: SurfacePatternAxis;
+  /** Periods across one normalized object-space unit. */
+  scale?: number;
+  /** Patterned-albedo blend. Absent resolves to 1. */
+  strength?: number;
+}
+
 /**
  * One affine map in the iterated function system. Position, rotation (Euler
  * angles in radians, applied in XYZ order), and per-axis scale together define
@@ -1391,7 +1406,7 @@ export interface Bounds {
  * The three w-free planes (`xy`/`xz`/`yz`) are the ones that also have a 3x3,
  * and they are what the `SymmetryAxis` they replaced named from the other
  * side: axis `x` = plane `yz`, axis `y` = plane `xz`, axis `z` = plane `xy`.
- * See `chaos-game.ts`'s `symmetryRotation` for the migration's exact matrices
+ * See `affine.ts`'s `symmetryRotation` for the migration's exact matrices
  * (including the one sign the `R_ab` convention does NOT share with
  * "rotation about +y").
  */

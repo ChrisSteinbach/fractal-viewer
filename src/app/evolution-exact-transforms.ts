@@ -13,7 +13,7 @@ import {
   SURFACE_PATTERN_AXES,
   SURFACE_PATTERN_KINDS,
   type SurfacePattern,
-} from "../fractal/surface-pattern";
+} from "../fractal/types";
 import {
   MAX_W_ANGLE,
   MAX_W_SCALE,
