@@ -97,11 +97,17 @@ passing on the recycled session.
 ### The preview server and the port
 
 The orchestrator serves the project's own vite preview programmatically on
-the default port. If the port is already serving THIS build's exact entry
-asset — the caller's leftover `npm run preview`, the muscle memory half the
-gate headers teach — it is ADOPTED rather than fought; anything else on the
-port is refused (exit 2) with `--preview-port` as the way out. vite preview
-reads dist/ per request, so one server outlives any number of rebuilds.
+the default port. If the port is already serving THIS build — the caller's
+leftover `npm run preview`, the muscle memory half the gate headers teach —
+it is ADOPTED rather than fought; anything else on the port is refused
+(exit 2) with `--preview-port` as the way out. vite preview reads dist/ per
+request, so one server outlives any number of rebuilds.
+
+"This build" is the same page, byte for byte: it names its files by a hash of
+their contents. The runner used to ask for one of its own files and take any
+answer for a yes. A preview answers a file it does not have with its page, so
+every checkout's preview passed, and on 2026-12-28 twelve gates tested another
+checkout's week-old build without a word.
 
 ### The registry
 

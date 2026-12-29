@@ -16,11 +16,11 @@
  *      `--fresh` forces, `ALLOW_STALE_DIST=1` keeps its escape-hatch
  *      meaning (measure what is there on purpose, no build).
  *   2. SERVE ONCE — the project's own vite preview, programmatically, on
- *      the default port. If the port already serves OUR build's exact
- *      entry asset (the caller's leftover `npm run preview` — the muscle
- *      memory half the gate headers teach), it is ADOPTED rather than
- *      fought; anything else on the port is refused with an exit 2 and
- *      `--preview-port` as the way out. vite preview reads dist/ per
+ *      the default port. If the port already serves OUR build's exact page
+ *      (the caller's leftover `npm run preview` — the muscle memory half the
+ *      gate headers teach), it is ADOPTED rather than fought; anything else
+ *      on the port is refused with an exit 2 and `--preview-port` as the way
+ *      out. vite preview reads dist/ per
  *      request, so one server outlives any number of rebuilds.
  *   3. BASELINE ONCE — the session's opening machine-quiet certification,
  *      taken before the browser is ours. Each gate STILL samples its own
@@ -113,43 +113,32 @@ function freeTcpPort() {
   });
 }
 
-/** One HTTPS GET's status and body size, self-signed certs tolerated —
- * the preview server's cert is the project's own basic-ssl one. */
-function httpsProbe(url) {
+/** What a server answers to one GET, its self-signed certificate accepted, or
+ * null when it does not answer. */
+function httpsGet(url) {
   return new Promise((resolve) => {
     const request = https.get(url, { rejectUnauthorized: false }, (res) => {
-      let bytes = 0;
-      res.on("data", (chunk) => {
-        bytes += chunk.length;
-      });
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, bytes }));
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => (body += chunk));
+      res.on("end", () => resolve({ status: res.statusCode, body }));
     });
-    request.on("error", () => resolve({ status: 0, bytes: 0 }));
+    request.on("error", () => resolve(null));
     request.setTimeout(4_000, () => {
       request.destroy();
-      resolve({ status: 0, bytes: 0 });
+      resolve(null);
     });
   });
 }
 
-/** Does the thing already listening on this port serve THIS checkout's
- * built bundle? Probe one content-hashed entry asset out of our own
- * dist/app/index.html: a different server answers 404, a different
- * checkout cannot reproduce the hash. */
-async function servesOurBuild(candidate) {
-  let html;
-  try {
-    html = await fs.readFile(
-      path.join(REPO_ROOT, "dist/app/index.html"),
-      "utf8",
-    );
-  } catch {
-    return false;
-  }
-  const asset = /<script[^>]+src="\.\/(assets\/[^"]+?\.js)"/.exec(html)?.[1];
-  if (!asset) return false;
-  const probe = await httpsProbe(`${candidate}/${asset}`);
-  return probe.status === 200 && probe.bytes > 0;
+/** Does the server on this port serve THIS checkout's build? The page names its
+ * files by a hash of their contents, so the same page is the same build. Asking
+ * for one of our files proved nothing: a preview answers a file it does not have
+ * with its page, and 12 gates once tested another checkout's build that way. */
+async function servesOurBuild(url) {
+  const page = path.join(REPO_ROOT, "dist/app/index.html");
+  const ours = await fs.readFile(page, "utf8").catch(() => null);
+  return ours !== null && (await httpsGet(`${url}/`))?.body === ours;
 }
 
 async function startPreviewServer(port, log) {
@@ -157,7 +146,7 @@ async function startPreviewServer(port, log) {
     const server = await preview({ preview: { port, strictPort: true } });
     const bound = server.httpServer?.address()?.port ?? port;
     const proto =
-      (await httpsProbe(`https://localhost:${bound}/`)).status === 200
+      (await httpsGet(`https://localhost:${bound}/`))?.status === 200
         ? "https"
         : "http";
     return { url: `${proto}://localhost:${bound}`, server, adopted: false };
@@ -175,10 +164,7 @@ async function startPreviewServer(port, log) {
     return { url: candidate, server: null, adopted: true };
   }
   console.error(
-    formatUsageError(
-      `port ${port} is already serving something that is not this build's preview.\n` +
-        `Stop it (its contents are not this dist), or move this run with --preview-port=N.`,
-    ),
+    `[verify] port ${port} serves something that is not this build: take another with --preview-port=N.`,
   );
   process.exit(2);
 }
@@ -283,6 +269,10 @@ function sessionEnv(session) {
   return {
     [SHARED_BROWSER_CDP_ENV]: session.cdpEndpoint,
     [SHARED_BROWSER_SIG_ENV]: session.sig,
+    // For the checks that start a browser of their own, Firefox above all.
+    ...(session.mode.startsWith("x11:") && {
+      DISPLAY: session.mode.slice("x11:".length),
+    }),
   };
 }
 
