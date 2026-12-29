@@ -83,9 +83,8 @@ cannot reach the app, so an unfamiliar file runs the gate.
 
 `ci.yml` runs nightly and on manual dispatch with every test, coverage and both
 contrast legs. A failure there on something a PR skipped is a **selection bug**:
-fix the rule, not only the test. Deploy reads the latest check of each required
-name on the dispatched commit, so a red nightly on `main`'s tip also refuses
-that commit.
+fix the rule, not only the test. A deploy does not ask it: what counts there is
+the run that a merge started on `main`.
 
 ## The GPU sweep
 

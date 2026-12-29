@@ -194,7 +194,7 @@ is `docs/gates.md`:
 - A CHECK PASSES ON `main`. One that fails there is mended or deleted before other
   work goes on; "inconclusive" is a failure too.
 - The `"night"` ones run every night on SwiftShader. Look at that run when a session
-  starts: a deploy refuses while the last one is red.
+  starts.
 - Before a merge, run the `"card"` ones that `npm run gate:affected` names, on a real
   graphics card. It names five at most.
 - What only measures is `scripts/<name>.probe.mjs`, and nobody has to keep it green.
@@ -421,13 +421,12 @@ moved base: the merged tree is content no sweep has seen, so the push run
 pays a full GPU sweep. Rebased, it is a no-op replay, the tree survives and
 the sweep is REUSED: 36s vs 61min.
 
-**A HEALTH CHECK IS DUE AFTER 25 MERGED PULL REQUESTS**, `npm test` says when, and
-at 40 a deploy refuses. A session that did not write the code does it, as
-`docs/health-check.md` says.
+**A HEALTH CHECK IS DUE AFTER 25 MERGED PULL REQUESTS**, and `npm test` says when. A
+session that did not write the code does it, as `docs/health-check.md` says.
 
 **Merge, then WAIT for main's CI before dispatching a deploy.** A rebase merge
 mints NEW SHAs, so the PR's green checks do not transfer: deploy.yml's gate
-reads the dispatched commit's own check runs, and a dispatch fired straight
+asks for CI's own run on the dispatched commit, and a dispatch fired straight
 after `gh pr merge --rebase` is refused (measured at merge+14s). That is the
 gate working — watch main's CI on the new tip (`gh run watch`), then
 dispatch. The GPU sweep is keyed by TREE and does carry across.

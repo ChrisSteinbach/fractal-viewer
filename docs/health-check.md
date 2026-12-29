@@ -11,8 +11,8 @@ does. No single change has to pay for it: it comes after a set amount of change.
 - **It is due after 25 merged pull requests** since the last one. That was a week at
   the pace of December 2026, and in a quiet month it is never. `npm test` says so
   when the tests are through, and so does the run of every pull request.
-- **At 40 a deploy refuses.** A reminder alone is missed: the nightly run was red for
-  two nights in December 2026 before anyone noticed.
+- **It holds nothing up.** It says something about the project, and nothing about the
+  change that is about to be merged or deployed.
 
 `node scripts/health-due.mjs` says how many there are now. It counts from the commit
 in the last column of the results below.

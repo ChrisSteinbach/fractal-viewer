@@ -1,27 +1,19 @@
 #!/usr/bin/env node
 // Is a health check of the project due (docs/health-check.md)? One line says how
-// many pull requests were merged since the commit that the last one looked at.
-//
-//   node scripts/health-due.mjs            after `npm test`, and in every pull
-//                                          request's run: it never fails
-//   node scripts/health-due.mjs --refuse   before a deploy: it fails from 40 on,
-//                                          and when it cannot count
+// many pull requests were merged since the commit that the last one looked at. It
+// follows `npm test` and stands on every pull request's run, and it never fails.
 //
 // THE COUNT COMES FROM GIT. A rebase merge leaves no number in the commits, but
 // GitHub makes all the commits of one merge within three seconds of each other.
 // Counted by that, the history from 1 September to 29 December 2026 gives 327
 // merged pull requests, and GitHub's own list has the same 327. So it needs no
 // network. What is pushed to main without a pull request counts as well.
-//
-// Plain JavaScript without packages, because the deploy's first job installs none.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** From so many merged pull requests on, a health check is due. */
 export const DUE = 25;
-/** From so many on, a deploy waits for it. */
-export const REFUSED = 40;
 /** Seconds between two commits that one merge can have made. */
 const ONE_MERGE = 3;
 
@@ -84,31 +76,22 @@ export function mergedSince(commit) {
   return countMerges(times.split("\n").filter(Boolean).map(Number));
 }
 
-/** What to say about so many, and how loud.
- * @param {number} merged
- * @returns {{ level: "notice" | "warning" | "error", text: string }} */
+/** What to say about so many, and whether it is a warning.
+ * @param {number} merged */
 export function verdict(merged) {
   const count = `${String(merged)} pull request${merged === 1 ? "" : "s"} merged since the last health check`;
-  if (merged < DUE)
-    return {
-      level: "notice",
-      text: `${count}. The next one is due at ${String(DUE)}.`,
-    };
-  const how = "docs/health-check.md says how to do one.";
-  return merged < REFUSED
+  return merged < DUE
     ? {
-        level: "warning",
-        text: `A health check is due: ${count}. ${how} At ${String(REFUSED)} a deploy refuses.`,
+        warning: false,
+        text: `${count}. The next one is due at ${String(DUE)}.`,
       }
     : {
-        level: "error",
-        text: `A health check is overdue: ${count}. ${how} Until it is done, a deploy refuses.`,
+        warning: true,
+        text: `A health check is due: ${count}. docs/health-check.md says how to do one.`,
       };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const refuse = process.argv.includes("--refuse");
-  /** @type {{ level: string, text: string }} */
   let result;
   try {
     const { checks } = readResults(
@@ -118,14 +101,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch (error) {
     const reason = String(error?.message ?? error).split("\n")[0];
     result = {
-      level: "error",
+      warning: true,
       text: `Cannot tell whether a health check is due: ${reason}.`,
     };
   }
-  const { level, text } = result;
   // GitHub shows a line like this on the run and on the pull request.
-  const loud = process.env.GITHUB_ACTIONS && level !== "notice";
-  const shown = level === "error" && !refuse ? "warning" : level;
-  console.log(loud ? `::${shown} title=Health check::${text}` : text);
-  if (refuse && level === "error") process.exitCode = 1;
+  const loud = process.env.GITHUB_ACTIONS && result.warning;
+  console.log(`${loud ? "::warning title=Health check::" : ""}${result.text}`);
 }

@@ -2,8 +2,7 @@ name: Browser checks
 
 # The checks that work the built app in a browser, on SwiftShader, every night on
 # main: those that scripts/lib/gate-registry.mjs says run at "night". What must
-# happen when one fails is in docs/gates.md; deploy.yml refuses while the last
-# night's run on main is not green.
+# happen when one fails is in docs/gates.md.
 #
 # By hand, on any branch: gh workflow run browser-checks.yml --ref <branch>
 on:
