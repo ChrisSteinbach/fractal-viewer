@@ -82,13 +82,6 @@ export function surfaceHasRootOpacity(de: SurfaceOpacitySystem): boolean {
   );
 }
 
-/** Whether some record of `de` draws less than solid. */
-export function surfaceHasRootFade(de: SurfaceOpacitySystem): boolean {
-  return opacityRecords(de).some(
-    (r) => r.rootHidden === true || (r.rootOpacity ?? 1) < 1,
-  );
-}
-
 /** One frame of the mean: which records it hides, and its share. */
 export interface SurfaceOpacityState {
   /** Share of the mean. The states of one system sum to 1. */

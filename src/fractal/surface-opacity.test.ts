@@ -2,7 +2,6 @@ import {
   resolveSurfaceOpacity,
   SURFACE_OPACITY_MAX_STATES,
   SURFACE_OPACITY_PREVIEW_STATES,
-  surfaceHasRootFade,
   surfaceHasRootOpacity,
   surfaceOpacityPasses,
   surfaceOpacityStates,
@@ -154,7 +153,6 @@ describe("the frames whose mean draws faded maps", () => {
 describe("the compile gates", () => {
   it("compiles the arm for an authored opacity of 1, so a leg can fade it", () => {
     expect(surfaceHasRootOpacity(system([1, undefined]))).toBe(true);
-    expect(surfaceHasRootFade(system([1, undefined]))).toBe(false);
   });
 
   it("compiles nothing when no opacity is authored", () => {

@@ -10,6 +10,7 @@ import type { Vec4 } from "../fractal/types";
 import { Guides, type GuidesDeps } from "./guides";
 import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
 import { presetLoadState } from "./preset-load";
+import { withSphairahedronField } from "./sphairahedron-controls";
 import {
   initialState,
   selectTransform,
@@ -19,7 +20,6 @@ import {
   setSchedule,
   setShowGuides,
   setSphairahedron,
-  setSphairahedronField,
   setSymmetryOrder,
   setTiling,
   setTransforms,
@@ -425,7 +425,14 @@ describe("after an edit in place", () => {
     const { seen, built, guides, edit } = setUp(preset, { fourD });
     const before = seen().solids ?? seen().lines;
     edit((state) =>
-      setSphairahedronField(state, "inversion.r", 0.5 * inversionRadius(state)),
+      setSphairahedron(
+        state,
+        withSphairahedronField(
+          state.sphairahedron!,
+          "inversion.r",
+          0.5 * inversionRadius(state),
+        ),
+      ),
     );
     guides.refreshChanged();
     const after = seen().solids ?? seen().lines;

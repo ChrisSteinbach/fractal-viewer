@@ -3,7 +3,6 @@ import {
   encodeSurfaceComputeLayerMean,
   foldSurfaceComputeLayerSample,
   mixSurfaceComputeLights,
-  resampleSurfacePixels,
   subPixelSample,
   surfaceComputeLightingVisibility,
 } from "./surface-compute-samples";
@@ -63,27 +62,6 @@ describe("the composite layer sidecar across samples", () => {
     expect(
       Array.from(encodeSurfaceComputeLayerMean(accum, 2, frontmost)),
     ).toEqual([0, 0, 255, 255]);
-  });
-});
-
-describe("resampleSurfacePixels", () => {
-  it("nearest-samples pixel centers with row 0 staying the bottom row", () => {
-    // 1x2 source: bottom row red, top row green. Upscaled to 1x4, the
-    // bottom two rows must stay red and the top two green — no flip.
-    const src = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]);
-    const out = resampleSurfacePixels(src, 1, 2, 1, 4);
-    expect(Array.from(out.slice(0, 4))).toEqual([255, 0, 0, 255]);
-    expect(Array.from(out.slice(4, 8))).toEqual([255, 0, 0, 255]);
-    expect(Array.from(out.slice(8, 12))).toEqual([0, 255, 0, 255]);
-    expect(Array.from(out.slice(12, 16))).toEqual([0, 255, 0, 255]);
-  });
-
-  it("downsamples by picking the covering source texel", () => {
-    // 4x1 source, distinct reds; 2x1 output samples centers at x=1 and 3.
-    const src = new Uint8Array([10, 20, 30, 40].flatMap((r) => [r, 0, 0, 255]));
-    const out = resampleSurfacePixels(src, 4, 1, 2, 1);
-    expect(out[0]).toBe(20);
-    expect(out[4]).toBe(40);
   });
 });
 

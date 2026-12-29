@@ -141,46 +141,6 @@ export function encodeSurfaceComputeLayerMean(
   return out;
 }
 
-/** A context with no usable WebGPU at all (`navigator.gpu` missing, or no
- * compatible adapter) — the session's signal to route to the WebGL tracer
-
-/**
- * Nearest-neighbor resample of the previous frame's pixels into a new
- * raster — the compute path's analogue of the strip settle's
- * preview-seeded target (surface-scene.ts beginSurfaceSettle): unresolved rays
- * show the last known image instead of bare backdrop, so a settle's
- * progressive presents never look WORSE than the preview they follow.
- * Pure so the row mapping (row 0 = bottom on both sides) is unit-tested.
- */
-export function resampleSurfacePixels(
-  src: Uint8Array,
-  srcWidth: number,
-  srcHeight: number,
-  width: number,
-  height: number,
-): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(width * height * 4);
-  for (let py = 0; py < height; py++) {
-    const sy = Math.min(
-      srcHeight - 1,
-      Math.floor(((py + 0.5) / height) * srcHeight),
-    );
-    for (let px = 0; px < width; px++) {
-      const sx = Math.min(
-        srcWidth - 1,
-        Math.floor(((px + 0.5) / width) * srcWidth),
-      );
-      const s = (sy * srcWidth + sx) * 4;
-      const o = (py * width + px) * 4;
-      out[o] = src[s];
-      out[o + 1] = src[s + 1];
-      out[o + 2] = src[s + 2];
-      out[o + 3] = src[s + 3];
-    }
-  }
-  return out;
-}
-
 /** A picture on the way between the ordinary light and real light: `share` of
  * the real one, mixed as light. */
 export function mixSurfaceComputeLights(

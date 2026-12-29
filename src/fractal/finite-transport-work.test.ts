@@ -1,15 +1,16 @@
 import {
   FINITE_TRANSPORT_QUANTUM_OFFSET,
   SPHERE_INVERSION_JOINT_STRIDE_OFFSET,
-  finiteTransportWorkBytes,
+  TRANSPORT_PATH_BYTES,
   resolveFiniteTransportChunkPaths,
   sphereInversionJointStride,
+  transportWorkBytes,
 } from "./finite-transport-work";
 
 describe("finite transport scheduling storage", () => {
   it("allocates one reusable batch rather than one stack per image sample", () => {
-    expect(finiteTransportWorkBytes(1)).toBe(2768);
-    expect(finiteTransportWorkBytes(4096)).toBe(11_206_688);
+    expect(transportWorkBytes(1, TRANSPORT_PATH_BYTES)).toBe(2384);
+    expect(transportWorkBytes(4096, TRANSPORT_PATH_BYTES)).toBe(9_633_824);
   });
 
   it("rejects capacities that cannot address complete, exactly sized slots", () => {
@@ -21,7 +22,9 @@ describe("finite transport scheduling storage", () => {
       Infinity,
       Number.MAX_SAFE_INTEGER,
     ]) {
-      expect(() => finiteTransportWorkBytes(capacity)).toThrow(RangeError);
+      expect(() => transportWorkBytes(capacity, TRANSPORT_PATH_BYTES)).toThrow(
+        RangeError,
+      );
     }
   });
 
