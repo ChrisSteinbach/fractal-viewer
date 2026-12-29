@@ -1,4 +1,4 @@
-import { resolveGlass } from "../fractal/glass";
+import { resolveGlass } from "../fractal/glass-settings";
 // @vitest-environment jsdom
 import {
   PRESET_FINALS,

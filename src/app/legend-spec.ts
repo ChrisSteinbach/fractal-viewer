@@ -5,7 +5,7 @@ import {
   W_SIDE_PALETTES,
   wRampColor,
 } from "../fractal/color";
-import { glassTint, resolveGlass } from "../fractal/glass";
+import { glassTint, resolveGlass } from "../fractal/glass-settings";
 import type { PositionAxisColors } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import type { PaletteSelection, PaletteSpec } from "../fractal/palette";

@@ -2,7 +2,7 @@
  * a Mandelbulb, in Surface and in Glass. Which formulas take which of them is
  * decided in panel-applicability.ts, and what a document says against it by
  * surface-eligibility.ts; this shows both. */
-import { resolveGlass } from "../fractal/glass";
+import { resolveGlass } from "../fractal/glass-settings";
 import { twistWIsNonTrivial } from "../fractal/twist";
 import { shapeTrapGeometryBandMode } from "./control-spec";
 import {

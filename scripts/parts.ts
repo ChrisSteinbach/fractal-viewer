@@ -88,7 +88,7 @@ const FILES: [Part, RegExp][] = [
     names(`color palette palette-ramp background background-shape
       presentation-floor pentagrid-floor surface-finish surface-pattern
       surface-pattern-frame surface-lighting surface-opacity surface-optics
-      surface-dielectric finite-transport-work`),
+      surface-dielectric finite-transport-work glass-settings`),
   ],
   [
     "bounds",

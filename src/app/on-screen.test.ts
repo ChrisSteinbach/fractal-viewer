@@ -1,4 +1,4 @@
-import type { GlassColorSource } from "../fractal/glass";
+import type { GlassColorSource } from "../fractal/glass-settings";
 import type { Preset } from "../fractal/presets";
 import {
   autoBackground,

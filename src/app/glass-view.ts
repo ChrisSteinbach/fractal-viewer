@@ -2,14 +2,12 @@
  * Both dimensions share the skin and picture; only the 4D view supplies a
  * rotor and a slice. See docs/rounded-glass.md. */
 import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
+import { glassGrid, glassMeasure, glassOrbitFrame } from "../fractal/glass";
 import {
-  glassGrid,
-  glassMeasure,
-  glassOrbitFrame,
   glassTint,
   isGlassOrbitSource,
   resolveGlass,
-} from "../fractal/glass";
+} from "../fractal/glass-settings";
 import type { GlassOrbitFrame, GlassPose, GlassSystem } from "../fractal/glass";
 import {
   glassAdvance,

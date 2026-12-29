@@ -27,7 +27,7 @@ import type { BalloonPaletteSelection, RenderMode, RenderStyle } from "./state";
 import { sanitizedMode } from "./collection";
 import { MAX_TRANSFORMS, resolveFinalColor } from "../fractal/chaos-game";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { compactGlass, type GlassSettings } from "../fractal/glass";
+import { compactGlass, type GlassSettings } from "../fractal/glass-settings";
 import type { TwistAuthored } from "../fractal/twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";

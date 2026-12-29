@@ -9,7 +9,7 @@ import {
   PARAM,
   DEFAULT_FLAME_HIGHLIGHT_POWER,
 } from "./state-params";
-import { type GlassSettings, compactGlass } from "../fractal/glass";
+import { type GlassSettings, compactGlass } from "../fractal/glass-settings";
 import { cloneFloorPentagridBlock } from "../fractal/pentagrid-floor";
 import {
   cloneSurfaceLighting,

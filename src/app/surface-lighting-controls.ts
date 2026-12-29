@@ -13,7 +13,7 @@ import {
   REAL_LIGHT_LAMP_STOPS,
   type SurfaceRealLight,
 } from "../fractal/real-light";
-import { resolveGlass } from "../fractal/glass";
+import { resolveGlass } from "../fractal/glass-settings";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,

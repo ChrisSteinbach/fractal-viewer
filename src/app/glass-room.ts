@@ -2,7 +2,8 @@
  * own floor, backdrop, light and fog, by the settings that Surface draws them
  * with. And the lens it is seen through. Exact glass runs a Surface session,
  * which reads the same settings itself. See docs/rounded-glass.md. */
-import { resolveGlass, type GlassGrid } from "../fractal/glass";
+import { type GlassGrid } from "../fractal/glass";
+import { resolveGlass } from "../fractal/glass-settings";
 import {
   GLASS_STUDIO,
   glassAdvance,

@@ -17,7 +17,7 @@ import {
 } from "./state";
 import { displayedIsNonFlat } from "./on-screen";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
-import type { GlassSettings } from "../fractal/glass";
+import type { GlassSettings } from "../fractal/glass-settings";
 import { pentatope, type Preset } from "../fractal/presets";
 import {
   DEFAULT_SURFACE_LIGHTING,
