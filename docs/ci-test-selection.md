@@ -13,8 +13,10 @@ Of nine consecutive full PR sweeps, four had nothing that could reach GPU code.
 
 ## Unit tests
 
-`scripts/test-select.ts`, from the working tree against the PR's base or the
-push's `before`. A test file runs when:
+`scripts/test-select.ts`, from the working tree against the PR's base or, after a
+merge, against the last commit of `main` that passed (`scripts/last-passed.ts`). So
+the next run makes up for a red one, and a green one says that all of `main` passes.
+A deploy asks for no more than that. A test file runs when:
 
 1. its import closure holds a changed file;
 2. anything in its closure imports `fs` or `child_process` — what it reads is
@@ -23,7 +25,8 @@ push's `before`. A test file runs when:
 
 Everything runs when the change is to `package.json`, the lockfile, `.nvmrc`, a
 Vite or Vitest config, a `tsconfig`, `ci.yml`, or the selector itself
-(`test-select.ts`, `gpu-ci-impact.ts`), and when there is no usable baseline.
+(`test-select.ts`, `gpu-ci-impact.ts`, `last-passed.ts`), and when there is no
+usable baseline.
 No list of tests is maintained by hand. `npm run test:changed` runs the same
 selection locally; `node scripts/test-select.ts --list` prints it.
 

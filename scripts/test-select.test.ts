@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parse } from "yaml";
-import { reachesApp, selectTests } from "./test-select";
+import { reachesApp, selectTests, startOfChange } from "./test-select";
 import type { SourceTree } from "./gpu-ci-impact";
+import { ghWith, programs } from "./workflow-step.fixture.ts";
 
 function tree(changes: Record<string, string | null> = {}): SourceTree {
   const files: Record<string, string> = {
@@ -33,6 +36,27 @@ const ALWAYS = [
   "scripts/plan.test.ts",
   "src/loader.test.ts",
 ];
+
+describe("what a change starts from", () => {
+  /** In a run of CI after this event, when GitHub knows of these green runs. */
+  const start = (event: object, ...green: object[]) => {
+    const path = join(mkdtempSync(join(tmpdir(), "event-")), "event.json");
+    writeFileSync(path, JSON.stringify(event));
+    vi.stubEnv("GITHUB_EVENT_PATH", path);
+    vi.stubEnv("PATH", programs({ gh: ghWith(green) }));
+    return startOfChange();
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is the base of the pull request", () => {
+    expect(start({ pull_request: { base: { sha: "base" } } })).toBe("base");
+  });
+
+  it("is, after a merge, the last commit that passed and not the one before", () => {
+    expect(start({ before: "red" }, { head_sha: "green" })).toBe("green");
+    expect(start({ before: "red" })).toBeUndefined();
+  });
+});
 
 describe("unit test selection", () => {
   it("runs only the unconditional tests for a documentation change", () => {
