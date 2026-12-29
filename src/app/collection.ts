@@ -18,7 +18,7 @@
  */
 
 import {
-  sanitizeSampledSolidStatus,
+  sanitizedSolidStatusFields,
   type SampledSolidStatus,
 } from "./solid-render-status";
 
@@ -158,15 +158,6 @@ export function sanitizeThumbnailDataUrl(v: unknown): string {
     v.length <= MAX_IMPORT_THUMBNAIL_CHARS
     ? v
     : "";
-}
-
-function sanitizedSolidStatusFields(
-  mode: SavedSceneMode | undefined,
-  value: unknown,
-): { solidStatus?: SampledSolidStatus } {
-  const status =
-    mode === "solid" ? sanitizeSampledSolidStatus(value) : undefined;
-  return status === undefined ? {} : { solidStatus: status };
 }
 
 /**

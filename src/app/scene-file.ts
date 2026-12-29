@@ -48,7 +48,7 @@ import {
 import type { ImportableScene, SavedScene } from "./collection";
 import { sanitizeMotionSpeed, TIMELINE_CAP } from "./timeline";
 import type { ImportableTimelineStep, TimelineStep } from "./timeline";
-import { sanitizeSampledSolidStatus } from "./solid-render-status";
+import { sanitizedSolidStatusFields } from "./solid-render-status";
 import {
   parsePortableMeshManifest,
   type ParsedPortableMeshManifest,
@@ -268,15 +268,11 @@ function sanitizeImportedScene(v: unknown): ImportableScene | null {
   const createdAt = rawCreatedAt as number;
 
   const importedMode = sanitizedMode(mode);
-  const sampledStatus =
-    importedMode === "solid"
-      ? sanitizeSampledSolidStatus(solidStatus)
-      : undefined;
   return {
     encoded,
     createdAt,
     mode: importedMode,
-    ...(sampledStatus ? { solidStatus: sampledStatus } : {}),
+    ...sanitizedSolidStatusFields(importedMode, solidStatus),
     thumbnail: sanitizeThumbnailDataUrl(thumbnail),
   };
 }
@@ -314,17 +310,13 @@ function sanitizeImportedStep(v: unknown): ImportableTimelineStep | null {
   if (typeof morphMs !== "number" || typeof holdMs !== "number") return null;
 
   const importedMode = sanitizedMode(mode);
-  const sampledStatus =
-    importedMode === "solid"
-      ? sanitizeSampledSolidStatus(solidStatus)
-      : undefined;
   const speed = sanitizeMotionSpeed(importedMode, motionSpeed);
   return {
     encoded,
     morphMs,
     holdMs,
     mode: importedMode,
-    ...(sampledStatus ? { solidStatus: sampledStatus } : {}),
+    ...sanitizedSolidStatusFields(importedMode, solidStatus),
     ...(speed !== undefined ? { motionSpeed: speed } : {}),
     thumbnail: sanitizeThumbnailDataUrl(thumbnail),
   };

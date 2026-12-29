@@ -3,7 +3,7 @@ import { sanitizedMode, sanitizeThumbnailDataUrl } from "./collection";
 import type { SavedSceneMode } from "./collection";
 import { RENDERER_NAMES } from "./state";
 import {
-  sanitizeSampledSolidStatus,
+  sanitizedSolidStatusFields,
   type SampledSolidStatus,
 } from "./solid-render-status";
 
@@ -278,15 +278,6 @@ function isTimelineStep(v: unknown): v is TimelineStep {
     typeof o.morphMs === "number" &&
     typeof o.holdMs === "number"
   );
-}
-
-function sanitizedSolidStatusFields(
-  mode: SavedSceneMode | undefined,
-  value: unknown,
-): { solidStatus?: SampledSolidStatus } {
-  const status =
-    mode === "solid" ? sanitizeSampledSolidStatus(value) : undefined;
-  return status === undefined ? {} : { solidStatus: status };
 }
 
 /**
