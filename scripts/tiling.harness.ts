@@ -235,23 +235,19 @@ import {
   pentatope,
   sixteenCellFlake,
   twentyFourCellFlake,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-flakes";
 import { mulberry32 } from "../src/fractal/rng";
 import type { Rng } from "../src/fractal/rng";
 import { shapeSdf } from "../src/fractal/shapes";
-import type { ShapeSpec } from "../src/fractal/shapes";
-import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
-import {
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
+import type { ShapeSpec, Transform } from "../src/fractal/types";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import { analyzeSurfaceSystem4 } from "../src/fractal/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
 import {
   enumerateOrbit,
   foldToChamber,
@@ -268,19 +264,19 @@ import {
   estimateDistance4Tiled,
   estimateDistanceRefinedTiled,
 } from "../src/fractal/tiling-de";
-import type { Transform, Vec4 } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";
 import {
   surfaceFragmentFor,
   surfaceFragmentResolvedFor,
-  SURFACE_GLSL_STRIP_BYTES,
-} from "../src/app/surface-material";
+} from "../src/app/surface-material-assembler";
+import { SURFACE_GLSL_STRIP_BYTES } from "../src/app/surface-material-preprocess";
 import {
   surface4FragmentFor,
   surface4FragmentResolvedFor,
-} from "../src/app/surface-material-4d";
+} from "../src/app/surface-material-4d-assembler";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];

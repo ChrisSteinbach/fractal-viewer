@@ -15,11 +15,9 @@ import {
 } from "../fractal/palette";
 import { resolveBackground, type BackgroundGradient } from "./background";
 import { backgroundStopLabels } from "../fractal/background-shape";
-import {
-  DEFAULT_FLAME_PALETTE,
-  resolveBalloonPalette,
-  type AppState,
-} from "./state";
+import { DEFAULT_FLAME_PALETTE } from "./state-params";
+import { resolveBalloonPalette } from "./state-look";
+import type { AppState } from "./state-model";
 import { RampEditor } from "./ramp-editor";
 import type { ColorHandlers } from "./color-editor";
 

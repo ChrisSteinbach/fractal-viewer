@@ -4,8 +4,10 @@ import {
   realLightTimelineFrames,
 } from "./clip-notes";
 import type { MotionKind } from "./motion-export";
-import { encodeScene, toSnapshot } from "./persist";
-import { initialState, setSurfaceRealLight } from "./state";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
+import { setSurfaceRealLight } from "./state-renderers";
 import type { TimelineStep } from "./timeline";
 
 describe("realLightClipNote", () => {

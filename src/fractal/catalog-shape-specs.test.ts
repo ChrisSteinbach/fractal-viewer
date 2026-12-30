@@ -10,14 +10,11 @@ import {
   SNOWFLAKE_PRISM_SHAPE,
   STAR_PRISM_SHAPE,
   TREFOIL_KNOT_SHAPE,
-  type ShapeSpec,
 } from "./shapes";
-import {
-  meshAsset,
-  meshAssetCatalogIndex,
-  meshUnsignedDistance,
-  type MeshAssetId,
-} from "./mesh-shapes";
+import type { ShapeSpec } from "./types";
+import { meshAsset, meshAssetCatalogIndex } from "./mesh-registry";
+import { meshUnsignedDistance } from "./mesh-query";
+import type { MeshAssetId } from "./mesh-asset";
 import { mulberry32 } from "./rng";
 
 const CATALOG_SHAPES = [

@@ -38,8 +38,8 @@ import { shapeMeshIds } from "../fractal/shapes";
 import {
   resolveSphairahedron,
   SPHAIRAHEDRON_STEP_SCALE,
-  type SphairahedronConstruction,
 } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import {
   buildSphairahedronDE,
   estimateSphairahedronDistance,
@@ -65,20 +65,24 @@ import {
   packBulbGpuParams,
   packEscapeGpuParams,
   packEscapeGpuMaps,
+} from "../fractal/surface-de-gpu-pack";
+import {
   packEscape4GpuParams,
   packEscape4GpuMaps,
+  packSphereInversionGpuParams,
+  packSphereInversion4GpuParams,
+} from "../fractal/surface-de-gpu-pack4";
+import {
   packMengerGpuParams,
   packMenger4GpuParams,
   packSphairaGpuParams,
   packSphaira4GpuParams,
   packSphairaGpuTables,
-  packSphereInversionGpuParams,
-  packSphereInversion4GpuParams,
-  type SurfaceGpuKernelOptions,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-pack-subjects";
+import type { SurfaceGpuKernelOptions } from "../fractal/surface-de-gpu-options";
 import { dielectricIntrinsicPoint } from "../fractal/surface-dielectric";
 import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
-import type { Vec3, Vec4 } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import {
   glassColoringPalette,
   glassFormulaColoring,
@@ -87,7 +91,7 @@ import {
   glassShapeTrap,
   type GlassColoring,
 } from "./glass-color";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import { glassForwardCore, glassForwardRefusal } from "./surface-eligibility";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 

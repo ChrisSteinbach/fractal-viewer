@@ -2,26 +2,28 @@
  * Surface's legs for tilings, and for the balloon and the swirl lens on top of them.
  */
 import { invertBalloon } from "../../fractal/balloon";
-import { pentatope } from "../../fractal/presets";
+import { pentatope } from "../../fractal/presets-flakes";
 import { mulberry32 } from "../../fractal/rng";
 import {
   SURFACE_FOLD_BEAM_WIDTH,
-  buildSurfaceDE,
   surfaceOriginVisibleRadius,
-} from "../../fractal/surface-de";
-import { buildSurfaceDE4, deHasFolds4 } from "../../fractal/surface-de-4d";
+} from "../../fractal/surface-de-state";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
-import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-maps";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
 import { resolveTiling } from "../../fractal/tiling";
 import type {
   ResolvedFiniteTiling,
   ResolvedTiling,
 } from "../../fractal/tiling";
-import type { Transform, Vec3 } from "../../fractal/types";
+import type { Transform } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { normalizeRotorPair, rotorMatrix } from "../rotor4";
 import { surfaceChaosStateBounds } from "./chaos";
 import {

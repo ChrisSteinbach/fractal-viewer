@@ -12,7 +12,7 @@
  * into pieces that the card can take, and the time limit below only decides
  * when to stop, never how much is sent at once.
  */
-import type { SphairahedronConstruction } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import type { SphereInversionConstruction } from "../fractal/sphere-inversion";
 import type { SurfaceCalls } from "./surface-scene";
 import type { ExportRun } from "./export-progress";
@@ -21,8 +21,8 @@ import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameOptions,
   SurfaceComputeFrameSpec,
-  SurfaceComputeRenderer,
-} from "./surface-compute";
+} from "./surface-compute-types";
+import type { SurfaceComputeRenderer } from "./surface-compute";
 import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
 import type { SurfaceComputeProgress } from "./surface-progress";
 import { exactSurfaceRayCensus } from "./surface-ray-census";

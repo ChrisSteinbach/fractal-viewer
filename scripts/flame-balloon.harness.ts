@@ -52,27 +52,26 @@ import {
 import {
   WARMUP_ITERATIONS,
   plotPoint,
-  prepareChaosGame,
   stepOrbit,
-} from "../src/fractal/chaos-game";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game";
+} from "../src/fractal/chaos-game-orbit";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  accumulateFlame,
   tonemapFlame,
-} from "../src/fractal/flame";
-import type { FlameBalloonEcho, FlameHistogram } from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/vec";
+} from "../src/fractal/flame-tonemap";
+import { accumulateFlame } from "../src/fractal/flame";
+import type { FlameBalloonEcho } from "../src/fractal/flame";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
+import type { Mat4, Vec3 } from "../src/fractal/vec";
 import { buildPaletteLUT } from "../src/fractal/palette";
 import type { FlamePaletteId } from "../src/fractal/palette";
-import {
-  curlingFern,
-  radiolarian,
-  sierpinskiTetrahedron,
-} from "../src/fractal/presets";
+import { curlingFern } from "../src/fractal/presets-fern";
+import { radiolarian } from "../src/fractal/presets-flame";
+import { sierpinskiTetrahedron } from "../src/fractal/presets-flakes";
 import { mulberry32 } from "../src/fractal/rng";
 import type { Rng } from "../src/fractal/rng";
-import type { Transform, Vec3 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
 import { encodePng } from "./de-preview";
 
 const SIZE = 256;

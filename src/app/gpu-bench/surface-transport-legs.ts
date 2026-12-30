@@ -21,15 +21,15 @@ import {
   SURFACE_GPU_TRANSPORT_PENDING,
   SURFACE_GPU_TRANSPORT_RESIDUAL,
   SURFACE_GPU_TRANSPORT_UNRESOLVED,
+} from "../../fractal/surface-de-gpu-layout";
+import {
   packSphereInversion4GpuParams,
   packSphereInversionGpuParams,
-  packSurfaceGpuOpticsMaps,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
-import type {
-  SurfaceGpu4View,
-  SurfaceGpuKernelOptions,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-pack4";
+import { packSurfaceGpuOpticsMaps } from "../../fractal/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { SurfaceGpuKernelOptions } from "../../fractal/surface-de-gpu-options";
 import {
   DIELECTRIC_ABSORPTION,
   DIELECTRIC_CROSSING_EPS_REL,
@@ -43,7 +43,7 @@ import {
   SPHERE_INVERSION_GPU_SLACK,
   packSphereInversionGpuTables,
 } from "../../fractal/surface-sphere-inversion-gpu";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import type { ActivityBadge } from "./page";
 import { buildSurfacePipeline, createSurfaceBuffer } from "./surface-device";
 import type {

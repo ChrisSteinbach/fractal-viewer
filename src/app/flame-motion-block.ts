@@ -28,12 +28,14 @@ import {
 } from "./block-motion";
 import type { BlockView, SavedBlockView } from "./block-view";
 import type { BlockViews } from "./block-views";
-import type { FlameWorkerCommand } from "./flame-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-protocol";
 import { smoothstep } from "../fractal/vec";
-import { toSnapshot } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import type { FractalScene } from "./scene";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
-import { morphSystemOf, systemIsNonFlat, type AppState } from "./state";
+import { morphSystemOf } from "./state-composition";
+import { systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 import type { TimelineStep } from "./timeline";
 
 export interface FlameMotionBlockDeps {

@@ -1,14 +1,11 @@
-import { derivedColorIndex } from "../fractal/chaos-game";
+import { derivedColorIndex } from "../fractal/chaos-game-prepare";
 import { transformColors } from "../fractal/color";
 import type { Transform } from "../fractal/types";
 import { CLASSIC_SURFACE_FINISH } from "../fractal/surface-finish";
 import { CLASSIC_SURFACE_MATERIAL } from "../fractal/surface-material-wire";
-import {
-  PRESET_FINALS,
-  PRESET_SYMMETRIES,
-  presetTransforms,
-} from "../fractal/presets";
-import { buildSurfaceDE } from "../fractal/surface-de";
+import { PRESET_FINALS, PRESET_SYMMETRIES } from "../fractal/presets-tables";
+import { presetTransforms } from "../fractal/presets-catalog";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
 
 import {
   ifsShadeSlots,

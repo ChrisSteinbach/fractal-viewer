@@ -2,9 +2,9 @@
 
 How Fractal Explorer's scene vocabulary maps onto the flam3/Apophysis `.flame` XML
 format, and exactly where the mapping is lossy. Implemented by
-`src/app/flame-file.ts` (`decodeFlameFile` / `encodeFlameFile`, with the
-codec's parts in the `flame-file-*.ts` modules beside it), reachable
-through the same panel buttons and drag-drop as the JSON scene files.
+`src/app/flame-file-import.ts` (`decodeFlameFile`) and
+`src/app/flame-file-export.ts` (`encodeFlameFile`), with what both use in the
+`flame-file-*.ts` modules beside them, reachable through the same panel buttons and drag-drop as the JSON scene files.
 
 ## Why the mapping is mostly exact
 
@@ -139,7 +139,7 @@ Five facts line the two vocabularies up better than they first appear:
    included. Its `color` / `color_speed` blend the PLOTTED point's palette
    coordinate (`pc = c·(1 − speed) + color·speed`), never the orbit's, so the
    lens recolors without moving the walk (flam3's `apply_xform` on the final
-   writes `q`, and the orbit continues from `p`). `chaos-game.ts`'s
+   writes `q`, and the orbit continues from `p`). `chaos-game-prepare.ts`'s
    `resolveFinalColor` is the one definition. Its absent speed is **0, not
    0.5**: a lens that authors none never recolored before the field was read
    and must still render byte for byte. flam3's own absent final speed is
@@ -167,7 +167,7 @@ Five facts line the two vocabularies up better than they first appear:
    ```
 
    The conversion checks out on both landmarks: flam3's default `symmetry="0"`
-   is speed `0.5` — `chaos-game.ts`'s `DEFAULT_COLOR_SPEED`, and the halfway
+   is speed `0.5` — `chaos-game-prepare.ts`'s `DEFAULT_COLOR_SPEED`, and the halfway
    blend every flame render hard-coded before the fields existed — and a
    flam3 "symmetry xform" (`symmetry="1"`, which shades without recoloring)
    is speed `0`, our pinned coordinate.
@@ -185,7 +185,7 @@ Five facts line the two vocabularies up better than they first appear:
    `10^(−log2(1/opacity))` = `10^log2(opacity)`, as the sample's fourth
    component, and rect.c scales BOTH the bucket's color and its count by it
    (skipping the bucket outright at exactly 0). So 0.5 deposits at 0.1 and
-   0.25 at 0.01. `chaos-game.ts`'s `resolvePlotWeight` is that curve and the
+   0.25 at 0.01. `chaos-game-prepare.ts`'s `resolvePlotWeight` is that curve and the
    one definition; the CPU accumulators and both GPU packers resolve through
    it. Keyed on the base map, so every kaleidoscope copy plots as its map.
    Absent is 1 and the deposit is the pre-feature one bit for bit.
@@ -210,7 +210,7 @@ Five facts line the two vocabularies up better than they first appear:
 
    Surface descends maps rather than plotting them, so it has no deposit
    either. At opacity 0 an IFS Surface drops the map from the first level of
-   its descent (`surface-de.ts`'s `surfaceRootHides`), which is the same set
+   its descent (`surface-de-query.ts`'s `surfaceRootHides`), which is the same set
    Flame shows: `f_k(A)` gone, its images under the other maps kept. A
    fractional opacity is the share of what is behind that the piece covers,
    the raw value rather than flam3's curve (`surface-opacity.ts`): 0.5
@@ -362,7 +362,7 @@ renders through the same 256-wide LUT every renderer already samples, so no
 render path changes; entries past `MAX_RAMP_ENTRIES` (4096) truncate without
 a warning (a palette is cosmetic), and fewer than two usable entries leaves
 the default palette. On the wire the ramp encodes as one concatenated hex
-string (see `persist.ts`'s `encodePaletteWire`). The ramp is also the
+string (see `persist-look.ts`'s `encodePaletteWire`). The ramp is also the
 form the panel AUTHORS: the Custom editor (`ramp-editor.ts` over
 `palette-ramp.ts`) edits it by operations — seed from a named palette,
 paste a hex block or `<color>` list (the same entry parsers import uses),

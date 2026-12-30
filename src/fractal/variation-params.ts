@@ -7,7 +7,7 @@ import { clamp } from "./vec";
  * classic value and one shape per parametric flam3 warp, plus the two things a
  * blend reads off its transform (the pre-affine coupling and the `pre_blur`
  * weight). Both dimensions, the GPU packers, the editor and `.flame` I/O read
- * from here; `variations.ts` re-exports it.
+ * from here.
  */
 
 /* ---- the parametric julia family and curl --------------------------- */

@@ -716,11 +716,8 @@ import {
   shapeTrapValue,
 } from "./shape-trap";
 import type { ResolvedShapeTrap } from "./shape-trap";
-import {
-  effectiveSymmetryOrder,
-  systemHasChaos,
-  systemHasEmitters,
-} from "./chaos-game";
+import { effectiveSymmetryOrder, systemHasChaos } from "./chaos-game-prepare";
+import { systemHasEmitters } from "./chaos-game-emitters";
 import { mulberry32 } from "./rng";
 import {
   SURFACE_NATIVE_CALIBRATION_SAMPLE_COUNT,
@@ -743,21 +740,23 @@ import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_SPHEREFOLD,
+} from "./surface-de-state";
+import {
   transformSeparatedSigmas,
   foldLipschitz,
-} from "./surface-de";
+} from "./surface-de-transforms";
 import {
   activeExactFlam3VariationTypes,
-  resolveFoldRadii,
   isActiveVariation,
-} from "./variations";
+} from "./variation-families";
+import { resolveFoldRadii } from "./variation-folds";
 import type {
   SymmetryParams,
   SymmetryPlane,
   Transform,
   Variation,
-  Vec3,
 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** How many times the orbit applies EACH link before a point counts as
  * non-escaping — a PASS is one full cycle through the chain (module doc), so
@@ -1295,7 +1294,7 @@ export function escapeLinkStiffnessLimit(
   return Math.pow(radius / w, 1 / power) / radius;
 }
 
-/** One axis of the box fold — variations.ts's `foldAxis`, duplicated here
+/** One axis of the box fold — variation-folds.ts's `foldAxis`, duplicated here
  * for the same reason `variations4.ts` duplicates it: the estimator must
  * be dependency-light and bit-exact against the GLSL mirror. `wall` is the
  * link's resolved `boxLimit`; at the classic 1 the expression is
@@ -1824,7 +1823,7 @@ export function escapeSetContains(
 export const ESCAPE_PROBE_POINTS = 4096;
 
 /** Fixed seed for that probe, so a given system always reports the same
- * fill — `surface-de.ts`'s `PROBE_SEED` discipline, for its reason. */
+ * fill — `surface-de-state.ts`'s `PROBE_SEED` discipline, for its reason. */
 export const ESCAPE_PROBE_SEED = 0x5eed_e5ca;
 
 /**

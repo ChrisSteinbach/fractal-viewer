@@ -1,8 +1,10 @@
 import { EditSession } from "./edit-session";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import { createRendererModes } from "./renderer-switch";
-import { initialState, systemIsNonFlat } from "./state";
+import { initialState } from "./state-initial";
+import { systemIsNonFlat } from "./state-view";
 import { createXaosEditor, type XaosEditorDeps } from "./xaos-editor";
 
 function setup(preset: "sierpinski" | "pentatope" = "sierpinski") {

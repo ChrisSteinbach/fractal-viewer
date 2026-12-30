@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
 import type { PointTilingOutcome } from "./point-tiling-outcome";
-import {
-  initialState,
-  POINT_COUNT_DETENTS,
-  setSurfaceLighting,
-  setTiling,
-} from "./state";
+import { initialState } from "./state-initial";
+import { POINT_COUNT_DETENTS } from "./state-params";
+import { setSurfaceLighting } from "./state-renderers";
+import { setTiling } from "./state-subjects";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import { defaultTransforms } from "../fractal/presets";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import {
   usePanelMarkup,
   nonFlatTransforms,

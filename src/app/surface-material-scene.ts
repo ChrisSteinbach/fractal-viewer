@@ -3,7 +3,7 @@
  * ground plane, per-map materials and authored lighting. Each reassembles
  * the program only when its define flips.
  */
-import { CLASSIC_MATERIAL_LANES } from "./surface-material-create";
+import { CLASSIC_MATERIAL_LANES } from "./surface-material";
 import {
   DEFAULT_FLOOR_PENTAGRID,
   type FloorPentagrid,
@@ -17,7 +17,7 @@ import {
   surfaceMaterialLanes,
 } from "../fractal/surface-material-wire";
 import type * as THREE from "three";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { installSurfaceLightingUniforms } from "./surface-lighting-material";
 import { isResolvedLatticeTiling } from "../fractal/tiling";
 import {
@@ -226,7 +226,7 @@ export function packSurfacePentagridUniforms(
  * rebuild, exactly {@link setSurfaceBalloon}'s contract; plane programs
  * resolve through {@link stripGlslSource}, so even the lens variant stays
  * far under the Mesa cliff). Throws if asked to enable over the balloon
- * variant — callers gate eligibility first (scene.ts's
+ * variant — callers gate eligibility first (surface-scene-systems.ts's
  * applySurfaceGroundPlane), so reaching the refusal is a bug.
  */
 export function setSurfaceGroundPlane(

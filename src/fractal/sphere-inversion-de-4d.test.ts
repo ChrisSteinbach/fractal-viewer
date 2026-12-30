@@ -31,7 +31,7 @@ import {
   invertPoint,
   nearestPointOnPiece,
 } from "./sphere-inversion-oracle";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 function construction(authored: SphereInversionAuthored) {
   const r = resolveSphereInversion(authored);

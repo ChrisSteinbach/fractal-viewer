@@ -30,25 +30,26 @@ import {
   mandelboxCube,
   mandelboxRings,
   mandelbulbClassic,
-  PRESET_SYMMETRIES,
-} from "./presets";
+} from "./presets-escape";
+import { PRESET_SYMMETRIES } from "./presets-tables";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
 import {
-  analyzeSurfaceSystem,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_SPHEREFOLD,
-  transformSeparatedSigmas,
-} from "./surface-de";
+} from "./surface-de-state";
+import { transformSeparatedSigmas } from "./surface-de-transforms";
 import { mulberry32 } from "./rng";
-import { composeVariations, resolveFoldRadii, triplexPow8 } from "./variations";
+import { composeVariations, triplexPow8 } from "./variations";
+import { resolveFoldRadii } from "./variation-folds";
 import type { TwistAuthored } from "./twist";
 import type {
   ShapeTrap,
   SymmetryParams,
   Transform,
   VariationType,
-  Vec3,
 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** The canonical single-map Mandelbox shape: identity-scale affine with an
  * offset, mandelbox variation at the classic weight 2 — exactly the

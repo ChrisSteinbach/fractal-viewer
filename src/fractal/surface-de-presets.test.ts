@@ -1,22 +1,32 @@
 import { composeAffine } from "./affine";
 import { systemPartsAreNonFlat, toTransform4 } from "./affine4";
-import type { Bounds, Vec3, Vec4 } from "./types";
+import type { Bounds } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
+import { deHasFolds4 } from "./surface-de-query-4d";
+import { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { estimateDistance4Refined } from "./surface-de-4d";
+import { christmasTree, snowCrystal } from "./presets-scenes";
 import {
-  deHasFolds4,
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "./surface-de-4d";
-import {
-  christmasTree,
   hyperkifs,
-  gearworks,
   mandelboxKifs,
-  mandelboxLattice,
+  twistedSponge4BurstLens,
+  twistedSponge4Lens,
+  twistedSponge4Maps,
+  twistedSpongeBurstLens,
+  twistedSpongeLens,
+  twistedSpongeMaps,
+} from "./presets-surface";
+import { gearworks, starFoundry } from "./presets-compositions";
+import { mandelboxLattice } from "./presets-flame";
+import {
   mengerSponge,
   hyperMengerSpongeTransforms,
+  sierpinskiTetrahedron,
+} from "./presets-flakes";
+import {
   PRESET_FINALS,
   PRESET_PALETTES,
   PRESET_RENDER_HINTS,
@@ -26,25 +36,13 @@ import {
   PRESET_TILINGS,
   PRESET_TRAPS,
   PRESET_VIEWS,
-  presetTransforms,
-  type Preset,
-  sierpinskiTetrahedron,
-  snowCrystal,
-  starFoundry,
-  twistedSponge4BurstLens,
-  twistedSponge4Lens,
-  twistedSponge4Maps,
-  twistedSpongeBurstLens,
-  twistedSpongeLens,
-  twistedSpongeMaps,
-} from "./presets";
+} from "./presets-tables";
+import { presetTransforms, type Preset } from "./presets-catalog";
 import { mulberry32 } from "./rng";
-import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  estimateDistanceRefined,
-  SURFACE_FOLD_SPHEREFOLD,
-} from "./surface-de";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
+import { buildSurfaceDE } from "./surface-de-build";
+import { estimateDistanceRefined } from "./surface-de";
+import { SURFACE_FOLD_SPHEREFOLD } from "./surface-de-state";
 import { SURFACE_LENS_SWIRL, SWIRL_LENS_MAX_RADIUS } from "./swirl-lens";
 
 describe("variation flame presets", () => {

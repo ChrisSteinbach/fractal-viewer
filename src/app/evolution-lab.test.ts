@@ -1,23 +1,24 @@
-import { MUTATION_DOMAINS } from "../fractal/mutate-system";
-import type { Preset } from "../fractal/presets";
+import { MUTATION_DOMAINS } from "../fractal/mutate-streams";
+import type { Preset } from "../fractal/presets-catalog";
 import type { SavedScene } from "./collection";
 import { EvolutionLab } from "./evolution-lab";
 import type { EvolutionPicture } from "./evolution-pictures";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
-import type { SceneSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import {
   SurfaceLegFrames,
   type SurfaceLegForecastCopy,
 } from "./surface-leg-verdict";
 import { judgeSurfaceLegVerdict } from "./surface-leg-verdict-worker-core";
-import type { EvolutionWorkspaceView } from "./ui";
+import type { EvolutionWorkspaceView } from "./evolution-panel";
 
 /** Custom shapes held right now, so that a scene which leaves the family
  * without letting go of its own shows. */
 const leases = vi.hoisted(() => ({ held: 0 }));
-vi.mock("../fractal/mesh-shapes", async (original) => ({
+vi.mock("../fractal/mesh-registry", async (original) => ({
   ...(await original<object>()),
   pinCustomMeshAssets: () => {
     let held = true;

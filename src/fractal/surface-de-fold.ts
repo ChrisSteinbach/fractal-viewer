@@ -19,7 +19,7 @@ import {
   SURFACE_FOLD_SPHEREFOLD,
 } from "./surface-de-state";
 import type { SurfaceDE } from "./surface-de-state";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The 3D fold descent, ordinary and refined: a frontier over every

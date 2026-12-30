@@ -8,8 +8,9 @@ import {
   TWENTY_FOUR_CELL,
   type Polytope,
 } from "./polytopes";
-import { PRESET_NAMES, presetTransforms, type Preset } from "./presets";
-import type { Transform, Vec4 } from "./types";
+import { PRESET_NAMES, presetTransforms, type Preset } from "./presets-catalog";
+import type { Transform } from "./types";
+import type { Vec4 } from "./vec";
 
 const lengthOf = ([a, b]: [Vec4, Vec4]): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]);

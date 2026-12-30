@@ -16,16 +16,14 @@ import type { SurfaceCalls } from "./surface-scene";
 import { latticeCameraFitBounds } from "../fractal/lattice-march";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { Bounds } from "../fractal/types";
-import { surfaceColorLUT } from "./control-spec";
+import { surfaceColorLUT } from "./control-spec-color";
 import type { GlassPanel } from "./glass-panel";
 import type { SurfaceComputeBlock } from "./render-backend";
 import { RenderSession, type RenderSessionHandle } from "./render-session";
 import type { FractalScene } from "./scene";
-import type { AppState, RenderMode } from "./state";
-import {
-  SurfaceComputeUnavailableError,
-  type SurfaceComputeRenderer,
-} from "./surface-compute";
+import type { AppState, RenderMode } from "./state-model";
+import { SurfaceComputeUnavailableError } from "./surface-compute-setup";
+import type { SurfaceComputeRenderer } from "./surface-compute";
 import {
   SurfaceDoor,
   type Opener,

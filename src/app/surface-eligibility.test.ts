@@ -1,6 +1,5 @@
 import {
   PRESET_FINALS,
-  PRESET_NAMES,
   PRESET_RENDER_HINTS,
   PRESET_SCHEDULES,
   PRESET_SPHAIRAHEDRONS,
@@ -8,19 +7,22 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-  presetTransforms,
+} from "../fractal/presets-tables";
+import { PRESET_NAMES, presetTransforms } from "../fractal/presets-catalog";
+import {
   pentatope,
   sierpinskiTetrahedron,
-} from "../fractal/presets";
-import type { Preset } from "../fractal/presets";
-import { christmasTree, mandelboxKifs, mengerSponge } from "../fractal/presets";
-import { buildSurfaceDE } from "../fractal/surface-de";
+  mengerSponge,
+} from "../fractal/presets-flakes";
+import type { Preset } from "../fractal/presets-catalog";
+import { christmasTree } from "../fractal/presets-scenes";
+import { mandelboxKifs } from "../fractal/presets-surface";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { PEACE_SIGN_SHAPE, shapeSdfSource } from "../fractal/shapes";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec, SymmetryParams, Transform } from "../fractal/types";
 import type { TilingSpec } from "../fractal/tiling";
-import type { SymmetryParams, Transform } from "../fractal/types";
 import {
   SPHERE_INVERSION_ARRANGEMENTS,
   SPHERE_INVERSION_SEED_KINDS,
@@ -35,10 +37,6 @@ import {
   SPHERE_INVERSION_DORMANT_KALEIDOSCOPE,
   SPHERE_INVERSION_DORMANT_LENS,
   SPHERE_INVERSION_SLAB_REFUSAL,
-  SURFACE_OPACITY_UNREAD,
-  SURFACE_SHAPE_SOURCE_BUDGET_BYTES,
-  deriveSurfaceDocumentEligibility,
-  deriveSurfaceEligibility,
   sphairahedronSessionRefusal,
   sphairahedronRenderModeRefusal,
   sphereInversionDormantDisclosures,
@@ -46,15 +44,23 @@ import {
   sphereInversionRenderModeRefusal,
   sphereInversionSessionRefusal,
   subjectRenderModeRefusal,
-  surfaceComputePreferred,
-  surfaceTakesMinutesOnWebgl,
+} from "./surface-eligibility-subjects";
+import { SURFACE_OPACITY_UNREAD } from "./surface-eligibility-forward";
+import { SURFACE_SHAPE_SOURCE_BUDGET_BYTES } from "./surface-eligibility-capacity";
+import {
+  deriveSurfaceDocumentEligibility,
+  deriveSurfaceEligibility,
   surfaceEligibilityHasRoute,
   surfaceEligibilityOf,
 } from "./surface-eligibility";
-import type { SurfaceEligibilityDocument } from "./surface-eligibility";
-import { SURFACE_MAX_MAPS } from "./surface-material";
-import { SURFACE4_MAX_MAPS } from "./surface-material-4d";
-import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu";
+import {
+  surfaceComputePreferred,
+  surfaceTakesMinutesOnWebgl,
+} from "./surface-eligibility-engine";
+import type { SurfaceEligibilityDocument } from "./surface-eligibility-types";
+import { SURFACE_MAX_MAPS } from "./surface-system-program";
+import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
+import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu-layout";
 
 const NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xy" };
 

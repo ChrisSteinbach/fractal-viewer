@@ -31,7 +31,7 @@ unchanged, so `scale.z = 0` is what actually flattens the cloud onto the
 `z = 0` plane; without it the sheet would sit at whatever `z` the seed
 point's warm-up happened to land on, not at `0`.
 
-`presets.ts`'s `juliaSet` and `juliaDust` are this recipe at two different
+`presets-flame.ts`'s `juliaSet` and `juliaDust` are this recipe at two different
 constants. Those are the BUILDER function names, which is how the rest of
 this document refers to them; the menu ids differ for one of the pair —
 `juliaSet` is selected as `julia` ("Julia Set" in the menu, `#v1=` documents

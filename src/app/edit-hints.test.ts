@@ -1,6 +1,6 @@
 import type { GlassContext } from "./panel-applicability";
 import { editHints, type EditHints } from "./edit-hints";
-import { RENDER_MODES } from "./state";
+import { RENDER_MODES } from "./state-model";
 
 const inGlass = (
   subject: GlassContext["subject"],

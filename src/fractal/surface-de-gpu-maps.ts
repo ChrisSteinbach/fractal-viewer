@@ -1,5 +1,5 @@
-import type { SurfaceDE } from "./surface-de";
-import type { SurfaceDE4 } from "./surface-de-4d";
+import type { SurfaceDE } from "./surface-de-state";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 
 import {
   SURFACE_GPU_MAP_VEC4,

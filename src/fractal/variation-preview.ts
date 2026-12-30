@@ -27,8 +27,9 @@
 
 import { mulberry32 } from "./rng";
 import type { Variation } from "./types";
-import { composeVariations, NO_PRE_AFFINE_COUPLING } from "./variations";
-import type { PreAffineCoupling } from "./variations";
+import { composeVariations } from "./variations";
+import { NO_PRE_AFFINE_COUPLING } from "./variation-params";
+import type { PreAffineCoupling } from "./variation-params";
 
 /** Half-width of the test pattern's grid. */
 export const PREVIEW_SPAN = 2;

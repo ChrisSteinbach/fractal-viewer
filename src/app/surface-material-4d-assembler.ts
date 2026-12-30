@@ -5,7 +5,7 @@
  */
 import type { ResolvedTiling } from "../fractal/tiling";
 import { SURFACE4_FRAGMENT } from "./surface-material-4d-fragment";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 import {
   surfaceFragmentFor,
   surfaceFragmentResolvedFor,

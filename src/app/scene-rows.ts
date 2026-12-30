@@ -3,9 +3,10 @@
  * and Tint, the balloon echo, the scene floor and Flame's highlight power.
  */
 import type { ColorPanel } from "./color-panel";
-import { type AppState, sceneFloorsDiffer } from "./state";
+import type { AppState } from "./state-model";
+import { sceneFloorsDiffer } from "./state-floor";
 import { realLightHasLamps } from "../fractal/real-light";
-import { SCENE_FLOOR_CONTROL_IDS } from "./control-spec";
+import { SCENE_FLOOR_CONTROL_IDS } from "./control-spec-floor";
 import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
 import { SPHAIRAHEDRON_DORMANT_REASON } from "./sphairahedron-controls";
 import {
@@ -253,7 +254,7 @@ export class SceneRows {
     this.host.colors().setRampDisabled("balloon", refused);
   }
 
-  /** The scene floor's one section (state.ts's SceneFloor). It shows among
+  /** The scene floor's one section (state-floor.ts's SceneFloor). It shows among
    * Solid's, Surface's and Glass's own settings and edits the floor all
    * three draw. Surface: only an applicable, enabled Balloon owns the
    * enclosure — the checkbox disables beside the reason and the details

@@ -24,8 +24,8 @@
  * version that {@link blockSearchWgsl} is held to, by `npm run bench:gpu`.
  * What it saves: docs/surface-real-light.md.
  */
-import { SURFACE_FOLD_NONE, type SurfaceDE } from "./surface-de";
-import type { SurfaceDE4 } from "./surface-de-4d";
+import { SURFACE_FOLD_NONE, type SurfaceDE } from "./surface-de-state";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 
 /** Four numbers, one per axis. */
 type Lanes = [number, number, number, number];

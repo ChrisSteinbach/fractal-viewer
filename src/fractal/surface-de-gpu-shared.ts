@@ -1,4 +1,4 @@
-import { ESCAPE_FACTOR, FOOTPRINT_DEPTH_FLOOR } from "./surface-de";
+import { ESCAPE_FACTOR, FOOTPRINT_DEPTH_FLOOR } from "./surface-de-state";
 
 import type { SettingsSource } from "./surface-de-gpu-settings";
 import type { VariantsSource } from "./surface-de-gpu-variants";

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import { initialState } from "./state";
-import { defaultTransforms } from "../fractal/presets";
+import { initialState } from "./state-initial";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import type { Transform } from "../fractal/types";
 import {
   usePanelMarkup,
@@ -781,7 +781,7 @@ describe("Ui 4D view gating", () => {
 // A live 4D surface session is the one case where the 4D View block's slice
 // controls stay meaningful DURING a render: unlike flame/solid, which freeze
 // the rotor/slice into a worker snapshot, the surface tracer re-poses the
-// rotor and re-marches the w slice every frame (main.ts's setSurface4View),
+// rotor and re-marches the w slice every frame (surface-scene-systems.ts's setSurface4View),
 // so the sliders are the only controls that reach it. The cross-section
 // itself is unconditional in that mode — `sliceOn` never reaches the tracer
 // (main.ts pushes only `sliceCenter` into setSurface4View) — so the on/off

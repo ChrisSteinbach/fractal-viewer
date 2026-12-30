@@ -25,7 +25,7 @@ import {
   unit,
   type Mutable3,
 } from "./real-light-reference";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 // --- the lens --------------------------------------------------------------
 

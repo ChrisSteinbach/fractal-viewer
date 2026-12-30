@@ -9,53 +9,7 @@ import type {
   SurfaceFoldKind,
 } from "./surface-de-state";
 import { SURFACE_LENS_SWIRL } from "./swirl-lens";
-import type { Vec3 } from "./types";
-
-export { SURFACE_LENS_SWIRL } from "./swirl-lens";
-
-export { buildSurfaceDE } from "./surface-de-build";
-export { analyzeSurfaceSystem } from "./surface-de-prepare";
-export { buildSurfaceChaosDE } from "./surface-de-inverses";
-export { deHasFolds } from "./surface-de-query";
-export {
-  CONTRACTION_LIMIT,
-  NEAR_SINGULAR_SIGMA,
-  ESCAPE_FACTOR,
-  FOOTPRINT_DEPTH_FLOOR,
-  MAX_DESCENT_DEPTH,
-  SPHEREFOLD_LIPSCHITZ,
-  SPHEREFOLD_MID_MIN_R,
-  CLASSIC_SURFACE_FOLD_RADII,
-  surfaceFoldRadii,
-  SURFACE_FOLD_NONE,
-  SURFACE_FOLD_BOXFOLD,
-  SURFACE_FOLD_SPHEREFOLD,
-  SURFACE_FOLD_MANDELBOX,
-  SYM_PLANE_CODE,
-  surfaceOriginVisibleRadius,
-  SURFACE_FOLD_BEAM_WIDTH,
-} from "./surface-de-state";
-export type {
-  SurfaceEligibilityStatus,
-  SurfaceDEMap,
-  SurfaceDE,
-  SurfaceDEBuildOptions,
-  SurfaceDistanceSample,
-} from "./surface-de-state";
-export {
-  pureFoldVariation,
-  foldLipschitz,
-  singularValues3,
-  transformStageSigmas,
-  transformSeparatedSigmas,
-  transformSigmas,
-  emitterOnlySurfaceBandRefusal,
-  surfaceAllHiddenRefusal,
-  dedupeScheduleTransforms,
-} from "./surface-de-transforms";
-export { evaluateSurfaceNativeCarriers } from "./surface-de-carriers";
-export { setFoldFrontierTap } from "./surface-de-fold";
-export type { FoldFrontierCandidate } from "./surface-de-fold";
+import type { Vec3 } from "./vec";
 
 /**
  * Surface distance estimation for an affine IFS.
@@ -276,7 +230,7 @@ export type { FoldFrontierCandidate } from "./surface-de-fold";
  *   sigma_c = 1 exactly. Axis selectors nest x-fastest:
  *   `b = selX + 3·selY + 9·selZ`.
  * - `spherefold` (3): with `mR² = 0.25`, `fR² = 1` fixed
- *   (`variations.ts`'s `sphereFoldFactor`): OUTER identity `v = u`
+ *   (`variation-folds.ts`'s `sphereFoldFactor`): OUTER identity `v = u`
  *   (sigma 1), INNER `v = u/4` (the forward ×4 inflation is conformal,
  *   sigma exactly 4), MID unit-sphere inversion `v = u/|u|²` (an
  *   involution). The mid branch is conformal with LOCAL scale, not one

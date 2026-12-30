@@ -1,4 +1,4 @@
-import { SURFACE_LENS_SWIRL } from "./surface-de";
+import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 
 import {
   SURFACE_GPU_RAY_HIT,

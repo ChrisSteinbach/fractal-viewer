@@ -16,7 +16,10 @@
  * one clean rerender after the hold.
  */
 import { resolveBackground } from "./background";
-import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
+import type {
+  FlameWorkerCommand,
+  FlameWorkerEvent,
+} from "./flame-worker-protocol";
 
 type FlameStartCommand = Extract<FlameWorkerCommand, { type: "start" }>;
 

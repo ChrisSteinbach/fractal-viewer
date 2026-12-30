@@ -21,7 +21,7 @@ import {
   type SymmetryParams,
   type Transform,
 } from "../fractal/types";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

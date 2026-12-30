@@ -7,8 +7,8 @@ import {
 } from "./evolution-comparison";
 import { evolutionSceneContentDigest } from "./evolution-identity";
 import { EvolutionLineage, type LineageNodeInput } from "./evolution-lineage";
-import { initialState } from "./state";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 
 function input(key: string, snapshot?: SceneSnapshot): LineageNodeInput {
   return {

@@ -2,48 +2,60 @@
 import * as THREE from "three";
 import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
 import { balloonMarch } from "../fractal/balloon";
-import { clamp } from "../fractal/vec";
-import type { ShapeTrap, Vec3, Vec4 } from "../fractal/types";
+import { clamp, lightDirection } from "../fractal/vec";
+import type { ShapeTrap } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import type { SphereInversionTables } from "../fractal/sphere-inversion";
 import { presentationFloorSpec } from "../fractal/presentation-floor";
 
 import { rotatedW, wSupport } from "./rotor4";
-import { lightDirection } from "../fractal/vec";
 import {
   configureSurfaceGridTexture,
   configureSurfaceLUTTexture,
   setSurfaceGrid as packSurfaceGrid,
   setSurfaceGridEnabled as packSurfaceGridEnabled,
+} from "./surface-material-textures";
+import {
   setBulbSystem as packBulbSystem,
   retargetBulbSystem as packBulbRetarget,
   retargetEscapeSystem as packEscapeRetarget,
+  setEscapeSystem as packEscapeSystem,
+} from "./surface-material-escape-system";
+import {
   retargetMengerSystem as packMengerRetarget,
-  retargetSurfaceSystem as packSurfaceRetarget,
-  surfaceSystemVariant,
   setMengerSystem as packMengerSystem,
   setSphereInversionSystem as packSphereInversionSystem,
   setSphairahedronSystem as packSphairahedronSystem,
-  setEscapeSystem as packEscapeSystem,
-  setSurfaceShapeTrapUniforms as packSurfaceShapeTrapUniforms,
+} from "./surface-material-subject-system";
+import {
+  retargetSurfaceSystem as packSurfaceRetarget,
+  setSurfaceSystem as packSurfaceSystem,
+} from "./surface-material-ifs-system";
+import { surfaceSystemVariant } from "./surface-material-rebuild";
+import { setSurfaceShapeTrapUniforms as packSurfaceShapeTrapUniforms } from "./surface-material-shape-install";
+import {
   setSurfaceBalloon as packSurfaceBalloon,
   setSurfaceMaterials as packSurfaceMaterials,
   setSurfaceLighting as packSurfaceLighting,
   setSurfaceGroundPlane as packSurfaceGroundPlane,
+} from "./surface-material-scene";
+import {
   installSurfaceTiling,
   materialSurfaceTiling,
-  setSurfaceSystem as packSurfaceSystem,
-} from "./surface-material";
-import type { SurfaceGroundPlaneSpec } from "./surface-material";
+} from "./surface-material-tiling-install";
+import type { SurfaceGroundPlaneSpec } from "./surface-material-scene";
 import {
   setSurface4Lighting as packSurface4Lighting,
   setSurface4Balloon as packSurface4Balloon,
   setSurface4Materials as packSurface4Materials,
   setSurface4GroundPlane as packSurface4GroundPlane,
-  retargetSurfaceSystem4 as packSurface4Retarget,
-  surface4SystemVariant,
-  setSurfaceSystem4 as packSurfaceSystem4,
   setSurfaceView4 as packSurfaceView4,
-} from "./surface-material-4d";
+} from "./surface-material-4d-scene";
+import {
+  retargetSurfaceSystem4 as packSurface4Retarget,
+  setSurfaceSystem4 as packSurfaceSystem4,
+} from "./surface-material-4d-system";
+import { surface4SystemVariant } from "./surface-material-4d-rebuild";
 import { SURFACE_MAX_MAPS } from "./surface-system-program";
 import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 import { surfaceMaterialsWithin } from "./surface-slots";
@@ -54,7 +66,7 @@ import type { BulbDE } from "../fractal/bulb-de";
 import type { MengerDE } from "../fractal/menger-de";
 import type { SphairahedronDE } from "../fractal/sphairahedron-de";
 import { BULB_ITERATIONS } from "../fractal/bulb-de";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de-state";
 import {
   resolveSurfaceExposure,
   surfaceExposuresEqual,
@@ -65,11 +77,9 @@ import type {
 } from "../fractal/surface-exposure";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
-import {
-  surfaceDescentCostWeight,
-  surfaceOriginVisibleRadius,
-} from "../fractal/surface-de";
-import type { SurfaceDE4 } from "../fractal/surface-de-4d";
+import { surfaceDescentCostWeight } from "../fractal/surface-de";
+import { surfaceOriginVisibleRadius } from "../fractal/surface-de-state";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
 import { latticePresentationPolicyOf } from "../fractal/lattice-march";
 import {
   isResolvedLatticeTiling,
@@ -79,9 +89,8 @@ import {
 import { type SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import { balloonClearsGridBox } from "../fractal/surface-grid";
 import type { SurfaceGrid } from "../fractal/surface-grid";
-import { SURFACE_COLOR_SOURCES } from "./surface-params";
+import { SURFACE_COLOR_SOURCES, sessionLight } from "./surface-params";
 import type { SurfaceParams } from "./surface-params";
-import { sessionLight } from "./surface-params";
 import { SURFPERF, fitSurfaceTarget } from "./surface-scene-job";
 import type { SurfaceScene } from "./surface-scene";
 

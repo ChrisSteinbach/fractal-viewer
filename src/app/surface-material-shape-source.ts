@@ -3,12 +3,9 @@
  * distance dispatch and the baked mesh-atlas sampler the shape trap and
  * the emitters share.
  */
-import type { MeshAssetId } from "../fractal/mesh-shapes";
-import {
-  type ShapeSpec,
-  shapeSdfSource,
-  shapeSpecsMeshIds,
-} from "../fractal/shapes";
+import type { MeshAssetId } from "../fractal/mesh-asset";
+import type { ShapeSpec } from "../fractal/types";
+import { shapeSdfSource, shapeSpecsMeshIds } from "../fractal/shapes";
 import {
   activeMeshSdfAtlas,
   meshSdfAtlasShaderIndex,

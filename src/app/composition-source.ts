@@ -4,9 +4,10 @@ import {
   PRESET_NAMES,
   presetTransforms,
   type Preset,
-} from "../fractal/presets";
+} from "../fractal/presets-catalog";
 import type { Transform } from "../fractal/types";
-import { decodeScene, type SceneSnapshot } from "./persist";
+import { decodeScene } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 
 export interface CompositionSources {
   saved(id: string): SceneSnapshot | null;

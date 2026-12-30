@@ -5,7 +5,8 @@ import {
   surfaceLightingRuntime,
 } from "../fractal/surface-lighting";
 import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
-import type { ShapeTrap, Vec3 } from "../fractal/types";
+import type { ShapeTrap } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 import { lightDirection } from "../fractal/vec";
 import {
@@ -16,18 +17,16 @@ import {
   SURFACE_PREVIEW_HIT_FLOOR,
   SURFACE_PREVIEW_MARCH_STEPS,
   SURFACE_PREVIEW_SHADOW_STEPS,
-} from "./surface-material";
+} from "./surface-material-limits";
 import { previewMaxDepth, type RenderTier } from "./render-tier";
 import { ESCAPE_TIME_ITERATIONS } from "../fractal/escape-de";
 import { BULB_ITERATIONS } from "../fractal/bulb-de";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de-state";
 import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
-import {
-  surfaceDescentCostWeight,
-  surfaceOriginVisibleRadius,
-} from "../fractal/surface-de";
-import type { SurfaceDE4 } from "../fractal/surface-de-4d";
+import { surfaceDescentCostWeight } from "../fractal/surface-de";
+import { surfaceOriginVisibleRadius } from "../fractal/surface-de-state";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
 import {
   isResolvedLatticeTiling,
   type ResolvedTiling,
@@ -37,7 +36,7 @@ import {
   surfaceMaterialsNeedShadow,
   type SurfaceMaterialSlots,
 } from "../fractal/surface-material-wire";
-import type { SurfaceComputeFrameSpec } from "./surface-compute";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
 import {
   depthInOrdinaryLight,
   focusMovedTo,
@@ -45,7 +44,7 @@ import {
   type FocusCamera,
   type FocusInView,
 } from "./surface-focus";
-import { fitSurfaceComputeRaster } from "./surface-compute";
+import { fitSurfaceComputeRaster } from "./surface-compute-raster";
 import {
   SURFACE_CAMERA_FORWARD,
   SURFACE_FOCUS_AWAY,

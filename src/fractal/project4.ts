@@ -1,9 +1,8 @@
-import type { Mat4 } from "./vec";
-import type { Vec3, Vec4 } from "./types";
+import type { Mat4, Vec3, Vec4 } from "./vec";
 
 /**
  * The 4D view's projection pipeline as composed AFFINE MAPS, pure and
- * dependency-free — the CPU twin of `src/app/scene.ts`'s `FOUR_D_VERTEX`
+ * dependency-free — the CPU twin of `src/app/points-scene-materials.ts`'s `FOUR_D_VERTEX`
  * vertex shader (scene.ts:198-236), factored so a future 4D histogram
  * accumulator (a `flame.ts`-style hand-inlined hot loop) can project a raw
  * (x, y, z, w) chaos-game point straight to camera clip space without
@@ -177,7 +176,7 @@ export const SLICE_GHOST_FLOOR = 0.06;
  * The soft w-slice window: a Gaussian opacity centered on `center`
  * with standard-deviation-like `width`, floored at `floor` so the rest of the
  * cloud stays visible as ghost context outside the slice. CPU twin of the
- * GLSL slice in `scene.ts`'s `FOUR_D_VERTEX` (`slice = floor + (1 − floor) *
+ * GLSL slice in `points-scene-materials.ts`'s `FOUR_D_VERTEX` (`slice = floor + (1 − floor) *
  * exp(-0.5 * d * d)` where `d = (s − uSliceCenter) / uSliceWidth`). The flame
  * and point-cloud paths pass {@link SLICE_GHOST_FLOOR}; the solid (voxel)
  * render passes `floor = 0` (see {@link SLICE_GHOST_FLOOR}).
@@ -196,7 +195,7 @@ export function sliceWeight(
  * The frozen 4D view parameters a render (flame or solid) was entered
  * with — moved here from `flame-4d.ts` since it describes projection
  * state, not anything specific to the flame accumulator: everything
- * `accumulateFlame4`/`accumulateVoxels4` need to reproduce `scene.ts`'s
+ * `accumulateFlame4`/`accumulateVoxels4` need to reproduce `points-scene-materials.ts`'s
  * `FOUR_D_VERTEX` shader's signed-w normalization and soft w-slice, held
  * constant for the whole accumulation (unlike the live point-cloud view,
  * whose rotor/support amplitude are recomputed every frame as the tumble

@@ -573,12 +573,10 @@ import {
   hybridChainQuaternion,
   mandelboxClassic,
   mandelboxRings,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-escape";
 import { mulberry32 } from "../src/fractal/rng";
-import {
-  analyzeSurfaceSystem,
-  transformSigmas,
-} from "../src/fractal/surface-de";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { transformSigmas } from "../src/fractal/surface-de-transforms";
 import type { Transform, VariationType } from "../src/fractal/types";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
@@ -669,7 +667,7 @@ let chainR = 0;
 let chainDr = 1;
 let chainIters = 0;
 
-/** `variations.ts`'s `foldAxis`, duplicated for the reason `escape-de.ts`
+/** `variation-folds.ts`'s `foldAxis`, duplicated for the reason `escape-de.ts`
  * duplicates it: the prototype must stay allocation-free and term-for-term. */
 function foldAxis(t: number): number {
   return 2 * Math.max(-1, Math.min(1, t)) - t;

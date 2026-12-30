@@ -54,7 +54,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  *   `descendFold` refine=false, the estimator the fold GLSL marches.
  * - `core: "affine"` emits the width-4 REFINED ladder instead: A/B beam
  *   chains plus the rank-3/4 V1/V2 validity slots, with the refined sibling
- *   certificate `refinedCert` on every escaped sibling — `surface-de.ts`'s
+ *   certificate `refinedCert` on every escaped sibling — `surface-de-descent.ts`'s
  *   `descend` refine=TRUE, i.e. {@link estimateDistanceRefined}, which is
  *   what `surface-material-glsl-affine.ts`'s body (the f32
  *   formulation this port follows line for line) marches. Reusing the fold
@@ -142,7 +142,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  *   lens arm: this core IS the refined estimator, so its root descents
  *   take the inner cutoff — THE FOLD-LENS WRAPPER below).
  * - `core: "fold4"` (the 4D fold-branch sweep) is the FOLD frontier one
- *   dimension up — `surface-de-4d.ts`'s `descendFold4` refine=FALSE,
+ *   dimension up — `surface-de-fold-4d.ts`'s `descendFold4` refine=FALSE,
  *   behind the identical view lift — for the 4D systems whose BASE maps
  *   fold (`deHasFolds4`, the CPU's own routing key). refine=false is
  *   3D's fold-core precedent, not a shortcut: the fold GLSL marches the
@@ -512,128 +512,6 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  * surface-de-gpu-layout.ts. See docs/modules/fractal-surface-gpu.md
  * for the file index and the frozen tail offsets.
  */
-
-export {
-  SURFACE_GPU_HIT_FLOOR,
-  SURFACE_GPU_PARAMS_BYTES,
-  SURFACE_GPU_LENS_POST_BYTES,
-  SURFACE_GPU_PARAMS_BALLOON_BYTES,
-  SURFACE_GPU_PARAMS_PLANE_BYTES,
-  SURFACE_GPU_PARAMS_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS_BALLOON_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS_PLANE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS_SCHEDULE_BYTES,
-  SURFACE_GPU_PARAMS_BALLOON_SCHEDULE_BYTES,
-  SURFACE_GPU_PARAMS_PLANE_SCHEDULE_BYTES,
-  SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS_BALLOON_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS_PLANE_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_CHAOS_BYTES,
-  SURFACE_GPU_PARAMS_CHAOS_BYTES,
-  SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_CHAOS_BYTES,
-  SURFACE_GPU_PARAMS4_BYTES,
-  SURFACE_GPU_PARAMS4_LENS_BYTES,
-  SURFACE_GPU_LENS4_POST_BYTES,
-  SURFACE_GPU_PARAMS4_ESCAPE_BYTES,
-  SURFACE_GPU_PARAMS_SPHERE_INV_BYTES,
-  SURFACE_GPU_PARAMS4_SPHERE_INV_BYTES,
-  SURFACE_GPU_PARAMS_SPHAIRA_BYTES,
-  SURFACE_GPU_PARAMS4_SPHAIRA_BYTES,
-  SURFACE_GPU_PARAMS4_BALLOON_BYTES,
-  SURFACE_GPU_PARAMS4_PLANE_BYTES,
-  SURFACE_GPU_PARAMS4_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS4_BALLOON_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS4_PLANE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS4_SCHEDULE_BYTES,
-  SURFACE_GPU_PARAMS4_BALLOON_SCHEDULE_BYTES,
-  SURFACE_GPU_PARAMS4_PLANE_SCHEDULE_BYTES,
-  SURFACE_GPU_PARAMS4_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS4_BALLOON_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS4_PLANE_SCHEDULE_CONDENSATION_BYTES,
-  SURFACE_GPU_PARAMS4_CHAOS_BYTES,
-  SURFACE_GPU_PARAMS4_SCHEDULE_CONDENSATION_CHAOS_BYTES,
-  SURFACE_GPU_PARAMS_TRAP_BYTES,
-  SURFACE_GPU_PARAMS4_TRAP_BYTES,
-  SURFACE_GPU_TILING_BYTES,
-  SURFACE_GPU_PARAMS_TILING_BYTES,
-  SURFACE_GPU_PARAMS4_TILING_BYTES,
-  SURFACE_GPU_PARAMS4_ESCAPE_TILING_BYTES,
-  SURFACE_GPU_MAP_VEC4,
-  SURFACE_GPU_MAP_STATE_STRIDE_VEC4,
-  SURFACE_GPU_MAP4_VEC4,
-  SURFACE_GPU_MAP4_STATE_STRIDE_VEC4,
-  SURFACE_GPU_BLOCKS_BINDING,
-  SURFACE_GPU_SHADE_BYTES,
-  SURFACE_GPU_UNIFORM_MAP_SLOTS,
-  SURFACE_COMPUTE_MAX_MAPS,
-  SURFACE_GPU_SHADE_PATTERN_BYTES,
-  SURFACE_GPU_SHADE_LIGHTING_BYTES,
-  SURFACE_GPU_SHADE_OPTICS_BYTES,
-  SURFACE_GPU_SHADE_FLOOR_TAIL_BYTES,
-  SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
-  SURFACE_GPU_TRANSPORT_MAX_INTERFACES,
-  SURFACE_GPU_TRANSPORT_SHADOW_STEPS,
-  SURFACE_GPU_TRANSPORT_PENDING,
-  SURFACE_GPU_TRANSPORT_COMPLETE,
-  SURFACE_GPU_TRANSPORT_RESIDUAL,
-  SURFACE_GPU_TRANSPORT_UNRESOLVED,
-  SURFACE_GPU_TRANSPORT_INVALID,
-  SURFACE_GPU_TRANSPORT_SKIPPED,
-  SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS,
-  SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS,
-  SURFACE_GPU_RAY_ACTIVE,
-  SURFACE_GPU_RAY_HIT,
-  SURFACE_GPU_RAY_MISS,
-  SURFACE_GPU_RAY_EXHAUSTED,
-  SURFACE_GPU_RAY_PLANE,
-} from "./surface-de-gpu-layout";
-export {} from "./surface-de-gpu-wire";
-export {
-  type SurfaceGpuKernelOptions,
-  surfaceGpuWorkgroupBytes,
-  type SurfaceGpuPose,
-  type SurfaceGpuRunParams,
-} from "./surface-de-gpu-options";
-export {
-  packSurfaceGpuParams,
-  type SurfaceGpuGroundPlane,
-  packEscapeGpuParams,
-  packEscapeGpuMaps,
-  packBulbGpuParams,
-} from "./surface-de-gpu-pack";
-export {
-  packMengerGpuParams,
-  packMenger4GpuParams,
-  packSphairaGpuParams,
-  packSphaira4GpuParams,
-  packSphairaGpuTables,
-} from "./surface-de-gpu-pack-subjects";
-export {
-  type SurfaceGpu4View,
-  packSurface4GpuParams,
-  packEscape4GpuParams,
-  packEscape4GpuMaps,
-  packSphereInversionGpuParams,
-  packSphereInversion4GpuParams,
-} from "./surface-de-gpu-pack4";
-export {
-  packSurfaceGpuMaps,
-  writeSurfaceGpuRootHidden,
-  packSurfaceGpuMaps4,
-} from "./surface-de-gpu-maps";
-export {
-  type SurfaceGpuShadeParams,
-  packSurfaceGpuShade,
-  packSurfaceGpuShadeMaps,
-  packSurfaceGpuOpticsMaps,
-} from "./surface-de-gpu-shade";
-export {
-  surfaceMeshSdfWgslSource,
-  SURFACE_GPU_SEED_WORKGROUP_SIZE,
-  SURFACE_GPU_SEED_PARAMS_BYTES,
-  packSurfaceGpuSeed,
-  surfaceComputeSeedWgsl,
-} from "./surface-de-gpu-helpers";
 
 export function surfaceDeKernelWgsl(opts: SurfaceGpuKernelOptions): string {
   const settings = buildSettings(opts);

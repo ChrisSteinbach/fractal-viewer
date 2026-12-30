@@ -141,7 +141,7 @@ _is_ the demo.
 | `fractal/types.ts`         | `Vec4`, rotation/shear arity, `Bounds` + w                                   | a v2 of the `Transform` shape                                                                                                                    |
 | `fractal/variations.ts`    | apply the documented scheme with w carried through                           | radial warps use the full 4D radius — a later third family (the Mandelbox folds) needed no scheme change: w just folds like any other axis       |
 | `fractal/color.ts`         | `"w"` color mode                                                             | shader-side when the rotation is shader-side                                                                                                     |
-| `fractal/presets.ts`       | pentatope gasket, tesseract flake, double-rotation spiral                    | 3D presets embed at w = 0                                                                                                                        |
+| `fractal/presets-*.ts`     | pentatope gasket, tesseract flake, double-rotation spiral                    | 3D presets embed at w = 0                                                                                                                        |
 | `fractal/random-system.ts` | 4D "surprise" with the same contraction heuristics                           | later                                                                                                                                            |
 | `app/scene.ts`             | w attribute, `mat4` rotation uniform, slice uniforms                         | `onBeforeCompile`                                                                                                                                |
 | `app/orbit.ts`             | unchanged                                                                    | the 3D camera orbits the projection; 4D view rotation is separate state (a quaternion pair)                                                      |
@@ -223,7 +223,7 @@ here so the "why" doesn't have to be reconstructed from the git log:
   built and is now dead. `persist.ts` instead threads an optional `w` block
   through the EXISTING `#v1` codec, field-for-field matching `WExtension` and
   clamped against the same `MIN`/`MAX_W_*` constants the editor sliders read
-  (`state.ts`). Every pre-4D link keeps decoding exactly as before, and
+  (`state-params.ts`). Every pre-4D link keeps decoding exactly as before, and
   `encodeTransform` canonicalizes through `isFlatTransform` so an all-flat
   system's bytes stay byte-identical to a pre-4D one, not merely compatible
   with it.
@@ -236,7 +236,7 @@ here so the "why" doesn't have to be reconstructed from the git log:
   is sparse, so zeroing every row in the group returns the system to the 3D
   path live.
 - **Presets as data.** The pentatope gasket and the double-rotation spiral
-  (§6) are ordinary `Transform[]` factories in `presets.ts` whose maps carry a
+  (§6) are ordinary `Transform[]` factories in `presets-flakes.ts` whose maps carry a
   `w` block, joining the Presets dropdown under a "4D" `<optgroup>` beside
   every 3D preset — not a separate entry point, and not the one-way "Current
   System → 4D" embed button this section anticipated needing (that button,

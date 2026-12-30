@@ -9,10 +9,8 @@ import {
   analyzeSphairahedronSystem,
   resolveSphairahedron,
 } from "../fractal/sphairahedron";
-import type {
-  SphairahedronAuthored,
-  SphairahedronConstruction,
-} from "../fractal/sphairahedron";
+import type { SphairahedronAuthored } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import type { TwistAuthored } from "../fractal/twist";
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import type {

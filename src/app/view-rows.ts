@@ -4,7 +4,7 @@
  * four-view layout.
  */
 import { fourDColorNeedsAttribute } from "../fractal/color";
-import { type AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   type PointsAxisProjection,
   type PointsViewLayout,
@@ -13,7 +13,7 @@ import {
   MENGER_SLAB_REFUSAL,
   SPHERE_INVERSION_SLAB_REFUSAL,
   SPHAIRAHEDRON_SLAB_REFUSAL,
-} from "./surface-eligibility";
+} from "./surface-eligibility-subjects";
 import {
   type PanelContext,
   type SurfaceSessionKind,
@@ -102,7 +102,7 @@ export class ViewRows {
   private readonly autoOrbitSpeedNumeric: RangeNumberControl;
   private readonly autoOrbitSpeedLabel: HTMLElement;
   // 4D VIEW controls. "4D" is a DERIVED property of the system now (see
-  // affine4.ts's systemIsFlat/state.ts's systemIsNonFlat) rather than a mode
+  // affine4.ts's systemIsFlat/state-view.ts's systemIsNonFlat) rather than a mode
   // with its own entry/exit button, so only the tumble/slice block remains
   // here; its visibility (and the sub-blocks that hide alongside it — see
   // updateLabels) is a VIEW gate keyed on that same non-flatness, not a
@@ -381,7 +381,7 @@ export class ViewRows {
     this.pointsLayoutRow.classList.toggle("hidden", rendering);
 
     // "4D" is a DERIVED property of the system (see affine4.ts's systemIsFlat
-    // via state.ts's systemIsNonFlat), NOT a fourth render mode — so this is a
+    // via state-view.ts's systemIsNonFlat), NOT a fourth render mode — so this is a
     // VIEW gate, orthogonal to the segmented control above. The presets block,
     // transform list, and editor all STAY VISIBLE and live for a non-flat
     // system exactly as for a flat one — only the controls that are genuinely

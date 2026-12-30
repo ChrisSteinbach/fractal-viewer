@@ -41,14 +41,16 @@
 import { writeFileSync } from "node:fs";
 import { mulberry32 } from "../src/fractal/rng";
 import { encodePng } from "./de-preview";
+import { SPHAIRAHEDRON_FUDGE } from "../src/fractal/sphairahedron";
+import { buildSphairahedron } from "../src/fractal/sphairahedron-families";
 import {
-  SPHAIRAHEDRON_FUDGE,
-  buildSphairahedron,
   foldSphairahedron,
   makeSphairahedronScratch,
+} from "../src/fractal/sphairahedron-fold";
+import {
   sphairahedronTileSDF,
   type SphairahedronConstruction,
-} from "../src/fractal/sphairahedron";
+} from "../src/fractal/sphairahedron-geometry";
 import { sampleSphairahedronCloud } from "../src/fractal/sphairahedron-sample";
 
 const FUDGE = SPHAIRAHEDRON_FUDGE;

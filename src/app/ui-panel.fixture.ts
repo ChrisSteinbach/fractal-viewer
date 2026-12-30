@@ -2,12 +2,12 @@
  * siblings, one per panel section): the production markup, mounted fresh for
  * every test, a full set of silent handlers, and ways to find a control. */
 
-import type { UiHandlers } from "./ui";
-import { initialState } from "./state";
-import type { AppState } from "./state";
-import { applyScalarControl } from "./control-spec";
-import type { ScalarControlSpec } from "./control-spec";
-import { defaultTransforms } from "../fractal/presets";
+import type { UiHandlers } from "./ui-handlers";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
+import { applyScalarControl } from "./control-spec-core";
+import type { ScalarControlSpec } from "./control-spec-core";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import type { Transform } from "../fractal/types";
 import indexHtml from "./index.html?raw";
 

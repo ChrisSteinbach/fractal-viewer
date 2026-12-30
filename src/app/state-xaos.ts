@@ -2,18 +2,19 @@
 import {
   resolveChaosEntry,
   chaosRowIsNonTrivial,
-  runChaosGame,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
+import { runChaosGame } from "../fractal/chaos-game";
 import type { AppState } from "./state-model";
 import type { Transform } from "../fractal/types";
 import { mulberry32 } from "../fractal/rng";
-import { conjugateApart, nextId } from "../fractal/presets";
+import { conjugateApart } from "../fractal/presets-compositions";
+import { nextId } from "./append-transform";
 
 /**
  * Partition a transform list into its finest Xaos BLOCKS: the connected
  * components of "i and j pick each other at full weight" — chi(i→j) AND
- * chi(j→i) both resolve to 1 (`chaos-game.ts`'s `resolveChaosEntry`). A
+ * chi(j→i) both resolve to 1 (`chaos-game-prepare.ts`'s `resolveChaosEntry`). A
  * system with no chaos rows at all is one block (every entry reads 1, the
  * classic byte-identical case); the "Add system as isolated block"
  * gesture's own output — the old block(s) reading 0 toward the new one,
@@ -140,12 +141,12 @@ export function detectXaosLeaks(
  * `value` — the fold-lengths' editing discipline (types.ts's
  * absent-means-classic convention) applied to a chi row: the row
  * materializes into the document only on THIS first touch (an absent row
- * already reads as all-1s at consumption — `chaos-game.ts`'s
+ * already reads as all-1s at consumption — `chaos-game-prepare.ts`'s
  * `resolveChaosEntry` — so materializing it with literal 1s everywhere
  * else is value-identical to leaving it absent), and a row edited back to
  * functionally-all-1s is REMOVED again (`chaosRowIsNonTrivial` is the ONE
  * predicate — never re-derived here). `value` is stored RAW, exactly like
- * `persist.ts`'s `decodeChaosRow` and `variations.ts`'s fold lengths: the
+ * `persist-transforms.ts`'s `decodeChaosRow` and `variations.ts`'s fold lengths: the
  * domain (entries `>= 0`) belongs to `resolveChaosEntry` at consumption,
  * not to this writer — a negative or out-of-range `value` is faithfully
  * stored and resolved at read time exactly as an authored one would be.
@@ -226,7 +227,7 @@ const XAOS_BLOCK_GAP = 0.4;
  * enough that its own silhouette clears the EXISTING system's silhouette
  * along +x, plus {@link XAOS_BLOCK_GAP} of daylight — the fern|sponge
  * presets' "the two clear each other with a visible gap" rule
- * (`presets.ts`'s `FERN_SPONGE_OFFSET`), generalized from a constant
+ * (`presets-compositions.ts`'s `FERN_SPONGE_OFFSET`), generalized from a constant
  * hand-picked for those two specific systems to any pair, by actually
  * MEASURING both systems' extent instead of assuming one.
  *
@@ -278,7 +279,7 @@ export type XaosBlockAppend = { transforms: Transform[] } | { refused: string };
 /**
  * "Add system as isolated block" (the xaos matrix editor's construction
  * gesture): append `incoming`'s maps to `existing`, conjugated apart along x by
- * `offsetX` ({@link computeXaosBlockOffset}, via `presets.ts`'s
+ * `offsetX` ({@link computeXaosBlockOffset}, via `presets-compositions.ts`'s
  * `conjugateApart`), with block-structured chaos rows written
  * automatically — every EXISTING map's row extends with 0s toward the new
  * block (materializing an absent row first: an absent row means "1

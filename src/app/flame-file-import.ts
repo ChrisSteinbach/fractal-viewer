@@ -1,15 +1,27 @@
 /**
- * Import: `.flame` XML to encoded scenes. A never-throwing trust boundary.
- * The mapping and its refusals are in `flame-file.ts`'s header and
- * `docs/flame-interop.md`.
+ * Import: `.flame` XML to encoded scenes, a second file format beside
+ * `scene-file.ts`'s JSON. The mapping onto our vocabulary, exact where the two
+ * coincide and warned about where they do not, is in `docs/flame-interop.md`.
+ *
+ * A never-throwing trust boundary, like `scene-file.ts`'s `decodeImportFile`:
+ * anything unusable becomes `null` (not a flame file at all) or a dropped flame
+ * with a warning, never an exception. Every `encoded` string that
+ * {@link decodeFlameFile} returns has been through `decodeScene` and found
+ * loadable. What flam3 has and we do not degrades with a readable warning
+ * instead of rejecting the file. Several complete `<flame>` roots back to back,
+ * the shape Electric Sheep's genome servers served, are wrapped in `<flames>`,
+ * so every flame in the file imports instead of none.
+ *
+ * It reads with `DOMParser`, so unlike `scene-file.ts` it needs a browser (its
+ * tests run under jsdom).
  */
 import {
   DEFAULT_COLOR_SPEED,
   MAX_TRANSFORMS,
   chaosRowIsNonTrivial,
   resolveChaosEntry,
-} from "../fractal/chaos-game";
-import { resolveHighlightPower } from "../fractal/flame";
+} from "../fractal/chaos-game-prepare";
+import { resolveHighlightPower } from "../fractal/flame-tonemap";
 import { CUSTOM_PALETTE_ID } from "../fractal/palette";
 import type { RampPalette, RgbStop } from "../fractal/palette";
 import {
@@ -18,9 +30,11 @@ import {
 } from "../fractal/palette-ramp";
 import type { Transform, Variation, VariationType } from "../fractal/types";
 import { COLLECTION_CAP } from "./collection";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
-import type { SceneSnapshot } from "./persist";
-import { PARAM, clampToSpec, initialState } from "./state";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import type { SceneSnapshot } from "./scene-snapshot";
+import { PARAM, clampToSpec } from "./state-params";
+import { initialState } from "./state-initial";
 import {
   IDENTITY_COEFS,
   composeCoefs,
@@ -74,7 +88,7 @@ const MAX_XFORM_WEIGHT = 10000;
  * modern `color_speed`, else the deprecated `symmetry` it superseded
  * (`speed = (1 - symmetry) / 2` — flam3's own conversion). `undefined` when
  * neither attribute is present or parseable, which leaves
- * `Transform.colorSpeed` absent so `chaos-game.ts`'s
+ * `Transform.colorSpeed` absent so `chaos-game-prepare.ts`'s
  * {@link DEFAULT_COLOR_SPEED} applies.
  *
  * The conversion checks out on its fixed point: flam3's default
@@ -253,7 +267,7 @@ function xformToTransform(
     position: [coefs.e, coefs.f, 0],
     rotation: [0, 0, rotation],
     // scale.z = 0 pins the orbit to the z = 0 plane, where our 3D variation
-    // lifts agree with flam3's planar formulas exactly (see `flame-file.ts`).
+    // lifts agree with flam3's planar formulas exactly (`docs/flame-interop.md`).
     scale: [scaleX, scaleY, 0],
   };
   if (Math.abs(shear) > 1e-9) transform.shear = [shear, 0, 0];
@@ -282,10 +296,10 @@ function xformToTransform(
 
   // Per-xform color: `color` is the palette slot and
   // `color_speed`/`symmetry` the blend rate — our `colorIndex`/`colorSpeed`
-  // outright (see `flame-file.ts`'s header). Store only what the file actually says: an
-  // absent or malformed attribute leaves the key OFF, so `chaos-game.ts`'s
-  // derived even spread / DEFAULT_COLOR_SPEED apply and the import renders
-  // exactly as it did before this module read the attributes at all.
+  // outright (`docs/flame-interop.md`, fact 4). Store only what the file
+  // actually says: an absent or malformed attribute leaves the key OFF, so the
+  // chaos game's derived even spread / DEFAULT_COLOR_SPEED apply and the import
+  // renders exactly as it did before this module read the attributes at all.
   const colorIndex = attrNumber(el, "color");
   if (colorIndex !== undefined) transform.colorIndex = clampUnit(colorIndex);
   const colorSpeed = xformColorSpeed(el);
@@ -302,7 +316,7 @@ function xformToTransform(
   }
 
   // Per-xform opacity: `Transform.opacity` outright (flam3's deposit weight
-  // through the same adjust_percentage curve, `chaos-game.ts`'s
+  // through the same adjust_percentage curve, `chaos-game-prepare.ts`'s
   // resolvePlotWeight). Stored only below 1, so a fully visible map stays
   // absent and renders exactly as before the attribute was read. A final
   // xform's opacity means something else in flam3 (see the loop above).

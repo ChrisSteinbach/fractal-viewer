@@ -1,4 +1,5 @@
-import type { Rotation4, Vec4 } from "../fractal/types";
+import type { Rotation4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 import { clamp } from "../fractal/vec";
 
 /**

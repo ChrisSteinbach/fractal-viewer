@@ -14,7 +14,7 @@ import {
   transportLogIndexBytes,
   transportWorkBytes,
 } from "../fractal/finite-transport-work";
-import { SURFACE_GPU_SEED_WORKGROUP_SIZE } from "../fractal/surface-de-gpu";
+import { SURFACE_GPU_SEED_WORKGROUP_SIZE } from "../fractal/surface-de-gpu-helpers";
 import { SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH } from "./surface-compute-batches";
 import { surfaceComputePins } from "./surface-compute-pins";
 import { SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS } from "./surface-compute-transport";
@@ -41,7 +41,7 @@ export interface SurfaceComputeSeedDispatch {
 }
 
 /**
- * The frame seed's dispatches (`surface-de-gpu.ts`'s
+ * The frame seed's dispatches (`surface-de-gpu-helpers.ts`'s
  * `surfaceComputeSeedWgsl`, which writes `color`, `layer` and `states` on
  * the device) for a `width x height` raster: ONE 2D dispatch of
  * {@link SURFACE_GPU_SEED_WORKGROUP_SIZE}-square workgroups, tiled only

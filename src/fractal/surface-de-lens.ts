@@ -12,7 +12,7 @@ import {
   inverseSwirlInto,
   swirlMarchInverseLipschitz,
 } from "./swirl-lens";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The 3D final-transform lens that is not one affine inverse: a pure fold

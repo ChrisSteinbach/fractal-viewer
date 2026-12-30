@@ -117,7 +117,7 @@
  *   (REF directly; A0/A1 via their bit-identical tracker passes).
  * - Tone-mapped: `tonemapFlame` each histogram with one fixed TonemapParams
  *   (the app's shipped defaults: exposure 1, gamma 2.4, gammaThreshold
- *   DEFAULT_GAMMA_THRESHOLD, vibrancy 1 — state.ts's
+ *   DEFAULT_GAMMA_THRESHOLD, vibrancy 1 — state-params.ts's
  *   DEFAULT_FLAME_EXPOSURE/GAMMA/VIBRANCY restated because that module pulls
  *   in the app graph), then mass-normalized L1 on the tone-mapped RGB as a
  *   PER-CHANNEL-SUM (all width*height*3 channels pooled, alpha excluded —
@@ -417,37 +417,38 @@
  */
 
 import { rotationMatrix4, toTransform4 } from "../src/fractal/affine4";
-import { WARMUP_ITERATIONS } from "../src/fractal/chaos-game";
-import {
-  prepareChaosGame4,
-  plotPoint4,
-  stepOrbit4,
-} from "../src/fractal/chaos-game-4d";
+import { WARMUP_ITERATIONS } from "../src/fractal/chaos-game-orbit";
+import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
+import { plotPoint4, stepOrbit4 } from "../src/fractal/chaos-game-orbit-4d";
 import {
   chamberContentFit,
   poseTilingForContent,
 } from "../src/fractal/chamber-content";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  createFlameHistogram,
   tonemapFlame,
+} from "../src/fractal/flame-tonemap";
+import {
+  createFlameHistogram,
   viewFlameHistogram,
-} from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame";
+} from "../src/fractal/flame-histogram";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
 import type { Mat4 } from "../src/fractal/vec";
 import { accumulateFlame4 } from "../src/fractal/flame-4d";
 import {
   createLatticePointTilingProposal,
-  createPointTilingCursorState,
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   resolvePointTilingPlan,
-  visitPointTilingAttemptBounded,
-  visitPointTilingImagesExhaustive,
   type LatticePointTilingPlan,
   type LatticePointTilingProposal,
+} from "../src/fractal/point-tiling-plan";
+import {
+  createPointTilingCursorState,
+  visitPointTilingAttemptBounded,
+  visitPointTilingImagesExhaustive,
   type PointTilingImageVisitor,
 } from "../src/fractal/point-tiling";
-import { pentatope } from "../src/fractal/presets";
+import { pentatope } from "../src/fractal/presets-flakes";
 import {
   composeFlameProjection4,
   composeRotorProjection4,
@@ -456,8 +457,8 @@ import {
   type FourDView,
 } from "../src/fractal/project4";
 import { mulberry32 } from "../src/fractal/rng";
-import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
+import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
 import { resolveTiling, type LatticeTilingSpec } from "../src/fractal/tiling";
 import type { SymmetryParams } from "../src/fractal/types";
 import { FOUR_D_SLICE_WIDTH } from "../src/app/points-look";
@@ -521,9 +522,9 @@ const UNIFORM_COLOR = { kind: "uniform", color: [1, 1, 1] } as {
   kind: "uniform";
   color: [number, number, number];
 };
-/** The app's shipped flame tonemap defaults (state.ts's
+/** The app's shipped flame tonemap defaults (state-params.ts's
  * DEFAULT_FLAME_EXPOSURE/GAMMA/VIBRANCY restated — that module pulls in the
- * app graph) with flame.ts's own DEFAULT_GAMMA_THRESHOLD. */
+ * app graph) with flame-tonemap.ts's own DEFAULT_GAMMA_THRESHOLD. */
 const TONEMAP = {
   exposure: 1,
   gamma: 2.4,

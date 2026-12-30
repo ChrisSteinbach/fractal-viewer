@@ -12,19 +12,21 @@ import {
   packVoxelBalloonPalette,
   packVoxelBalloonTint,
   packVoxelPresentation,
-  sampleVoxelAlpha,
   setVoxelBalloon,
   solidBalloonCenterIsEmpty,
   updateVoxelMaxHierarchyTexture,
   voxelMaxHierarchyLevelTexture,
 } from "./voxel-material";
+import { sampleVoxelAlpha } from "../fractal/voxel-raymarch";
 import { SOLID_BALLOON_ECHO_WEIGHT } from "./voxel-shader-balloon";
 import { voxelFragmentFor } from "./voxel-shader";
 import { presentationFloorSpec } from "../fractal/presentation-floor";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import { resolveTiling } from "../fractal/tiling";
-import { buildVoxelMaxHierarchy } from "../fractal/voxel-max-hierarchy";
-import { VOXEL_MAX_HIERARCHY_TRAVERSAL_CELL_SPAN } from "../fractal/voxel-max-hierarchy";
+import {
+  buildVoxelMaxHierarchy,
+  VOXEL_MAX_HIERARCHY_TRAVERSAL_CELL_SPAN,
+} from "../fractal/voxel-max-hierarchy";
 
 const A3 = resolveTiling({ group: "a3" });
 const CLIPPED_A3 = resolveTiling({

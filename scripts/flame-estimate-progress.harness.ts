@@ -48,12 +48,10 @@
 import {
   adaptiveDownsampleFlame,
   createAdaptiveDownsampleJob,
-  createFlameHistogram,
-} from "../src/fractal/flame";
-import type {
-  DensityEstimatorParams,
-  FlameHistogram,
-} from "../src/fractal/flame";
+} from "../src/fractal/flame-adaptive";
+import { createFlameHistogram } from "../src/fractal/flame-histogram";
+import type { DensityEstimatorParams } from "../src/fractal/flame-adaptive";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
 import { mulberry32 } from "../src/fractal/rng";
 
 const OUT_W = 400;
@@ -83,7 +81,7 @@ function thinFrame(): FlameHistogram {
 }
 
 /** The imported genomes' authored estimator params (r=11, c=0.6, min=0) and
- * the app's defaults (6/0.4/0 — `state.ts`'s `DEFAULT_ESTIMATOR_MINIMUM_RADIUS`
+ * the app's defaults (6/0.4/0 — `state-params.ts`'s `DEFAULT_ESTIMATOR_MINIMUM_RADIUS`
  * is 0, not the 2 an earlier revision of this sheet said). */
 const PARAM_SETS: { label: string; params: DensityEstimatorParams }[] = [
   {

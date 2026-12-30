@@ -2,15 +2,15 @@
  * What a narrower probe for the shading costs and changes. Measured, never judged.
  */
 import { balloonBall } from "../../fractal/balloon-ball";
-import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de";
-import type { SurfaceDE } from "../../fractal/surface-de";
-import { SURFACE_GPU_HIT_FLOOR } from "../../fractal/surface-de-gpu";
-import type { Vec3 } from "../../fractal/types";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import { SURFACE_GPU_HIT_FLOOR } from "../../fractal/surface-de-gpu-layout";
+import type { Vec3 } from "../../fractal/vec";
 import { SurfaceComputeRenderer } from "../surface-compute";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute";
+} from "../surface-compute-types";
 import { surfaceSlotColors, surfaceTrapIndices } from "../surface-slots";
 import { describeError } from "./page";
 import type { ActivityBadge } from "./page";

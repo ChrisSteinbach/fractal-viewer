@@ -1,17 +1,12 @@
+import { composeVariations } from "./variations";
+import { resolveFoldRadii, CLASSIC_FOLD_RADII } from "./variation-folds";
 import {
-  composeVariations,
-  resolveFoldRadii,
   resolveJuliaParams,
   resolveCurlParams,
   isClassicJuliaParams,
   isClassicCurlParams,
-  juliaVariationFn,
-  curlVariationFn,
-  CLASSIC_FOLD_RADII,
   CLASSIC_JULIA_PARAMS,
   CLASSIC_CURL_PARAMS,
-  isParametricVariationType,
-  activeExactFlam3VariationTypes,
   resolveBipolarShift,
   resolvePdjParams,
   resolveRectanglesParams,
@@ -23,11 +18,19 @@ import {
   resolveNgonParams,
   resolvePieParams,
   resolveWedgeSphParams,
-  flam3IntCast,
-  rintHalfEven,
   NO_PRE_AFFINE_COUPLING,
   preAffineCoupling,
-} from "./variations";
+} from "./variation-params";
+import {
+  juliaVariationFn,
+  curlVariationFn,
+  flam3IntCast,
+  rintHalfEven,
+} from "./flam3-variations";
+import {
+  isParametricVariationType,
+  activeExactFlam3VariationTypes,
+} from "./variation-families";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
 import { VARIATION_TYPES } from "./types";

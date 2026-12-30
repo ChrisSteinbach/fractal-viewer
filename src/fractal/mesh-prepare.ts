@@ -14,7 +14,7 @@ import {
   validateMeshVertexLinks,
   type MeshTopologyEdge,
 } from "./mesh-topology";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 function freezeVertices(vertices: readonly Vec3[]): readonly Vec3[] {
   return Object.freeze(

@@ -5,27 +5,25 @@ import {
   TESSERACT,
   TWENTY_FOUR_CELL,
 } from "../fractal/polytopes";
-import type { Preset } from "../fractal/presets";
-import type { Vec4 } from "../fractal/types";
+import type { Preset } from "../fractal/presets-catalog";
+import type { Vec4 } from "../fractal/vec";
 import { Guides, type GuidesDeps } from "./guides";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import { withSphairahedronField } from "./sphairahedron-controls";
+import { initialState } from "./state-initial";
+import { selectTransform, setRenderMode, setShowGuides } from "./state-view";
 import {
-  initialState,
-  selectTransform,
   setDepthLift,
   setFinalTransform,
-  setRenderMode,
   setSchedule,
-  setShowGuides,
-  setSphairahedron,
   setSymmetryOrder,
-  setTiling,
   setTransforms,
   updateTransform,
-  type AppState,
-} from "./state";
+} from "./state-composition";
+import { setSphairahedron, setTiling } from "./state-subjects";
+import type { AppState } from "./state-model";
 import type { SubjectGuideSpec } from "./subject-guides";
 
 /** The scene with its guides, which keeps them the way `scene.ts` does: each

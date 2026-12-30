@@ -8,7 +8,7 @@ import {
 } from "./four-d-view";
 import type { FourDPose } from "./four-d-view";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 
 // prettier-ignore
 const IDENTITY = [

@@ -4,8 +4,8 @@ import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameOptions,
   SurfaceComputeFrameSpec,
-  SurfaceComputeRenderer,
-} from "./surface-compute";
+} from "./surface-compute-types";
+import type { SurfaceComputeRenderer } from "./surface-compute";
 import {
   SurfaceComputeFrames,
   type SurfaceComputeFramesDeps,

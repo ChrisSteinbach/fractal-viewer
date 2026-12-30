@@ -50,7 +50,7 @@
  * and ui-timeline.test.ts pins the panel select's options against it — the same
  * discipline as `RENDER_STYLES`. The preference is session-only, like
  * `autoUpdate` / `AppState.renderMode`: a viewing preference for THIS
- * device/sitting, not scene content, so `persist.ts`'s `SceneSnapshot`
+ * device/sitting, not scene content, so `scene-snapshot.ts`'s `SceneSnapshot`
  * omits it and the app always boots back to `"adaptive"`.
  */
 export const MORPH_DETAILS = ["adaptive", "dense", "full"] as const;
@@ -73,7 +73,7 @@ export const MORPH_MAX_POINTS = 400_000;
  * How many frames' worth of points a `"dense"` intermediate asks for (and
  * the multiplier on its ceiling): 8 ≈ 9 Hz shape updates against a 60 Hz
  * render loop — chunky enough to buy +3 stops of light, fine enough that a
- * multi-second morph still reads as motion. See state.ts's `MORPH_DETAILS`
+ * multi-second morph still reads as motion. See morph-budget.ts's `MORPH_DETAILS`
  * for the full preference vocabulary this factor implements.
  */
 export const MORPH_DENSE_FACTOR = 8;

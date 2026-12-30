@@ -9,9 +9,10 @@ import {
   type PentagridColorRule,
   type PentagridPalette,
 } from "../fractal/pentagrid-floor";
-import { PARAM, sceneFloor, setSceneFloor } from "./state";
+import { PARAM } from "./state-params";
+import { sceneFloor, setSceneFloor } from "./state-floor";
 import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   type ControlEffect,
   type SelectControlSpec,
@@ -23,7 +24,7 @@ import {
 // ——— The scene floor ———
 //
 // One Floor section, shown among Solid's, Surface's and Glass's own
-// settings, edits the scene's ONE floor (state.ts's `SceneFloor`). Every
+// settings, edits the scene's ONE floor (state-floor.ts's `SceneFloor`). Every
 // control reads the floor the current view draws (`sceneFloor`) and writes
 // through `setSceneFloor`, which keeps Solid's and Surface's document blocks
 // equal — so what is authored in one view is what the other two show.

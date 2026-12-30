@@ -1,6 +1,6 @@
 import { RendererLayout } from "./renderer-switch";
 import { createViewHandlers } from "./view-handlers";
-import type { AppState, RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state-model";
 import { initialState } from "./state-initial";
 
 function harness(options: { panelOpen?: boolean; pending?: RenderMode } = {}) {

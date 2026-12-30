@@ -73,8 +73,8 @@
  * Pure and DOM-free so the interleaving is pinned by unit tests — the
  * standing extraction discipline; main.ts keeps only the wiring.
  */
-import type { RenderMode } from "./state";
-import type { PresetView } from "../fractal/presets";
+import type { RenderMode } from "./state-model";
+import type { PresetView } from "../fractal/presets-tables";
 import type { FourDPose } from "./four-d-view";
 
 /** The two request fields consumption keys on — structurally satisfied by
@@ -110,7 +110,7 @@ export class PendingLoadHints {
   /** True while a loaded document's Saved-view 4D field — including an
    * explicit ABSENCE from a legacy/flat document — still waits to land. */
   private poseArmed = false;
-  /** A preset's authored view (`presets.ts`'s PRESET_VIEWS), replacing the
+  /** A preset's authored view (`presets-tables.ts`'s PRESET_VIEWS), replacing the
    * arrival's camera auto-fit. Its 4D half needs the landed cloud's bounds,
    * which is why it waits for the arrival rather than applying at click. */
   private viewHint: PresetView | null = null;

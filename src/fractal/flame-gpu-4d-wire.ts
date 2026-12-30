@@ -49,7 +49,7 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   368 scheduleTotalWeight f32 | 372 chaosEnabled u32 (zero = no chi
  *   rows — binding 6 is then an unread alias, the echoColors idiom) |
  *   376 emitterOverlapAttempts u32 (the host-packed runtime loop bound,
- *   `flame-gpu.ts`'s {@link EMITTER_OVERLAP_ATTEMPTS}) | 380 depthZ f32
+ *   `flame-gpu-wire.ts`'s {@link EMITTER_OVERLAP_ATTEMPTS}) | 380 depthZ f32
  *   (the depth lift's z amount, `depth-lift.ts`; zero = off, the old pad's
  *   default)
  *   384 colorMin vec4f (raw authored XYZ minima; w = the depth lift's w
@@ -127,7 +127,7 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   five of eight lanes, appended so the complete old 1232-byte Slot4 is
  *   unchanged.
  *   1296 SPARSE LANE BLOCK — the 3D Slot's block verbatim in shape and
- *   encoding (flame-gpu.ts's `writeSlotLanes` writes both), appended past
+ *   encoding (flame-gpu-lanes.ts's `writeSlotLanes` writes both), appended past
  *   the complete legacy Slot4: 1296 laneCount u32 | 1300 preBlurWeight f32
  *   (the first pad word, zero = none) + pad | 1312 laneWeights
  *   array<vec4f, 4> | 1376 laneTypes array<vec4u, 4> (`type | paramOffset
@@ -178,7 +178,7 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  * balloon LUT is the separate echoColors table at binding 5.
  *
  * chaosRows: array<f32> at binding 6 — the graph-directed selection rows
- * (flame-gpu.ts's `packChaosRowsTable` layout, the SAME helper: per-BASE-row
+ * (flame-gpu-pack.ts's `packChaosRowsTable` layout, the SAME helper: per-BASE-row
  * totals, then one cumulative row per base over the EXPANDED slots), read
  * only when `chaosEnabled` is 1; a chi-free document aliases the binding to
  * `colors` exactly as an echo-less one aliases binding 5.

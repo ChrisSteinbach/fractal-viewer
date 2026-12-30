@@ -5,7 +5,7 @@ import {
   glassCoreHit,
   glassDensity,
 } from "./glass-core";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 describe("Sealed's inclusion", () => {
   const grid = glassGrid(

@@ -102,13 +102,13 @@ src/
 │   ├── affine.ts        # Euler-XYZ rotation + TRS matrix compose/apply
 │   ├── chaos-game.ts    # the IFS iterator (the "chaos game")
 │   ├── color.ts         # HSL→RGB and the five color modes
-│   ├── presets.ts       # default + named systems (Sierpinski, Menger, flakes…)
+│   ├── presets-*.ts     # default + named systems (Sierpinski, Menger, flakes…)
 │   ├── rng.ts           # seedable PRNG for reproducible output
 │   └── …                # flame/voxel/surface render math, 4D twins, morphs
 └── app/       # The app: tested modules wired to Three.js and the DOM
     ├── scene.ts         # Three.js scene wrapper (point cloud, guides, fog)
     ├── orbit.ts         # spherical orbit-camera math (pure, tested)
-    ├── state.ts         # app state + reducers (pure, tested)
+    ├── state-*.ts       # app state + reducers (pure, tested)
     ├── ui.ts            # control panel + transform list (createElement)
     ├── interactions.ts  # pointer / touch / wheel handling
     ├── main.ts          # entry point — wires everything together

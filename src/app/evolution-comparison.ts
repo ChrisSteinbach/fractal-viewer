@@ -7,7 +7,7 @@
  * until explicitly replaced, cleared, or disposed. Showing either endpoint
  * is deliberately independent from graph selection.
  */
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
 import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import {

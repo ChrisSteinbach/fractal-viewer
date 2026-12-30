@@ -7,38 +7,33 @@ import {
 } from "./affine4";
 import {
   CHAOS_SUB_ORBIT_POINTS,
-  DEFAULT_COLOR_SPEED,
   ESCAPE_LIMIT,
-  MAX_TRANSFORMS,
   WARMUP_ITERATIONS,
+  plotPoint,
+} from "./chaos-game-orbit";
+import {
+  DEFAULT_COLOR_SPEED,
+  MAX_TRANSFORMS,
   derivedColorIndex,
   effectiveSymmetryOrder,
-  plotPoint,
   prepareChaosGame,
-  runChaosGame,
-} from "./chaos-game";
-import {
-  pickIndex4,
-  plotPoint4,
-  prepareChaosGame4,
-  runChaosGame4,
-  stepOrbit4,
-} from "./chaos-game-4d";
+} from "./chaos-game-prepare";
+import { runChaosGame } from "./chaos-game";
+import { pickIndex4, plotPoint4, stepOrbit4 } from "./chaos-game-orbit-4d";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
+import { runChaosGame4 } from "./chaos-game-4d";
 import { runChaosGame4TiledPoints } from "./chaos-game-tiled-4d";
-import type { PreparedChaosGame4 } from "./chaos-game-4d";
-import {
-  fernSpongeIsolated,
-  pentatope,
-  sierpinskiTetrahedron,
-} from "./presets";
+import type { PreparedChaosGame4 } from "./chaos-game-prepare-4d";
+import { fernSpongeIsolated } from "./presets-compositions";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
 import { prepareShapeSampler } from "./shapes";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec, Bounds4, Transform, Transform4 } from "./types";
 import { iterationRng, mulberry32 } from "./rng";
 import type { IterationRng, Rng } from "./rng";
 import { composeVariations4, preAffineCoupling4 } from "./variations4";
-import { resolvePointTilingPlan } from "./point-tiling";
+import { resolvePointTilingPlan } from "./point-tiling-plan";
 import { foldToChamber, resolveTiling, TILING_GROUP_INFO } from "./tiling";
-import type { Bounds4, Transform, Transform4, Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 describe("runChaosGame4TiledPoints", () => {
   it("applies genuine 4D finite images before view reduction with an origin pivot", () => {
@@ -211,7 +206,7 @@ describe("runChaosGame4TiledPoints", () => {
 
 // presets4.ts (the 4D spike's native-Transform4 preset module) was deleted
 // once "4D" was unified into an ordinary Transform's optional `w`
-// block: `presets.ts`'s `pentatope` + `toTransform4` now produce the
+// block: `presets-flakes.ts`'s `pentatope` + `toTransform4` now produce the
 // bit-identical Transform4[] its old `pentatopeGasket` did (composeAffine4
 // skips the lift's all-zero rotation exactly like an absent one — see
 // presets.test.ts), so this local alias keeps every assertion below

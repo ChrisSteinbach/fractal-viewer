@@ -12,7 +12,7 @@ import {
   enhanceRangeWithNumber,
   type RangeNumberControl,
 } from "./range-number-control";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { FocusInView } from "./surface-focus";
 
 /** Whether the next click on the picture picks the place, and whether the last

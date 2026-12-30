@@ -16,14 +16,12 @@
  * to fetch its shapes. Everything that waits therefore holds a ticket, and
  * what comes back after a newer request is dropped.
  */
-import {
-  pinCustomMeshAssets,
-  type CustomMeshAssetId,
-} from "../fractal/mesh-shapes";
+import { pinCustomMeshAssets } from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   MUTATION_DOMAINS,
   type MutationDomain,
-} from "../fractal/mutate-system";
+} from "../fractal/mutate-streams";
 import type { SceneCollection } from "./collection";
 import {
   breedChild,
@@ -80,10 +78,11 @@ import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import {
   deriveSurfaceDocumentEligibility,
   surfaceEligibilityHasRoute,
-  type SurfaceEligibilityResult,
 } from "./surface-eligibility";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import type { SurfaceLegForecastCopy } from "./surface-leg-verdict";
-import type { Ui, UiHandlers } from "./ui";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 
 const TILES = 8;
 const ATTEMPTS_PER_TILE = 8;

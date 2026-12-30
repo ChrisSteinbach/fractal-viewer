@@ -44,7 +44,7 @@
  * the WebGL fragment tracer — no adapter, `?surfacegl`, a lost device —
  * rendered an empty set in silence, which is the original complaint
  * surviving inside its own fix. The WebGL arm counts the COVERAGE flag its
- * tracer writes into alpha instead (scene.ts's `surfaceCoveredFraction`).
+ * tracer writes into alpha instead (surface-scene-settle.ts's `surfaceCoveredFraction`).
  * MEASURED on SwiftShader at
  * the fix: `--mode=sw --query=surfacegl` fails exactly this check on the
  * pre-fix build ("no toast explaining the blank frame (got null)") and passes

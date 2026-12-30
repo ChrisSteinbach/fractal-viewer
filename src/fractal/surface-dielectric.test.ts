@@ -1,4 +1,4 @@
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { rotationMatrix4 } from "./affine4";
 import {
   DIELECTRIC_ABSORPTION,

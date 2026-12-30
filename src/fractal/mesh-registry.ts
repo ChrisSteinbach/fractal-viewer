@@ -19,7 +19,7 @@ import {
 } from "./mesh-asset";
 import { CATALOG_GEOMETRY } from "./mesh-catalog";
 import { prepareMeshAsset } from "./mesh-prepare";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Structured-clone form installed into renderer workers exactly once. */
 export interface SerializedPreparedMeshAsset {

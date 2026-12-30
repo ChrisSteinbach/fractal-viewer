@@ -5,7 +5,7 @@
  * 3D (drop the rotated w) — into the SAME world-space {@link VoxelGrid} the
  * 3D path fills, weighted by the soft w-slice window when it is on, so the
  * solid render "solidifies the current w-slice" while the camera itself
- * stays live (only the tumble freezes — see `chaos-game-4d.ts`'s
+ * stays live (only the tumble freezes — see `chaos-game-prepare-4d.ts`'s
  * `PreparedChaosGame4` and `project4.ts`'s `RotorProjection4`/`FourDView`).
  *
  * Mirrors `flame-4d.ts`'s `accumulateFlame4` for the hand-inlined hot loop
@@ -18,12 +18,11 @@ import {
   CHAOS_SUB_ORBIT_POINTS,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  createEmitterStream,
-  emitterSeed,
   pickScheduleIndex,
-} from "./chaos-game";
-import { pickIndex4, plotPoint4, stepOrbit4 } from "./chaos-game-4d";
-import type { PreparedChaosGame4 } from "./chaos-game-4d";
+} from "./chaos-game-orbit";
+import { createEmitterStream, emitterSeed } from "./chaos-game-emitters";
+import { pickIndex4, plotPoint4, stepOrbit4 } from "./chaos-game-orbit-4d";
+import type { PreparedChaosGame4 } from "./chaos-game-prepare-4d";
 import {
   POSITION_COLOR_OFFSET,
   POSITION_COLOR_SCALE,
@@ -35,19 +34,21 @@ import type { FourDView, RotorProjection4 } from "./project4";
 import { sliceColorRemap, sliceWeight } from "./project4";
 import {
   createLatticePointTilingProposal,
-  createPointTilingCursorState,
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
+} from "./point-tiling-plan";
+import {
+  createPointTilingCursorState,
   pointTilingLatticeVisibility,
   visitPointTilingAttemptBounded,
 } from "./point-tiling";
 import type {
   LatticePointTilingProposal,
   PointTilingPlan,
-} from "./point-tiling";
+} from "./point-tiling-plan";
 import { BOUNDS_MARGIN, BOUNDS_QUANTILE, VOXEL_BOUNDS_SAMPLES } from "./voxel";
 import type { VoxelBounds, VoxelGrid } from "./voxel";
 import type { Rng } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import { depthOffsetZ } from "./depth-lift";
 
 /** Color for a transform outside `palette` — shouldn't happen; mirrors
@@ -405,7 +406,7 @@ export function computeVoxelBounds4(
  * Accumulate `iterations` more 4D chaos-game steps into a {@link VoxelGrid},
  * seen through a frozen 4D rotor (world-space, camera-independent — see this
  * module's doc). The 4D twin of `voxel.ts`'s `accumulateVoxels`, driving
- * `chaos-game-4d.ts`'s `PreparedChaosGame4` and hand-inlining
+ * `chaos-game-prepare-4d.ts`'s `PreparedChaosGame4` and hand-inlining
  * `stepOrbit4`/`plotPoint4`'s bodies exactly like `flame-4d.ts`'s
  * `accumulateFlame4` does (pick/affine/warp/symmetry post-rotation/
  * escape-reseed, resetting the structural color coordinate `c` to `0.5` on an
@@ -485,7 +486,7 @@ export function accumulateVoxels4(
   const { size, density, avgRGB } = grid;
   let maxDensity = grid.maxDensity;
   // Emitter-sample stream — accumulateFlame4's per-run reseedable object,
-  // one primary seed draw per emitter step (chaos-game.ts's emitterSeed).
+  // one primary seed draw per emitter step (chaos-game-emitters.ts's emitterSeed).
   // Inert without emitters.
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
@@ -498,14 +499,14 @@ export function accumulateVoxels4(
   // 4D system authored for the flame colors identically here.
   const structural = color.kind === "structural";
   const colorSlots = prepared.colorIndex;
-  // The final lens's plot-time recolor (`chaos-game.ts`'s
+  // The final lens's plot-time recolor (`chaos-game-prepare.ts`'s
   // resolveFinalColor): it moves only the PLOTTED coordinate `pc` below,
   // never the orbit's `c`. Speed 0 — every lens that authors none — skips
   // it, so the absent path is the pre-feature loop exactly.
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
-  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights), the
+  // Per-map plot opacity (`chaos-game-prepare.ts`'s preparePlotWeights), the
   // flame's term exactly: null is weight 1 everywhere, and multiplying the
   // slice weight by 1 is exact, so the opacity-free bake is unchanged.
   const plotWeights = prepared.plotWeight;
@@ -663,7 +664,7 @@ export function accumulateVoxels4(
 
   for (let n = 0; n < iterations; n++) {
     // Sub-orbit re-fuse — accumulateVoxels' chi block, four coordinates (see
-    // chaos-game.ts's CHAOS_SUB_ORBIT_POINTS): reseed from `rng` (the one
+    // chaos-game-orbit.ts's CHAOS_SUB_ORBIT_POINTS): reseed from `rng` (the one
     // stream here), reset to the entry pick, warm up unrecorded through the
     // real stepOrbit4, reset the structural color walk like an
     // escape-reseed's.
@@ -763,7 +764,7 @@ export function accumulateVoxels4(
     }
 
     // Symmetry: rotate this slot's FULL affine + variation output —
-    // see `chaos-game-4d.ts`'s `stepOrbit4`, which this mirrors exactly.
+    // see `chaos-game-orbit-4d.ts`'s `stepOrbit4`, which this mirrors exactly.
     // `null` (order 1, and every unrotated copy-0 slot at any order) skips
     // this, so the orbit stays byte-identical to the pre-symmetry loop
     // exactly where there is nothing to rotate.
@@ -807,7 +808,7 @@ export function accumulateVoxels4(
     prevBase = escaped ? -1 : baseIdx;
 
     // --- inlined plotPoint4(prepared, x, y, z, w, rng) ---------------------
-    // Post-word first, then the lens — chaos-game-4d.ts's plotPoint4 stage
+    // Post-word first, then the lens — chaos-game-orbit-4d.ts's plotPoint4 stage
     // for stage (single-stream consumer, so the B-picks draw from `rng`).
     let px = x;
     let py = y;

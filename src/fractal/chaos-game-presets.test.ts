@@ -3,47 +3,50 @@ import { systemPartsAreNonFlat, toTransform4 } from "./affine4";
 import {
   DEFAULT_COLOR_SPEED,
   derivedColorIndex,
-  runChaosGame,
   systemHasChaos,
-  systemHasEmitters,
-} from "./chaos-game";
+} from "./chaos-game-prepare";
+import { runChaosGame } from "./chaos-game";
+import { systemHasEmitters } from "./chaos-game-emitters";
 import { GEAR_SHAPE, shapeSdf } from "./shapes";
-import { isMeshAssetId, meshAsset, meshUnsignedDistance } from "./mesh-shapes";
+import { isMeshAssetId } from "./mesh-asset";
+import { meshAsset } from "./mesh-registry";
+import { meshUnsignedDistance } from "./mesh-query";
 import { runChaosGame4 } from "./chaos-game-4d";
+import { barnsleyFern, curlingFern, hyperfern } from "./presets-fern";
 import {
-  barnsleyFern,
   chiralLace,
-  curlingFern,
   dodecahedronFlake,
   doubleRotation,
   duoprism,
-  hopfBloom,
-  hyperkifs,
-  juliaStrata,
-  pentatopePinwheel,
-  fernSpongeIsolated,
-  fernSpongeLeak,
-  gearworks,
-  hyperfern,
   icosahedronFlake,
   jerusalemCube,
+  octahedronFlake,
+  sierpinskiPyramid,
+  sierpinskiTetrahedron,
+  sixteenCellFlake,
+  tesseract,
+  twentyFourCellFlake,
+} from "./presets-flakes";
+import {
+  hopfBloom,
+  juliaStrata,
+  pentatopePinwheel,
   juliaDust,
   juliaIsland,
   juliaPinwheel,
   juliaSet,
-  mandelboxKifs,
   mandelboxLattice,
-  octahedronFlake,
   radiolarian,
-  sierpinskiPyramid,
-  sierpinskiTetrahedron,
-  sixteenCellFlake,
-  starFoundry,
   swirlFlame,
   dyedSpiral,
-  tesseract,
-  twentyFourCellFlake,
-} from "./presets";
+} from "./presets-flame";
+import { hyperkifs, mandelboxKifs } from "./presets-surface";
+import {
+  fernSpongeIsolated,
+  fernSpongeLeak,
+  gearworks,
+  starFoundry,
+} from "./presets-compositions";
 import { mulberry32 } from "./rng";
 import type { Transform } from "./types";
 

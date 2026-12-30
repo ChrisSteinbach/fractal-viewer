@@ -1,7 +1,8 @@
 import { LEGACY_POSITION_AXIS_COLORS } from "../fractal/color";
 import { seedRamp } from "../fractal/palette-ramp";
 import { createColorEditor } from "./color-editor";
-import { initialState, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 import { presetLoadState } from "./preset-load";
 
 function setup(patch: Partial<AppState> = {}, surfaceActive = false) {

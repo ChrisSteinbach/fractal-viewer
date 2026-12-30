@@ -9,8 +9,8 @@ import {
   estimateBalloonDistanceSample,
 } from "../../fractal/balloon-de";
 import type { BalloonDistance } from "../../fractal/balloon-de";
+import { deHasFolds } from "../../fractal/surface-de-query";
 import {
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
   estimateDistanceRefinedSample,
@@ -19,24 +19,22 @@ import {
 import type {
   SurfaceDE,
   SurfaceDistanceSample,
-} from "../../fractal/surface-de";
+} from "../../fractal/surface-de-state";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
 import {
-  deHasFolds4,
   estimateDistance4RefinedSample,
   estimateDistance4Sample,
 } from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_RAY_EXHAUSTED,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
-} from "../../fractal/surface-de-gpu";
-import type {
-  SurfaceGpu4View,
-  SurfaceGpuPose,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-layout";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
 import { surfaceSwirlAcceptanceScale } from "../../fractal/swirl-lens";
 import type { ResolvedFiniteTiling } from "../../fractal/tiling";
 import {
@@ -49,7 +47,7 @@ import {
   estimateDistanceSampleTiled,
   estimateDistanceTiled,
 } from "../../fractal/tiling-de";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import * as THREE from "three";
 import {
   estimateSurface4Composed,

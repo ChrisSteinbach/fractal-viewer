@@ -89,7 +89,8 @@
 
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import { canonicalJson, lerpSystem } from "../fractal/morph";
+import { canonicalJson } from "../fractal/morph-blocks";
+import { lerpSystem } from "../fractal/morph";
 import type {
   SetAdmissibleEnds,
   SetPathBounds,
@@ -97,22 +98,20 @@ import type {
 import { setAdmissibleEnds } from "../fractal/morph-set-path";
 import type { MorphSystem } from "../fractal/morph";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { transformHasEmitter } from "../fractal/chaos-game";
+import { transformHasEmitter } from "../fractal/chaos-game-emitters";
+import { NEAR_SINGULAR_SIGMA } from "../fractal/surface-de-state";
 import {
-  NEAR_SINGULAR_SIGMA,
   pureFoldVariation,
   singularValues3,
-} from "../fractal/surface-de";
+} from "../fractal/surface-de-transforms";
 import { pureSwirlFinal } from "../fractal/swirl-lens";
-import type { Ball } from "../fractal/types";
+import type { Ball, HybridSchedule } from "../fractal/types";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { HybridSchedule, Vec3 } from "../fractal/types";
-import {
-  surfaceEligibilityOf,
-  MENGER_BALLOON_REFUSAL,
-  surfaceDescentRecordCount,
-} from "./surface-eligibility";
-import type { SurfaceRouteKind } from "./surface-eligibility";
+import type { Vec3 } from "../fractal/vec";
+import { surfaceEligibilityOf } from "./surface-eligibility";
+import { MENGER_BALLOON_REFUSAL } from "./surface-eligibility-subjects";
+import { surfaceDescentRecordCount } from "./surface-eligibility-capacity";
+import type { SurfaceRouteKind } from "./surface-eligibility-types";
 
 /** The sample count a leg is judged at: `lerpSystem` at k / 32, k = 0..32. */
 export const SURFACE_BLOCK_LEG_SAMPLES = 32;
@@ -350,7 +349,7 @@ function mapFlatCrossing(
     ["y", linearZero(a.scale[1], b.scale[1])],
     ["z", linearZero(a.scale[2], b.scale[2])],
   ];
-  // A non-flat pair's W scale is always emitted (morph.ts's lerpW); a
+  // A non-flat pair's W scale is always emitted (morph-fields.ts's lerpW); a
   // flat pair's lifts as its mean contraction, zero only with all three.
   if (a.w?.scale !== undefined && b.w?.scale !== undefined) {
     zeros.push(["w", linearZero(a.w.scale, b.w.scale)]);
@@ -365,7 +364,7 @@ function mapFlatCrossing(
     zeros.push(["postW", linearZero(postWa, postWb)]);
   }
   // One fold of one type at both readings lerps its weight linearly
-  // (morph.ts's lerpVariations); a type change blends two variations
+  // (morph-variations.ts's lerpVariations); a type change blends two variations
   // between them, which no descent takes and rule 3 refuses.
   const fa = emitter ? null : nonlinearOf(a, map);
   const fb = emitter ? null : nonlinearOf(b, map);
@@ -499,7 +498,7 @@ export function surfaceBlockLegSamples(
 
 /**
  * The SET-ADMISSIBLE path a leg takes, or null for the classic one: the
- * owner's accepted look for a Surface leg, `morph.ts`'s
+ * owner's accepted look for a Surface leg, `morph-set-path.ts`'s
  * `setAdmissibleEnds`. Only the union routes take it. An IFS surface is
  * the union of its maps' images, so a map duplicated from another adds
  * nothing to it, and a fold at its neutral lengths moves no point of it:

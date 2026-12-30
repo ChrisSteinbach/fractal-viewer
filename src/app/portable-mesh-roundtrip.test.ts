@@ -6,10 +6,11 @@ import {
   hasMeshAsset,
   serializePreparedCustomMeshAsset,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
-} from "../fractal/mesh-shapes";
-import { initialState } from "./state";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import { initialState } from "./state-initial";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import {
   decodeImportFile,
   encodeCollectionFile,

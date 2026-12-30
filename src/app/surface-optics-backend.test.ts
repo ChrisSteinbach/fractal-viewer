@@ -1,7 +1,7 @@
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets";
+import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets-tables";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import {
   SPHERE_INVERSION_GLASS_MAX_DEPTH,
   glassUsesExactSpheres,

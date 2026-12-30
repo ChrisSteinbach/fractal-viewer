@@ -1,17 +1,14 @@
 import { applyAffine, composeAffine } from "./affine";
 import { applyAffine4, composeAffine4, toTransform4 } from "./affine4";
-import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  estimateDistance,
-} from "./surface-de";
-import {
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  estimateDistance4,
-} from "./surface-de-4d";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
+import { buildSurfaceDE } from "./surface-de-build";
+import { estimateDistance } from "./surface-de";
+import { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { estimateDistance4 } from "./surface-de-4d";
 import { surfaceDeKernelWgsl } from "./surface-de-gpu";
-import type { HybridSchedule, Transform, Vec3 } from "./types";
+import type { HybridSchedule, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * Exact finite-word oracle for Surface's scheduled prefix. This deliberately

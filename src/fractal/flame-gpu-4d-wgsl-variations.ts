@@ -4,7 +4,7 @@
  * switch stays open here and `flame-gpu-4d-wgsl-warps.ts` carries its later
  * cases and closes it.
  */
-import { BIPOLAR_SAFE_TERM } from "./variations";
+import { BIPOLAR_SAFE_TERM } from "./variation-params";
 
 export const FLAME_GPU_VARIATIONS_4D_WGSL = /* wgsl */ `\
 // The 4D variation registry (variations4.ts's VARIATIONS4), case-indexed by

@@ -42,7 +42,8 @@
  * factor. 1.02 keeps the certified divisor >= 1.06x the densest measured
  * extent while costing 2% shell tightness.
  */
-import type { Ball, Vec3 } from "./types";
+import type { Ball } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Provenance margin multiplied onto the DE ball's radius before it
  * becomes the shell bound's divisor `rho` (module doc: measured ~4%

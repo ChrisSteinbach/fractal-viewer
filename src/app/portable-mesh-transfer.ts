@@ -1,22 +1,24 @@
 /** Durable/runtime transfer barrier for portable custom-mesh bundles. */
-import {
-  CUSTOM_MESH_SDF_RESOLUTION,
-  MAX_CUSTOM_MESHES_PER_SCENE,
-} from "../fractal/custom-mesh";
+import { CUSTOM_MESH_SDF_RESOLUTION } from "../fractal/custom-mesh";
+import { MAX_CUSTOM_MESHES_PER_SCENE } from "../fractal/mesh-asset";
 import {
   MESH_SDF_BAKE_VERSION,
+  installPreparedMeshSdfBake,
+  prepareSerializedMeshSdfBake,
+  type MeshSdfBake,
+  type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
   hasMeshAsset,
   installCustomMeshAsset,
-  installPreparedMeshSdfBake,
   installSerializedCustomMeshAsset,
-  prepareSerializedMeshSdfBake,
   prepareWorkerValidatedCustomMeshAsset,
-  type CustomMeshAssetId,
-  type MeshSdfBake,
-  type PreparedMeshAsset,
-  type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type {
+  CustomMeshAssetId,
+  PreparedMeshAsset,
+} from "../fractal/mesh-asset";
 import { rebakeCustomMeshSource } from "./custom-mesh-importer";
 import type {
   CustomMeshPutResult,

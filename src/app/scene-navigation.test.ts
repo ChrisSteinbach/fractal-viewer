@@ -3,8 +3,9 @@ import { SurfaceDoor } from "./surface-door";
 import { createSceneNavigation, type NavigationDeps } from "./scene-navigation";
 import { PendingLoadHints } from "./load-hints";
 import { OpenedLink } from "./opened-link";
-import { initialState } from "./state";
-import { encodeLink, toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { encodeLink } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import type { CameraPose } from "./orbit";
 function setup() {
   let state = initialState(false);

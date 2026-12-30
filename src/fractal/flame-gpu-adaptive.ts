@@ -8,8 +8,9 @@ import {
   OCCUPANCY_TILE,
   adaptiveClassMap,
   adaptiveGatherWork,
-} from "./flame";
-import type { DensityEstimatorParams, FlameHistogram } from "./flame";
+} from "./flame-adaptive";
+import type { DensityEstimatorParams } from "./flame-adaptive";
+import type { FlameHistogram } from "./flame-histogram";
 import { COLOR_FIXED_POINT_SCALE } from "./flame-gpu-wire";
 
 // ---------------------------------------------------------------------------

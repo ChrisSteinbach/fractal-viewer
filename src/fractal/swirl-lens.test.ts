@@ -8,7 +8,8 @@ import {
   validatedSwirlLensLipschitz,
   validatedSwirlLensRadius,
 } from "./swirl-lens";
-import type { Transform, Vec4 } from "./types";
+import type { Transform } from "./types";
+import type { Vec4 } from "./vec";
 import { composeVariations } from "./variations";
 import { composeVariations4 } from "./variations4";
 

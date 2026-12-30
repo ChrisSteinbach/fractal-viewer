@@ -80,11 +80,11 @@ import {
 } from "../src/fractal/escape-de";
 import type { EscapeDE } from "../src/fractal/escape-de";
 import { mulberry32 } from "../src/fractal/rng";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
 import {
-  analyzeSurfaceSystem,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
+} from "../src/fractal/surface-de-state";
 import type {
   SymmetryParams,
   Transform,

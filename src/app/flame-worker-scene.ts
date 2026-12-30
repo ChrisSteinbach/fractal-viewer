@@ -7,17 +7,16 @@
  * publishes a frame.
  */
 import { surfaceBalloonBall } from "../fractal/balloon-ball";
-import type { accumulateFlame } from "../fractal/flame";
-import type { FlameBalloonEcho } from "../fractal/flame";
-import type { Mat4 } from "../fractal/vec";
+import type { accumulateFlame, FlameBalloonEcho } from "../fractal/flame";
+import type { Mat4, Vec4 } from "../fractal/vec";
 import { BALLOON_RHO_MARGIN, buildBalloonFromBall } from "../fractal/balloon";
 import { symmetryIsNonFlat } from "../fractal/affine4";
-import { prepareChaosGame } from "../fractal/chaos-game";
-import type { PreparedChaosGame } from "../fractal/chaos-game";
-import { prepareChaosGame4 } from "../fractal/chaos-game-4d";
-import type { PreparedChaosGame4 } from "../fractal/chaos-game-4d";
-import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
-import type { SlotCapacityOverflow } from "../fractal/flame-gpu";
+import { prepareChaosGame } from "../fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../fractal/chaos-game-prepare";
+import { prepareChaosGame4 } from "../fractal/chaos-game-prepare-4d";
+import type { PreparedChaosGame4 } from "../fractal/chaos-game-prepare-4d";
+import { findSlotCapacityOverflow } from "../fractal/flame-gpu-lanes";
+import type { SlotCapacityOverflow } from "../fractal/flame-gpu-lanes";
 import {
   fourDColorNeedsAttribute,
   sameFourDRenderColorInputs,
@@ -40,9 +39,9 @@ import type { PaletteSpec } from "../fractal/palette";
 import { mulberry32 } from "../fractal/rng";
 import type { Rng } from "../fractal/rng";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
-import type { PointTilingPlan } from "../fractal/point-tiling";
+import type { PointTilingPlan } from "../fractal/point-tiling-plan";
 import type { TilingSpec } from "../fractal/tiling";
-import { installStartMeshAssets } from "../fractal/mesh-shapes";
+import { installStartMeshAssets } from "../fractal/mesh-registry";
 import {
   Cpu4DFlameBackend,
   CpuFlameBackend,
@@ -70,7 +69,6 @@ import type {
   SymmetryPlane,
   Transform,
   Transform4,
-  Vec4,
 } from "../fractal/types";
 
 /** The display size, and the accumulation size the selected engine runs at. */

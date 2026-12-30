@@ -55,7 +55,8 @@ import {
   estimateQJuliaDistance,
 } from "../src/fractal/qjulia-de";
 import { triplexPow8 } from "../src/fractal/variations";
-import type { Transform, Vec3 as CoreVec3 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3 as CoreVec3 } from "../src/fractal/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

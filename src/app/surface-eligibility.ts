@@ -13,7 +13,7 @@
  * part: `surface-eligibility-subjects.ts` (the blocks that replace the
  * transforms), `-forward.ts` (escape-time and Mandelbulb), `-capacity.ts`
  * (source and record ceilings), `-engine.ts` (which engine an accepted route
- * runs on), `-twist.ts` and `-types.ts`. Outside the parts, import from here.
+ * runs on), `-twist.ts` and `-types.ts`.
  *
  * This is the first slice of unifying the gate with `surfaceSession.start`'s
  * OWN re-derivation of the same routing (which still infers the escape4 and
@@ -26,17 +26,15 @@ import { systemPartsAreNonFlat } from "../fractal/affine4";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";
 import type { TwistAuthored } from "../fractal/twist";
+import { analyzeSurfaceSystem } from "../fractal/surface-de-prepare";
 import {
-  analyzeSurfaceSystem,
   emitterOnlySurfaceBandRefusal,
   surfaceAllHiddenRefusal,
-} from "../fractal/surface-de";
+} from "../fractal/surface-de-transforms";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
-import {
-  analyzeSurfaceSystem4,
-  systemFoldShaped4,
-} from "../fractal/surface-de-4d";
-import { systemHasChaos } from "../fractal/chaos-game";
+import { analyzeSurfaceSystem4 } from "../fractal/surface-de-prepare-4d";
+import { systemFoldShaped4 } from "../fractal/surface-de-transforms-4d";
+import { systemHasChaos } from "../fractal/chaos-game-prepare";
 import { shapeMeshIds } from "../fractal/shapes";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import { TILING_GROUP_INFO, isLatticeTilingSpec } from "../fractal/tiling";
@@ -69,42 +67,6 @@ import {
   deriveForwardEligibility,
   deriveForwardEligibility4,
 } from "./surface-eligibility-forward";
-
-export type {
-  SurfaceEligibilityDocument,
-  SurfaceEligibilityRecovery,
-  SurfaceEligibilityResult,
-  SurfaceRouteKind,
-} from "./surface-eligibility-types";
-export {
-  MENGER_BALLOON_REFUSAL,
-  MENGER_SLAB_REFUSAL,
-  SPHAIRAHEDRON_SLAB_REFUSAL,
-  SPHERE_INVERSION_DORMANT_FINISHES,
-  SPHERE_INVERSION_DORMANT_KALEIDOSCOPE,
-  SPHERE_INVERSION_DORMANT_LENS,
-  SPHERE_INVERSION_SLAB_REFUSAL,
-  sphairahedronRenderModeRefusal,
-  sphairahedronSessionRefusal,
-  sphereInversionComputeOnlySubject,
-  sphereInversionDormantDisclosures,
-  sphereInversionRenderModeRefusal,
-  sphereInversionSessionRefusal,
-  subjectRenderModeRefusal,
-} from "./surface-eligibility-subjects";
-export {
-  surfaceComputePreferred,
-  surfaceTakesMinutesOnWebgl,
-} from "./surface-eligibility-engine";
-export {
-  SURFACE_SHAPE_SOURCE_BUDGET_BYTES,
-  surfaceDescentRecordCount,
-} from "./surface-eligibility-capacity";
-export {
-  SURFACE_OPACITY_UNREAD,
-  surfaceTrapGeometryRestriction,
-} from "./surface-eligibility-forward";
-export { chainTwistGate } from "./surface-eligibility-twist";
 
 /**
  * The complete backend set shipped by the product, independent of which

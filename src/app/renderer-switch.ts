@@ -1,8 +1,9 @@
 import type { PointsViewLayout } from "./points-view-layout";
-import { setRenderMode, type AppState, type RenderMode } from "./state";
+import { setRenderMode } from "./state-view";
+import type { AppState, RenderMode } from "./state-model";
 import type { Opener, SurfaceSessionMode } from "./surface-door";
 import type { SurfaceSession } from "./surface-session";
-import { subjectRenderModeRefusal } from "./surface-eligibility";
+import { subjectRenderModeRefusal } from "./surface-eligibility-subjects";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 
 export interface SessionMode {

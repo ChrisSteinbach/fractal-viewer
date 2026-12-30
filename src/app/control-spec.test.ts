@@ -1,32 +1,38 @@
 import {
   applyPrimaryCustomPaletteEffects,
   applyRenderColorInputEffects,
-  applyScalarControl,
-  condensationBandMode,
   renderColorInputs,
-  SCALAR_CONTROLS,
-  shapeTrapGeometryBandMode,
-  shapeTrapSelectValue,
   surfaceColorLUT,
   surfaceColorSourceUsesOwnPalette,
-  tilingClipSelectValue,
-} from "./control-spec";
-import type { ControlEffects, ScalarControlSpec } from "./control-spec";
+} from "./control-spec-color";
+import { applyScalarControl } from "./control-spec-core";
+import {
+  condensationBandMode,
+  shapeTrapGeometryBandMode,
+  shapeTrapSelectValue,
+} from "./control-spec-trap";
+import { SCALAR_CONTROLS } from "./control-spec";
+import { tilingClipSelectValue } from "./control-spec-composition";
+import type { ControlEffects, ScalarControlSpec } from "./control-spec-core";
 import {
   DEFAULT_SOLID_PALETTE,
   FLAME_ITERATION_DETENTS,
-  initialState,
   MAX_COLOR_GAMMA,
   nearestFlameIterationDetentIndex,
   nearestLogDetentIndex,
   POINT_COUNT_DETENTS,
-  setShapeTrap,
-  setSymmetryOrder,
-  setSymmetryPlane,
-  setTiling,
   SOLID_ITERATION_DETENTS,
-  SURFACE_ANTIALIAS_DETENTS,
-} from "./state";
+} from "./state-params";
+import { initialState } from "./state-initial";
+import {
+  setShapeTrap,
+  setTiling,
+  setMengerTwist,
+  setSphairahedron,
+  setSphereInversion,
+} from "./state-subjects";
+import { setSymmetryOrder, setSymmetryPlane } from "./state-composition";
+import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
 import { buildColorModeLUT } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import { resolveBackground } from "./background";
@@ -36,11 +42,14 @@ import {
   LATTICE_CELL_SCALE_MAX,
   LATTICE_CELL_SCALE_MIN,
 } from "./constants";
-import { pentatope, PRESET_TRAPS } from "../fractal/presets";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
+import { pentatope } from "../fractal/presets-flakes";
+import {
+  PRESET_TRAPS,
+  PRESET_SPHERE_INVERSIONS,
+} from "../fractal/presets-tables";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { BUNDLED_SHAPES, BUNDLED_TRAP_SHAPES } from "./bundled-shapes";
-import { setMengerTwist, setSphairahedron, setSphereInversion } from "./state";
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets";
 
 /** Look up a table entry by its index.html element id. */
 function specById(id: string): ScalarControlSpec {

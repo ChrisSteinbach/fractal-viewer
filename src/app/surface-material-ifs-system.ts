@@ -10,18 +10,22 @@ import {
 } from "./surface-material-limits";
 import {
   SURFACE_FOLD_NONE,
-  SURFACE_LENS_SWIRL,
   SYM_PLANE_CODE,
   type SurfaceDE,
-} from "../fractal/surface-de";
+} from "../fractal/surface-de-state";
+import {
+  SURFACE_LENS_SWIRL,
+  validatedSwirlLensLipschitz,
+  validatedSwirlLensRadius,
+} from "../fractal/swirl-lens";
 import { SURFACE_FRAGMENT } from "./surface-material-fragment";
 import {
   SURFACE_MAX_MAPS,
   SURFACE_MAX_RECORDS,
 } from "./surface-system-program";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 import type * as THREE from "three";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import {
   installSphereInversionBlock,
@@ -41,10 +45,6 @@ import {
 } from "./surface-material-textures";
 import { surfaceFragmentFor } from "./surface-material-assembler";
 import { surfaceSystemVariant } from "./surface-material-rebuild";
-import {
-  validatedSwirlLensLipschitz,
-  validatedSwirlLensRadius,
-} from "../fractal/swirl-lens";
 
 /**
  * A continuous-motion block's in-place retarget of a 3D IFS material:

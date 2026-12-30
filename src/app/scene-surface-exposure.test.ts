@@ -1,8 +1,8 @@
 import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
-import { encodeSurfaceComputeHdr } from "./surface-compute";
-import { createSurfaceBlitMaterial } from "./surface-material";
+import { encodeSurfaceComputeHdr } from "./surface-compute-samples";
+import { createSurfaceBlitMaterial } from "./surface-material-present";
 
 const BRIGHTER = resolveSurfaceExposure(1);
 

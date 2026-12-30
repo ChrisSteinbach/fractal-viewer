@@ -1,7 +1,10 @@
 /** Live gradient, morph hold and generated backdrop for every render mode. */
 import type { SurfaceCalls } from "./surface-scene";
 import type { FourDView } from "./four-d-view";
-import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
+import type {
+  FlameWorkerCommand,
+  FlameWorkerEvent,
+} from "./flame-worker-protocol";
 import {
   FlameBackdropGenerator,
   FlameBackdropViewRefresh,
@@ -9,9 +12,9 @@ import {
 } from "./flame-backdrop-generator";
 import type { FractalScene } from "./scene";
 
-import { resolveFlameBackdropPalette } from "./state";
+import { resolveFlameBackdropPalette } from "./state-look";
 import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { MorphTween } from "./morph-tween";
 import { MORPH_TWEEN_MS } from "./morph-tween";
 import {

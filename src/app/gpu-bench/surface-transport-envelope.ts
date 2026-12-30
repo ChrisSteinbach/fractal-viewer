@@ -13,7 +13,7 @@ import {
   PRESET_SPHERE_INVERSIONS,
   PRESET_SURFACE_ROOMS,
   PRESET_VIEWS,
-} from "../../fractal/presets";
+} from "../../fractal/presets-tables";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
@@ -21,7 +21,7 @@ import {
 import type { SphereInversionDE } from "../../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../../fractal/sphere-inversion-de-4d";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import type { SurfaceMaterialSlots } from "../../fractal/surface-material-wire";
 import { hexToRgb01 } from "../../fractal/color";
 import { createGlassStudioBackground } from "../preset-background";
@@ -36,20 +36,20 @@ import {
   DEFAULT_SOLID_LIGHT_ELEVATION,
   DEFAULT_SURFACE_COLOR_SPEED,
   DEFAULT_SURFACE_ENV_LIGHT,
-} from "../state";
+} from "../state-params";
 import { SURFACE_COLOR_SOURCES } from "../surface-params";
 import {
   SURFACE_COMPUTE_JOINT_RAY_BYTES,
-  SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
   SURFACE_COMPUTE_TRANSPORT_RECORD_BYTES,
-  SurfaceComputeRenderer,
   surfaceComputeJointArenaBytes,
-} from "../surface-compute";
+} from "../surface-compute-raster";
+import { SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS } from "../surface-compute-transport";
+import { SurfaceComputeRenderer } from "../surface-compute";
+import type { SurfaceComputeAnyTarget } from "../surface-compute-target";
 import type {
-  SurfaceComputeAnyTarget,
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute";
+} from "../surface-compute-types";
 import {
   SURFACE_FULL_AO_TAPS,
   SURFACE_FULL_HIT_FLOOR,
@@ -59,7 +59,7 @@ import {
   SURFACE_PREVIEW_HIT_FLOOR,
   SURFACE_PREVIEW_MARCH_STEPS,
   SURFACE_PREVIEW_SHADOW_STEPS,
-} from "../surface-material";
+} from "../surface-material-limits";
 import { SPHERE_INVERSION_GLASS_MAX_DEPTH } from "../surface-optics-backend";
 import { sphereInversionShadeSlots } from "../surface-slots";
 import { lightDirection } from "../../fractal/vec";

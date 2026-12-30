@@ -25,7 +25,7 @@ import {
   type RealLightGrid,
   type RealLightRig,
 } from "./real-light";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Binding numbers in group 1, one per resource across every pass. */
 export const REAL_LIGHT_BINDING = {

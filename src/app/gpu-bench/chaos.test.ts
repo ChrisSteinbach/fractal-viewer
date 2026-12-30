@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { presetTransforms } from "../../fractal/presets";
-import { buildSurfaceDE } from "../../fractal/surface-de";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-4d";
+import { presetTransforms } from "../../fractal/presets-catalog";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
 import {
   SURFACE_GPU_MAP4_STATE_STRIDE_VEC4,
   SURFACE_GPU_MAP4_VEC4,
@@ -9,12 +9,14 @@ import {
   SURFACE_GPU_MAP_VEC4,
   SURFACE_GPU_PARAMS4_CHAOS_BYTES,
   SURFACE_GPU_PARAMS_CHAOS_BYTES,
-  packSurface4GpuParams,
+} from "../../fractal/surface-de-gpu-layout";
+import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
+import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
 import {
   surfaceChaosFrameAcceptance,
   surfaceChaosKernelSpec,

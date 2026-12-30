@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import { initialState, SURFACE_ANTIALIAS_DETENTS } from "./state";
+import { initialState } from "./state-initial";
+import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
 import { SURFACE_COLOR_SOURCES } from "./surface-params";
 import { SURFACE_LIGHTING_STARTERS } from "./surface-lighting-starters";
 import {

@@ -164,7 +164,7 @@ export const SURFACE_COMPUTE_JOB_WATCHDOG_MARGIN = 4;
  * writes each one stages (row C, 0/20 dead with them) but `writeBuffer`
  * STAGING held behind the fence — and the frame's own MEGABYTE PREFILL
  * was the app's volume, not the dispatches. `runFrame` no longer stages
- * that prefill: one `seedFrame` dispatch (`surface-de-gpu.ts`'s
+ * that prefill: one `seedFrame` dispatch (`surface-de-gpu-helpers.ts`'s
  * `surfaceComputeSeedWgsl`) seeds `color`, `layer` and `states` on the
  * device, and the ray lists that still scale with the raster are bounded
  * per group by {@link SURFACE_COMPUTE_FENCE_GROUP_STAGED_BYTES}, the

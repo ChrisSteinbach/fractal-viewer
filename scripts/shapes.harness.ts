@@ -71,12 +71,10 @@ import {
   shapeBoundingRadius,
   shapeSdf,
 } from "../src/fractal/shapes";
-import type { ShapeSpec } from "../src/fractal/shapes";
-import {
-  meshAsset,
-  meshContainsPoint,
-  type MeshAssetId,
-} from "../src/fractal/mesh-shapes";
+import type { ShapeSpec } from "../src/fractal/types";
+import { meshAsset } from "../src/fractal/mesh-registry";
+import { meshContainsPoint } from "../src/fractal/mesh-query";
+import type { MeshAssetId } from "../src/fractal/mesh-asset";
 import { mulberry32 } from "../src/fractal/rng";
 import type { Rng } from "../src/fractal/rng";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";

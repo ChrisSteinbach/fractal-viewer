@@ -3,20 +3,17 @@ import { analyzeBulbSystem } from "./bulb-system";
 import {
   MUTATION_DOMAINS,
   SEEDED_MUTATION_ALGORITHM_VERSION,
-  mutateSphereInversionBlock,
-  mutateSystemSeeded,
-} from "./mutate-system";
+} from "./mutate-streams";
+import { mutateSphereInversionBlock } from "./mutate-subject";
+import { mutateSystemSeeded } from "./mutate-system";
 import { resolveSphereInversion } from "./sphere-inversion";
-import type { MutationDomain, SeededMutationProfile } from "./mutate-system";
+import type { MutationDomain } from "./mutate-streams";
+import type { SeededMutationProfile } from "./mutate-system";
 import type { MorphSystem } from "./morph";
-import {
-  PRESET_MENGER_TWISTS,
-  PRESET_SPHAIRAHEDRONS,
-  doubleRotation,
-  presetTransforms,
-  sierpinskiTetrahedron,
-  swirlFlame,
-} from "./presets";
+import { PRESET_MENGER_TWISTS, PRESET_SPHAIRAHEDRONS } from "./presets-tables";
+import { doubleRotation, sierpinskiTetrahedron } from "./presets-flakes";
+import { presetTransforms } from "./presets-catalog";
+import { swirlFlame } from "./presets-flame";
 import { MIN_OCCUPIED_CELLS, scoreSystem } from "./random-system";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
@@ -51,7 +48,7 @@ function child(
 }
 
 /** Angular distance between two angles, shortest way around the circle
- * (mirrors `morph.ts`'s `nearestAngle` reasoning) — used to check a mutated
+ * (mirrors `morph-lerp.ts`'s `nearestAngle` reasoning) — used to check a mutated
  * rotation component against its base value without caring which side of a
  * `±π` wrap either landed on. */
 function angularDiff(a: number, b: number): number {

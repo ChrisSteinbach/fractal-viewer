@@ -23,14 +23,21 @@ const program = await build({
     resolveDir: process.cwd(),
     contents: `
 import * as THREE from 'three';
-import * as material3 from './src/app/surface-material';
-import * as material4 from './src/app/surface-material-4d';
-import * as core3 from './src/fractal/surface-de';
-import * as core4 from './src/fractal/surface-de-4d';
-import * as balloon from './src/fractal/balloon-de';
+import { createSurfaceMaterial } from './src/app/surface-material';
+import { setSurfaceSystem } from './src/app/surface-material-ifs-system';
+import { setSurfaceBalloon } from './src/app/surface-material-scene';
+import { createSurfaceMaterial4 } from './src/app/surface-material-4d';
+import { setSurfaceSystem4 } from './src/app/surface-material-4d-system';
+import { setSurfaceView4, setSurface4Balloon } from './src/app/surface-material-4d-scene';
+import { buildSurfaceDE } from './src/fractal/surface-de-build';
+import { estimateDistanceRefinedSample, estimateDistanceRefined } from './src/fractal/surface-de';
+import { buildSurfaceDE4 } from './src/fractal/surface-de-build-4d';
+import { estimateDistance4RefinedSample, estimateDistance4Refined } from './src/fractal/surface-de-4d';
+import { estimateBalloonDistance4Sample, estimateBalloonDistanceSample, estimateBalloonDistance4, estimateBalloonDistance } from './src/fractal/balloon-de';
 import {invertBalloon} from './src/fractal/balloon';
 import {buildBalloon,buildBalloon4} from './src/fractal/balloon-ball';
-import {sierpinskiTetrahedron,pentatope,swirlTetrahedronLens,swirlPentatopeLens} from './src/fractal/presets';
+import { sierpinskiTetrahedron, pentatope } from './src/fractal/presets-flakes';
+import { swirlTetrahedronLens, swirlPentatopeLens } from './src/fractal/presets-surface';
 import {mulberry32} from './src/fractal/rng';
 async function run() {
   THREE.ColorManagement.enabled=false;
@@ -52,18 +59,18 @@ async function run() {
     const final=fourD?swirlPentatopeLens():swirlTetrahedronLens();
     final.variations[0].weight*=-1;
     final.post={m:[0,1,0,-1,0,0,0,0,1],t:[.04,-.02,.01]};
-    const de=fourD?core4.buildSurfaceDE4(transforms,final):core3.buildSurfaceDE(transforms,final);
+    const de=fourD?buildSurfaceDE4(transforms,final):buildSurfaceDE(transforms,final);
     const rotor=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
     const w0=fourD?.031:0;
     const G=de.foldFinal.swirlLipschitz;
-    const baseSample=(p,cutoff=0)=>fourD?core4.estimateDistance4RefinedSample(de,[...p,w0],cutoff):core3.estimateDistanceRefinedSample(de,p,cutoff);
-    const baseScalar=(p,cutoff=0)=>fourD?core4.estimateDistance4Refined(de,[...p,w0],cutoff):core3.estimateDistanceRefined(de,p,cutoff);
+    const baseSample=(p,cutoff=0)=>fourD?estimateDistance4RefinedSample(de,[...p,w0],cutoff):estimateDistanceRefinedSample(de,p,cutoff);
+    const baseScalar=(p,cutoff=0)=>fourD?estimateDistance4Refined(de,[...p,w0],cutoff):estimateDistanceRefined(de,p,cutoff);
     for (const echo of [false,true]) {
       const b=fourD?buildBalloon4(de,1.6):buildBalloon(de,1.6);
-      const mat=fourD?material4.createSurfaceMaterial4():material3.createSurfaceMaterial();
+      const mat=fourD?createSurfaceMaterial4():createSurfaceMaterial();
       const colors=transforms.map(()=>[1,1,1]);
-      if(fourD){material4.setSurfaceSystem4(mat,de,colors);material4.setSurfaceView4(mat,rotor,w0,0);material4.setSurface4Balloon(mat,echo?{...b,far:10*b.rho}:null);}
-      else {material3.setSurfaceSystem(mat,de,colors);material3.setSurfaceBalloon(mat,echo?{...b,far:10*b.rho}:null);}
+      if(fourD){setSurfaceSystem4(mat,de,colors);setSurfaceView4(mat,rotor,w0,0);setSurface4Balloon(mat,echo?{...b,far:10*b.rho}:null);}
+      else {setSurfaceSystem(mat,de,colors);setSurfaceBalloon(mat,echo?{...b,far:10*b.rho}:null);}
       const shader=mat.fragmentShader;
       const start=shader.lastIndexOf('void main()');
       if(start<0)throw Error('Missing production shader entry');
@@ -74,8 +81,8 @@ async function run() {
       const mesh=new THREE.Mesh(geometry,mat);
       mesh.frustumCulled=false;
       scene.add(mesh);
-      const sample=(p,cutoff)=>!echo?baseSample(p,cutoff):fourD?balloon.estimateBalloonDistance4Sample(core4.estimateDistance4RefinedSample,de,b,p,w0,cutoff):balloon.estimateBalloonDistanceSample(core3.estimateDistanceRefinedSample,de,b,p,cutoff);
-      const scalar=(p,cutoff)=>!echo?baseScalar(p,cutoff):fourD?balloon.estimateBalloonDistance4(core4.estimateDistance4Refined,de,b,p,w0,cutoff).d:balloon.estimateBalloonDistance(core3.estimateDistanceRefined,de,b,p,cutoff).d;
+      const sample=(p,cutoff)=>!echo?baseSample(p,cutoff):fourD?estimateBalloonDistance4Sample(estimateDistance4RefinedSample,de,b,p,w0,cutoff):estimateBalloonDistanceSample(estimateDistanceRefinedSample,de,b,p,cutoff);
+      const scalar=(p,cutoff)=>!echo?baseScalar(p,cutoff):fourD?estimateBalloonDistance4(estimateDistance4Refined,de,b,p,w0,cutoff).d:estimateBalloonDistance(estimateDistanceRefined,de,b,p,cutoff).d;
       let failures=0,jumps=0,maxRatio=0,accepted=0,rejected=0,improved=0,transition=0;
       const count=700;
       for(let i=0;i<count;i++){

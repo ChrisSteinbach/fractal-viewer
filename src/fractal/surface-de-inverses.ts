@@ -1,12 +1,16 @@
-import { composeAffine, inverse3x3, isIdentityAffine } from "./affine";
+import {
+  composeAffine,
+  inverse3x3,
+  isIdentityAffine,
+  symmetryRotation,
+} from "./affine";
 import {
   buildChaosSelection,
   effectiveSymmetryOrder,
   prepareSchedule,
   systemHasChaos,
-  transformHasEmitter,
-} from "./chaos-game";
-import { symmetryRotation } from "./affine";
+} from "./chaos-game-prepare";
+import { transformHasEmitter } from "./chaos-game-emitters";
 import { resolveCondensationDepthBand } from "./condensation-de";
 import type {
   CondensationDE3,
@@ -51,9 +55,9 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec3,
   Affine,
 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The inverse records a 3D Surface build prepares from the document: the

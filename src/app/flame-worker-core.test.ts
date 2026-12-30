@@ -1,26 +1,27 @@
+import { accumulateFlame } from "../fractal/flame";
+import { adaptiveDownsampleFlame } from "../fractal/flame-adaptive";
 import {
-  accumulateFlame,
-  adaptiveDownsampleFlame,
   clampSupersampleToBudget,
   createFlameHistogram,
-  tonemapFlame,
   viewFlameHistogram,
+} from "../fractal/flame-histogram";
+import {
+  tonemapFlame,
   DEFAULT_GAMMA_THRESHOLD,
-} from "../fractal/flame";
-import type { FlameBalloonEcho, FlameHistogram } from "../fractal/flame";
+} from "../fractal/flame-tonemap";
+import type { FlameBalloonEcho } from "../fractal/flame";
+import type { FlameHistogram } from "../fractal/flame-histogram";
 import type { Mat4 } from "../fractal/vec";
 import { W_SIDE_PALETTES, buildColorModeLUT } from "../fractal/color";
 import { buildPaletteLUT } from "../fractal/palette";
-import { emitterSamplerCapability } from "../fractal/chaos-game";
-import { pentatope, sierpinskiTetrahedron } from "../fractal/presets";
+import { emitterSamplerCapability } from "../fractal/chaos-game-emitters";
+import { pentatope, sierpinskiTetrahedron } from "../fractal/presets-flakes";
 import { toTransform4 } from "../fractal/affine4";
 import { surfaceBalloonBall } from "../fractal/balloon-ball";
 import { BALLOON_RHO_MARGIN, buildBalloonFromBall } from "../fractal/balloon";
-import {
-  buildSurfaceDE,
-  surfaceOriginVisibleRadius,
-} from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { surfaceOriginVisibleRadius } from "../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import {
   composeFlameProjection4,
   composeRotorProjection4,
@@ -30,26 +31,28 @@ import type { Transform, Transform4 } from "../fractal/types";
 import {
   hasMeshAsset,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   FLAME_FILTER_RADIUS,
-  flameAccumBudgetBuckets,
   FlameGpuAdaptiveAbortError,
   FlameGpuSizeError,
   FlameGpuUnavailableError,
-  FlameWorkerSession,
-} from "./flame-worker-core";
+} from "./flame-accum-backend";
+import { flameAccumBudgetBuckets } from "./flame-accum-budget";
+import { FlameWorkerSession } from "./flame-worker-core";
 import type {
   FlameAccumBackend,
+  GpuBackendRequest,
+  GpuBackendRequest4,
+} from "./flame-accum-backend";
+import type {
   FlameWorkerCommand,
   FlameWorkerDeps,
   FlameWorkerEvent,
-  GpuBackendRequest,
-  GpuBackendRequest4,
   SharedFrameBuffers,
-} from "./flame-worker-core";
+} from "./flame-worker-protocol";
 
 // ---------------------------------------------------------------------------
 // Test harness
@@ -233,7 +236,7 @@ function stepScheduler(): {
  * every microtask queued so far (however many sequential `await`s a fake
  * GPU backend's promise chain took) has fully drained. Only needed by the
  * GPU-backend tests below, whose fakes return REAL promises: a CPU-only
- * run never actually suspends (`flame-worker-core.ts`'s `isPromiseLike`
+ * run never actually suspends (`flame-accum-backend.ts`'s `isPromiseLike`
  * guard skips `await` whenever a backend returns a plain value), so every
  * other test in this file keeps using the synchronous `scheduler.drain()`/
  * `step()` unmodified. A single `await Promise.resolve()` would NOT be
@@ -2365,7 +2368,7 @@ describe("FlameWorkerSession shared-frame transport", () => {
 // a `start`/restart opts in via `gpuPreference: "auto"` plus an injected
 // `createGpuBackend` factory; every fake backend below returns REAL promises
 // (unlike the CPU path, which never actually suspends — see
-// flame-worker-core.ts's `isPromiseLike`), so these tests drive the session
+// flame-accum-backend.ts's `isPromiseLike`), so these tests drive the session
 // with `drainAsync`/`flushMicrotasks` instead of the synchronous
 // `scheduler.drain()` every other test in this file uses.
 // ---------------------------------------------------------------------------

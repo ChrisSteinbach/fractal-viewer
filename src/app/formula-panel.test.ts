@@ -1,21 +1,18 @@
 // @vitest-environment jsdom
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import { GEAR_SHAPE } from "../fractal/shapes";
 import type { TwistAuthored } from "../fractal/twist";
 import { CHAIN_TWIST_CONTROL_IDS } from "./formula-panel";
 import indexHtml from "./index.html?raw";
 import { presetLoadState } from "./preset-load";
-import {
-  initialState,
-  setChainTwist,
-  setGlass,
-  setRenderMode,
-  setShapeTrap,
-  type AppState,
-  type RenderMode,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setChainTwist, setShapeTrap } from "./state-subjects";
+import { setGlass } from "./state-renderers";
+import { setRenderMode } from "./state-view";
+import type { AppState, RenderMode } from "./state-model";
 import { type SurfaceColorSource } from "./surface-params";
-import { Ui, type UiHandlers } from "./ui";
+import { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 
 /** Chain twist, Shape trap and the Depth lift in the real markup
  * (docs/panel-ia.md). */

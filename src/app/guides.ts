@@ -17,9 +17,9 @@
  */
 import { polytopeOf } from "../fractal/polytopes";
 import type { Ball } from "../fractal/types";
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 import type { FractalScene } from "./scene";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   deriveSphairaGuides,
   specToScaffold,

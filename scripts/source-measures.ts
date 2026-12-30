@@ -1,8 +1,9 @@
 /**
  * What the project is measured by as a whole: files that import each other in a
- * circle, exports that nobody uses, the share of the code that sits in long
- * functions and the share that stands in two places. `project-limits.test.ts`
- * holds these four, `source-size.test.ts` the size of each file. How much a
+ * circle or pass on each other's names, imports of what is not there, exports that
+ * nobody uses, the share of the code that sits in long functions and the share
+ * that stands in two places. `project-limits.test.ts` holds these,
+ * `source-size.test.ts` the size of each file. How much a
  * module is handed, and what only tests use, have no limit: `npm run health`
  * shows them beside the last health check's (`docs/health-check.md`).
  *
@@ -99,7 +100,15 @@ interface FileFacts {
   passedOnWhole: string[];
   /** How often each name stands in its code. Comments do not count. */
   uses: Map<string, number>;
+  /** The files it takes from, or replaces in a test, that are not there. */
+  missing: string[];
 }
+
+/** Imports in the text of a page or a bundle that a script makes. In a test such
+ * a text is an example. */
+const IMPORTS_IN_TEXT = /import\s*\{[^}]*\}\s*from\s*["']\.\/src\//;
+/** A test puts something else in a file's place. */
+const REPLACES = /^vi\.(do)?[mM]ock$/;
 
 function fileFacts(
   path: string,
@@ -111,13 +120,22 @@ function fileFacts(
     exported: new Map(),
     passedOnWhole: [],
     uses: new Map(),
+    missing: [],
   };
-  /** The project's file that a specifier means; none for a package or a style. */
-  const fileOf = (specifier: ts.Expression | undefined): string | undefined => {
+  /** Where each name it imports is from, by the name it has here. */
+  const imported = new Map<string, { from: string; name: string }>();
+  /** The project's file that a specifier means; none for a package or a page. */
+  const fileOf = (
+    specifier: ts.Expression | undefined,
+    folder = posix.dirname(path),
+  ): string | undefined => {
     if (!specifier || !ts.isStringLiteralLike(specifier)) return undefined;
     if (!specifier.text.startsWith(".")) return undefined;
-    const base = posix.join(posix.dirname(path), specifier.text);
-    return [base, `${base}.ts`, `${base}.mts`].find(has);
+    const base = posix.join(folder, specifier.text);
+    const found = [base, `${base}.ts`, `${base}.mts`].find(has);
+    if (!found && /^(src|scripts)\/(?!.*\.html\b)/.test(base))
+      facts.missing.push(base);
+    return found;
   };
   const take = (
     from: string | undefined,
@@ -145,6 +163,17 @@ function fileFacts(
     }
   };
 
+  /** Such a text starts in the project's folder. */
+  const takeFromText = (text: string): void => {
+    for (const statement of parse("text.ts", text).statements) {
+      if (!ts.isImportDeclaration(statement)) continue;
+      const bindings = statement.importClause?.namedBindings;
+      const from = fileOf(statement.moduleSpecifier, "");
+      if (bindings && ts.isNamedImports(bindings))
+        takeEach(from, bindings.elements, false, false);
+    }
+  };
+
   for (const statement of source.statements) {
     if (ts.isImportDeclaration(statement)) {
       const from = fileOf(statement.moduleSpecifier);
@@ -157,19 +186,28 @@ function fileFacts(
         (bindings && ts.isNamespaceImport(bindings))
       )
         take(from, [ALL], typesOnly);
-      if (bindings && ts.isNamedImports(bindings))
+      if (bindings && ts.isNamedImports(bindings)) {
         takeEach(from, bindings.elements, typesOnly, false);
+        for (const { name, propertyName } of bindings.elements) {
+          if (from !== undefined)
+            imported.set(name.text, {
+              from,
+              name: (propertyName ?? name).text,
+            });
+        }
+      }
     } else if (ts.isExportDeclaration(statement)) {
       const from = fileOf(statement.moduleSpecifier);
       const clause = statement.exportClause;
       if (clause && ts.isNamedExports(clause)) {
         takeEach(from, clause.elements, statement.isTypeOnly, true);
         for (const { name, propertyName } of clause.elements) {
+          const own = (propertyName ?? name).text;
           facts.exported.set(
             name.text,
             from === undefined
-              ? null
-              : { from, name: (propertyName ?? name).text },
+              ? (imported.get(own) ?? null)
+              : { from, name: own },
           );
         }
       } else if (from !== undefined) {
@@ -204,6 +242,17 @@ function fileFacts(
       ts.isLiteralTypeNode(node.argument)
     ) {
       take(fileOf(node.argument.literal), [ALL], true);
+    } else if (
+      ts.isCallExpression(node) &&
+      REPLACES.test(node.expression.getText(source))
+    ) {
+      fileOf(node.arguments[0]);
+    } else if (
+      !isTest(path) &&
+      (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) &&
+      IMPORTS_IN_TEXT.test(node.getText(source))
+    ) {
+      takeFromText(node.getText(source).slice(1, -1));
     }
     ts.forEachChild(node, visit);
   };
@@ -314,6 +363,30 @@ function unusedExports(
         .map(([name, origin]) => ({ path, name, passedOn: origin !== null })),
     );
 }
+
+/** What a file takes from the project, or replaces in a test, and is not there.
+ * The type checker looks at neither a plain script, nor the text of a page that
+ * a script makes, nor what a test replaces. */
+const notThere = (facts: ReadonlyMap<string, FileFacts>): string[] =>
+  [...facts].flatMap(([path, { missing, takings }]) => [
+    ...missing.map((file) => `${path}: ${file}`),
+    ...takings.flatMap(({ from, names }) => {
+      const file = facts.get(from);
+      if (!file || file.passedOnWhole.length > 0) return [];
+      return names
+        .filter((name) => name !== ALL && !file.exported.has(name))
+        .map((name) => `${path}: ${name} of ${from}`);
+    }),
+  ]);
+
+/** Each name that a file passes on, and the file that defines it. */
+const passedOn = (facts: ReadonlyMap<string, FileFacts>): string[] =>
+  [...facts].flatMap(([path, { exported, passedOnWhole }]) => [
+    ...[...exported].flatMap(([name, origin]) =>
+      origin ? [`${path}: ${name} of ${origin.from}`] : [],
+    ),
+    ...passedOnWhole.map((from) => `${path}: all of ${from}`),
+  ]);
 
 /** What a module needs from outside stands in one interface or type, and that
  * has a name like these. */
@@ -468,6 +541,10 @@ export interface ProjectMeasures {
   circles: Circle[];
   /** The circles in which loading one file loads all of them. */
   loadedCircles: Circle[];
+  /** Names that a file takes from another one and passes on. */
+  passedOn: string[];
+  /** What a file takes, or replaces in a test, and is not there. */
+  notThere: string[];
   unused: string[];
   /** Exports that production code defines and only tests take. */
   onlyTests: string[];
@@ -541,6 +618,8 @@ export function measureProject(sources: Sources): ProjectMeasures {
   return {
     circles: circles(production, () => true),
     loadedCircles: circles(production, ({ typesOnly }) => !typesOnly),
+    passedOn: passedOn(facts),
+    notThere: notThere(facts),
     unused,
     onlyTests: unusedExports(only((path) => !isTest(path)))
       .filter(({ passedOn }) => !passedOn)

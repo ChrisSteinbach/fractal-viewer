@@ -2,7 +2,8 @@ import { singularValues4 } from "./surface-de-transforms-4d";
 import { singularValues3 } from "./surface-de-transforms";
 import { composeAffine } from "./affine";
 import { composeAffine4 } from "./affine4";
-import type { Transform, Transform4, Vec4 } from "./types";
+import type { Transform, Transform4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /** Apply a row-major 4x4's LINEAR part only (no translation) to a vector. */
 function applyLinear4(m: number[], v: Vec4): Vec4 {

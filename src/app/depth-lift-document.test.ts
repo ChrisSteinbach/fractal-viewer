@@ -1,6 +1,9 @@
-import { encodeFlameFile } from "./flame-file";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
-import { initialState, setDepthLift, systemIsNonFlat } from "./state";
+import { encodeFlameFile } from "./flame-file-export";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
+import { setDepthLift } from "./state-composition";
+import { systemIsNonFlat } from "./state-view";
 import { displayedIsNonFlat } from "./on-screen";
 import { classifyTransformEdit } from "./transform-edit-effects";
 

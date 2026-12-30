@@ -113,13 +113,14 @@
  */
 import { isIdentityAffine } from "./affine";
 import { composeAffine4, toTransform4 } from "./affine4";
-import { effectiveSymmetryOrder } from "./chaos-game";
-import { transformSigmas4 } from "./surface-de-4d";
+import { effectiveSymmetryOrder } from "./chaos-game-prepare";
+import { transformSigmas4 } from "./surface-de-transforms-4d";
 import {
   activeExactFlam3VariationTypes,
   isActiveVariation,
-} from "./variations";
-import type { SymmetryParams, Transform, Variation, Vec4 } from "./types";
+} from "./variation-families";
+import type { SymmetryParams, Transform, Variation } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * Orbit length before a point counts as non-escaping. The quaternion square
@@ -192,7 +193,7 @@ export interface QJuliaDE {
   boundingRadius: number;
 }
 
-/** `composeVariations`' active filter again (the twin of `escape-de.ts`'s
+/** `composeVariations`' active filter again (the twin of `surface-de-transforms.ts`'s
  * `pureFoldVariation`): the single active `qsquare` entry, or null. The
  * exact flam3 warps are not quaternion squares and are refused by name
  * through {@link exactFlam3QJuliaRefusal}. */

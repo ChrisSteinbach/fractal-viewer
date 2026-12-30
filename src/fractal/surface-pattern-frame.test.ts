@@ -6,7 +6,8 @@ import {
   surfacePatternSourceHit3,
   surfacePatternSourceHit4,
 } from "./surface-pattern-frame";
-import type { Rotation4, Vec4 } from "./types";
+import type { Rotation4 } from "./types";
+import type { Vec4 } from "./vec";
 
 const IDENTITY3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const IDENTITY4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

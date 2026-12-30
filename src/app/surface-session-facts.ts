@@ -11,9 +11,9 @@
  * lights was compiled without them and never drew.
  */
 import type { ResolvedLatticePresentation } from "../fractal/lattice-march";
-import type { SphairahedronConstruction } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import type { SphereInversionConstruction } from "../fractal/sphere-inversion";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { SurfaceBlockKind } from "./surface-block-frame";
 
 export interface SurfaceSessionFacts {

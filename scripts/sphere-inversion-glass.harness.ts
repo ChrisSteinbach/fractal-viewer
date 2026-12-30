@@ -157,7 +157,10 @@ import {
   sphereInversionSignedNormal4,
 } from "../src/fractal/sphere-inversion-de-4d";
 
-import { PRESET_SPHERE_INVERSIONS, PRESET_VIEWS } from "../src/fractal/presets";
+import {
+  PRESET_SPHERE_INVERSIONS,
+  PRESET_VIEWS,
+} from "../src/fractal/presets-tables";
 
 const SIZE = Number(process.env.SIG_SIZE ?? 160);
 /** The 4D panels' own raster: the 600-cell's fold scans 120 generators per

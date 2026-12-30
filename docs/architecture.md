@@ -151,7 +151,7 @@ scale `s` (`s·sphereFold(boxFold(p))`; weight 2 reproduces the canonical step).
 
 Those three lengths — the ball's minimum and fixed radii `mR`/`fR`, and the
 box wall — are **per-variation fields**, and an ABSENT field means the classic
-0.5 / 1 / 1 byte-identically: `variations.ts`'s `resolveFoldRadii`
+0.5 / 1 / 1 byte-identically: `variation-folds.ts`'s `resolveFoldRadii`
 is the one place that rule lives, and `foldVariationFn` hands back the shared
 classic entry at the defaults, so a document predating the fields runs the
 same function object it always ran. There is no fourth SIZE field on purpose.
@@ -203,8 +203,8 @@ or color attribution. An absent block, an empty B, or depth 0 is the exact
 classic path: no extra RNG draws, slots, source variants or buffers.
 
 The block is scene-level state (`AppState.schedule`) because it changes every
-render consumer together. `state.ts` strips a selected preset, saved scene or
-current-system snapshot to the affine fields; `persist.ts` writes the block to
+render consumer together. A selected preset, saved scene or current-system
+snapshot is stripped to the affine fields; `persist.ts` writes the block to
 scene files and shared links and decodes it with quiet whole-block fallback;
 the cloud worker, both Flame backends, both voxel accumulators and the Surface
 builders all receive that same document value. A preset installs its schedule
@@ -329,7 +329,7 @@ the panel legend shows the live axis colors as X/Y/Z swatches.
 
 ```
                  ┌──────────────── src/fractal (pure) ────────────────┐
- presets.ts ──▶ transforms ──▶ runChaosGame ──▶ result ──▶ buildColors ──▶ colors
+ presets-*  ──▶ transforms ──▶ runChaosGame ──▶ result ──▶ buildColors ──▶ colors
                  └───────────────────┬───────────────────────┬─────────┘
                                      │ positions             │ colors
                                      ▼                        ▼
@@ -354,7 +354,7 @@ workers & cross-origin isolation" below for the cloud worker's transport and
 fallback design.
 
 `main.ts` holds the single `AppState`, mutates it only through the pure reducers
-in `state.ts`, and after each change calls the relevant refreshers
+in `state-*.ts`, and after each change calls the relevant refreshers
 (`regenerate` → re-run the chaos game; `guides.refresh` → draw the boxes and
 lines around the cloud; `refreshUi` → update labels and the transform list). The
 animation loop applies the orbit camera, retightens the fog, and renders.
@@ -370,7 +370,7 @@ or present with every field absent or exactly `0`, means the map lives flat in t
 unset, it's recomputed at lift time as the map's mean spatial contraction
 `(|sx|+|sy|+|sz|)/3`, so it keeps tracking later scale edits instead of freezing a
 value that was only ever true once. `affine4.ts`'s `isFlatTransform`/`systemIsFlat`
-turn this into a predicate over a whole system, and `state.ts`'s `systemIsNonFlat`
+turn this into a predicate over a whole system, and `state-view.ts`'s `systemIsNonFlat`
 extends it to the final transform (per its own enabled semantics) — together this
 is the entire definition of "4D": a property DERIVED from `state.transforms` /
 `state.finalTransform`, not a stored mode.
@@ -504,7 +504,7 @@ a loaded Saved view restores its pose over that baseline, and one that came with
 a link stands still until somebody moves it (`opened-link.ts`). An ordinary
 parameter edit never resets it. The 4D presets (`pentatope`,
 `doubleRotation`, and the later wave — `tesseract`, `sixteenCell`,
-`twentyFourCell`, `duoprism`, `hyperfern` — all in `presets.ts`; the earlier
+`twentyFourCell`, `duoprism`, `hyperfern` — all in `presets-*.ts`; the earlier
 standalone `presets4.ts` is gone, merged into the same factory record every
 other preset lives in) span static polytope flakes and dynamic w-rotation
 systems. Around a polytope flake the Points view also draws the polytope's own
@@ -554,7 +554,7 @@ when the object carried extra keys. The projection now checks every authored
 key against `AppState` at compile time. View poses stay with the view owner.
 
 The portable codec and crossover share the document type, the parameter
-ranges in `state.ts` and the vocabulary of each fractal family. They answer
+ranges in `state-params.ts` and the vocabulary of each fractal family. They answer
 different questions. A portable import needs a usable scene. An exact parent
 must retain everything that contributed to its identity. Passing a parent
 through the codec could change its precision, ids or authored content.
@@ -793,7 +793,7 @@ THE PORT SHIPPED. `FlameAccumBackend.adaptiveDisplay` is the optional seam
 (CPU backends do not implement it; `beginAdaptiveRebuild` prefers it whenever
 it exists and falls back to the CPU job — in the SAME display slot, under the
 same pass id — on any non-abort failure, so a GPU failure can never leave a
-half-written display). The class mapping is CPU-side: `flame.ts`'s
+half-written display). The class mapping is CPU-side: `flame-adaptive.ts`'s
 `adaptiveClassMap`, the first step of `createAdaptiveDownsampleJob`'s plan
 extracted for both engines, because a quantized radius-class boundary is a
 DISCONTINUITY — one cell crossing it moves its normalization by a percent,
@@ -1206,7 +1206,7 @@ inverse image lands nearest the origin and tracking the accumulated
 contraction so the final distance can be un-scaled once the descent bottoms
 out: the classic KIFS `dr *= scale` bookkeeping, generalized from a set of
 maps that fold onto themselves to an arbitrary IFS. `src/fractal/
-surface-de.ts`'s `buildSurfaceDE` precomputes the inverse of every active base
+surface-de-build.ts`'s `buildSurfaceDE` precomputes the inverse of every active base
 map plus the one-step symmetry pose swept around those maps, a seeded probe of
 the attractor's bounding radius and a pre-inverted final-transform lens;
 `estimateDistance` is the descent itself, following
@@ -1735,7 +1735,7 @@ reads back on its own. The scene document does — `persist.ts` writes
 every edit into the `#v1=` hash and `fractal-viewer:scene` localStorage
 as it happens, so the reloaded page's boot restores it verbatim — but
 `AppState.renderMode` does not, because it is session-only by design
-(`state.ts`): a first-visit user who picked a Flame-group preset, or
+(`state-model.ts`): a first-visit user who picked a Flame-group preset, or
 switched render mode by hand, inside the reload window used to come back
 in the Points explorer with no trace of the choice, because the restore
 is a plain scene load and the preset's render-mode hint never re-fires.
@@ -2081,8 +2081,8 @@ the same way:
   is about the look, the direction of the light and a 4×4 matrix are plain
   geometry (`vec.ts`), the ball around the maps is a bound (`balloon-ball.ts`).
 - The settings of a renderer stand in a file of that renderer (`surface-params.ts`,
-  `solid-params.ts`, `points-style.ts`, `glass-settings.ts`), and `state.ts` puts
-  them together to the scene.
+  `solid-params.ts`, `points-style.ts`, `glass-settings.ts`), and
+  `state-model.ts` puts them together to the scene.
 - Where a renderer asks something of the app, it says what in a type of its own,
   with only the fields that it reads, and the app hands it over.
 - A test case that needs two parts stands with the upper one. That is why the
@@ -2108,6 +2108,8 @@ pull request, in the part it works on or in any other.
 | Circles of files that load each other                                    |                none |     none | `scripts/project-limits.test.ts` |
 | Circles of files that import each other, types included                  |        one, 8 files | that one | `scripts/project-limits.test.ts` |
 | Exports that nobody uses                                                 |                none |     none | `scripts/project-limits.test.ts` |
+| Names that a file passes on for another                                  |                 629 |     none | `scripts/project-limits.test.ts` |
+| Files and names that are taken, or replaced in a test, and not there     |                none |     none | `scripts/project-limits.test.ts` |
 | Links between parts that may not use each other, tests included          |                none |     none | `scripts/parts.test.ts`          |
 | Code inside functions of more than 200 lines of code                     |               19.8% |    20.5% | `scripts/project-limits.test.ts` |
 | Code in blocks of ten lines that are in two places, 3D/4D twins left out |                8.3% |       9% | `scripts/project-limits.test.ts` |
@@ -2128,10 +2130,11 @@ parts imported it from there. So:
 - A type that several files share stands in the lowest of them, or in a file
   below them all: `types.ts` for the core's vocabulary,
   `surface-de-gpu-context.ts` for what the kernel builders are given.
-- A file that passes on the parts of its family is for the files outside it. A
-  part takes what it needs from the file that defines it.
-- A module that builds on its family's main file is imported by its own name, and
-  not passed on there (`morph-set-path.ts`, `chaos-game-tiled.ts`).
+- No file passes on names of another: an import names the file that defines the
+  name. Until 30 December 2026, 156 lists passed on 629 names, so that a family
+  had one import path. Whoever took a name there depended on everything behind it.
+  Without them a change to one source file reaches 90 of the 491 test files in the
+  mean and not 107, and 29 files instead of 54 reach more than half of them.
 
 **The circle that is left** is Surface's drawing: `surface-scene.ts` and the seven
 `surface-scene-*.ts` files with the functions of its one class. They work on the

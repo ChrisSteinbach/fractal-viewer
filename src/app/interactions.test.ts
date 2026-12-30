@@ -4,7 +4,8 @@ import { attachInteractions, resizeGuideComponent } from "./interactions";
 import type { InteractionsHandle } from "./interactions";
 import { MIN_GUIDE_SCALE, MAX_GUIDE_SCALE } from "./constants";
 import type { OrbitCamera } from "./orbit";
-import type { FractalScene, PointsInteractionView } from "./scene";
+import type { FractalScene } from "./scene";
+import type { PointsInteractionView } from "./points-scene-views";
 
 describe("resizeGuideComponent", () => {
   it("multiplies a positive component by the factor", () => {

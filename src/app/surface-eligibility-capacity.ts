@@ -2,28 +2,28 @@
  * What a document costs a tracer: authored shape source, records and chain
  * links against each engine's ceilings.
  */
-import { dedupeScheduleTransforms } from "../fractal/surface-de";
+import { dedupeScheduleTransforms } from "../fractal/surface-de-transforms";
 import {
   buildScheduleTable,
   effectiveSymmetryOrder,
   resolveScheduleDepth,
-  transformHasEmitter,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
+import { transformHasEmitter } from "../fractal/chaos-game-emitters";
 import { shapeSdfSource } from "../fractal/shapes";
-import type { ShapeSpec } from "../fractal/shapes";
-import type { TilingSpec } from "../fractal/tiling";
 import type {
+  ShapeSpec,
   HybridSchedule,
   SymmetryParams,
   Transform,
 } from "../fractal/types";
+import type { TilingSpec } from "../fractal/tiling";
 import { MAX_AUTHORED_SHAPE_SOURCE_BYTES } from "./authored-shape";
 import {
   SURFACE_MAX_MAPS,
   SURFACE_MAX_RECORDS,
 } from "./surface-system-program";
 import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
-import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu";
+import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu-layout";
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 
 /**

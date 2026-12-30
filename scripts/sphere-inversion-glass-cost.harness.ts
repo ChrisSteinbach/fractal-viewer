@@ -75,7 +75,10 @@ import {
   type TransportFixtureSystem,
   type TransportReplayEntry,
 } from "../src/app/gpu-bench/surface-transport-fixture";
-import { PRESET_SPHERE_INVERSIONS, PRESET_VIEWS } from "../src/fractal/presets";
+import {
+  PRESET_SPHERE_INVERSIONS,
+  PRESET_VIEWS,
+} from "../src/fractal/presets-tables";
 
 const SIZE = Number(process.env.SIGC_SIZE ?? 64);
 

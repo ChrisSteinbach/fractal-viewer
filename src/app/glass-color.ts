@@ -14,9 +14,9 @@ import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
 } from "../fractal/sphere-inversion";
-import type { Vec3 } from "../fractal/types";
-import { surfaceColorLUTFor } from "./control-spec";
-import type { AppState } from "./state";
+import type { Vec3 } from "../fractal/vec";
+import { surfaceColorLUTFor } from "./control-spec-color";
+import type { AppState } from "./state-model";
 import type { SurfaceColorSource } from "./surface-params";
 import {
   sphairahedronShadeSlots,

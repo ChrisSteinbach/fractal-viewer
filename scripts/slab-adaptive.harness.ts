@@ -36,17 +36,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { rotationMatrix4 } from "../src/fractal/affine4";
 import { inversionBallScale } from "../src/fractal/inversion";
-import { pentatope, sixteenCellFlake } from "../src/fractal/presets";
+import { pentatope, sixteenCellFlake } from "../src/fractal/presets-flakes";
 import { mulberry32 } from "../src/fractal/rng";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
 import {
-  buildSurfaceDE4,
   estimateDistance4,
   estimateDistance4Refined,
-  deHasFolds4,
   slabExact4,
   SLAB_COVER_PIECES,
 } from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
+import { deHasFolds4 } from "../src/fractal/surface-de-query-4d";
+import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
 import { estimateDistance4RefinedTiled } from "../src/fractal/tiling-de";
 import {
   enumerateOrbit,
@@ -58,7 +58,8 @@ import {
   tilingSlabPieces,
 } from "../src/fractal/tiling";
 import type { TilingGroupInfo } from "../src/fractal/tiling";
-import type { Transform, Vec3, Vec4 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 import {
   PREVIEW_HIT,
   renderPreview,

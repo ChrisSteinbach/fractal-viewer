@@ -391,8 +391,8 @@ they say more.
 - `surface-progress.ts` — the text of the progress row, for WebGPU, Glass and
   WebGL. Pure.
 - `surface-eligibility.ts` — the Surface gate as a pure derivation, and the
-  ONE DOOR to it: this file holds the order the gates win in and re-exports
-  what callers ask of its parts. `surface-eligibility-subjects.ts` is the three
+  ONE DOOR to it: this file holds the order the gates win in.
+  `surface-eligibility-subjects.ts` is the three
   blocks that replace the transforms (their wordings, session and render-mode
   refusals), `-forward.ts` the escape-time and Mandelbulb routes tried when the
   attractor tracer refuses, `-capacity.ts` the authored source budget and the
@@ -815,7 +815,7 @@ they say more.
   `setSurfaceParams` takes, `surfaceColorLUT`'s ramp, the fog and balloon
   pairs with their tints as sRGB triples, the balloon's own LUT), and
   `surfaceLookMorph(from, to)` blends two of them. Numbers lerp; periodic
-  ones turn the nearest way through `morph.ts`'s `nearestAngle` (the light's
+  ones turn the nearest way through `morph-lerp.ts`'s `nearestAngle` (the light's
   azimuth, wrapped back into [-180, 180); the pentagrid's phases and its
   72° rotation, wrapped by the floor's resolver). A same-count rig blends on
   both RESOLVED ends, so a light's normal lerps as a unit direction. The

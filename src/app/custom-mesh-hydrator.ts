@@ -1,24 +1,26 @@
 /** Atomic scene dependency barrier for durable custom mesh assets. */
-import {
-  CUSTOM_MESH_SDF_RESOLUTION,
-  MAX_CUSTOM_MESHES_PER_SCENE,
-} from "../fractal/custom-mesh";
+import { CUSTOM_MESH_SDF_RESOLUTION } from "../fractal/custom-mesh";
+import { MAX_CUSTOM_MESHES_PER_SCENE } from "../fractal/mesh-asset";
 import {
   MESH_SDF_BAKE_VERSION,
-  hasMeshAsset,
   hasMeshSdfBake,
-  installCustomMeshAsset,
   installPreparedMeshSdfBake,
   prepareSerializedMeshSdfBake,
+  type MeshSdfBake,
+  type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
+  hasMeshAsset,
+  installCustomMeshAsset,
   prepareWorkerValidatedCustomMeshAsset,
   touchInstalledCustomMeshAssets,
-  type CustomMeshAssetId,
-  type MeshSdfBake,
-  type PreparedMeshAsset,
-  type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
-import type { SceneSnapshot } from "./persist";
+} from "../fractal/mesh-registry";
+import type {
+  CustomMeshAssetId,
+  PreparedMeshAsset,
+} from "../fractal/mesh-asset";
+import type { SceneSnapshot } from "./scene-snapshot";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

@@ -1,4 +1,4 @@
-import { rotationMatrixXYZ, composeAffine } from "./affine";
+import { rotationMatrixXYZ, composeAffine, symmetryRotation } from "./affine";
 import {
   applyAffine4,
   composeAffine4,
@@ -15,9 +15,9 @@ import {
   toTransform4,
   wPostIsIdentity,
 } from "./affine4";
-import { symmetryRotation } from "./affine";
 
-import { defaultFinalTransform, defaultTransforms } from "./presets";
+import { defaultFinalTransform } from "./presets-surface";
+import { defaultTransforms } from "./presets-flakes";
 import { mulberry32 } from "./rng";
 import { SYMMETRY_PLANES } from "./types";
 import type { SymmetryParams, Transform, Affine4 } from "./types";

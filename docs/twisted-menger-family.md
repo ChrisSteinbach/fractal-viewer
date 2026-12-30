@@ -402,7 +402,7 @@ offset and the levels are numbers both engines take every frame (the params
 variant block, the `uMen*` uniforms), and the kernels are the same text for
 any carve of one dimension.
 
-- **The path** is `morph.ts`'s `lerpMengerTwist`: angles through the nearest
+- **The path** is `morph-blocks.ts`'s `lerpMengerTwist`: angles through the nearest
   turn (the `w` planes too), offsets linearly. An ABSENT rotation reads as
   this family's default turn, about -53 degrees on Y, and not as the neutral
   twist the escape chain's absence means.

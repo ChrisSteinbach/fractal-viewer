@@ -2,9 +2,8 @@
  * What a constructed sphairahedron IS — its faces, tile pieces, vertices and
  * seed balls — and the primitives that read one: the inversion and the tile's
  * distance. The bottom of the family's modules (`sphairahedron.ts` carries the
- * family's header and re-exports what consumers read): the construction, the
- * fold and the family table all import from here, and nothing here imports
- * from them.
+ * family's header): the construction, the fold and the family table all import
+ * from here, and nothing here imports from them.
  */
 
 // ------------------------------------------------------------- the ids

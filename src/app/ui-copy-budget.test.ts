@@ -1,26 +1,24 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import type { UiHandlers } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
+import { initialState } from "./state-initial";
+import { setSchedule } from "./state-composition";
 import {
-  initialState,
-  setSchedule,
   setChainTwist,
   setShapeTrap,
   setSphereInversion,
   setSphairahedron,
-} from "./state";
+} from "./state-subjects";
 import { defaultSphairahedronBlock } from "./sphairahedron-controls";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { fernSpongeIsolated, gearworks } from "../fractal/presets-compositions";
 import {
-  defaultTransforms,
-  fernSpongeIsolated,
   foldChain,
-  gearworks,
   hybridChainCube,
   mandelboxClassic,
-  mandelboxKifs,
-  swirlPentatopeLens,
-} from "../fractal/presets";
+} from "../fractal/presets-escape";
+import { mandelboxKifs, swirlPentatopeLens } from "../fractal/presets-surface";
 import { GEAR_SHAPE } from "../fractal/shapes";
 import { resolveTiling } from "../fractal/tiling";
 import type { Transform } from "../fractal/types";

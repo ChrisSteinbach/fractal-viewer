@@ -20,13 +20,14 @@ import {
   surfaceLightingEqual,
   type SurfaceLighting,
 } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   resolvePanelApplicability,
   type PanelContext,
 } from "./panel-applicability";
 import { enhanceRangeWithNumber } from "./range-number-control";
-import { sceneFloor, type AppState } from "./state";
+import { sceneFloor } from "./state-floor";
+import type { AppState } from "./state-model";
 
 type Phase = "input" | "commit";
 /** Lowest, highest, step. */

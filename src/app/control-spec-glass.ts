@@ -8,15 +8,14 @@ import {
   resolveGlass,
 } from "../fractal/glass-settings";
 import type { PaletteSelection } from "../fractal/palette";
+import { PARAM } from "./state-params";
+import { setGlass, setSurfaceColorSpeed } from "./state-renderers";
 import {
-  PARAM,
-  setGlass,
   setColorGamma,
   setRampPaletteId,
-  setSurfaceColorSpeed,
   setSurfacePaletteId,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-look";
+import type { AppState } from "./state-model";
 import {
   surfaceParamsEffect,
   sliderToColorGamma,

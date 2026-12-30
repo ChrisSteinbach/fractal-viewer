@@ -59,7 +59,7 @@ import type {
   SphereInversionFoldStatus,
   SphereInversionHit,
 } from "./sphere-inversion";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /** Build the 4D estimator. Throws for a 3D or ineligible construction. */
 export function buildSphereInversionDE4(

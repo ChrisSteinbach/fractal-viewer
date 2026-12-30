@@ -10,7 +10,7 @@ import {
 import { uniform } from "./rng";
 import type { Rng } from "./rng";
 import type { Variation } from "./types";
-import { JULIA_POWER_FLOOR } from "./variations";
+import { JULIA_POWER_FLOOR } from "./variation-params";
 
 /**
  * How each variation family's authored parameters are nudged, and the weight

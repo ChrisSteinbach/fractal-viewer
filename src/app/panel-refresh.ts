@@ -3,11 +3,11 @@
  * place that says which parts must be told, and why Real light is off.
  */
 import { sceneHasCustomMeshes } from "./scene-mesh-assets";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { PointsAxisProjection } from "./points-view-layout";
 import type { RendererLayout } from "./renderer-switch";
 import type { FractalScene } from "./scene";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { RealLightRefusal } from "./surface-lighting-controls";
 import type { SurfaceSession } from "./surface-session";
 import type { Ui } from "./ui";

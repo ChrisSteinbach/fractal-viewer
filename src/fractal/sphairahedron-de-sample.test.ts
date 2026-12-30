@@ -14,9 +14,9 @@ import {
   sampleSphairahedronCloud,
   sphairahedronObjectBall,
 } from "./sphairahedron-sample";
-import { PRESET_SPHAIRAHEDRONS } from "./presets";
+import { PRESET_SPHAIRAHEDRONS } from "./presets-tables";
 import { mulberry32 } from "./rng";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 function constructionOf(block: SphairahedronAuthored) {
   const resolution = resolveSphairahedron(block);

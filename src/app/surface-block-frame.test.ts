@@ -2,23 +2,21 @@ import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
 import { buildEscapeDE } from "../fractal/escape-de";
 import { lerpSystem } from "../fractal/morph";
 import { setAdmissibleEnds } from "../fractal/morph-set-path";
+import { appendTransform } from "./append-transform";
+import { defaultTransforms, pentatope } from "../fractal/presets-flakes";
 import {
-  appendTransform,
-  defaultTransforms,
   foldChain,
   mandelbulbClassic,
   mandelboxBrick,
-  pentatope,
-  PRESET_SCHEDULES,
-  PRESET_TRAPS,
-  presetTransforms,
-} from "../fractal/presets";
+} from "../fractal/presets-escape";
+import { PRESET_SCHEDULES, PRESET_TRAPS } from "../fractal/presets-tables";
+import { presetTransforms } from "../fractal/presets-catalog";
 import { buildBulbDE } from "../fractal/bulb-de";
 import { buildMengerDE } from "../fractal/menger-de";
 import { resolveMengerTwist } from "../fractal/menger-twist";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import type { Vec3 } from "../fractal/types";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import type { Vec3 } from "../fractal/vec";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import type { Transform } from "../fractal/types";
 import {
   buildSurfaceBlockFrame,

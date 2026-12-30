@@ -28,16 +28,19 @@ import {
   type MengerTwistAuthored,
 } from "./menger-twist";
 import { mulberry32, uniform, type Rng } from "./rng";
+import { buildSphairahedron } from "./sphairahedron-families";
 import {
-  buildSphairahedron,
   makeSphairahedronScratch,
-  resolveSphairahedron,
   sphairahedronContains,
+} from "./sphairahedron-fold";
+import {
+  resolveSphairahedron,
   type SphairahedronAuthored,
-  type SphairahedronConstruction,
 } from "./sphairahedron";
+import type { SphairahedronConstruction } from "./sphairahedron-geometry";
 import { twistWIsNonTrivial } from "./twist";
-import type { Rotation4, Vec3 } from "./types";
+import type { Rotation4 } from "./types";
+import type { Vec3 } from "./vec";
 import { wrapAngle } from "./vec";
 
 interface Subject {

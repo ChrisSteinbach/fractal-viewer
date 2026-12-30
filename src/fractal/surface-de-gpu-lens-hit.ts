@@ -1,4 +1,4 @@
-import { SURFACE_LENS_SWIRL } from "./surface-de";
+import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 
 import type { SettingsSource } from "./surface-de-gpu-settings";
 import type { VariantsSource } from "./surface-de-gpu-variants";

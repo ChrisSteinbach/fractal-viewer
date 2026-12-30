@@ -1,7 +1,6 @@
 import type { MeshAssetId } from "./mesh-asset";
 import type { Rng } from "./rng";
 import type { Vec3, Vec4 } from "./vec";
-export type { Vec3, Vec4 } from "./vec";
 
 /**
  * A composed affine map, stored as a row-major 3x3 linear part (rotation scaled
@@ -151,7 +150,7 @@ export const VARIATION_TYPES = [
   // These are the FIRST PARAMETRIC warps beside the folds: each carries
   // optional parameters on {@link Variation} under the fold radii's exact
   // treatment — ABSENT MEANS THE CLASSIC VALUE (flam3's own param defaults,
-  // `variations.ts`'s `resolveJuliaParams`/`resolveCurlParams`), and all
+  // `variation-params.ts`'s `resolveJuliaParams`/`resolveCurlParams`), and all
   // three are xy-plane warps, so the 4D twin applies the same 2D form to
   // (x, y) and carries z AND w through like the angular warps. Nothing
   // inverse-descends them: every Surface/escape/bulb gate refuses them by
@@ -344,7 +343,7 @@ export type VariationFn4 = (
  * XML attribute name, `morph.ts` folds a union by type, and `persist.ts`
  * caps untrusted input at {@link VARIATION_TYPES}`.length`. That
  * makes the type vocabulary itself the bound on a blend's length. The GPU
- * flame kernels' sparse lanes (`flame-gpu.ts`'s `MAX_SLOT_LANES`) are sized
+ * flame kernels' sparse lanes (`flame-gpu-wire.ts`'s `MAX_SLOT_LANES`) are sized
  * from the measured flam3 corpus instead, far below that bound; a longer
  * blend renders on the CPU with a disclosed reason. Readers don't
  * depend on it — a repeated type simply adds, both on the CPU
@@ -356,11 +355,11 @@ export type VariationFn4 = (
  * pretending to fit it: `boxLimit` belongs to `boxfold` and `mandelbox`,
  * `minRadius`/`fixedRadius` to `spherefold` and `mandelbox`, and every other
  * type ignores all three. ABSENT MEANS THE CLASSIC MANDELBOX VALUES
- * (`variations.ts`'s `SPHERE_FOLD_MIN_RADIUS` 0.5, `SPHERE_FOLD_FIXED_RADIUS`
+ * (`variation-folds.ts`'s `SPHERE_FOLD_MIN_RADIUS` 0.5, `SPHERE_FOLD_FIXED_RADIUS`
  * 1, `BOX_FOLD_LIMIT` 1) and renders BYTE-IDENTICALLY to a document that
  * predates them — the same convention `weight` and `colorIndex` follow, and
  * the thing that keeps every existing document, preset, morph and `.flame`
- * import unmoved. `variations.ts`'s {@link resolveFoldRadii} is the one place
+ * import unmoved. `variation-folds.ts`'s {@link resolveFoldRadii} is the one place
  * that rule is written down; nothing else may re-derive it.
  *
  * WHY THERE ARE THREE AND NOT FOUR. The fold has exactly three lengths, and
@@ -376,7 +375,7 @@ export type VariationFn4 = (
  * `juliascopePower`/`juliascopeDist` to `juliascope`, and `curlC1`/`curlC2`
  * to `curl`. ABSENT MEANS THE CLASSIC VALUE — flam3's own parameter
  * defaults (power 1, dist 1; c1 1, c2 0) — and
- * `variations.ts`'s {@link resolveJuliaParams}/`resolveCurlParams` are the
+ * `variation-params.ts`'s {@link resolveJuliaParams}/`resolveCurlParams` are the
  * one place that rule is written, the exact role {@link resolveFoldRadii}
  * plays for the folds. As with the folds, the classic branch returns the
  * SHARED parameterless function object, so an unparameterized document runs
@@ -385,7 +384,7 @@ export type VariationFn4 = (
  * THE MEASURED FLAM3 FIDELITY BATCH adds two parameter families:
  * `bipolarShift` belongs to `bipolar`, and `pdjA`/`pdjB`/`pdjC`/`pdjD`
  * belong to `pdj`. ABSENT MEANS flam3's own zero defaults for all five
- * fields. `variations.ts`'s `resolveBipolarShift`/`resolvePdjParams` are the
+ * fields. `variation-params.ts`'s `resolveBipolarShift`/`resolvePdjParams` are the
  * one definitions; every other type ignores these fields. The `rings` warp
  * has no new field: exactly like flam3 var21, it reads the transform's live
  * composed pre-affine x translation.
@@ -493,7 +492,7 @@ export interface Variation {
    * The julian variation's power `n` — the number of angular copies its
    * logarithmic spiral fans into, and the angle divisor. Absent ⇒ 1
    * (flam3's own param default). `julian` only. Resolved through
-   * `variations.ts`'s {@link resolveJuliaParams}; finite with
+   * `variation-params.ts`'s {@link resolveJuliaParams}; finite with
    * `|power| >= 1e-6`, below which the classic 1 applies (power 0 is
    * degenerate — the angle division explodes).
    */
@@ -520,7 +519,7 @@ export interface Variation {
    * The curl variation's real-plane coefficient `c1` of the complex
    * reciprocal it applies (`(x+iy) / (1 + c1·z + c2·z²)` as a complex
    * number, z = x + iy). Absent ⇒ 1 (flam3's own default). `curl` only;
-   * any finite value. Resolved through `variations.ts`'s
+   * any finite value. Resolved through `variation-params.ts`'s
    * {@link resolveCurlParams}.
    */
   curlC1?: number;
@@ -953,7 +952,7 @@ export interface Transform {
    * Optional palette index in `[0, 1]` — flam3's per-xform `color`.
    * The gradient slot a flame render's structural color coordinate is pulled
    * toward whenever this map is picked (see `flame.ts`'s `accumulateFlame`).
-   * Omitted ⇒ DERIVED: `chaos-game.ts`'s `derivedColorIndex` spreads map
+   * Omitted ⇒ DERIVED: `chaos-game-prepare.ts`'s `derivedColorIndex` spreads map
    * `i` of `n` evenly across the ramp (`i / (n - 1)`, or `0.5` when `n === 1`)
    * — exactly the hard-derived slot every flame rendered before this field
    * existed, so an absent value is byte-for-byte the old behaviour. Read by
@@ -990,7 +989,7 @@ export interface Transform {
    * color coordinate moves toward {@link colorIndex} on each pick:
    * `c ← c·(1 - speed) + colorIndex·speed`. `0` pins the coordinate (flam3's
    * "symmetry" xforms, which shade without recoloring), `1` snaps it straight
-   * to the slot. Omitted ⇒ `chaos-game.ts`'s `DEFAULT_COLOR_SPEED` (`0.5`), the halfway
+   * to the slot. Omitted ⇒ `chaos-game-prepare.ts`'s `DEFAULT_COLOR_SPEED` (`0.5`), the halfway
    * blend every flame used before this field existed. Unlike {@link colorIndex},
    * this has no surface-tracer counterpart, since the surface descends a map
    * rather than picking one, leaving no per-pick coordinate for a speed to
@@ -1001,7 +1000,7 @@ export interface Transform {
    * Optional plot opacity in `[0, 1]` — flam3's per-xform `opacity`. The map
    * still iterates and still walks the color coordinate exactly as before;
    * only the DEPOSIT of a point it produced is weighted, by
-   * `chaos-game.ts`'s `resolvePlotWeight` (flam3's `adjust_percentage`
+   * `chaos-game-prepare.ts`'s `resolvePlotWeight` (flam3's `adjust_percentage`
    * curve, `10^log2(opacity)`: 0.5 deposits at 0.1, 0 deposits nothing).
    * `0` is the "helper map" that steers the orbit without showing up: its
    * top-level piece `f(A)` vanishes while its images under the other maps
@@ -1011,7 +1010,7 @@ export interface Transform {
    * the two density renders — the flame (`flame.ts`/`flame-4d.ts` and their
    * WGSL twins) and the solid voxel grid (`voxel.ts`/`voxel-4d.ts`) — and by
    * the point cloud, which has no deposit to weigh and instead draws that
-   * fraction of the map's points (`chaos-game.ts`'s `visiblePointIndices`,
+   * fraction of the map's points (`chaos-game-prepare.ts`'s `visiblePointIndices`,
    * applied by the cloud worker). Surface reads the RAW value on the routes
    * that descend the maps (`surface-opacity.ts`): it is the share of what
    * lies behind that the map's top-level piece covers, so 0.5 covers half
@@ -1035,7 +1034,7 @@ export interface Transform {
   variations?: Variation[];
   /**
    * Optional per-transform POST-AFFINE — flam3's `post=` attribute on a
-   * nonlinear xform. A general affine (`affine.ts`'s {@link Affine} shape:
+   * nonlinear xform. A general affine (`types.ts`'s {@link Affine} shape:
    * row-major 3x3 linear part plus a translation, translation included —
    * flam3's own post carries one) applied to the variation sum's OUTPUT,
    * immediately BEFORE the kaleidoscope's symmetry post-rotation. The full
@@ -1053,7 +1052,7 @@ export interface Transform {
    * import predating this field renders exactly as it did, and an
    * identity-shaped post is indistinguishable from an absent one
    * (`persist.ts` omits it on encode; the mirrors identity-skip it).
-   * Authored by `.flame` import (`flame-file.ts`) and by the panel's Post
+   * Authored by `.flame` import (`flame-file-import.ts`) and by the panel's Post
    * group, which edits it through `affine.ts`'s `decomposeAffine` and
    * writes it only once a Post row moves; an untouched post SURVIVES
    * every other edit verbatim (the transform-list equality carries it).
@@ -1100,7 +1099,7 @@ export interface Transform {
    * byte-identically (rows are padded/truncated to the base-transform count
    * at consumption — flam3's rule): a document carrying no non-trivial row
    * renders exactly as before this field existed, the `weight?`/`colorIndex?`
-   * convention. `chaos-game.ts`'s {@link import("./chaos-game").systemHasChaos}
+   * convention. `chaos-game.ts`'s {@link import("./chaos-game-prepare").systemHasChaos}
    * /`chaosRowIsNonTrivial` are the ONE definition of "non-trivial" and of
    * the consumption domain (entries clamp to `>= 0`; a non-finite entry
    * reads as 1 — defense only, `persist.ts` drops malformed rows); nothing
@@ -1148,10 +1147,10 @@ export interface Transform {
    *
    * The transform's {@link variations} are SKIPPED on emitter steps — a
    * condensation set is a fixed compact shape, and warping each sample
-   * would render some other set (`chaos-game.ts`'s `stepOrbit` states the
+   * would render some other set (`chaos-game-orbit.ts`'s `stepOrbit` states the
    * rule where it acts). ABSENT MEANS TODAY'S BEHAVIOR byte-identically —
    * same stream, same output, zero extra draws (the `weight?`/`chaos?`
-   * convention); `chaos-game.ts`'s `transformHasEmitter`/
+   * convention); `chaos-game-emitters.ts`'s `transformHasEmitter`/
    * `systemHasEmitters` are the ONE presence predicates every seam keys
    * on. The final transform never carries one — it sits outside selection
    * (plot-time), so nothing ever builds a sampler for it.
@@ -1190,7 +1189,7 @@ export type ColorMode = (typeof COLOR_MODES)[number];
  * (`VALID_FOUR_D_COLOR_MODES` in `persist.ts`), so adding a mode is one edit.
  * The `w…` entries are diverging palettes on the signed rotated 4th
  * coordinate, colored purely in-shader (see `color.ts`'s `W_SIDE_PALETTES`
- * and scene.ts's `FOUR_D_VERTEX`); the remaining modes bake a
+ * and points-scene-materials.ts's `FOUR_D_VERTEX`); the remaining modes bake a
  * rotation-independent per-point color attribute instead (`color.ts`'s
  * `buildColors4`). Height and Position deliberately read the authored XYZ,
  * before the 4D view rotor, so their colors stay attached to the fractal just
@@ -1241,7 +1240,7 @@ export type FourDAttributeColorMode = Extract<
  * draws, same stream, same output (the `weight?`/`colorIndex?` convention at
  * scene scope). The UI removes the block at depth 0 (the classic-removal
  * rule), so a present block always has `depth` in 1..`MAX_SCHEDULE_DEPTH`
- * and a non-empty list; `chaos-game.ts`'s `prepareSchedule` is the one
+ * and a non-empty list; `chaos-game-prepare.ts`'s `prepareSchedule` is the one
  * consumption-domain owner and degrades anything else to absent.
  *
  * B IS AFFINE-ONLY, STORED STRIPPED: entries carry only
@@ -1251,7 +1250,7 @@ export type FourDAttributeColorMode = Extract<
  * multiply the mirror surface (CPU + GPU, 3D + 4D — every hand-inlined plot
  * seam and both WGSL kernels) for no demonstrated composition. The picker
  * strips at snapshot time and `persist.ts`'s decoder accepts only the affine
- * fields, so the engine (`chaos-game.ts`'s `prepareSchedule`) composes
+ * fields, so the engine (`chaos-game-prepare.ts`'s `prepareSchedule`) composes
  * affines alone and never consults the rest.
  */
 export interface HybridSchedule {
@@ -1418,7 +1417,7 @@ export type SymmetryPlane = (typeof SYMMETRY_PLANES)[number];
 /**
  * Rotational/mirror symmetry: replicate the whole transform set
  * `order` times, each copy rotated by an additional `2π / order` in
- * `plane`, producing a kaleidoscope — see `chaos-game.ts`'s
+ * `plane`, producing a kaleidoscope — see `chaos-game-prepare.ts`'s
  * `prepareChaosGame`. `order: 1` is the identity regardless of
  * `plane`/`twist`: today's system, unreplicated — which is why
  * `affine4.ts`'s {@link import("./affine4").symmetryIsNonFlat} can never
@@ -1615,7 +1614,7 @@ export interface Transform4 {
   variations?: Variation[];
   /**
    * Optional per-transform POST-AFFINE, mirroring {@link Transform.post}
-   * one dimension up — `affine4.ts`'s {@link Affine4} shape (row-major 4x4
+   * one dimension up — `types.ts`'s {@link Affine4} shape (row-major 4x4
    * plus a `Vec4` translation), applied to the variation sum's output
    * immediately BEFORE the kaleidoscope's symmetry post-rotation, exactly
    * the 3D engine ordering one dimension up. Omitted ⇒ identity,
@@ -1645,13 +1644,13 @@ export interface Transform4 {
   colorIndex?: number;
   /**
    * Color speed for the 4D flame's structural coloring, mirroring
-   * {@link Transform.colorSpeed} exactly. Omitted ⇒ `chaos-game.ts`'s
+   * {@link Transform.colorSpeed} exactly. Omitted ⇒ `chaos-game-prepare.ts`'s
    * `DEFAULT_COLOR_SPEED`.
    */
   colorSpeed?: number;
   /**
    * Plot opacity for the 4D density renders, mirroring
-   * {@link Transform.opacity} exactly (`chaos-game.ts`'s
+   * {@link Transform.opacity} exactly (`chaos-game-prepare.ts`'s
    * `resolvePlotWeight` is the one definition). Omitted ⇒ `1`. Carried
    * across the 3D → 4D lift by `affine4.ts`'s `embedTransform3`.
    */
@@ -1669,7 +1668,7 @@ export interface Transform4 {
    * Shape emitter, mirroring {@link Transform.emitter} exactly — the shape
    * vocabulary is deliberately 3D (`shapes.ts`'s own parity statement), so
    * the 4D step samples the shape AT `w = 0` and lets this transform's 4D
-   * affine pose the lifted `(x, y, z, 0)` sample; see `chaos-game-4d.ts`'s
+   * affine pose the lifted `(x, y, z, 0)` sample; see `chaos-game-orbit-4d.ts`'s
    * `stepOrbit4` for the one place that choice acts. Meant to be carried
    * across the 3D → 4D lift by `affine4.ts`'s `embedTransform3` exactly as
    * {@link chaos} is.

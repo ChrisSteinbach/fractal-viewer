@@ -2,7 +2,7 @@
  * The first half of the 3D main(): the camera ray, the bounding gate, the
  * sphere trace and the miss exits.
  */
-import { SURFACE_LENS_SWIRL } from "../fractal/surface-de";
+import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import { SURFACE_TRACE_EXHAUSTED_ALPHA } from "./surface-ray-census";
 
 export const SURFACE_MARCH_GLSL = /* glsl */ `\

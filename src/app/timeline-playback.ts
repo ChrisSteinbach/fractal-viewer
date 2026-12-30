@@ -29,8 +29,9 @@ import type { FlameMotionBlock } from "./flame-motion-block";
 import type { FourDTween } from "./four-d-view";
 import { LegDip, type LegDipVeil } from "./leg-dip";
 import type { PendingLoadHints } from "./load-hints";
-import { decodeScene, fromSnapshot, type SceneSnapshot } from "./persist";
-import type { AppState } from "./state";
+import { decodeScene } from "./persist";
+import { fromSnapshot, type SceneSnapshot } from "./scene-snapshot";
+import type { AppState } from "./state-model";
 import type { SurfaceMotionBlock } from "./surface-motion-block";
 import {
   legSeed,

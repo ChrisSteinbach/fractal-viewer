@@ -21,21 +21,21 @@
  */
 
 import { systemPartsAreNonFlat } from "../../fractal/affine4";
-import {
-  buildSurfaceDE,
-  deHasFolds,
-  type SurfaceDE,
-} from "../../fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  deHasFolds4,
-  type SurfaceDE4,
-} from "../../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { deHasFolds } from "../../fractal/surface-de-query";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import type { EscapeDE } from "../../fractal/escape-de";
 import type { TwistAuthored } from "../../fractal/twist";
 import type { EscapeDE4 } from "../../fractal/escape-de-4d";
 import type { BulbDE } from "../../fractal/bulb-de";
-import type { SphereInversionDE } from "../../fractal/sphere-inversion";
+import type {
+  SphereInversionDE,
+  SphereInversionAuthored,
+  SphereInversionConstruction,
+} from "../../fractal/sphere-inversion";
 import type { MengerDE } from "../../fractal/menger-de";
 import type { MengerDE4 } from "../../fractal/menger-de-4d";
 import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
@@ -44,21 +44,19 @@ import { resolveMengerTwist } from "../../fractal/menger-twist";
 import {
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,
-  PRESET_NAMES,
   PRESET_SCHEDULES,
   PRESET_SPHERE_INVERSIONS,
   PRESET_SYMMETRIES,
   PRESET_TRAPS,
   PRESET_TILINGS,
   PRESET_VIEWS,
+} from "../../fractal/presets-tables";
+import {
+  PRESET_NAMES,
   presetTransforms,
   type Preset,
-} from "../../fractal/presets";
+} from "../../fractal/presets-catalog";
 import { resolveSphereInversion } from "../../fractal/sphere-inversion";
-import type {
-  SphereInversionAuthored,
-  SphereInversionConstruction,
-} from "../../fractal/sphere-inversion";
 import type { MengerTwistAuthored } from "../../fractal/menger-twist";
 import { buildMengerDE } from "../../fractal/menger-de";
 import { buildMengerDE4 } from "../../fractal/menger-de-4d";
@@ -78,15 +76,16 @@ import { buildEscapeDE } from "../../fractal/escape-de";
 import { buildBulbDE } from "../../fractal/bulb-de";
 import { buildSphereInversionDE } from "../../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../../fractal/sphere-inversion-de-4d";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import { rotatedW, rotorMatrix } from "../rotor4";
 import { presetRotorPair } from "../preset-view";
-import { DEFAULT_SYMMETRY_ORDER, DEFAULT_SYMMETRY_PLANE } from "../state";
-import { decodeScene } from "../persist";
 import {
-  surfaceEligibilityOf,
-  type SurfaceRouteKind,
-} from "../surface-eligibility";
+  DEFAULT_SYMMETRY_ORDER,
+  DEFAULT_SYMMETRY_PLANE,
+} from "../state-params";
+import { decodeScene } from "../persist";
+import { surfaceEligibilityOf } from "../surface-eligibility";
+import type { SurfaceRouteKind } from "../surface-eligibility-types";
 
 /** The kernel core a scratch run renders — the seven descent/forward cores
  * plus the two extra compute families' cores (frame leg only). The CLI's

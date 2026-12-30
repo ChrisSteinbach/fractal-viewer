@@ -1,7 +1,7 @@
 /** The live Glass renderer's document inputs and moving quality policy.
  * Both dimensions share the skin and picture; only the 4D view supplies a
  * rotor and a slice. See docs/rounded-glass.md. */
-import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
+import { findSlotCapacityOverflow } from "../fractal/flame-gpu-lanes";
 import { glassGrid, glassMeasure, glassOrbitFrame } from "../fractal/glass";
 import {
   glassTint,
@@ -24,7 +24,8 @@ import {
 import { glassFamily, glassFormula } from "./glass-source";
 import { surfaceTrapIndices } from "./surface-slots";
 import { glassLens, glassRoom } from "./glass-room";
-import { systemIsNonFlat, type AppState } from "./state";
+import { systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 
 export const GLASS_WEBGPU_REASON =
   "Glass needs WebGPU. Enable hardware acceleration or try another browser.";

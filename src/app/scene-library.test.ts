@@ -1,12 +1,13 @@
 import { createSceneLibrary, type LibraryDeps } from "./scene-library";
 import { SceneCollection } from "./collection";
 import { TimelineStore } from "./timeline";
-import { initialState } from "./state";
-import { encodeScene, toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { encodeSceneFile, encodeTimelineFile } from "./scene-file";
 import { beginSampledSolidStatus } from "./solid-render-status";
-import { decodeFlameFile } from "./flame-file";
-vi.mock("./flame-file", () => ({ decodeFlameFile: vi.fn(() => null) }));
+import { decodeFlameFile } from "./flame-file-import";
+vi.mock("./flame-file-import", () => ({ decodeFlameFile: vi.fn(() => null) }));
 function setup() {
   const state = initialState(false);
   const storage = { getItem: () => null, setItem: vi.fn() };

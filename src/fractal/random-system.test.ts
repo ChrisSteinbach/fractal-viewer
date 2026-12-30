@@ -8,9 +8,10 @@ import {
   scoreSystem,
 } from "./random-system";
 import { systemIsFlat, toTransform4 } from "./affine4";
-import { ESCAPE_LIMIT, runChaosGame } from "./chaos-game";
+import { ESCAPE_LIMIT } from "./chaos-game-orbit";
+import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
-import { doubleRotation, sierpinskiTetrahedron } from "./presets";
+import { doubleRotation, sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
 import { SYMMETRY_PLANES } from "./types";
 import type { Bounds, Bounds4, HybridSchedule, Transform } from "./types";

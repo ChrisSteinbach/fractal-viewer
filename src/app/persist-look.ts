@@ -23,15 +23,15 @@ import {
   DEFAULT_SYMMETRY_PLANE,
   PARAM,
   clampToSpec,
-} from "./state";
+} from "./state-params";
 import type { RenderStyle } from "./points-style";
 import { BACKGROUND_MODES } from "./background";
 import type {
   BackgroundGradient,
   BackgroundMode,
   BackgroundParams,
-  BackgroundShape,
 } from "./background";
+import type { BackgroundShape } from "../fractal/background-shape";
 import {
   BACKGROUND_SHAPES,
   DEFAULT_BACKGROUND_SHAPE,
@@ -78,7 +78,7 @@ const VALID_BACKGROUND_SHAPES = new Set<string>(BACKGROUND_SHAPES);
 
 /**
  * Validate the untrusted `customPalette` scene field: the one
- * user-authored gradient slot (see `state.ts`'s `AppState.customPalette`).
+ * user-authored gradient slot (see `state-model.ts`'s `AppState.customPalette`).
  * QUIET fallback semantics, like `symmetry`/`glowBrightness` rather than
  * `transforms`'s reject-the-scene rule — a custom gradient is cosmetic, never
  * worth losing an otherwise-valid shared link over. Returns `undefined` for
@@ -169,7 +169,7 @@ function decodeRampPalette(
 
 /**
  * Validate the untrusted `positionAxisColors` scene field: the
- * position color mode's three axis colors (see `state.ts`'s
+ * position color mode's three axis colors (see `state-model.ts`'s
  * `AppState.positionAxisColors`). QUIET fallback semantics exactly
  * like {@link decodeCustomPalette} — absent, malformed, or any
  * unparseable axis hex collapses the whole field to `undefined` (the

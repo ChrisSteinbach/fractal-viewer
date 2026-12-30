@@ -32,7 +32,7 @@ import { rotationMatrixXYZ } from "./affine";
 import { multiply4x4, rotationMatrix4 } from "./affine4";
 import { MENGER_STEP_SCALE } from "./menger-de";
 import type { MengerTwistConstruction } from "./menger-twist";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * Everything the 4D marcher needs — the uniform/params wire format,

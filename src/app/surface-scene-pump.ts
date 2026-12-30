@@ -14,8 +14,8 @@ import {
   DEFAULT_BACKGROUND_SHAPE_CENTER,
 } from "../fractal/background-shape";
 
+import { sphereInversionHitFloor } from "./surface-material-subject-system";
 import {
-  sphereInversionHitFloor,
   SURFACE_FULL_AO_TAPS,
   SURFACE_FULL_MARCH_STEPS,
   SURFACE_FULL_SHADOW_STEPS,
@@ -23,7 +23,7 @@ import {
   SURFACE_PREVIEW_HIT_FLOOR,
   SURFACE_PREVIEW_MARCH_STEPS,
   SURFACE_PREVIEW_SHADOW_STEPS,
-} from "./surface-material";
+} from "./surface-material-limits";
 import { previewMaxDepth, type RenderTier } from "./render-tier";
 import { type Strip } from "./strip-planner";
 import {

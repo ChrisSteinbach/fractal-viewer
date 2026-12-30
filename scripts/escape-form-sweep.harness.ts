@@ -70,7 +70,7 @@ import type { EscapeDE } from "../src/fractal/escape-de";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
+} from "../src/fractal/surface-de-state";
 import type { Transform, VariationType } from "../src/fractal/types";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";

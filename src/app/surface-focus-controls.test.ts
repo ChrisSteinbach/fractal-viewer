@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { pentatope } from "../fractal/presets";
+import { pentatope } from "../fractal/presets-flakes";
 import indexHtml from "./index.html?raw";
 import { presetLoadState } from "./preset-load";
-import { initialState, setRenderMode } from "./state";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import { setRenderMode } from "./state-view";
+import type { AppState } from "./state-model";
 import type { SurfaceParams } from "./surface-params";
 import { FOCUS_HINTS, FOCUS_TIMING } from "./surface-focus-controls";
-import { Ui, type UiHandlers } from "./ui";
+import { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 
 const parsed = new DOMParser().parseFromString(indexHtml, "text/html");
 

@@ -5,8 +5,8 @@ CLAUDE.md's `surface-material.ts` and `surface-material-4d.ts` bullets are
 condensed pointers into this document — read here for the byte figures, the
 measurements and the verdicts.
 
-The two file names are the tracers' import paths. The text they emit lives in
-the `surface-material-*.ts` and `surface-material-4d-*.ts` modules listed in
+The two files build the tracers' materials. The text they emit lives in the
+`surface-material-*.ts` and `surface-material-4d-*.ts` modules listed in
 [`modules/app-surface-webgl.md`](modules/app-surface-webgl.md): one fragment
 source per dimension that composes GLSL chunk modules, one variant assembler
 per dimension, and the material modules. Records below that name a tracer file
@@ -183,7 +183,7 @@ emitted-source ceiling.
 
 `SURFACE_HIDDEN` compiles when some map or emitter authors an opacity, in
 both tracers (an explicit 1 too: a timeline fade then keeps one program). It skips that record where it would be a chain's first A map and
-admits it at every deeper level, the rule and the sites of `surface-de.ts`'s
+admits it at every deeper level, the rule and the sites of `surface-de-query.ts`'s
 `surfaceRootHides`. 3D reads one lane of `uRootHidden` (six `vec4`s) per
 physical slot; 4D reads the unused `y` of the block's `uMapTrap`, so its
 std140 layout is untouched. Measured emitted source, off to on: 3D plain
@@ -414,7 +414,7 @@ bodies agree character for character (whitespace normalized, since the 3D
 "off" variant strips while the 4D "off" variant does not) so the mirror
 cannot drift.
 
-A panel **Environment** slider (`surfaceEnvLightSlider`, `state.ts`'s
+A panel **Environment** slider (`surfaceEnvLightSlider`, `surface-params.ts`'s
 `envLight`, `DEFAULT_SURFACE_ENV_LIGHT`) exposes the strength, default 0.35
 — deliberately non-zero, so existing shared links render with a subtle
 environment tint now. It is a different knob from the fog's **Tint** (which
@@ -1486,7 +1486,7 @@ BLOCK (5,376 bytes with its current eight members, still within the guaranteed
 would exceed the guaranteed 224 default-block fragment vectors) — and the
 kaleidoscope SWEEPS like 3D's, so 24 slots means 24 transforms at any order.
 It is the FALLBACK's cap: the compute route's storage maps wire carries 48
-(`surface-de-gpu.ts`'s `SURFACE_COMPUTE_MAX_MAPS`, the 24/48 lift — a
+(`surface-de-gpu-layout.ts`'s `SURFACE_COMPUTE_MAX_MAPS`, the 24/48 lift — a
 25..48-record system is compute-only, and the eligibility gate refuses
 this arm's count without compute; the 3D tracer's own
 `SURFACE_MAX_MAPS` prices the same split one dimension down).

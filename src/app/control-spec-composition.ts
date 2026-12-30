@@ -13,15 +13,15 @@ import {
 } from "./bundled-shapes";
 import { isLatticeTilingSpec, TILING_GROUPS } from "../fractal/tiling";
 import { clamp } from "../fractal/vec";
+import { PARAM } from "./state-params";
+import { setTiling } from "./state-subjects";
+import { systemIsNonFlat } from "./state-view";
 import {
-  PARAM,
-  setTiling,
-  systemIsNonFlat,
   setSymmetryPlane,
   setSymmetryOrder,
   setSymmetryTwist,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-composition";
+import type { AppState } from "./state-model";
 import {
   type ControlEffect,
   type SelectControlSpec,

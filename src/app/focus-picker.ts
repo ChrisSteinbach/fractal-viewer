@@ -2,7 +2,7 @@
  * wait for a click on the picture, and the look at what it shows there. Each
  * renderer answers for its own picture (`FocusView`); only one can be on screen.
  * What the panel says about it is `surface-focus-controls.ts`'s. */
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { waitForPick } from "./canvas-pick";
 import type { FocusInView } from "./surface-focus";
 import type { FocusPicking } from "./surface-focus-controls";

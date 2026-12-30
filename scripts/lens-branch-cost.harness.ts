@@ -105,17 +105,18 @@
  * Usage:
  *   npx vitest run --config scripts/vitest.harness.config.ts scripts/lens-branch-cost.harness.ts
  */
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
 import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
-import { defaultTransforms } from "../src/fractal/presets";
-import type { Transform, Vec3 } from "../src/fractal/types";
+} from "../src/fractal/surface-de-state";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import { defaultTransforms } from "../src/fractal/presets-flakes";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3 } from "../src/fractal/vec";
 import { countingDEFine } from "./harness-profiles";
 
 // ---------------------------------------------------------------------

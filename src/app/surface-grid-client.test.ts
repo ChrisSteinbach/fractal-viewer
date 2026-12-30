@@ -5,13 +5,13 @@ import type {
 } from "./surface-grid-worker-core";
 import { SURFACE_GRID_RESOLUTION } from "../fractal/surface-grid";
 import type { SurfaceGrid } from "../fractal/surface-grid";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { sierpinskiTetrahedron } from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
 import {
   MESH_SDF_BAKE_VERSION,
   type SerializedMeshSdfBake,
-  type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
 
 function meshSource(index: number): SerializedPreparedMeshAsset {
   return {

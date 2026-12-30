@@ -1,5 +1,8 @@
 import { chamberContentFit, poseTilingForContent } from "./chamber-content";
-import { resolvePointTilingPlan, type PointTilingPlan } from "./point-tiling";
+import {
+  resolvePointTilingPlan,
+  type PointTilingPlan,
+} from "./point-tiling-plan";
 import { shapeMeshIds } from "./shapes";
 import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {

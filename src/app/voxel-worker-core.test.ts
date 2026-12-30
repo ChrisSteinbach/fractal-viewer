@@ -1,8 +1,6 @@
-import { sierpinskiTetrahedron } from "../fractal/presets";
-import {
-  CHAOS_SUB_ORBIT_POINTS,
-  emitterSamplerCapability,
-} from "../fractal/chaos-game";
+import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
+import { CHAOS_SUB_ORBIT_POINTS } from "../fractal/chaos-game-orbit";
+import { emitterSamplerCapability } from "../fractal/chaos-game-emitters";
 import { createVoxelGrid, voxelTextureData } from "../fractal/voxel";
 import { buildVoxelMaxHierarchy } from "../fractal/voxel-max-hierarchy";
 import {
@@ -16,9 +14,9 @@ import type { Transform, Transform4 } from "../fractal/types";
 import {
   hasMeshAsset,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   voxelAccumBudgetBytes,
   voxelWorkerEventTransferBuffers,

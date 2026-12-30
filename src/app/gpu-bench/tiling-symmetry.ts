@@ -15,19 +15,23 @@ import { rotationMatrix4 } from "../../fractal/affine4";
 import { buildEscapeDE } from "../../fractal/escape-de";
 import { buildEscapeDE4 } from "../../fractal/escape-de-4d";
 import { mulberry32 } from "../../fractal/rng";
-import { buildSurfaceDE } from "../../fractal/surface-de";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
 import {
   packEscape4GpuMaps,
   packEscape4GpuParams,
+  packSurface4GpuParams,
+} from "../../fractal/surface-de-gpu-pack4";
+import {
   packEscapeGpuMaps,
   packEscapeGpuParams,
-  packSurface4GpuParams,
+  packSurfaceGpuParams,
+} from "../../fractal/surface-de-gpu-pack";
+import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
-} from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-maps";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import {
   estimateDistance4RefinedTiled,
   estimateDistance4Tiled,
@@ -42,12 +46,8 @@ import {
   resolveTiling,
 } from "../../fractal/tiling";
 import type { ResolvedTiling } from "../../fractal/tiling";
-import type {
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "../../fractal/types";
+import type { SymmetryParams, Transform } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 
 type Core = "affine" | "fold" | "escape" | "affine4" | "fold4" | "escape4";
 type SurfaceEvalTolerance = (cpu: number, radius: number) => number;

@@ -1,8 +1,10 @@
-import type { SurfaceEligibilityDocument } from "./surface-eligibility";
+import type {
+  SurfaceEligibilityDocument,
+  SurfaceEligibilityResult,
+} from "./surface-eligibility-types";
 import {
   deriveSurfaceDocumentEligibility,
   surfaceEligibilityHasRoute,
-  type SurfaceEligibilityResult,
 } from "./surface-eligibility";
 
 /**

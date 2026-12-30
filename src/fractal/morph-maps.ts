@@ -2,7 +2,7 @@ import {
   DEFAULT_COLOR_SPEED,
   derivedColorIndex,
   resolveFinalColor,
-} from "./chaos-game";
+} from "./chaos-game-prepare";
 import {
   lerpPost,
   lerpChaos,
@@ -166,7 +166,7 @@ export function identityTransform(id: number): Transform {
  * side's id) so the lens fades in/out through {@link lerpTransformPair}'s
  * ordinary field rules; when both have one, they lerp directly with `b`'s
  * id. The lens's `colorIndex`/`colorSpeed` pair recolors the plotted point
- * (`chaos-game.ts`'s `resolveFinalColor`), and its absent side resolves to
+ * (`chaos-game-prepare.ts`'s `resolveFinalColor`), and its absent side resolves to
  * index 0 / speed 0 — not a base map's derived slot and 0.5 — so those are
  * the fallbacks here: a lens morphing in from none fades its recolor in
  * from nothing, and both sides absent stays absent.

@@ -11,7 +11,7 @@ they say more.
 
 ## Where to make a change
 
-`surface-de-gpu.ts` re-exports the host API and assembles one kernel.
+`surface-de-gpu.ts` assembles one kernel.
 The suffixes below all follow `surface-de-gpu-`.
 
 - `options` defines the kernel and run options. `settings` checks them and

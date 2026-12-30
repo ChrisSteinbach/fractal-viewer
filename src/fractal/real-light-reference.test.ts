@@ -17,7 +17,7 @@ import {
   type RealLightSolid,
 } from "./real-light-reference";
 import { mulberry32 } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const sum = (v: Vec3): number => v[0] + v[1] + v[2];
 const matte = (color: number): RealLightMaterial => ({

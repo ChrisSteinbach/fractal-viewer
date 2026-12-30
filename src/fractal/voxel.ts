@@ -27,14 +27,13 @@ import {
   CHAOS_SUB_ORBIT_POINTS,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  createEmitterStream,
-  emitterSeed,
   pickIndex,
   pickScheduleIndex,
   stepOrbit,
   plotPoint,
-} from "./chaos-game";
-import type { PreparedChaosGame } from "./chaos-game";
+} from "./chaos-game-orbit";
+import { createEmitterStream, emitterSeed } from "./chaos-game-emitters";
+import type { PreparedChaosGame } from "./chaos-game-prepare";
 import {
   POSITION_COLOR_OFFSET,
   POSITION_COLOR_SCALE,
@@ -47,7 +46,8 @@ import type { PaletteSpec } from "./palette";
 import type { PointTilingCursorState } from "./point-tiling";
 import type { Rng } from "./rng";
 import { depthOffsetZ } from "./depth-lift";
-import type { Bounds, ColorMode, Vec3 } from "./types";
+import type { Bounds, ColorMode } from "./types";
+import type { Vec3 } from "./vec";
 
 /** World-space cube the voxel grid covers (equal extent per axis, so voxels
  * are isotropic and the raymarcher's gradient normals aren't skewed). */
@@ -262,7 +262,7 @@ export interface VoxelGrid {
    */
   orbitW: number;
   /**
-   * Graph-directed selection continuation — `flame.ts`'s
+   * Graph-directed selection continuation — `flame-histogram.ts`'s
    * `FlameHistogram.orbitPrevBase`, same meaning (`-1` = entry pick), same
    * chi-only relevance, kept on the grid so a chunked render resumes the
    * exact same selection walk.
@@ -377,7 +377,7 @@ function colorModeCode(mode: ColorMode): number {
  * `runChaosGame`.
  *
  * **Symmetry**: when `prepared` was built with rotated copies (see
- * `chaos-game.ts`'s `prepareChaosGame`), this hand-inlined loop mirrors
+ * `chaos-game-prepare.ts`'s `prepareChaosGame`), this hand-inlined loop mirrors
  * `stepOrbit`'s handling exactly — the picked slot's rotation bends the
  * orbit-feedback point, and the `"transform"` coloring / colorLUT's color
  * slot both key on the BASE map a slot is a copy of, never the expanded slot
@@ -439,7 +439,7 @@ export function accumulateVoxels(
   const { size, density, avgRGB } = grid;
   let maxDensity = grid.maxDensity;
   // Emitter-sample stream — accumulateFlame's per-run reseedable object, one
-  // primary seed draw per emitter step (chaos-game.ts's emitterSeed). Inert
+  // primary seed draw per emitter step (chaos-game-emitters.ts's emitterSeed). Inert
   // without emitters.
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
@@ -490,14 +490,14 @@ export function accumulateVoxels(
   // so the gradient repeats around the kaleidoscope instead of smearing
   // continuously across copies that are geometrically the same map.
   const colorSlots = prepared.colorIndex;
-  // The final lens's plot-time recolor (`chaos-game.ts`'s
+  // The final lens's plot-time recolor (`chaos-game-prepare.ts`'s
   // resolveFinalColor): it moves only the PLOTTED coordinate `pc` below,
   // never the orbit's `c`. Speed 0 — every lens that authors none — skips
   // it, so the absent path is the pre-feature loop exactly.
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
-  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights): null is
+  // Per-map plot opacity (`chaos-game-prepare.ts`'s preparePlotWeights): null is
   // weight 1 everywhere, and the weighted update below is then the old
   // `+ 1` / `1 / d` update exactly.
   const plotWeights = prepared.plotWeight;
@@ -542,7 +542,7 @@ export function accumulateVoxels(
   }
 
   for (let n = 0; n < iterations; n++) {
-    // Sub-orbit re-fuse — accumulateFlame's chi block (see chaos-game.ts's
+    // Sub-orbit re-fuse — accumulateFlame's chi block (see chaos-game-orbit.ts's
     // CHAOS_SUB_ORBIT_POINTS): reseed from `rng` (the one stream here),
     // reset to the entry pick, warm up unrecorded through the real
     // stepOrbit, reset the structural color walk like an escape-reseed's.
@@ -633,7 +633,7 @@ export function accumulateVoxels(
     }
 
     // Symmetry: rotate this slot's FULL affine + variation output —
-    // see `chaos-game.ts`'s `stepOrbit`, which this mirrors exactly. `null`
+    // see `chaos-game-orbit.ts`'s `stepOrbit`, which this mirrors exactly. `null`
     // (order 1, and every unrotated copy-0 slot at any order) skips this, so
     // the orbit stays byte-identical to the pre-symmetry loop exactly where
     // there is nothing to rotate.
@@ -671,7 +671,7 @@ export function accumulateVoxels(
     prevBase = escaped ? -1 : baseIdx;
 
     // --- inlined plotPoint(prepared, x, y, z, rng) -------------------------
-    // Post-word first, then the lens — chaos-game.ts's plotPoint stage for
+    // Post-word first, then the lens — chaos-game-orbit.ts's plotPoint stage for
     // stage (single-stream consumer, so the B-picks draw from `rng`).
     let px = x;
     let py = y;

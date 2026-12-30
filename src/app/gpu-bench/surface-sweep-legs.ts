@@ -2,21 +2,20 @@
  * What a query costs the 4D kernels for each order of the kaleidoscope. On request
  * only.
  */
-import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de";
-import {
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-} from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
+import { analyzeSurfaceSystem4 } from "../../fractal/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import {
   SURFACE_GPU_MAP4_VEC4,
   SURFACE_GPU_UNIFORM_MAP_SLOTS,
-  packSurface4GpuParams,
-  packSurfaceGpuMaps4,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
-import type { SymmetryParams, Vec3 } from "../../fractal/types";
+} from "../../fractal/surface-de-gpu-layout";
+import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
+import { packSurfaceGpuMaps4 } from "../../fractal/surface-de-gpu-maps";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { SymmetryParams } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { clamp } from "../../fractal/vec";
 import type { ActivityBadge } from "./page";
 import { surfaceWgFor } from "./surface-config";
@@ -213,7 +212,7 @@ function buildFold4SweepSystem(order: number): {
  * missing — {@link buildFold4SweepSystem}'s boxfold fixture, the heaviest
  * COMMON fold family. Comparing the fold4 curve's SHAPE against affine4's
  * also attributes affine4's own superlinearity: fold4 has NO `refinedCert`
- * by construction (surface-de-4d.ts's `descendFold4`), so if fold4 scales
+ * by construction (surface-de-fold-4d.ts's `descendFold4`), so if fold4 scales
  * roughly linearly in order while affine4 does not, the residual is
  * `refinedCert`'s divergence amplification, not the maps path — a question
  * neither the original two-arm sweep nor the maps-load probe alone could
@@ -436,7 +435,7 @@ export async function runSurfaceAff4SweepLeg(
   });
 
   // The maps-load probe: a fixed 24-slot footprint regardless of how
-  // many maps the system actually has (surface-de-gpu.ts's
+  // many maps the system actually has (surface-de-gpu-layout.ts's
   // SURFACE_GPU_UNIFORM_MAP_SLOTS doc) — WebGPU validates the FULL bound
   // type size at bind-group creation, and a fresh buffer is zero-filled,
   // so writing the (much shorter) real maps data into it is complete.

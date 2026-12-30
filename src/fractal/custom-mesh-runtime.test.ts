@@ -2,17 +2,19 @@ import {
   hasMeshAsset,
   installCustomMeshAsset,
   installStartMeshAssets,
-  MAX_CUSTOM_MESHES_PER_SCENE,
-  MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   meshAsset,
   pinCustomMeshAssets,
   prepareSerializedCustomMeshAsset,
   setPinnedCustomMeshAssets,
   touchInstalledCustomMeshAssets,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "./mesh-shapes";
+} from "./mesh-registry";
+import {
+  MAX_CUSTOM_MESHES_PER_SCENE,
+  MAX_CUSTOM_MESH_RUNTIME_ASSETS,
+  type CustomMeshAssetId,
+} from "./mesh-asset";
 
 function id(index: number): CustomMeshAssetId {
   return `mesh-sha256-${index.toString(16).padStart(64, "0")}`;

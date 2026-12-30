@@ -3,7 +3,7 @@
  * projection, the w-slice weight and color, balloon echo and deposit. Glass
  * and point tiling derive their kernels by cutting at markers in this text.
  */
-import { CHAOS_SUB_ORBIT_POINTS, WARMUP_ITERATIONS } from "./chaos-game";
+import { CHAOS_SUB_ORBIT_POINTS, WARMUP_ITERATIONS } from "./chaos-game-orbit";
 import { POSITION_COLOR_OFFSET, POSITION_COLOR_SCALE } from "./color";
 import {
   COLOR_FIXED_POINT_SCALE,

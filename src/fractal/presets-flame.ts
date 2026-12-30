@@ -5,7 +5,8 @@
  */
 
 import { flake4, icosahedronFlake, pentatope } from "./presets-flakes";
-import type { Transform, Variation, Vec3, Vec4 } from "./types";
+import type { Transform, Variation } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /** Attach the same variation blend to every map in a system. */
 function withVariations(

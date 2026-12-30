@@ -1,11 +1,11 @@
 /**
  * Does the Mandelbox sphere fold's ball radius earn a DOCUMENT parameter?
  *
- * `variations.ts`'s `sphereFoldFactor` pins the classic `mR² = 0.25`,
+ * `variation-folds.ts`'s `sphereFoldFactor` pins the classic `mR² = 0.25`,
  * `fR² = 1`, and `foldAxis` pins the box wall at 1. Un-freezing them would
  * put the FIRST per-variation parameter into `Variation` (`{type, weight}`
  * today, and every producer — the editor, `random-system`, `mutate-system`,
- * `flame-file`, `morph`'s union-by-type, `persist`'s validator, the GPU
+ * the `.flame` codec, `morph`'s union-by-type, `persist`'s validator, the GPU
  * flame kernels' weight-only lanes — treats a variation list as a
  * type -> weight MAP), plus the ten oracle-pinned fold mirrors. This sheet
  * exists to say whether that buys a new SHAPE before anyone pays for it.
@@ -77,7 +77,7 @@
  *      is held at the shipped 4× so this axis moves one ratio only.
  *   3. `spherefold-conjugation.png` — the control above.
  *   4. `spherefold-lens.png` — the ONE-SHOT case, which is the shape a
- *      `mandelbox` FINAL transform has (`chaos-game.ts`'s `plotPoint`
+ *      `mandelbox` FINAL transform has (`chaos-game-orbit.ts`'s `plotPoint`
  *      bends each plotted point once and never feeds it back), measured
  *      on a hand-authored affine attractor as an occupancy IoU over the
  *      scale-normalized cloud. An iterated fold compounds its parameters;
@@ -233,7 +233,7 @@
  * either gate — box branches are reflection isometries at any wall — so
  * the ratio this sheet measured as the STRONGER of the two is gate-free.
  * And the FINAL-transform lens has no contraction gate at all
- * (`surface-de.ts`'s `descendLens`: an un-iterated lens needs none), so the
+ * (`surface-de-lens.ts`'s `descendLens`: an un-iterated lens needs none), so the
  * ROLE this sheet measured as the most sensitive is gate-free too. The
  * design problem is one system and one ratio wide.
  *
@@ -252,25 +252,25 @@ import {
   ESCAPE_TIME_RADIUS,
 } from "../src/fractal/escape-de";
 import type { EscapeDE } from "../src/fractal/escape-de";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { transformSigmas } from "../src/fractal/surface-de-transforms";
 import {
-  analyzeSurfaceSystem,
-  transformSigmas,
   CONTRACTION_LIMIT,
   SPHEREFOLD_LIPSCHITZ,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
+} from "../src/fractal/surface-de-state";
 import {
   foldChain,
   foldChainBoulder,
   foldChainFlower,
   mandelboxClassic,
   mandelboxCube,
-  mandelboxKifs,
-  mandelboxLattice,
   mandelboxRings,
-  PRESET_SYMMETRIES,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-escape";
+import { mandelboxKifs } from "../src/fractal/presets-surface";
+import { mandelboxLattice } from "../src/fractal/presets-flame";
+import { PRESET_SYMMETRIES } from "../src/fractal/presets-tables";
 import { runChaosGame } from "../src/fractal/chaos-game";
 import { mulberry32 } from "../src/fractal/rng";
 import type {
@@ -314,7 +314,7 @@ const magnification = (fp: FoldParams) => (fp.fR * fp.fR) / (fp.mR * fp.mR);
 const ballOverBox = (fp: FoldParams) => fp.fR / fp.wall;
 
 /** `foldChainFlower`'s five-fold wedge, read off the shipped side table
- * rather than re-typed — the preset IS its kaleidoscope (presets.ts), and
+ * rather than re-typed — the preset IS its kaleidoscope (presets-tables.ts), and
  * arm 3 exists to sweep exactly that pairing. */
 const FLOWER_SYMMETRY: SymmetryParams = PRESET_SYMMETRIES.foldChainFlower!;
 
@@ -328,7 +328,7 @@ function perLink(n: number, link: number, override: Partial<FoldParams>) {
 }
 
 /** A single pure-fold map — the shape `analyzeEscapeSystem` admits, and
- * `presets.ts`'s `escapeMandelbox` recipe verbatim. `preScale` is the map's
+ * `presets-escape.ts`'s `escapeMandelbox` recipe verbatim. `preScale` is the map's
  * own affine part, left at the preset's 1 everywhere except the lens control
  * (arm 2), which needs the cloud to reach past the box wall. */
 function foldSystem(weight: number, position: Vec3, preScale = 1): Transform {
@@ -357,7 +357,7 @@ function sphereFoldSystem(
   };
 }
 
-/** `surface-de.ts`'s `pureFoldVariation` predicate, which is module-private
+/** `surface-de-transforms.ts`'s `pureFoldVariation` predicate, which is module-private
  * there: the single active fold-family entry a map's variation list must be
  * for either gate to admit it. Arm 4 re-derives the gate's own arithmetic,
  * so it needs the gate's own notion of which variation carries it. */
@@ -470,7 +470,7 @@ function paramEscapeDE(
 }
 
 /** The same fold applied ONCE — a pure-fold FINAL transform's plot-time
- * lens `w·V(M p + t)`, which is what `chaos-game.ts`'s `plotPoint` does to
+ * lens `w·V(M p + t)`, which is what `chaos-game-orbit.ts`'s `plotPoint` does to
  * every plotted point. The `EscapeDE` is used purely as a carrier for the
  * `composeAffine` the app itself would build, and `foldKind` picks which
  * fold is applied exactly as {@link paramEscapeDE} does — so a `spherefold`
@@ -1344,7 +1344,7 @@ describe("spherefold radius sweep", () => {
     // measured as the STRONGER shape parameter — never enters either gate,
     // because the box fold's branches are reflection isometries whatever the
     // wall is. And the FINAL-transform lens has no contraction gate at all
-    // (surface-de.ts's `descendLens`: an un-iterated lens needs
+    // (surface-de-lens.ts's `descendLens`: an un-iterated lens needs
     // none), so the role this sheet measured as MOST sensitive is likewise
     // untouched. This arm concerns ITERATED BASE MAPS only.
     const shippedRho = magnification(SHIPPED);

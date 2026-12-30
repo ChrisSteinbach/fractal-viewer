@@ -1,7 +1,7 @@
 /**
  * The 4D twin of `flame.ts`'s `accumulateFlame`: accumulates a 4D
  * chaos-game orbit into the SAME {@link FlameHistogram} shape, but driving
- * `chaos-game-4d.ts`'s `PreparedChaosGame4`/`stepOrbit4`/`plotPoint4` and a
+ * `chaos-game-prepare-4d.ts`'s `PreparedChaosGame4`/`stepOrbit4`/`plotPoint4` and a
  * composed {@link import("./project4").composeFlameProjection4} projection
  * (20 coefficients: clipX/clipY/clipW/sRaw rows over `(x, y, z, w, 1)`)
  * instead of the 3D path's 16-coefficient camera matrix.
@@ -49,7 +49,7 @@
  * BASE map index (`idx % baseTransformCount`) so a kaleidoscope copy colors as
  * the map it copies. The remaining kinds reproduce whichever `FourDColorMode`
  * the point-cloud explorer had active when the render started: `"wRamp"`
- * mirrors the diverging rotated-w ramp `scene.ts`'s `FOUR_D_VERTEX` paints
+ * mirrors the diverging rotated-w ramp `points-scene-materials.ts`'s `FOUR_D_VERTEX` paints
  * in-shader (`color.ts`'s `wRampColor`); Transform, Height, Radius, Position,
  * and Uniform mirror `color.ts`'s baked raw-space modes.
  *
@@ -64,16 +64,16 @@ import {
   CHAOS_SUB_ORBIT_POINTS,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  createEmitterStream,
-  emitterSeed,
   pickScheduleIndex,
-} from "./chaos-game";
-import { pickIndex4, stepOrbit4 } from "./chaos-game-4d";
-import type { PreparedChaosGame4 } from "./chaos-game-4d";
+} from "./chaos-game-orbit";
+import { createEmitterStream, emitterSeed } from "./chaos-game-emitters";
+import { pickIndex4, stepOrbit4 } from "./chaos-game-orbit-4d";
+import type { PreparedChaosGame4 } from "./chaos-game-prepare-4d";
 import { balloonPaletteCoordinate, invertBalloon } from "./balloon";
-import { createFlameHistogram } from "./flame";
-import type { FlameBalloonEcho, FlameHistogram } from "./flame";
-import type { Mat4 } from "./vec";
+import { createFlameHistogram } from "./flame-histogram";
+import type { FlameBalloonEcho } from "./flame";
+import type { FlameHistogram } from "./flame-histogram";
+import type { Mat4, Vec3 } from "./vec";
 import {
   POSITION_COLOR_OFFSET,
   POSITION_COLOR_SCALE,
@@ -85,15 +85,14 @@ import { sliceColorRemap, sliceWeight, SLICE_GHOST_FLOOR } from "./project4";
 import type { FourDView, RotorProjection4 } from "./project4";
 import {
   createPointTilingCursorState,
-  POINT_TILING_ACCUMULATION_FANOUT_CAP,
   visitPointTilingAttemptBounded,
 } from "./point-tiling";
+import { POINT_TILING_ACCUMULATION_FANOUT_CAP } from "./point-tiling-plan";
 import type {
   LatticePointTilingProposal,
   PointTilingPlan,
-} from "./point-tiling";
+} from "./point-tiling-plan";
 import type { Rng } from "./rng";
-import type { Vec3 } from "./types";
 import { depthOffsetZ } from "./depth-lift";
 
 /** Color for a transform/bucket outside `palette` — shouldn't happen; mirrors
@@ -213,7 +212,7 @@ export function accumulateFlame4(
   // accumulateFlame mirrors this; see FlameHistogram.hitMass).
   let hitMass = hist.hitMass;
   // Emitter-sample stream — accumulateFlame's per-run reseedable object, one
-  // primary seed draw per emitter step (chaos-game.ts's emitterSeed). Inert
+  // primary seed draw per emitter step (chaos-game-emitters.ts's emitterSeed). Inert
   // without emitters.
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
@@ -229,14 +228,14 @@ export function accumulateFlame4(
   // across copies that are geometrically the same map.
   const structural = color.kind === "structural";
   const colorSlots = prepared.colorIndex;
-  // The final lens's plot-time recolor (`chaos-game.ts`'s
+  // The final lens's plot-time recolor (`chaos-game-prepare.ts`'s
   // resolveFinalColor): it moves only the PLOTTED coordinate `pc` below,
   // never the orbit's `c`. Speed 0 — every lens that authors none — skips
   // it, so the absent path is the pre-feature loop exactly.
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
-  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights), the 3D
+  // Per-map plot opacity (`chaos-game-prepare.ts`'s preparePlotWeights), the 3D
   // accumulateFlame's term exactly: null is weight 1 everywhere, and every
   // weight below then multiplies by 1, which is exact.
   const plotWeights = prepared.plotWeight;
@@ -441,7 +440,7 @@ export function accumulateFlame4(
 
   for (let n = 0; n < iterations; n++) {
     // Sub-orbit re-fuse — accumulateFlame's chi block, four coordinates (see
-    // chaos-game.ts's CHAOS_SUB_ORBIT_POINTS): reseed from `rng` (the one
+    // chaos-game-orbit.ts's CHAOS_SUB_ORBIT_POINTS): reseed from `rng` (the one
     // stream here), reset to the entry pick, warm up unrecorded through the
     // real stepOrbit4, reset the structural color walk like an
     // escape-reseed's.
@@ -543,7 +542,7 @@ export function accumulateFlame4(
     }
 
     // Symmetry: rotate this slot's FULL affine + variation output —
-    // see `chaos-game-4d.ts`'s `stepOrbit4`, which this mirrors exactly.
+    // see `chaos-game-orbit-4d.ts`'s `stepOrbit4`, which this mirrors exactly.
     // `null` (order 1, and every unrotated copy-0 slot at any order) skips
     // this, so the orbit stays byte-identical to the pre-symmetry loop
     // exactly where there is nothing to rotate.
@@ -587,7 +586,7 @@ export function accumulateFlame4(
     prevBase = escaped ? -1 : baseIdx;
 
     // --- inlined plotPoint4(prepared, x, y, z, w, rng) ---------------------
-    // Post-word first, then the lens — chaos-game-4d.ts's plotPoint4 stage
+    // Post-word first, then the lens — chaos-game-orbit-4d.ts's plotPoint4 stage
     // for stage (single-stream consumer, so the B-picks draw from `rng`).
     let px = x;
     let py = y;

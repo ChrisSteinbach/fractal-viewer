@@ -1,7 +1,6 @@
 /**
  * The 4D twins of `chaos-game-orbit.ts`'s pick, orbit step and plot seam: the
- * reference the 4D recorders' hand-inlined loops follow. `chaos-game-4d.ts`
- * re-exports them.
+ * reference the 4D recorders' hand-inlined loops follow.
  */
 
 import { applyAffine4 } from "./affine4";
@@ -9,13 +8,13 @@ import { emitterSeed } from "./chaos-game-emitters";
 import { ESCAPE_LIMIT, pickScheduleIndex } from "./chaos-game-orbit";
 import type { PreparedChaosGame4 } from "./chaos-game-prepare-4d";
 import { mulberry32, type Rng } from "./rng";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * Smallest index whose cumulative weight exceeds `r = rng() * totalWeight`, or
  * the plain uniform draw `Math.floor(rng() * n)` when no transform has a
  * non-1 weight — the fast, RNG-identical path for the common unweighted case
- * (see {@link prepareChaosGame4}). Mirrors `chaos-game.ts`'s `pickIndex`
+ * (see {@link prepareChaosGame4}). Mirrors `chaos-game-orbit.ts`'s `pickIndex`
  * exactly, one dimension up (the pick itself has no dimension — it only ever
  * touches `prepared.transformCount`/`cumulative`/`totalWeight`), including
  * `prevBase`: the graph-directed row draw, the degenerate-row fallback, and
@@ -72,7 +71,7 @@ export interface OrbitStep4 {
   /** Index of the transform that produced this step (see `stepOrbit`'s caveat
    * about the escape-reseed case — the same caveat applies here). */
   index: number;
-  /** Whether this step escape-reseeded — `chaos-game.ts`'s
+  /** Whether this step escape-reseeded — `chaos-game-orbit.ts`'s
    * `OrbitStep.escaped`, same chi-threading contract (`next prevBase =
    * escaped ? -1 : index`). Chi-free callers can ignore it. */
   escaped: boolean;
@@ -87,7 +86,7 @@ export interface OrbitStep4 {
  * loop, or a future 4D histogram accumulator — carries the state forward
  * itself.
  *
- * Mirrors `chaos-game.ts`'s `stepOrbit` one dimension up: same pick, same
+ * Mirrors `chaos-game-orbit.ts`'s `stepOrbit` one dimension up: same pick, same
  * affine-then-variation order, same post-rotation position, same escape check
  * (now over all four coordinates), same reseed-all-coordinates recovery.
  *
@@ -239,7 +238,7 @@ export function stepOrbit4(
  * optionally bent by the scheduled-hybrid POST-WORD and then — when
  * `prepared` has a final transform — by the final-transform "lens"
  * (fractal-flame terminology: applied only at plot time, never fed back into
- * the orbit; see {@link runChaosGame4}). Mirrors `chaos-game.ts`'s
+ * the orbit; see {@link runChaosGame4}). Mirrors `chaos-game-orbit.ts`'s
  * `plotPoint` one dimension up, stage for stage: the post-word runs FIRST
  * (`depth` B-picks, each EXACTLY ONE draw from the PRIMARY `rng` through the
  * one shared `pickScheduleIndex`, the word computed unconditionally and

@@ -1,6 +1,6 @@
 import { SCALAR_CONTROLS } from "./control-spec";
 import { createScalarEdit } from "./scalar-edit";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import { initialState } from "./state-initial";
 
 const spec = (id: string) => SCALAR_CONTROLS.find((s) => s.id === id)!;

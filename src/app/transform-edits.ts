@@ -1,8 +1,8 @@
 /** Map, schedule, Depth lift and Xaos gestures share a single baseline per
  * target. Live changes feed Points. Only settlement touches an accumulator. */
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { Ui } from "./ui";
-import type { SurfaceEligibilityResult } from "./surface-eligibility";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import {
   classifyTransformEdit,
   planTransformEdit,

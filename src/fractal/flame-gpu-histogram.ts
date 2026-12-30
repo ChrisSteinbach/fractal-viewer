@@ -6,8 +6,8 @@
  * kernels share one bucket layout and both fixed-point scales
  * (`flame-gpu-wire.ts`).
  */
-import { createFlameHistogram } from "./flame";
-import type { FlameHistogram } from "./flame";
+import { createFlameHistogram } from "./flame-histogram";
+import type { FlameHistogram } from "./flame-histogram";
 import {
   COLOR_FIXED_POINT_SCALE,
   HIST_U32_PER_BUCKET,
@@ -193,7 +193,7 @@ export function convertGpuHistogram4(
 /**
  * Convert a `FLAME_GPU_DOWNSAMPLE_WGSL` `displayHist` readback taken over a
  * 4D-kernel histogram into an existing {@link FlameHistogram} — the 4D
- * counterpart of flame-gpu.ts's `convertGpuDisplayHistogram`, with the same
+ * counterpart of flame-gpu-histogram.ts's `convertGpuDisplayHistogram`, with the same
  * mandatory-`out`/overwrite/`RangeError` contract. The shared downsample
  * kernel is a LINEAR filter over the resident buckets, so the 4D buckets'
  * extra {@link WEIGHT_FIXED_POINT_SCALE} factor rides through it untouched

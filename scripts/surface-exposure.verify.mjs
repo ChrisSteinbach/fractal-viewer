@@ -69,10 +69,11 @@ const log = (...line) => console.log("[surface-exposure.verify]", ...line);
 async function fixtures() {
   const result = await build({
     stdin: {
-      contents: `import { pentatope } from "./src/fractal/presets.ts";
+      contents: `import { pentatope } from "./src/fractal/presets-flakes.ts";
 import { cloneSurfaceLighting, DEFAULT_SURFACE_LIGHTING } from "./src/fractal/surface-lighting.ts";
-import { encodeScene, toSnapshot } from "./src/app/persist.ts";
-import { initialState } from "./src/app/state.ts";
+import { encodeScene } from "./src/app/persist.ts";
+import { toSnapshot } from "./src/app/scene-snapshot.ts";
+import { initialState } from "./src/app/state-initial.ts";
 import { createSurfaceLightingStarter } from "./src/app/surface-lighting-starters.ts";
 // The cathedral opens in real light and with an exposure; the checks start
 // from the classic picture and switch one on.

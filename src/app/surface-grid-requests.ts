@@ -13,11 +13,9 @@
  */
 import type { SurfaceCalls } from "./surface-scene";
 import { buildBalloon } from "../fractal/balloon-ball";
-import type {
-  SerializedMeshSdfBake,
-  SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SerializedMeshSdfBake } from "../fractal/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
+import type { SurfaceDE } from "../fractal/surface-de-state";
 import {
   balloonClearsGridBox,
   surfaceGridSpec,

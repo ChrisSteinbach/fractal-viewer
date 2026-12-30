@@ -6,13 +6,14 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-  presetTransforms,
-  type Preset,
-} from "../fractal/presets";
+} from "../fractal/presets-tables";
+import { presetTransforms, type Preset } from "../fractal/presets-catalog";
 import type { SymmetryParams } from "../fractal/types";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
-import { RENDER_MODES, initialState, type AppState } from "./state";
+import { RENDER_MODES, type AppState } from "./state-model";
+import { initialState } from "./state-initial";
 
 const NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xy" };
 

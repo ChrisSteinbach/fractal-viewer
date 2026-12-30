@@ -1,6 +1,6 @@
 /** Fresh state for a page, including its initial session preferences. */
 import { type AppState, DEFAULT_BALLOON_PALETTE } from "./state-model";
-import { defaultTransforms } from "../fractal/presets";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import {
   DEFAULT_NUM_POINTS,
   DEFAULT_POINT_SIZE,

@@ -3,7 +3,7 @@ import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";
 import type { TwistAuthored } from "../fractal/twist";
 import type { CondensationDepthBand } from "../fractal/condensation-de";
-import type { SurfaceEligibilityStatus } from "../fractal/surface-de";
+import type { SurfaceEligibilityStatus } from "../fractal/surface-de-state";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import type { TilingSpec } from "../fractal/tiling";
 import type {

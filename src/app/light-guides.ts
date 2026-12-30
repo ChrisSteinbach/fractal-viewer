@@ -7,11 +7,10 @@
  *
  * The other guides are `guides.ts`.
  */
-import type { Ball } from "../fractal/types";
-import type { Bounds } from "../fractal/types";
+import type { Ball, Bounds } from "../fractal/types";
 import { boundsCenter } from "./orbit";
 import type { FractalScene } from "./scene";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 
 export interface LightGuidesDeps {
   readonly scene: Pick<

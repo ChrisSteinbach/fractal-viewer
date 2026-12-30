@@ -1,8 +1,9 @@
 /** How a view and renderer travel with a scene through a link, Back,
  * preset choice or the reload for cross-origin isolation. */
-import type { Ui, UiHandlers } from "./ui";
-import type { AppState, RenderMode } from "./state";
-import type { SceneSnapshot } from "./persist";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
+import type { AppState, RenderMode } from "./state-model";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { PendingLoadHints } from "./load-hints";
 import type { OpenedLink } from "./opened-link";
 import type { CameraPose } from "./orbit";
@@ -14,13 +15,13 @@ import { AddressScenes } from "./address-scenes";
 import { encodeLink, type OpenedScene } from "./persist";
 import type { IsolationHandoff } from "./isolation-handoff";
 import { sceneHasCustomMeshes } from "./scene-mesh-assets";
-import { RENDERER_NAMES } from "./state";
+import { RENDERER_NAMES } from "./state-model";
 import type { Opener } from "./surface-door";
 import {
   PRESET_RENDER_HINTS,
   PRESET_VIEWS,
   type PresetView,
-} from "../fractal/presets";
+} from "../fractal/presets-tables";
 import { presetCameraPose, presetFourDPose } from "./preset-view";
 import type { RandomSystem } from "../fractal/random-system";
 import { presetLoadState, rolledSystemState } from "./preset-load";

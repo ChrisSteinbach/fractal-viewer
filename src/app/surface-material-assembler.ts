@@ -14,11 +14,8 @@ import {
   resolveVariantArms,
   stripGlslSource,
 } from "./surface-material-preprocess";
-import {
-  type ShapeSpec,
-  shapeMeshIds,
-  shapeSdfSource,
-} from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
+import { shapeMeshIds, shapeSdfSource } from "../fractal/shapes";
 import {
   condensationShapeDispatch,
   shapeMeshSdfGlsl,

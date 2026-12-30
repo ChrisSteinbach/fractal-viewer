@@ -1,6 +1,8 @@
 import { MENGER_TWIST_DEFAULTS } from "../fractal/menger-twist";
-import { applyScalarControl, SCALAR_CONTROLS } from "./control-spec";
-import { initialState, setMengerTwist } from "./state";
+import { applyScalarControl } from "./control-spec-core";
+import { SCALAR_CONTROLS } from "./control-spec";
+import { initialState } from "./state-initial";
+import { setMengerTwist } from "./state-subjects";
 
 function slider(id: string) {
   const spec = SCALAR_CONTROLS.find((s) => s.id === id);

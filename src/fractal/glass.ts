@@ -5,11 +5,8 @@
  * the object jump as the slice turns. See docs/rounded-glass.md.
  */
 import { toTransform4 } from "./affine4";
-import {
-  preparePlotWeights,
-  runChaosGame,
-  visiblePointIndices,
-} from "./chaos-game";
+import { preparePlotWeights, visiblePointIndices } from "./chaos-game-prepare";
+import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { transformColors } from "./color";
 import { resolveGlass } from "./glass-settings";
@@ -23,9 +20,8 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec3,
-  Vec4,
 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { clamp } from "./vec";
 
 export const GLASS_SEED = 0x5eed1234;

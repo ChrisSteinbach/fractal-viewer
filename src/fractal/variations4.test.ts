@@ -1,13 +1,11 @@
-import {
-  NO_PRE_AFFINE_COUPLING,
-  composeVariations,
-  preAffineCoupling,
-} from "./variations";
+import { NO_PRE_AFFINE_COUPLING, preAffineCoupling } from "./variation-params";
+import { composeVariations } from "./variations";
 import { composeVariations4, preAffineCoupling4 } from "./variations4";
 import { mulberry32 } from "./rng";
 import { VARIATION_TYPES } from "./types";
 import type { Rng } from "./rng";
-import type { Variation, Vec4 } from "./types";
+import type { Variation } from "./types";
+import type { Vec4 } from "./vec";
 
 /** Apply a single 3D variation at weight 1 — straight from the public API. */
 function warp3(

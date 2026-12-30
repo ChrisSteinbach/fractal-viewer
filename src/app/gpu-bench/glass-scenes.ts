@@ -17,13 +17,11 @@ import {
   glassAdvance,
   glassCamera,
 } from "../../fractal/glass-optics";
-import { PRESET_VIEWS, type Preset } from "../../fractal/presets";
-import {
-  ORBIT_RING_SHAPE,
-  STAR_PRISM_SHAPE,
-  type ShapeSpec,
-} from "../../fractal/shapes";
-import type { Vec3 } from "../../fractal/types";
+import { PRESET_VIEWS } from "../../fractal/presets-tables";
+import type { Preset } from "../../fractal/presets-catalog";
+import { ORBIT_RING_SHAPE, STAR_PRISM_SHAPE } from "../../fractal/shapes";
+import type { ShapeSpec } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { lightFrom } from "../../fractal/vec";
 import {
   GlassCompute,
@@ -38,14 +36,11 @@ import { packGlassParams } from "../../fractal/glass-gpu";
 import { createGlassStudioBackground } from "../preset-background";
 import { presetLoadState } from "../preset-load";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
-import {
-  initialState,
-  setChainTwist,
-  setGlass,
-  setShapeTrap,
-  systemIsNonFlat,
-  type AppState,
-} from "../state";
+import { initialState } from "../state-initial";
+import { setChainTwist, setShapeTrap } from "../state-subjects";
+import { setGlass } from "../state-renderers";
+import { systemIsNonFlat } from "../state-view";
+import type { AppState } from "../state-model";
 import { glassPointColor } from "../glass-view";
 
 interface View {
@@ -474,4 +469,5 @@ export async function glassPng(result: GlassResult): Promise<string> {
   return btoa(binary);
 }
 
-export { GlassCompute };
+/** For `scripts/glass-engine.probe.mjs`, whose page knows only this file. */
+export const createGlassEngine = () => GlassCompute.create();

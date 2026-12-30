@@ -11,7 +11,7 @@ import {
   materialTrapGeometry,
   resolveShapeTrapInstall,
 } from "./surface-material-shape-install";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de-state";
 import {
   type SurfaceSystemProgram,
   type SurfaceSystemWants,

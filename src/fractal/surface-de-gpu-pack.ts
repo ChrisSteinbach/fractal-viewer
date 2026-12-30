@@ -10,15 +10,12 @@ import {
 import type { ResolvedShapeTrap } from "./shape-trap";
 import {
   SURFACE_LENS_SWIRL,
-  SYM_PLANE_CODE,
-  type SurfaceDE,
-} from "./surface-de";
-import {
   validatedSwirlLensRadius,
   validatedSwirlLensLipschitz,
 } from "./swirl-lens";
+import { SYM_PLANE_CODE, type SurfaceDE } from "./surface-de-state";
 import type { ResolvedTiling } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 import {
   SURFACE_GPU_HIT_FLOOR,
@@ -281,7 +278,7 @@ export function packSurfaceGpuParams(
   }
   // The ground-plane block at the frozen offset 288 it SHARES
   // with the balloon block (mutually exclusive — the throw above) — the
-  // GLSL uGround* quantities in scene.ts's surfaceGroundPlaneSpec
+  // GLSL uGround* quantities in surface-scene-systems.ts's surfaceGroundPlaneSpec
   // convention.
   if (groundPlane) {
     writeGroundPlane(view, groundPlane);
@@ -336,7 +333,7 @@ export function packSurfaceGpuParams(
   return buf;
 }
 
-/** The ground plane's wire block — scene.ts's
+/** The ground plane's wire block — surface-scene-systems.ts's
  * surfaceGroundPlaneSpec convention, all world units: floor height,
  * radial fade band from the session ball's xz center, the ball the
  * shadow/AO gates certify against, and the sRGB floor albedo. */

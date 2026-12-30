@@ -1,10 +1,15 @@
 /**
  * Export: a scene to `.flame` XML, its flat XY shadow with a warning for each
- * thing lost. The mapping is in `flame-file.ts`'s header and
- * `docs/flame-interop.md`.
+ * thing lost. The mapping is in `docs/flame-interop.md`.
+ *
+ * The shadow is exact for a z-flat system, including anything imported from a
+ * `.flame` in the first place, and a warned flattening for a genuinely 3D or 4D
+ * one. Per-xform colors are written RESOLVED, a map's authored
+ * `colorIndex`/`colorSpeed` or the fallbacks the render itself resolves
+ * through, so the file states what we draw rather than what we store.
  */
 import { resolveDepthLift } from "../fractal/depth-lift";
-import { composeAffine } from "../fractal/affine";
+import { composeAffine, symmetryRotation } from "../fractal/affine";
 import { isFlatTransform, planeHasW } from "../fractal/affine4";
 import {
   DEFAULT_COLOR_SPEED,
@@ -14,8 +19,8 @@ import {
   resolveFinalColor,
   resolveScheduleDepth,
   systemHasChaos,
-  systemHasEmitters,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
+import { systemHasEmitters } from "../fractal/chaos-game-emitters";
 import { transformColors } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import type { PaletteSpec, RampPalette } from "../fractal/palette";
@@ -25,8 +30,8 @@ import {
   isClassicFoldRadii,
   isFoldVariationType,
   resolveFoldRadii,
-} from "../fractal/variations";
-import type { SceneSnapshot } from "./persist";
+} from "../fractal/variation-folds";
+import type { SceneSnapshot } from "./scene-snapshot";
 import {
   affineToCoefs,
   coefsAttr,
@@ -34,7 +39,6 @@ import {
   mul3,
   type Coefs2D,
 } from "./flame-file-coefs";
-import { symmetryRotation } from "../fractal/affine";
 import {
   EXPORT_SIZE,
   flam3BrightnessFromExposure,
@@ -62,7 +66,7 @@ function isAffineBlend(merged: Map<VariationType, number>): boolean {
 }
 
 /**
- * Whether `v`'s fold lengths (`variations.ts`'s
+ * Whether `v`'s fold lengths (`variation-folds.ts`'s
  * `resolveFoldRadii`) are anything but the classic Mandelbox lengths, i.e.
  * whether writing it to flam3 XML — which has no per-variation radius
  * concept at all, just a bare `type="weight"` attribute — would lose real
@@ -172,12 +176,11 @@ function paletteBlock(s: SceneSnapshot, transformCount: number): string {
 }
 
 /**
- * Serialize a scene to flam3/Apophysis `.flame` XML — the system's XY
- * shadow (see `flame-file.ts`'s header). Kaleidoscope copies are baked into explicit
- * xforms exactly the way flam3's own symmetry macro would: composed into
- * `coefs` for affine maps, a `post` rotation for nonlinear ones (our
- * post-rotation applies to the variation output, which at `z = 0` is what
- * flam3's `post` does too). Returns the XML plus warnings for anything the
+ * Serialize a scene to flam3/Apophysis `.flame` XML — the system's XY shadow.
+ * Kaleidoscope copies are baked into explicit xforms exactly the way flam3's
+ * own symmetry macro would: composed into `coefs` for affine maps, a `post`
+ * rotation for nonlinear ones (our post-rotation applies to the variation
+ * output, which at `z = 0` is what flam3's `post` does too). Returns the XML plus warnings for anything the
  * projection genuinely loses (z structure, 4D extensions, out-of-XY-plane
  * kaleidoscopes' rotations, any kaleidoscope twist).
  */
@@ -336,7 +339,7 @@ export function encodeFlameFile(
       const weight = t.weight ?? 1;
       // The map's RESOLVED palette slot and blend speed: what it
       // authors, else the same fallbacks the render resolves through
-      // (`chaos-game.ts`'s `prepareChaosGame`), so the file always states
+      // (`chaos-game-prepare.ts`'s `prepareChaosGame`), so the file always states
       // outright what we draw. Both key on the BASE map index `i`, never the
       // emitted xform count — every kaleidoscope copy below colors as the map
       // it copies, which is `flame.ts`'s `idx % baseTransformCount` invariant

@@ -1,7 +1,7 @@
 /** A schedule installs an affine post-word. Depth and lift edits publish
  * each input, with one active-renderer settlement when the gesture ends. */
 import { isFlatTransform } from "../fractal/affine4";
-import { chaosRowIsNonTrivial } from "../fractal/chaos-game";
+import { chaosRowIsNonTrivial } from "../fractal/chaos-game-prepare";
 import type { ResolvedDepthLift } from "../fractal/depth-lift";
 import type { Transform } from "../fractal/types";
 import type { CompositionSources } from "./composition-source";
@@ -9,8 +9,8 @@ import {
   setDepthLift,
   setSchedule,
   setScheduleDepth,
-  type AppState,
-} from "./state";
+} from "./state-composition";
+import type { AppState } from "./state-model";
 
 type Phase = "input" | "commit";
 type Target = "schedule" | "depthLift";

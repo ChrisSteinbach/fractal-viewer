@@ -1,13 +1,10 @@
 import { AddressScenes } from "./address-scenes";
-import {
-  encodeLink,
-  encodeScene,
-  toSnapshot,
-  type SceneSnapshot,
-} from "./persist";
+import { encodeLink, encodeScene } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState, type RenderMode } from "./state";
-import type { Preset } from "../fractal/presets";
+import { initialState } from "./state-initial";
+import type { RenderMode } from "./state-model";
+import type { Preset } from "../fractal/presets-catalog";
 
 /** A scene, seen from `theta`. */
 function scene(preset: Preset, theta: number): SceneSnapshot {

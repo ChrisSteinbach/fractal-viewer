@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
 import {
   acquireEvolutionCollectionParent,
   type EvolutionCollectionParentDeps,
 } from "./evolution-collection-parent";
 import { evolutionSceneContentDigest } from "./evolution-identity";
-import { toSnapshot, type SceneSnapshot } from "./persist";
-import { initialState } from "./state";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 
 const MESH_A: CustomMeshAssetId = `mesh-sha256-${"a".repeat(64)}`;
 const MESH_B: CustomMeshAssetId = `mesh-sha256-${"b".repeat(64)}`;

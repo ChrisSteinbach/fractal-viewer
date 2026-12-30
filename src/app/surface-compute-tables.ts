@@ -6,7 +6,7 @@
  */
 
 import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
-import type { MeshAssetId } from "../fractal/mesh-shapes";
+import type { MeshAssetId } from "../fractal/mesh-asset";
 import { sampleTraceBackgroundImage } from "../fractal/surface-background-layer";
 import { type TraceBackgroundImage } from "../fractal/background-shape";
 import { meshSdfTexture } from "./mesh-sdf-texture";

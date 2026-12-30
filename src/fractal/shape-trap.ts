@@ -58,8 +58,8 @@
  */
 import { rotationMatrixXYZ } from "./affine";
 import { shapeBoundingRadius, shapeSdf } from "./shapes";
-import type { ShapeSpec } from "./shapes";
-import type { ShapeTrap, Vec3 } from "./types";
+import type { ShapeSpec, ShapeTrap } from "./types";
+import type { Vec3 } from "./vec";
 
 /** The `"threshold"` mode's default crossing bar, in normalized shape units
  * — a quarter of the shape's bounding radius, which reads as a stamp with a

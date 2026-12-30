@@ -550,7 +550,7 @@ the floor towards the light through the glass, gives it tinted shadows.
 without it the white tiles turn gray and the glass loses its contrast.
 
 Studio is the default. **This scene’s own** surroundings draw the scene's one
-floor instead, the floor Solid and Surface show (`state.ts`'s `SceneFloor`,
+floor instead, the floor Solid and Surface show (`state-floor.ts`'s `SceneFloor`,
 read from Surface's block as before), with its pattern, tile size, floor
 light, Penrose details and Backdrop tint. The Floor section after Glass's own
 edits it; with the studio it stays visible and disabled beside the reason.

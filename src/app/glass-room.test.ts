@@ -6,7 +6,9 @@ import {
   glassLens,
   glassRoom,
 } from "./glass-room";
-import { initialState, setGlass, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import { setGlass } from "./state-renderers";
+import type { AppState } from "./state-model";
 
 const ball = { center: [0, 0, 0] as [number, number, number], extent: 2 };
 const camera = glassCamera([0, 0, 5], [0, 0, 0], [0, 1, 0], 60);

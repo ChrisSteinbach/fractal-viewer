@@ -1,23 +1,22 @@
 import { describeScene } from "./describe";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { displayedIsNonFlat } from "./on-screen";
-import type { AppState, RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state-model";
 import type { LegendPaletteControl } from "./legend-spec";
 import { mulberry32 } from "../fractal/rng";
 import {
   PRESET_GLASS,
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,
-  PRESET_NAMES,
   PRESET_SCHEDULES,
   PRESET_SPHAIRAHEDRONS,
   PRESET_SPHERE_INVERSIONS,
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-  presetTransforms,
-} from "../fractal/presets";
-import type { Preset } from "../fractal/presets";
+} from "../fractal/presets-tables";
+import { PRESET_NAMES, presetTransforms } from "../fractal/presets-catalog";
+import type { Preset } from "../fractal/presets-catalog";
 import type { TilingSpec } from "../fractal/tiling";
 import type { Transform, VariationType } from "../fractal/types";
 
@@ -33,7 +32,7 @@ function describeOf(
   mode: RenderMode = "points",
   seed = 1,
 ): string {
-  // The caller's live state carries the active render mode — state.ts's
+  // The caller's live state carries the active render mode — state-model.ts's
   // own convention (renderMode is session state on the document object,
   // just never persisted) — and displayedIsNonFlat reads it to decide the
   // displayed dimension per mode, so the helper syncs it the same way.

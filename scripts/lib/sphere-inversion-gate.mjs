@@ -14,7 +14,7 @@ import { PINNED_GRID, pollSurfaceState } from "./surface-browser-runner.mjs";
 
 /**
  * The Sphere inversion menu group's presets, read from the checkout's own
- * `presets.ts` rather than copied: `PRESET_SPHERE_INVERSIONS` in table order,
+ * `presets-tables.ts` rather than copied: `PRESET_SPHERE_INVERSIONS` in table order,
  * each with its block, the block's dimension
  * (`sphereInversionAuthoredDimension`) and `computeOnly`, the app's own
  * `sphereInversionComputeOnlySubject` phrase for the resolved construction
@@ -35,9 +35,9 @@ import { PINNED_GRID, pollSurfaceState } from "./surface-browser-runner.mjs";
 export async function loadSiPresets({ glass = false } = {}) {
   const result = await build({
     stdin: {
-      contents: `import { PRESET_SPHERE_INVERSIONS } from "./src/fractal/presets.ts";
+      contents: `import { PRESET_SPHERE_INVERSIONS } from "./src/fractal/presets-tables.ts";
 import { resolveSphereInversion, sphereInversionAuthoredDimension, sphereInversionAuthorsOptics } from "./src/fractal/sphere-inversion.ts";
-import { sphereInversionComputeOnlySubject } from "./src/app/surface-eligibility.ts";
+import { sphereInversionComputeOnlySubject } from "./src/app/surface-eligibility-subjects.ts";
 export default Object.entries(PRESET_SPHERE_INVERSIONS).map(([key, make]) => {
   const block = make();
   const resolution = resolveSphereInversion(block);

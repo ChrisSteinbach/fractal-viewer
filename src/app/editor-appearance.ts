@@ -9,11 +9,9 @@ import {
   DEFAULT_COLOR_SPEED,
   derivedColorIndex,
   resolveFinalColor,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
 import { type AxisControl } from "./editor-range";
-import { type ShapeSpec } from "../fractal/shapes";
-
-import type { Transform } from "../fractal/types";
+import type { ShapeSpec, Transform } from "../fractal/types";
 
 import {
   BUNDLED_EMITTER_SHAPES,
@@ -59,7 +57,7 @@ export function emitterSummary(t: Transform): string[] {
  *
  * Presence alone is the test, where the weight line above also excludes the
  * default value: an absent color field's default is not a constant but is
- * DERIVED (`chaos-game.ts`'s `derivedColorIndex` spreads the map by its
+ * DERIVED (`chaos-game-prepare.ts`'s `derivedColorIndex` spreads the map by its
  * position in the system), so there is no fixed value to compare against —
  * and an authored index that happens to equal today's derived slot is still
  * authored, pinning that slot against a later add/remove that would move it.
@@ -89,7 +87,7 @@ interface ColorControls {
   speed: AxisControl;
   /** The plot-opacity row — `Transform.opacity` — or `null` for the final
    * transform, whose flam3 opacity means something else (see
-   * `flame-file.ts`) and which this document does not carry. */
+   * `docs/flame-interop.md`) and which this document does not carry. */
   opacity: AxisControl | null;
 }
 
@@ -263,7 +261,7 @@ export class AppearanceEditor {
    *
    * Both rows show the RESOLVED value, so the user reads what the renderer
    * actually uses rather than a blank: the authored number when there is one,
-   * else the fallback the kernels themselves apply — `chaos-game.ts`'s
+   * else the fallback the kernels themselves apply — `chaos-game-prepare.ts`'s
    * {@link derivedColorIndex} and {@link DEFAULT_COLOR_SPEED}, called here
    * rather than re-derived, so the editor cannot drift from the CPU oracle,
    * the WGSL kernels, `morph.ts` or `.flame` export. Displaying a value is
@@ -282,12 +280,12 @@ export class AppearanceEditor {
    * The final transform gets the same pair with its own reading: it is never
    * PICKED, so it never moves the orbit's coordinate, but it recolors each
    * point it plots (flam3's `<finalxform>` `color`/`color_speed`). Its rows
-   * resolve through `chaos-game.ts`'s {@link resolveFinalColor} — absent is
+   * resolve through `chaos-game-prepare.ts`'s {@link resolveFinalColor} — absent is
    * speed 0, no recolor — and Surface never reads it (a lens is not a slot).
    *
    * A base map also gets an Opacity row (`Transform.opacity`, flam3's
    * per-xform `opacity`): how strongly the points this map plots are
-   * deposited, through flam3's own curve (`chaos-game.ts`'s
+   * deposited, through flam3's own curve (`chaos-game-prepare.ts`'s
    * resolvePlotWeight). It lives here because it is the same kind of thing
    * — how the map LOOKS, never where its points go — and, unlike
    * Index/Speed, it applies under every Flame or Solid color mode, not just

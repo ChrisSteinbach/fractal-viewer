@@ -9,8 +9,8 @@ import {
   STAR_PRISM_SHAPE,
   TREFOIL_KNOT_SHAPE,
   shapeMeshIds,
-  type ShapeSpec,
 } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 
 /**
  * A shape shipped with the app and the authoring surfaces on which it is

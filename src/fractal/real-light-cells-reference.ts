@@ -62,7 +62,7 @@ import {
   type RealLightPoint,
   type RealLightScene,
 } from "./real-light-reference";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** What one cell keeps. */
 export interface LitCell {

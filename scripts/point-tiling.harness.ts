@@ -75,7 +75,7 @@
 
 import { mulberry32 } from "../src/fractal/rng";
 import { shapeSdf } from "../src/fractal/shapes";
-import type { ShapeSpec } from "../src/fractal/shapes";
+import type { ShapeSpec } from "../src/fractal/types";
 import {
   enumerateOrbit,
   FOLD_EPS,

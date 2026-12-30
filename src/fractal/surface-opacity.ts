@@ -10,7 +10,7 @@
  * Nothing is refracted and no layers are counted along the ray.
  *
  * THE PICTURE IS A MEAN OF WHOLE FRAMES. A faded map is either there or not
- * there (`surface-de.ts`'s `surfaceRootHides`), and the image is the average
+ * there (`surface-de-query.ts`'s `surfaceRootHides`), and the image is the average
  * of both frames in linear light, weighted by its opacity. So shadows, the
  * floor, reflections and fog fade with the piece without a rule of their
  * own, opacity 0 and 1 are exactly the hidden and the solid scene, and no

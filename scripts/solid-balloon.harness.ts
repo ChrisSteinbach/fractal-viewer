@@ -73,8 +73,10 @@
  * source hits.  Only the echo half pays the horizon.
  */
 import { systemPartsAreNonFlat, toTransform4 } from "../src/fractal/affine4";
-import { prepareChaosGame, runChaosGame } from "../src/fractal/chaos-game";
-import { prepareChaosGame4, runChaosGame4 } from "../src/fractal/chaos-game-4d";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
+import { runChaosGame } from "../src/fractal/chaos-game";
+import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
+import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
 import { transformColors } from "../src/fractal/color";
 import { framingBounds, framingRadius4 } from "../src/app/framing-bounds";
 import { fitRadius } from "../src/app/orbit";
@@ -82,15 +84,11 @@ import {
   PRESET_NAMES,
   presetTransforms,
   type Preset,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-catalog";
 import { composeRotorProjection4 } from "../src/fractal/project4";
 import { iterationRng, mulberry32 } from "../src/fractal/rng";
-import type {
-  Bounds,
-  SymmetryParams,
-  Transform,
-  Vec3,
-} from "../src/fractal/types";
+import type { Bounds, SymmetryParams, Transform } from "../src/fractal/types";
+import type { Vec3 } from "../src/fractal/vec";
 import {
   accumulateVoxels,
   computeVoxelBounds,
@@ -113,9 +111,9 @@ import {
 } from "../src/fractal/balloon-ball";
 import {
   marchStepsForGrid,
-  sampleVoxelAlpha,
   solidBalloonCenterIsEmpty,
 } from "../src/app/voxel-material";
+import { sampleVoxelAlpha } from "../src/fractal/voxel-raymarch";
 import { SOLID_BALLOON_ECHO_WEIGHT } from "../src/app/voxel-shader-balloon";
 import { fourDFramingBounds } from "../src/app/camera-tween";
 

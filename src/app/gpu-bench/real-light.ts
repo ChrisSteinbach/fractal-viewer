@@ -25,9 +25,9 @@ import {
   type RealLightScene,
 } from "../../fractal/real-light-reference";
 import { DEFAULT_SURFACE_LIGHTING } from "../../fractal/surface-lighting";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { RealLightCompute, type RealLightPicture } from "../real-light-compute";
-import type { RealLightShape } from "../real-light-copy";
+import type { RealLightShape } from "../real-light-view";
 import { webgpuAdapterStatus } from "../render-backend";
 import { checkRealLightCells, type CellsCase } from "./real-light-cells";
 import { checkRealLightLens } from "./real-light-lens";

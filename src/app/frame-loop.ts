@@ -12,7 +12,7 @@ import type { FourDTween, FourDView } from "./four-d-view";
 import type { createPointsCloud } from "./points-cloud";
 import type { CameraPose, OrbitCamera } from "./orbit";
 import type { FractalScene } from "./scene";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { Ui } from "./ui";
 
 /** Something polled once a frame with the frame's time. */

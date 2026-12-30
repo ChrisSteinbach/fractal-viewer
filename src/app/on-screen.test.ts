@@ -1,5 +1,5 @@
 import type { GlassColorSource } from "../fractal/glass-settings";
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import {
   autoBackground,
   autoFloorAlbedo,
@@ -17,22 +17,21 @@ import {
   setBackgroundMode,
 } from "./on-screen";
 import { presetLoadState } from "./preset-load";
+import { initialState } from "./state-initial";
 import {
-  initialState,
   setBackgroundCustom,
   setBackgroundFlamePaletteId,
   setBackgroundShape,
   setFlamePaletteId,
-  setGlass,
   setRampPaletteId,
-  setRenderMode,
-  setSceneFloor,
   setSolidPaletteId,
-  setSphereInversion,
-  setSurfaceColorSource,
   setSurfacePaletteId,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-look";
+import { setGlass, setSurfaceColorSource } from "./state-renderers";
+import { setRenderMode } from "./state-view";
+import { setSceneFloor } from "./state-floor";
+import { setSphereInversion } from "./state-subjects";
+import type { AppState } from "./state-model";
 import type { SurfaceColorSource } from "./surface-params";
 
 describe("displayedIsNonFlat", () => {

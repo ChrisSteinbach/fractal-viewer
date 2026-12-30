@@ -28,7 +28,8 @@ import { jitterVariationEntry } from "./mutate-variations";
 import type { MutationNeeds } from "./mutation-needs";
 import { uniform } from "./rng";
 import type { Rng } from "./rng";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 import { wrapAngle, clamp } from "./vec";
 
 /**

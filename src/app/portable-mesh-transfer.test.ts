@@ -1,12 +1,14 @@
 import {
   bakePreparedMeshSdf,
-  hasMeshAsset,
   serializeMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
+  hasMeshAsset,
   serializePreparedCustomMeshAsset,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
   prepareCustomMeshObj,

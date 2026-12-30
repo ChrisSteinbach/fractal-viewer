@@ -2,17 +2,20 @@
 import { Ui } from "./ui";
 import {
   FLAME_ITERATION_DETENTS,
-  initialState,
   MAX_COLOR_GAMMA,
   PARAM,
   POINT_COUNT_DETENTS,
-  setShapeTrap,
   SOLID_ITERATION_DETENTS,
-  SURFACE_ANTIALIAS_DETENTS,
-} from "./state";
-import type { AppState, ParamSpec } from "./state";
+} from "./state-params";
+import { initialState } from "./state-initial";
+import { setShapeTrap } from "./state-subjects";
+import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
+import type { AppState } from "./state-model";
+import type { ParamSpec } from "./state-params";
 import { SCALAR_CONTROLS } from "./control-spec";
-import { defaultTransforms, foldChain, gearworks } from "../fractal/presets";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { foldChain } from "../fractal/presets-escape";
+import { gearworks } from "../fractal/presets-compositions";
 import type { Transform } from "../fractal/types";
 import { GEAR_SHAPE } from "../fractal/shapes";
 import indexHtml from "./index.html?raw";
@@ -321,7 +324,7 @@ describe("Ui three-axis panel applicability", () => {
   );
 });
 
-// index.html's slider min/max are single-sourced from state.ts's PARAM table.
+// index.html's slider min/max are single-sourced from state-params.ts's PARAM table.
 // This pins every DIRECTLY-mapped slider (HTML range == the parameter's value
 // range) against its spec, so editing a range in one place without the other
 // fails here. Excluded on purpose (their HTML range is a mapping DOMAIN, not

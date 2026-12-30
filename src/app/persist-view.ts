@@ -1,6 +1,6 @@
 /** Wire form of the saved framing: camera and 4D view. */
 
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 import {
   DEFAULT_CAMERA_FOV,
   clampCameraFov,

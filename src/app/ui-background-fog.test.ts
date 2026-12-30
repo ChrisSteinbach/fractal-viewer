@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import {
-  initialState,
-  setBackgroundFlamePaletteId,
-  setBackgroundShape,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setBackgroundFlamePaletteId, setBackgroundShape } from "./state-look";
 import { setBackgroundMode } from "./on-screen";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import { BACKGROUND_MODES } from "./background";
 import { BACKGROUND_SHAPES } from "../fractal/background-shape";
 import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";

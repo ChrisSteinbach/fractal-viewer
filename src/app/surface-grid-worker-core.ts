@@ -40,24 +40,28 @@ import {
   pickSurfaceGridResolution,
   surfaceGridSpec,
 } from "../fractal/surface-grid";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de-state";
 import {
   hasMeshAsset,
   installCustomMeshAsset,
-  installPreparedMeshSdfBake,
   installSerializedCustomMeshAsset,
   meshAsset,
   prepareSerializedCustomMeshAsset,
-  prepareSerializedMeshSdfBake,
   touchInstalledCustomMeshAssets,
-  type CustomMeshAssetId,
-  type MeshSdfBake,
-  type PreparedMeshAsset,
-  type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
   refuseConflictingMeshSources,
-} from "../fractal/mesh-shapes";
-import { MAX_CUSTOM_MESHES_PER_SCENE } from "../fractal/custom-mesh";
+} from "../fractal/mesh-registry";
+import {
+  installPreparedMeshSdfBake,
+  prepareSerializedMeshSdfBake,
+  type MeshSdfBake,
+  type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import type {
+  CustomMeshAssetId,
+  PreparedMeshAsset,
+} from "../fractal/mesh-asset";
+import { MAX_CUSTOM_MESHES_PER_SCENE } from "../fractal/mesh-asset";
 
 function installRequestMeshAssets(
   wires: readonly SerializedPreparedMeshAsset[] = [],

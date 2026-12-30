@@ -13,8 +13,9 @@ import {
   packGpuAdaptive,
 } from "../fractal/flame-gpu-adaptive";
 import type { PackedGpuAdaptive } from "../fractal/flame-gpu-adaptive";
-import type { DensityEstimatorParams, FlameHistogram } from "../fractal/flame";
-import { FlameGpuAdaptiveAbortError } from "./flame-worker-core";
+import type { DensityEstimatorParams } from "../fractal/flame-adaptive";
+import type { FlameHistogram } from "../fractal/flame-histogram";
+import { FlameGpuAdaptiveAbortError } from "./flame-accum-backend";
 import { ceilDiv } from "./flame-gpu-resources";
 import type { AdaptiveStage } from "./flame-gpu-resources";
 import type { DisplayConverter } from "./flame-gpu-program";

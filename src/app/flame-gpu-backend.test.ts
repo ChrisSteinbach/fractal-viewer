@@ -21,14 +21,14 @@ import {
   FlameGpuAdaptiveAbortError,
   FlameGpuSizeError,
   FlameGpuUnavailableError,
-} from "./flame-worker-core";
+} from "./flame-accum-backend";
 import type {
   FlameAccumBackend,
   GpuBackendRequest,
   GpuBackendRequest4,
-} from "./flame-worker-core";
-import { createFlameHistogram } from "../fractal/flame";
-import type { FlameHistogram } from "../fractal/flame";
+} from "./flame-accum-backend";
+import { createFlameHistogram } from "../fractal/flame-histogram";
+import type { FlameHistogram } from "../fractal/flame-histogram";
 
 // `GPUMapMode` is a real runtime global in a browser/WebGPU context, not just
 // the compile-time ambient type `@webgpu/types` declares — `snapshot()`/

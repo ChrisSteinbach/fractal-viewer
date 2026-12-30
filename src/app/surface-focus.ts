@@ -3,7 +3,7 @@
  * picture and a camera: which place a pixel shows, and which one is so far off.
  */
 import { viewDirection } from "./orbit";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 /** A camera as the tracers are told of it. */
 export interface FocusCamera {

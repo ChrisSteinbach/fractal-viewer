@@ -1,4 +1,4 @@
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import {
   DIELECTRIC_ANCHOR_ENVELOPE_REL,
   DIELECTRIC_CROSSING_EPS_REL,
@@ -16,7 +16,7 @@ import {
   SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS,
   SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
   SURFACE_GPU_TRANSPORT_SHADOW_STEPS,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-layout";
 
 /**
  * The CPU twin of the compute transport's boundary query and trace — the

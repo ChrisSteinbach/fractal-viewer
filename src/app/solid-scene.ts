@@ -9,7 +9,7 @@ import {
 } from "../fractal/background-shape";
 import type { BackgroundShapeSpec } from "../fractal/background-shape";
 import { buildBalloonFromBall } from "../fractal/balloon";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   presentationFloorSpec,
   type PresentationFloorSpec,

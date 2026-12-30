@@ -25,24 +25,27 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { deHasFolds } from "../src/fractal/surface-de-query";
 import {
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
+} from "../src/fractal/surface-de";
+import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
+} from "../src/fractal/surface-de-state";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
 import {
   CLASSIC_SURFACE_FINISH,
   finishShadeTs,
 } from "../src/fractal/surface-finish";
 import type { SurfaceFinishShadeEnv } from "../src/fractal/surface-finish";
-import { mengerSponge } from "../src/fractal/presets";
-import type { Transform, Vec3 as CoreVec3 } from "../src/fractal/types";
+import { mengerSponge } from "../src/fractal/presets-flakes";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3 as CoreVec3 } from "../src/fractal/vec";
 import {
   PREVIEW_BG_BOTTOM,
   PREVIEW_BG_TOP,
@@ -72,7 +75,7 @@ import {
   type PatternDetailMode,
   type PatternKind,
   type PatternParams,
-} from "./finish-pattern-model";
+} from "../src/fractal/surface-pattern";
 import { foldMandelboxPair } from "./harness-profiles";
 
 const OUT_ROOT = join(import.meta.dirname, "out");

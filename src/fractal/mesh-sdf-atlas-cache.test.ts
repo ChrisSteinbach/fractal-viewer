@@ -3,7 +3,8 @@ import {
   activeMeshSdfAtlas,
   canonicalMeshSdfAtlasIds,
 } from "./mesh-sdf-atlas-cache";
-import { MESH_ASSET_IDS, meshAssetCatalogIndex } from "./mesh-shapes";
+import { MESH_ASSET_IDS } from "./mesh-asset";
+import { meshAssetCatalogIndex } from "./mesh-registry";
 
 describe("active mesh SDF atlas cache", () => {
   it("canonicalizes a de-duplicated active set in stable catalog order", () => {

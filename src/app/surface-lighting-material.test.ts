@@ -1,24 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 import { resolveTiling, type ResolvedTiling } from "../fractal/tiling";
+import { SURFACE_GLSL_STRIP_BYTES } from "./surface-material-preprocess";
+import { createSurfaceMaterial } from "./surface-material";
 import {
-  SURFACE_GLSL_STRIP_BYTES,
-  createSurfaceMaterial,
   setSurfaceBalloon,
   setSurfaceGroundPlane,
   setSurfaceLighting,
+} from "./surface-material-scene";
+import {
   surfaceFragmentFor,
   surfaceFragmentResolvedFor,
-} from "./surface-material";
+} from "./surface-material-assembler";
+import { createSurfaceMaterial4 } from "./surface-material-4d";
 import {
-  createSurfaceMaterial4,
   setSurface4Balloon,
   setSurface4GroundPlane,
   setSurface4Lighting,
+} from "./surface-material-4d-scene";
+import {
   surface4FragmentFor,
   surface4FragmentResolvedFor,
-} from "./surface-material-4d";
+} from "./surface-material-4d-assembler";
 
 for (const [name, create, lighting, balloon, plane] of [
   [

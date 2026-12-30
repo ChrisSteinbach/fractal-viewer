@@ -75,27 +75,26 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { prepareChaosGame } from "../src/fractal/chaos-game";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
 import { transformColors } from "../src/fractal/color";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  accumulateFlame,
-  adaptiveDownsampleFlame,
   tonemapFlame,
-} from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/vec";
+} from "../src/fractal/flame-tonemap";
+import { accumulateFlame } from "../src/fractal/flame";
+import { adaptiveDownsampleFlame } from "../src/fractal/flame-adaptive";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
+import type { Mat4, Vec3 } from "../src/fractal/vec";
 import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
 import { mulberry32 } from "../src/fractal/rng";
-import type { Vec3 } from "../src/fractal/types";
+import { decodeFlameFile } from "../src/app/flame-file-import";
 import {
-  decodeFlameFile,
   flam3ExposureFromBrightness,
   flam3FrameArea,
-} from "../src/app/flame-file";
+} from "../src/app/flame-file-framing";
 import { decodeScene } from "../src/app/persist";
 import { encodePng } from "./de-preview";
-import type { SceneSnapshot } from "../src/app/persist";
+import type { SceneSnapshot } from "../src/app/scene-snapshot";
 import {
   decodeFlam3Png,
   extractFlame,

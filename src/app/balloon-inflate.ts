@@ -17,13 +17,9 @@
  */
 import type { SurfaceCalls } from "./surface-scene";
 import { BALLOON_SWEEP_MS } from "./constants";
-import {
-  DEFAULT_BALLOON_RADIUS,
-  MIN_BALLOON_RADIUS,
-  setBalloonEcho,
-  setBalloonRadius,
-} from "./state";
-import type { AppState } from "./state";
+import { DEFAULT_BALLOON_RADIUS, MIN_BALLOON_RADIUS } from "./state-params";
+import { setBalloonEcho, setBalloonRadius } from "./state-look";
+import type { AppState } from "./state-model";
 import type { FractalScene } from "./scene";
 
 export interface BalloonInflateDeps {

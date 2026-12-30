@@ -12,7 +12,7 @@ import {
   type PanelApplicabilityId,
   type PanelContext,
 } from "./panel-applicability";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 
 const CLEAR_COLOR_REASON =
   "Clear glass has no color. Choose Colored or Sealed in Glass.";

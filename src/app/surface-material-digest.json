@@ -1,8 +1,4 @@
 {
-  "exports": {
-    "exports|surface-material": "15bc72673fb4088c",
-    "exports|surface-material-4d": "a881d9b3881d8c51"
-  },
   "sources": {
     "3d|source|width=null": "245592:1b04e839ad4eab5a",
     "3d|source|width=1": "245354:267985e406e72b61",

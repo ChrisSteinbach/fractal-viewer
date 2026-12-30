@@ -1,4 +1,4 @@
-import { analyzeSurfaceSystem } from "./surface-de-prepare";
+import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {
   DEPTH_RESOLUTION,
   MAX_DESCENT_DEPTH,
@@ -10,10 +10,10 @@ import {
 } from "./surface-de-state";
 import { applyAffine, composeAffine, rotationMatrixXYZ } from "./affine";
 import { runChaosGame } from "./chaos-game";
-import { sierpinskiTetrahedron } from "./presets";
+import { sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
-import type { Transform, Vec3 } from "./types";
-import { prepareSurface } from "./surface-de-prepare";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 import type { PreparedSurface } from "./surface-de-prepare";
 
 /** Minimal contracting map for the eligibility-table tests below, merged

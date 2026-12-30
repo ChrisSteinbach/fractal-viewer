@@ -11,7 +11,7 @@ import {
 } from "./orbit";
 import type { FourDPose } from "./four-d-view";
 import type { RotorPair } from "./rotor4";
-import { CAMERA_TARGET_LIMIT } from "./persist";
+import { CAMERA_TARGET_LIMIT } from "./persist-view";
 import {
   boolean,
   finite,

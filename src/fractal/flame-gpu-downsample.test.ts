@@ -13,7 +13,7 @@ import {
 
 describe("packGpuDownsample", () => {
   // Params element offsets (4-byte units), restated directly from
-  // flame-gpu.ts's DOWNSAMPLE_PARAMS_BYTES doc comment, independent of that
+  // flame-gpu-downsample.ts's DOWNSAMPLE_PARAMS_BYTES doc comment, independent of that
   // module's own (private) offset constants — same "can't coincidentally
   // agree with a matching mistake" reasoning as packGpuSystem's tests above.
   const P_SRC_W = 0;

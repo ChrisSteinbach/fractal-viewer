@@ -2,7 +2,7 @@
  * What each renderer shows of the panel: its own sections, quality controls
  * and status block, and which section of the accordion stays open.
  */
-import { type AppState, type RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state-model";
 import {
   resolvePanelApplicability,
   type PanelContext,

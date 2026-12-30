@@ -26,8 +26,8 @@ import {
   evaluateEvolutionSurfaceAdmission,
   type EvolutionSurfaceAdmission,
 } from "./evolution-surface-constraint";
-import type { SurfaceEligibilityResult } from "./surface-eligibility";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 
 /** Fixed reproduction budget, not a caller preference. */
 export const CROSSOVER_MAX_ATTEMPTS = 8 as const;

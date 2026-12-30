@@ -34,7 +34,7 @@ import {
   nearestPointOnPiece,
 } from "../src/fractal/sphere-inversion-oracle";
 import type { OrbitPiece } from "../src/fractal/sphere-inversion-oracle";
-import type { Vec3, Vec4 } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 
 function construction(authored: SphereInversionAuthored) {
   const r = resolveSphereInversion(authored);

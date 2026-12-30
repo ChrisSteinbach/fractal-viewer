@@ -1,8 +1,9 @@
 /** One still at a time, from the renderer the user chose, in 3D or 4D. */
 import type { SurfaceCalls } from "./surface-scene";
-import type { FractalScene, ExportImage } from "./scene";
+import type { FractalScene } from "./scene";
+import type { ExportImage } from "./scene-image";
 import type { Ui } from "./ui";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceSession } from "./surface-session";
 import type { RenderProgress } from "./render-progress";

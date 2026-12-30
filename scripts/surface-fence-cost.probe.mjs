@@ -29,7 +29,7 @@
  *
  * The fallback fixes that by measuring the session's OWN fence round-trip
  * once, at its first real dispatch (one leading alignment null dispatch,
- * then the minimum of five COUNTED ones — see `surface-compute.ts`'s
+ * then the minimum of five COUNTED ones — see `surface-compute-timing.ts`'s
  * `SURFACE_COMPUTE_FENCE_ALIGNMENT_PROBES` for why the alignment probe
  * exists), and subtracting it at a group's flush before `nextShadeHitCost`,
  * `nextShadeBatchSize`, `nextLightingRayCap` and the march's per-ray-step
@@ -200,7 +200,7 @@ const [vw, vh] = String(args.viewport ?? "1280x720")
   .split("x")
   .map(Number);
 const VIEWPORT = { width: vw || 1280, height: vh || 720 };
-/** src/app/surface-compute.ts's SURFACE_COMPUTE_WORKGROUP_SIZE — the floor
+/** src/app/surface-compute-batches.ts's SURFACE_COMPUTE_WORKGROUP_SIZE — the floor
  * the pinned ladder walks to, transcribed (plain Node, no TS loader). */
 const WORKGROUP = 64;
 /** src/app/surface-compute.ts's SHIPPED-BEFORE lit ladder ceiling, kept as
@@ -214,7 +214,7 @@ const log = (...a) => console.log("[surface-fence]", ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const HALF = 0.5;
-/** presets.ts's sierpinskiTetrahedron() with a pure-mandelbox FINAL
+/** presets-flakes.ts's sierpinskiTetrahedron() with a pure-mandelbox FINAL
  * transform: plain affine maps under a fold LENS, which is what routes the
  * session onto the compute renderer (surface-compute.ts's routing bullet)
  * and carries no contraction requirement. Same fixture the teardown gate

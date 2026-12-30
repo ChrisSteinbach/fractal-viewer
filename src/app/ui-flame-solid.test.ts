@@ -8,11 +8,11 @@ import {
 } from "./solid-render-status";
 import {
   FLAME_ITERATION_DETENTS,
-  initialState,
   MAX_COLOR_GAMMA,
   SOLID_ITERATION_DETENTS,
-} from "./state";
-import { defaultTransforms } from "../fractal/presets";
+} from "./state-params";
+import { initialState } from "./state-initial";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
 import {
   usePanelMarkup,

@@ -1,8 +1,8 @@
 import type { ResolvedShapeTrap } from "./shape-trap";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 import type { SphereInversionWgslShape } from "./surface-sphere-inversion-gpu";
 import type { ResolvedTiling } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 import { SURFACE_GPU_FRONTIER_ARRAYS } from "./surface-de-gpu-layout";
 
@@ -54,7 +54,7 @@ export interface SurfaceGpuKernelOptions {
    * `lens` is LIVE — `descendLens4`'s branch sweep around this REFINED
    * core, i.e. `descendLens4(refine=true)`.
    * "fold4" is the FOLD frontier one dimension up —
-   * `surface-de-4d.ts`'s `descendFold4` refine=FALSE (3D's fold-core
+   * `surface-de-fold-4d.ts`'s `descendFold4` refine=FALSE (3D's fold-core
    * precedent: refinement measured a value no-op on pure-fold systems)
    * behind the same view lift — for 4D systems whose base maps fold.
    * Pack it exactly like "affine4" (same params tail, same `GpuMap4`
@@ -424,7 +424,7 @@ export interface SurfaceGpuKernelOptions {
     activeStateCount: number;
     predecessorMasks: ArrayLike<number>;
   } | null;
-  /** ROOT VISIBILITY gate (`surface-de.ts`'s `surfaceRootHides`): some map
+  /** ROOT VISIBILITY gate (`surface-de-query.ts`'s `surfaceRootHides`): some map
    * or emitter carries `rootHidden`, so the descents skip it at the first A
    * level. The flag rides a lane the map record already had spare (`p1.y` in
    * 3D, `p1.z` in 4D), so the wire and the strides do not move. Derive it

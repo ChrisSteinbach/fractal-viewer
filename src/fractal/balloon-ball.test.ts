@@ -22,13 +22,14 @@ import {
   mengerSponge,
   pentatope,
   sierpinskiTetrahedron,
-  swirlTetrahedronLens,
-} from "./presets";
+} from "./presets-flakes";
+import { swirlTetrahedronLens } from "./presets-surface";
 import { composeRotorProjection4, projectedOrigin4 } from "./project4";
 import { mulberry32 } from "./rng";
 import { prepareSurface } from "./surface-de-prepare";
 import { prepareSurface4 } from "./surface-de-prepare-4d";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 function system(over: Partial<BalloonBallSystem>): BalloonBallSystem {
   return {

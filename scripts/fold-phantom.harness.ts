@@ -85,19 +85,21 @@
 import { runChaosGame } from "../src/fractal/chaos-game";
 import type { ChaosGameResult } from "../src/fractal/chaos-game";
 import { mulberry32 } from "../src/fractal/rng";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
   estimateDistance,
   estimateDistanceRefined,
 } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
-import { defaultTransforms } from "../src/fractal/presets";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import { defaultTransforms } from "../src/fractal/presets-flakes";
 import { applyAffine, composeAffine } from "../src/fractal/affine";
-import { initialState } from "../src/app/state";
-import { encodeScene, toSnapshot } from "../src/app/persist";
+import { initialState } from "../src/app/state-initial";
+import { encodeScene } from "../src/app/persist";
+import { toSnapshot } from "../src/app/scene-snapshot";
 import { previewMaxDepth } from "../src/app/render-tier";
-import type { Transform, Vec3 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3 } from "../src/fractal/vec";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];

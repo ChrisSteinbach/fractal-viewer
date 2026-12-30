@@ -1,7 +1,7 @@
 import {
   packSurfaceBalloonPalette,
   packSurfaceBalloonTint,
-} from "./surface-material";
+} from "./surface-material-scene";
 import { PointsScene, type PointsHost } from "./points-scene";
 import { PointsSceneViews, type ViewHost } from "./points-scene-views";
 import { GuideScene } from "./guide-scene";
@@ -14,29 +14,26 @@ import * as THREE from "three";
 import { buildBalloonFromBall } from "../fractal/balloon";
 import type { Balloon } from "../fractal/balloon";
 import { clamp } from "../fractal/vec";
-import type { Vec3 } from "../fractal/types";
-import type { Mat4 } from "../fractal/vec";
+import type { Vec3, Mat4 } from "../fractal/vec";
 import { type PresentationFloorSpec } from "../fractal/presentation-floor";
 
 import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
 import { contextAntialias } from "./constants";
 import { SurfaceCaptureCostError } from "./capture-cost";
-import type { BackgroundGradient, BackgroundShape } from "./background";
+import type { BackgroundGradient } from "./background";
+import type {
+  BackgroundShape,
+  TraceBackgroundImage,
+} from "../fractal/background-shape";
 import type { SolidParams } from "./solid-params";
-import type { SurfaceGroundPlaneSpec } from "./surface-material";
+import type { SurfaceGroundPlaneSpec } from "./surface-material-scene";
 import { unmaskedWebglRenderer } from "./render-backend";
-import { type TraceBackgroundImage } from "../fractal/background-shape";
 import type { FlameBackdropImage } from "./flame-backdrop-generator";
 
 // Authored point/guide colors are already sRGB, so render them verbatim
 // instead of running Three.js's sRGB<->linear conversions.
 THREE.ColorManagement.enabled = false;
 
-export {
-  FOUR_D_VERTEX,
-  FOUR_D_FRAGMENT,
-  BALLOON_ECHO_VERTEX,
-} from "./points-scene-materials";
 /**
  * Hard cap on an export's drawing-buffer long side, on top of the
  * device's own `maxTextureSize`: the glow composer chain re-allocates
@@ -46,9 +43,6 @@ export {
  */
 const EXPORT_MAX_LONG_SIDE = 8192;
 
-export type { ExportImage } from "./scene-image";
-
-export type { PointsInteractionView } from "./points-scene-views";
 /** Owns the live camera, renderer and capture overrides. Each drawing
  * owner sees those same objects even while a save centers the projection.
  * The application talks to this facade to coordinate the active renderer. */
@@ -811,7 +805,7 @@ export class FractalScene {
 
   /**
    * The current camera's combined `projection * view` matrix, row-major and
-   * flattened to plain numbers (see `flame.ts`'s `Mat4`) — the boundary
+   * flattened to plain numbers (see `vec.ts`'s `Mat4`) — the boundary
    * across which the camera crosses from the Three.js layer into the
    * dependency-free `src/fractal/` core. Snapshotting this once and not
    * calling {@link applyCamera} again is what "freezes the camera" for a

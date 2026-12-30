@@ -2,9 +2,9 @@ import { DEFAULT_BACKGROUND_SHAPE_CENTER } from "../fractal/background-shape";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import type { SphereInversionConstruction } from "../fractal/sphere-inversion";
-import type { SphairahedronConstruction } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import { surfaceLightingLanes } from "../fractal/surface-lighting";
-import type { SurfaceComputeFrameSpec } from "./surface-compute";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
 
 /**
  * The offline-export force-frame memo key, for `drawClipFrame` in

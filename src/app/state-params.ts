@@ -9,11 +9,6 @@ import {
   REAL_LIGHT_LENS_BLUR,
 } from "../fractal/real-light";
 
-export {
-  DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
-  SURFACE_ANTIALIAS_DETENTS,
-} from "./surface-sampling";
-
 /** An IFS needs at least one map. */
 export const MIN_TRANSFORMS = 1;
 
@@ -456,7 +451,7 @@ export const DEFAULT_FOUR_D_COLOR: FourDColorMode = "wBlueOrange";
  * three w-mixing plane angles ±180° — stored here in radians (±π), matching
  * how every other angle in this codebase is represented once off a slider.
  * `MIN`/`MAX_W_SHEAR` has no retired slider to inherit from, so it instead
- * matches the 3D shear channel's own range (`ui.ts`'s `CHANNELS.shear`, ±2).
+ * matches the 3D shear channel's own range (`editor-affine.ts`'s `CHANNELS.shear`, ±2).
  * `w.scale`'s bounds apply to its MAGNITUDE only: the sign is
  * a 4D reflection, expressed in the editor as a magnitude slider plus a
  * Mirror W toggle (the 3D scale channel's pattern one dimension up) and
@@ -505,7 +500,7 @@ export const MAX_BALLOON_RADIUS = 2.5;
  * identity: `mix(base, black, s)` is `base * (1 - s)`, so the strength
  * slider ALONE reads as a DIMMER until the user picks a colour. That is the
  * "dimmer" half of the balloon-tint ask, bought from the tint pair instead
- * of a third slider — and it is why promoting `scene.ts`'s
+ * of a third slider — and it is why promoting `points-look.ts`'s
  * `BALLOON_ECHO_DIM` was refused: one shared brightness field would have
  * had to carry two different "today" values (0.5 in the additive-points
  * echo, 1.0 in the lit-surface shell), so no single default could be
@@ -620,7 +615,7 @@ export function clampToSpec(spec: ParamSpec, value: number): number {
 
 /**
  * Single source of range knowledge for every tunable numeric parameter (see
- * {@link ParamSpec}). Keyed by the parameter name; `state.ts`'s setters and
+ * {@link ParamSpec}). Keyed by the parameter name; the state's setters and
  * `persist.ts`'s decoders both consume these via {@link clampToSpec}, and
  * `index.html`'s slider `min`/`max` attributes are pinned against the matching
  * entries by a test (see ui.test.ts).

@@ -21,6 +21,7 @@ import {
   fourDColorNeedsAttribute,
   W_SIDE_PALETTES,
   wRampColor,
+  hexToRgb01,
 } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import {
@@ -30,8 +31,8 @@ import {
   sliceColorRemap,
   sliceWeight,
 } from "../fractal/project4";
-import type { Ball } from "../fractal/types";
-import type { Bounds, Vec3 } from "../fractal/types";
+import type { Ball, Bounds } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { clamp } from "../fractal/vec";
 import { fourDFramingBounds } from "./camera-tween";
 import { documentCloudParams } from "./cloud-request";
@@ -43,10 +44,9 @@ import {
   type CloudResult3D,
   type CloudResult4D,
 } from "./cloud-worker-core";
-import { hexToRgb01 } from "../fractal/color";
 import { glowExposure } from "./exposure";
 import { FourDView, type FourDPose } from "./four-d-view";
-import { fromSnapshot, type SceneSnapshot } from "./persist";
+import { fromSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import {
   openingPose,
   pictureCamera,
@@ -73,7 +73,9 @@ import {
   pointsFogColor,
 } from "./points-look";
 import { wSupport } from "./rotor4";
-import { initialState, resolveBalloonPalette, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import { resolveBalloonPalette } from "./state-look";
+import type { AppState } from "./state-model";
 import { resolveSceneBackground } from "./on-screen";
 
 /** Enough to tell two shapes apart on a tile, few enough for one a frame. The

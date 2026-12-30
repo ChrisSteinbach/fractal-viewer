@@ -1,10 +1,10 @@
 /** Wire form of a shape spec, shared by emitters, tiling clips and shape
  * traps: the compact single-part form beside the plain JSON one. */
 
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { MAX_SHAPE_PARTS } from "../fractal/shapes";
-import type { ShapePart, ShapePose, ShapeSpec } from "../fractal/shapes";
-import { isMeshAssetId } from "../fractal/mesh-shapes";
+import type { ShapePart, ShapePose, ShapeSpec } from "../fractal/types";
+import { isMeshAssetId } from "../fractal/mesh-asset";
 
 import { encodeGeometryVec3, isVec3, round4 } from "./persist-wire";
 
@@ -169,7 +169,7 @@ function decodeCompactShape(raw: unknown[]): ShapeSpec | undefined {
  * must not carry unbounded untrusted arrays — but part 0's combine op is
  * deliberately NOT enforced here: that domain lives in `shapes.ts`'s
  * `validateShapeSpec`, and the engine's prepare-time fallback
- * (`chaos-game.ts`'s `prepareEmitters`) already degrades an unsamplable
+ * (`chaos-game-emitters.ts`'s `prepareEmitters`) already degrades an unsamplable
  * spec to the plain transform.
  */
 export function decodeEmitter(raw: unknown): ShapeSpec | undefined {

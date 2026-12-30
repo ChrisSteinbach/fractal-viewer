@@ -28,7 +28,7 @@ export function displayDegrees(rad: number): number {
 
 /**
  * Fractional digits the transform editor's exact-value boxes accept. Linear
- * channels and weight match `persist.ts`'s `round4`, so a typed value
+ * channels and weight match `persist-wire.ts`'s `round4`, so a typed value
  * survives a link exactly. Degrees keep 2, which is COARSER than the
  * document's 4-decimal radians (0.01° against 0.0057°): some stored angles
  * have no typed equivalent, off by at most 0.005°: an accepted limit. flam3

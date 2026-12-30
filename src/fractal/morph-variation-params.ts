@@ -4,6 +4,8 @@ import {
   SPHERE_FOLD_MIN_RADIUS,
   SPHERE_FOLD_FIXED_RADIUS,
   BOX_FOLD_LIMIT,
+} from "./variation-folds";
+import {
   CLASSIC_JULIA_POWER,
   CLASSIC_JULIA_DIST,
   CLASSIC_CURL_C1,
@@ -46,7 +48,7 @@ import {
   CLASSIC_WEDGE_JULIA_PARAMS,
   CLASSIC_AUGER_PARAMS,
   CLASSIC_MOBIUS_PARAMS,
-} from "./variations";
+} from "./variation-params";
 
 /**
  * The interpolation of every authored variation parameter: each through its

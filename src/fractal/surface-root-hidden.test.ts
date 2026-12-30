@@ -1,24 +1,19 @@
 import { toTransform4 } from "./affine4";
 import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
-import { PRESET_SCHEDULES } from "./presets";
+import { PRESET_SCHEDULES } from "./presets-tables";
 import { mulberry32 } from "./rng";
-import {
-  buildSurfaceDE,
-  estimateDistance,
-  estimateDistanceRefined,
-  evaluateSurfaceNativeCarriers,
-} from "./surface-de";
-import type { SurfaceDE, SurfaceDEBuildOptions } from "./surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4,
-  estimateDistance4Refined,
-  surfaceNativeCarriers4,
-} from "./surface-de-4d";
+import { buildSurfaceDE } from "./surface-de-build";
+import { estimateDistance, estimateDistanceRefined } from "./surface-de";
+import { evaluateSurfaceNativeCarriers } from "./surface-de-carriers";
+import type { SurfaceDE, SurfaceDEBuildOptions } from "./surface-de-state";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { estimateDistance4, estimateDistance4Refined } from "./surface-de-4d";
+import { surfaceNativeCarriers4 } from "./surface-de-carriers-4d";
 import { transformHidesAtRoot } from "./surface-opacity";
-import type { SurfaceDE4 } from "./surface-de-4d";
-import type { SymmetryParams, Transform, Vec3, Vec4 } from "./types";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
+import type { SymmetryParams, Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 // ROOT VISIBILITY (`surfaceRootHides`): opacity 0 on a map hides its
 // top-level piece and nothing else. Ground truth is the chaos game itself,

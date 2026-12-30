@@ -43,10 +43,10 @@ import {
 } from "../fractal/voxel-4d";
 import type { PreparedVoxelPointTiling4 } from "../fractal/voxel-4d";
 import { symmetryIsNonFlat } from "../fractal/affine4";
-import { prepareChaosGame } from "../fractal/chaos-game";
-import type { PreparedChaosGame } from "../fractal/chaos-game";
-import { prepareChaosGame4 } from "../fractal/chaos-game-4d";
-import type { PreparedChaosGame4 } from "../fractal/chaos-game-4d";
+import { prepareChaosGame } from "../fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../fractal/chaos-game-prepare";
+import { prepareChaosGame4 } from "../fractal/chaos-game-prepare-4d";
+import type { PreparedChaosGame4 } from "../fractal/chaos-game-prepare-4d";
 import {
   fourDColorNeedsAttribute,
   sameFlatRenderColorInputs,
@@ -63,14 +63,14 @@ import { composeRotorProjection4, projectedOrigin4 } from "../fractal/project4";
 import type { FourDView, RotorProjection4 } from "../fractal/project4";
 import { buildPaletteLUT } from "../fractal/palette";
 import type { PaletteSpec } from "../fractal/palette";
-import type { PointTilingPlan } from "../fractal/point-tiling";
+import type { PointTilingPlan } from "../fractal/point-tiling-plan";
 import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import { mulberry32 } from "../fractal/rng";
 import type { Rng } from "../fractal/rng";
 import {
   installStartMeshAssets,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
 import type {
   ColorMode,
   FourDColorMode,
@@ -80,9 +80,8 @@ import type {
   SymmetryPlane,
   Transform,
   Transform4,
-  Vec3,
-  Vec4,
 } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import {
   fourDWorkerViewNeedsRebuild,
   sameFourDWorkerView,
@@ -195,7 +194,7 @@ export type VoxelWorkerCommand =
        * regardless of dimension.
        */
       fourD?: {
-        /** The 4D transform set — see `chaos-game-4d.ts`'s `PreparedChaosGame4`. */
+        /** The 4D transform set — see `chaos-game-prepare-4d.ts`'s `PreparedChaosGame4`. */
         transforms4: Transform4[];
         finalTransform4: Transform4 | null;
         /** Initial row-major 4x4 rotor matrix (the

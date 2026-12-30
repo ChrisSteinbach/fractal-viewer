@@ -296,7 +296,7 @@ const BOXFOLD_PAIR = [
   },
 ];
 
-/** The REAL `mandelboxKifs` preset (presets.ts), transform for transform —
+/** The REAL `mandelboxKifs` preset (presets-surface.ts), transform for transform —
  * the surface fold monster, and the system half of that observation.
  * Eligibility depends on these exact numbers. */
 const MANDELBOX_KIFS = (() => {

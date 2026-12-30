@@ -1,15 +1,15 @@
 /** Map and final lens editing without DOM or selection ownership. */
 
-import type { SurfacePattern } from "../fractal/types";
 import type {
+  SurfacePattern,
   SurfaceFinish,
   Variation,
   Transform,
-  Vec3,
   WExtension,
   WPostExtension,
   Affine,
 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { clone3 } from "../fractal/vec";
 
 /** The geometry (and weight/variations) a transform editor edits. `w` is the
@@ -40,7 +40,7 @@ export type Geometry = Pick<
  * tracers shade a hit by the SLOT that produced it, and a lens is not a slot
  * (it is applied over every slot's output), so nothing would ever read one
  * authored there. The color pair DOES belong here: it recolors the plotted
- * point (flam3's `<finalxform>` `color`/`color_speed`, `chaos-game.ts`'s
+ * point (flam3's `<finalxform>` `color`/`color_speed`, `chaos-game-prepare.ts`'s
  * `resolveFinalColor`), sparse — present only once authored. */
 export type FinalGeometry = Omit<
   Geometry,
@@ -139,7 +139,7 @@ export interface TransformDraft {
   /**
    * The post counterpart of {@link finishTouched}: once a Post row moves,
    * an identity post is emitted as an explicit `post: undefined`, the only
-   * way `state.ts`'s merging `updateTransform` can REMOVE the document's
+   * way `state-composition.ts`'s merging `updateTransform` can REMOVE the document's
    * key. Reset on sync.
    */
   postTouched: boolean;
@@ -147,7 +147,7 @@ export interface TransformDraft {
   /**
    * Has the user moved a finish slider or picked a bundle since this
    * editor was built or last synced? Until then the emitted geometry
-   * carries NO `finish` key at all, so `state.ts`'s merging
+   * carries NO `finish` key at all, so `state-composition.ts`'s merging
    * `updateTransform` leaves the document's own finish alone through any
    * other edit. Once touched, the working copy is emitted even when EMPTY
    * — as an explicit `finish: undefined`, the `setFinalTransform` clearing
@@ -243,7 +243,7 @@ export function publishTransform(
     ...(geometry.w !== undefined ? { w: cloneW(geometry.w) } : {}),
     // The post, sparse exactly like `w`: present-only, cloned, so an
     // imported post rides every edit and an unauthored one emits no key
-    // (state.ts's updateTransform merges — absence preserves absence).
+    // (state-composition.ts's updateTransform merges — absence preserves absence).
     // Once a Post row has moved, an identity post is emitted as an
     // explicit `post: undefined` — the finish idiom: omission would
     // leave the document's old post in place under the merge.
@@ -286,7 +286,7 @@ export function publishTransform(
         // reason: these keys are emitted ONLY once the user has moved their
         // slider. Selecting a map, dragging its guide box, or editing any
         // other row leaves an unauthored map with NO colorIndex / colorSpeed
-        // key — `state.ts`'s updateTransform merges, so an absent key
+        // key — `state-composition.ts`'s updateTransform merges, so an absent key
         // preserves absence, and absence is what keeps the derived slot (and
         // every scene saved before this field existed) byte-identical
         // through the round trip. See `types.ts`'s field docs.

@@ -11,8 +11,9 @@ import {
   type CameraPose,
 } from "./orbit";
 import type { CameraTween } from "./camera-tween";
-import type { RenderMode } from "./state";
-import type { Ui, UiHandlers } from "./ui";
+import type { RenderMode } from "./state-model";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 import type { FractalScene } from "./scene";
 interface CameraDeps {
   orbit: OrbitCamera;

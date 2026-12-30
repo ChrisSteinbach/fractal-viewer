@@ -10,8 +10,8 @@ import {
 } from "./evolution-comparison";
 import { EvolutionLineage, type LineageNodeInput } from "./evolution-lineage";
 import { EvolutionWorkspaceSelection } from "./evolution-workspace";
-import { toSnapshot, type SceneSnapshot } from "./persist";
-import { initialState } from "./state";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 
 function exactInput(
   label: string,

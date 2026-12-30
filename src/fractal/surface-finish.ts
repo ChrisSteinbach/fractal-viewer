@@ -1,4 +1,5 @@
-import type { SurfaceFinish, Vec3 } from "./types";
+import type { SurfaceFinish } from "./types";
+import type { Vec3 } from "./vec";
 import { clamp } from "./vec";
 import {
   pentagridDerived,
@@ -8,7 +9,7 @@ import {
 
 /**
  * The MEANING of {@link SurfaceFinish} — `variations.ts`'s
- * {@link import("./variations").resolveFoldRadii} role, one feature over.
+ * {@link import("./variation-folds").resolveFoldRadii} role, one feature over.
  * Pure, dependency-free: this module owns the ONE "absent means classic"
  * definition and the resolver's domain, so nothing else may re-derive
  * either.
@@ -22,7 +23,7 @@ import {
  * the DOMAIN a resolved value is read through. {@link isClassicSurfaceFinish}
  * is what will let a later slice gate "does this document need the
  * parameterized shader path at all" the same way
- * `variations.ts`'s `isClassicFoldRadii` gates the fold branch's shared
+ * `variation-folds.ts`'s `isClassicFoldRadii` gates the fold branch's shared
  * classic entry.
  */
 
@@ -75,7 +76,7 @@ export const SURFACE_FINISH_SHININESS_FLOOR = 0.01;
  * - Each field absent OR non-finite resolves to its
  *   {@link CLASSIC_SURFACE_FINISH} value — `persist.ts` already drops
  *   non-finite values on decode, but the resolver stays total on its own
- *   input regardless, exactly as `variations.ts`'s `resolveFoldRadii` does
+ *   input regardless, exactly as `variation-folds.ts`'s `resolveFoldRadii` does
  *   for the fold's three lengths.
  * - `specular` clamps to `>= 0` only — no ceiling; an overdriven highlight
  *   past the classic 0.4 is legal authoring.
@@ -125,7 +126,7 @@ export function resolveSurfaceFinish(
  * some field genuinely RESOLVES away from classic. This predicate is what
  * will drive a later slice's shader-compile gate: a classic-resolving
  * document must compile literally today's program text, mirroring
- * `variations.ts`'s `isClassicFoldRadii` one feature over.
+ * `variation-folds.ts`'s `isClassicFoldRadii` one feature over.
  */
 export function isClassicSurfaceFinish(
   finish: SurfaceFinish | undefined,

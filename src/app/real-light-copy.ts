@@ -37,7 +37,7 @@ import {
 import { REAL_LIGHT_FLOOD_WGSL } from "../fractal/real-light-gpu-flood";
 import { REAL_LIGHT_SHAPE_PASSES_WGSL } from "../fractal/real-light-gpu-shape";
 import type { RealLightPlacedLevel } from "../fractal/real-light-gpu";
-import { SURFACE_GPU_BLOCKS_BINDING } from "../fractal/surface-de-gpu";
+import { SURFACE_GPU_BLOCKS_BINDING } from "../fractal/surface-de-gpu-layout";
 import { gpuDone } from "./gpu-wait";
 import type { RealLightJobs } from "./real-light-jobs";
 import {
@@ -60,15 +60,6 @@ import type {
 import { SURVEY_PASS, floorHeight } from "./real-light-view";
 import { RealLightRays } from "./real-light-rays";
 import { RealLightFloors } from "./real-light-floor";
-
-export { blurOf, floorHeight } from "./real-light-view";
-export type {
-  CopyPlan,
-  RealLightCopyPipelines,
-  RealLightShape,
-  RealLightView,
-  ShapeCopy,
-} from "./real-light-view";
 
 /** The kinds of job that make a copy. */
 export const REAL_LIGHT_COPY_JOBS = ["scan", "bake", "flood", "pack"] as const;

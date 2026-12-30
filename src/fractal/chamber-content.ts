@@ -9,13 +9,8 @@ import {
   type ResolvedTiling,
 } from "./tiling";
 import { mulberry32 } from "./rng";
-import type {
-  HybridSchedule,
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "./types";
+import type { HybridSchedule, SymmetryParams, Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * Dependency-free measurement of WHERE a tiled system's chamber content

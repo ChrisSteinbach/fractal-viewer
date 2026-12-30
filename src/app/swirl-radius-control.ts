@@ -13,8 +13,8 @@ import type {
   SymmetryParams,
   Transform,
 } from "../fractal/types";
-import { MAX_VARIATION_WEIGHT } from "./persist";
-import { MAX_W_SCALE, MIN_W_SCALE } from "./state";
+import { MAX_VARIATION_WEIGHT } from "./persist-variations";
+import { MAX_W_SCALE, MIN_W_SCALE } from "./state-params";
 
 export type FinalSwirlRadiusControlAnalysis =
   | {

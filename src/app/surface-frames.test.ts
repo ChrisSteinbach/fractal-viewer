@@ -1,11 +1,11 @@
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { ExportRun } from "./export-progress";
 import { TIER_SETTLE_MS } from "./render-tier";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-  SurfaceComputeRenderer,
-} from "./surface-compute";
+} from "./surface-compute-types";
+import type { SurfaceComputeRenderer } from "./surface-compute";
 import { SurfaceFrames, type SurfaceFramesDeps } from "./surface-frames";
 import { noSurfaceSession } from "./surface-session-facts";
 import type { SurfaceParams } from "./surface-params";

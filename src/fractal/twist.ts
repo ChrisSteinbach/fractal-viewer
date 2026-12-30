@@ -41,7 +41,8 @@
  */
 import { rotationMatrixXYZ } from "./affine";
 import { multiply4x4, rotationMatrix4 } from "./affine4";
-import type { Rotation4, Vec3, Vec4 } from "./types";
+import type { Rotation4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * The authored twist, as persisted. Every field optional; unknown keys

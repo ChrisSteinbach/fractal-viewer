@@ -1,6 +1,9 @@
 /** Exact crossover checks for the subject blocks: the schedule, depth band and
  * lift, the trap, the tiling and the verbatim subject-family blocks. */
-import { MAX_SCHEDULE_DEPTH, MAX_TRANSFORMS } from "../fractal/chaos-game";
+import {
+  MAX_SCHEDULE_DEPTH,
+  MAX_TRANSFORMS,
+} from "../fractal/chaos-game-prepare";
 import {
   SHAPE_TRAP_MODES,
   type DepthLift,
@@ -142,7 +145,7 @@ export function trap(value: unknown, path: string): void {
 
 /**
  * The sphere-inversion block is preserved VERBATIM, refused or not
- * (`persist.ts`'s `decodeSphereInversion`), so its only structural contract
+ * (`persist-subjects.ts`'s `decodeSphereInversion`), so its only structural contract
  * is that it is a plain object of JSON values; field domains belong to
  * `resolveSphereInversion`, which refuses rather than throws.
  */

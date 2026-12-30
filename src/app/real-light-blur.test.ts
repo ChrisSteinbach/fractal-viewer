@@ -1,7 +1,7 @@
 import { realLightBlur, type RealLightBlur } from "../fractal/real-light";
 import { rowsForBlur } from "./real-light-blur";
-import { surfaceComputeLensRows } from "./surface-compute";
-import type { SurfaceComputeFrameSpec } from "./surface-compute";
+import { surfaceComputeLensRows } from "./surface-compute-real-light";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
 
 const FULL = 3000;
 const PIXEL = 0.8 / FULL;

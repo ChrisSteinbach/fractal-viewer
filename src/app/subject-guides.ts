@@ -46,7 +46,7 @@ import {
   type SphairahedronAuthored,
 } from "../fractal/sphairahedron";
 import { transformColors } from "../fractal/color";
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 
 /** Arc segments per wireframe circle — smooth at guide scale, cheap to
  * re-pose per rotor tick (a 4D ball costs 6 × this segments). */

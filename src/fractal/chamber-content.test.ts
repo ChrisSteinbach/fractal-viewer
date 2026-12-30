@@ -5,19 +5,19 @@ import {
   tilingClipHasAuthoredPose,
 } from "./chamber-content";
 import { foldToChamber, resolveTiling } from "./tiling";
-import { sierpinskiTetrahedron, pentatope } from "./presets";
-import { shapeSdf, type ShapeSpec } from "./shapes";
+import { sierpinskiTetrahedron, pentatope } from "./presets-flakes";
+import { shapeSdf } from "./shapes";
+import type {
+  ShapeSpec,
+  HybridSchedule,
+  SymmetryParams,
+  Transform,
+} from "./types";
 import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { toTransform4 } from "./affine4";
 import { mulberry32 } from "./rng";
-import type {
-  HybridSchedule,
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 const TETRA = sierpinskiTetrahedron();
 const PENTATOPE = pentatope();

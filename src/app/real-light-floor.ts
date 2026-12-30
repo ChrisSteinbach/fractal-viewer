@@ -2,7 +2,7 @@
 import { REAL_LIGHT_MARGIN_CELLS } from "../fractal/real-light";
 import type { RealLightGrid } from "../fractal/real-light";
 import { REAL_LIGHT_TALLY as TALLY } from "../fractal/real-light-gpu";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { RealLightJobs } from "./real-light-jobs";
 import type {
   RealLightView,

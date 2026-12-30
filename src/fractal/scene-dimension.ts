@@ -53,10 +53,8 @@ import {
   mengerTwistAuthoredDimension,
   type MengerTwistAuthored,
 } from "./menger-twist";
-import {
-  sphairahedronAuthoredDimension,
-  type SphairahedronAuthored,
-} from "./sphairahedron";
+import { sphairahedronAuthoredDimension } from "./sphairahedron-families";
+import type { SphairahedronAuthored } from "./sphairahedron";
 import type { DepthLift, SymmetryParams, Transform } from "./types";
 
 /**

@@ -2,15 +2,15 @@
  * Saving, sharing and collecting the scene: the file and collection buttons,
  * Copy link and the renderer its link opens in.
  */
-import type { RenderMode } from "./state";
-import { RENDERER_NAMES } from "./state";
+import type { RenderMode } from "./state-model";
+import { RENDERER_NAMES } from "./state-model";
 
 export interface SceneFileActionsHandlers {
   /** "⤓ Save scene file" was clicked: download the current scene document as
    * a JSON file — the file counterpart of "🔗 Copy link". */
   onSaveSceneFile: () => void;
   /** "⤓ Export .flame" was clicked: download the system's XY shadow as a
-   * flam3/Apophysis .flame file (`flame-file.ts`). */
+   * flam3/Apophysis .flame file (`flame-file-export.ts`). */
   onSaveFlameFile: () => void;
   /** "★ Save to collection" was clicked: snapshot the current scene into the
    * saved-scene collection. */

@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
+import { BALLOON_PALETTE_IDS } from "./state-model";
+import { initialState } from "./state-initial";
+import { MAX_COLOR_GAMMA } from "./state-params";
 import {
-  BALLOON_PALETTE_IDS,
-  initialState,
-  MAX_COLOR_GAMMA,
   setFlamePaletteId,
   setSolidPaletteId,
-  setSurfaceColorSource,
   setSurfacePaletteId,
-} from "./state";
+} from "./state-look";
+import { setSurfaceColorSource } from "./state-renderers";
 import { SURFACE_COLOR_SOURCES } from "./surface-params";
-import type { AppState } from "./state";
-import { defaultTransforms } from "../fractal/presets";
+import type { AppState } from "./state-model";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
 import type { RampPalette, RgbStop } from "../fractal/palette";
 import { adjustRamp, NO_RAMP_ADJUST, seedRamp } from "../fractal/palette-ramp";

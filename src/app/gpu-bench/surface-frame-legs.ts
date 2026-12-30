@@ -16,21 +16,19 @@ import {
   latticeCameraCarrierRadius4,
 } from "../../fractal/lattice-march";
 import type { LatticePresentation } from "../../fractal/lattice-march";
-import { deHasFolds } from "../../fractal/surface-de";
-import type { SurfaceDE } from "../../fractal/surface-de";
-import { deHasFolds4 } from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import { deHasFolds } from "../../fractal/surface-de-query";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_RAY_PLANE,
-} from "../../fractal/surface-de-gpu";
-import type {
-  SurfaceGpu4View,
-  SurfaceGpuGroundPlane,
-  SurfaceGpuPose,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-layout";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { SurfaceGpuGroundPlane } from "../../fractal/surface-de-gpu-pack";
+import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
 import { surfaceSwirlAcceptanceScale } from "../../fractal/swirl-lens";
 import type {
   ResolvedFiniteTiling,
@@ -44,13 +42,14 @@ import {
   estimateEscapeDistance4Tiled,
   estimateEscapeDistanceTiled,
 } from "../../fractal/tiling-de";
-import type { Transform, Vec3, Vec4 } from "../../fractal/types";
+import type { Transform } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 import { SurfaceComputeRenderer } from "../surface-compute";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-  SurfaceComputeTarget,
-} from "../surface-compute";
+} from "../surface-compute-types";
+import type { SurfaceComputeTarget } from "../surface-compute-target";
 import {
   ifsShadeSlots,
   surfaceSlotColors,
@@ -446,7 +445,7 @@ export async function runSurfaceComputeFrameEscapeLeg(
       acceptPixelEps: SURFACE_PIXEL_EPS,
       tracePixelEps:
         (2 * Math.tan((SURFACE_POSE_FOV_DEG * Math.PI) / 360)) / height,
-      // The orbit's iteration budget — scene.ts's
+      // The orbit's iteration budget — surface-scene-compute.ts's
       // enterSurfaceComputeEscapeSession sets the same full depth.
       maxDepth: ESCAPE_TIME_ITERATIONS,
       marchSteps: SURFACE_MARCH_STEPS,

@@ -6,7 +6,7 @@
  * in evolution-crossover-candidate.ts; this module is the way from a pin to
  * those two and back.
  */
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import type {
   EvolutionComparisonSession,

@@ -3,7 +3,7 @@ import {
   createSurfaceLightingHandlers,
   type SurfaceLightingDeps,
 } from "./surface-lighting-handlers";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import { initialState } from "./state-initial";
 
 /** The lighting handlers over a live Surface session, or none. */

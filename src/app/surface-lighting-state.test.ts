@@ -1,4 +1,4 @@
-import { pentatope } from "../fractal/presets";
+import { pentatope } from "../fractal/presets-flakes";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
@@ -11,8 +11,10 @@ import {
 } from "./evolution-crossover";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { SceneHistory } from "./history";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
-import { initialState, setSurfaceLighting } from "./state";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
+import { setSurfaceLighting } from "./state-renderers";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import { TimelineStore } from "./timeline";
 

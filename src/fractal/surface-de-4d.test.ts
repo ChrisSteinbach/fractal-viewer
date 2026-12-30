@@ -1,28 +1,28 @@
 import {
   analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  deHasFolds4,
+  prepareSurface4,
+} from "./surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { deHasFolds4, foldBranchCount4 } from "./surface-de-query-4d";
+import {
   surfaceShadeDeWidth4,
   estimateDistance4,
   estimateDistance4Refined,
-  foldBranchCount4,
   radiusBandInvRange,
-  setFoldFrontierTap4,
-  singularValues4,
   slabExact4,
   slabSupported4,
   SLAB_COVER_PIECES,
-  surfaceNativeCarriers4,
+} from "./surface-de-4d";
+import { setFoldFrontierTap4 } from "./surface-de-fold-4d";
+import {
+  singularValues4,
   transformSeparatedSigmas4,
   transformSigmas4,
-} from "./surface-de-4d";
-import { prepareSurface4 } from "./surface-de-prepare-4d";
+} from "./surface-de-transforms-4d";
+import { surfaceNativeCarriers4 } from "./surface-de-carriers-4d";
 import { calibrateSurfaceNativeCarriers } from "./surface-pattern";
-import type {
-  FoldFrontierCandidate4,
-  SurfaceDE4,
-  SurfaceDE4Map,
-} from "./surface-de-4d";
+import type { FoldFrontierCandidate4 } from "./surface-de-fold-4d";
+import type { SurfaceDE4, SurfaceDE4Map } from "./surface-de-state-4d";
 import {
   MAX_DESCENT_DEPTH,
   SURFACE_FOLD_BEAM_WIDTH,
@@ -30,12 +30,12 @@ import {
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
-} from "./surface-de";
+} from "./surface-de-state";
 import {
   BOX_FOLD_LIMIT,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
-} from "./variations";
+} from "./variation-folds";
 import {
   applyAffine4,
   composeAffine4,
@@ -47,24 +47,19 @@ import { runChaosGame4 } from "./chaos-game-4d";
 import type { ChaosGame4Result } from "./chaos-game-4d";
 import {
   doubleRotation,
-  mandelboxKifs,
   pentatope,
-  PRESET_SCHEDULES,
-  presetTransforms,
   sierpinskiTetrahedron,
   sixteenCellFlake,
   tesseract,
-} from "./presets";
+} from "./presets-flakes";
+import { mandelboxKifs } from "./presets-surface";
+import { PRESET_SCHEDULES } from "./presets-tables";
+import { presetTransforms } from "./presets-catalog";
 import { mulberry32 } from "./rng";
 import { SHAPE_MARCH_SAFETY } from "./shapes";
 import { condensationTerm4 } from "./condensation-de";
-import type {
-  SymmetryParams,
-  Transform,
-  Transform4,
-  Vec3,
-  Vec4,
-} from "./types";
+import type { SymmetryParams, Transform, Transform4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { clamp } from "./vec";
 
 /** Gauss-Jordan inverse of a row-major 4x4 — the forward affine the sampler

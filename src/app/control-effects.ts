@@ -2,11 +2,11 @@
  * What the panel's simple controls do to whatever is drawing: the one place
  * control-spec.ts's declared effects meet the app's real capabilities.
  */
-import type { ControlEffects } from "./control-spec";
+import type { ControlEffects } from "./control-spec-core";
 import type { createFlameSession } from "./flame-session";
 import type { createSolidSession } from "./solid-session";
-import { systemIsNonFlat } from "./state";
-import type { AppState } from "./state";
+import { systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 import type { SurfaceCalls } from "./surface-scene";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceSession } from "./surface-session";

@@ -9,7 +9,7 @@ import {
   surfaceMaterialOpticsLanes,
   type ResolvedSurfaceMaterial,
 } from "./surface-material-wire";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 import {
   SURFACE_GPU_SHADE_PATTERN_BYTES,

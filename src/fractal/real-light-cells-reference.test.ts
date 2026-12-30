@@ -20,7 +20,7 @@ import {
   type RealLightScene,
   type RealLightSolid,
 } from "./real-light-reference";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const UP: Vec3 = [0, 1, 0];
 const matte = (color: number): RealLightMaterial => ({

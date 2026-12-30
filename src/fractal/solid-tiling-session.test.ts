@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  defaultTransforms,
-  mandelbulbClassic,
-  sierpinskiTetrahedron,
-} from "./presets";
+import { defaultTransforms, sierpinskiTetrahedron } from "./presets-flakes";
+import { mandelbulbClassic } from "./presets-escape";
 import { STAR_PRISM_SHAPE } from "./shapes";
 import { resolveSolidTilingSession } from "./solid-tiling-session";
 import type { TilingSpec } from "./tiling";

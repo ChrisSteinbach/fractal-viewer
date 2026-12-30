@@ -17,8 +17,8 @@ import {
   resolveRealLightRig,
 } from "../fractal/real-light";
 import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
-import { FOOTPRINT_DEPTH_FLOOR } from "../fractal/surface-de";
-import { packSurfaceGpuShade } from "../fractal/surface-de-gpu";
+import { FOOTPRINT_DEPTH_FLOOR } from "../fractal/surface-de-state";
+import { packSurfaceGpuShade } from "../fractal/surface-de-gpu-shade";
 import {
   type SurfaceLight,
   surfaceLightFloats,
@@ -27,14 +27,14 @@ import {
   surfaceOpacityPasses,
   type SurfaceOpacityState,
 } from "../fractal/surface-opacity";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { reachOfBlur, rowsForBlur } from "./real-light-blur";
 import {
   REAL_LIGHT_CLIP_VIEWS,
   RealLightCompute,
   type RealLightWatch,
 } from "./real-light-compute";
-import type { RealLightShape, RealLightView } from "./real-light-copy";
+import type { RealLightShape, RealLightView } from "./real-light-view";
 import {
   encodeSurfaceComputeHdr,
   NO_PIXELS,

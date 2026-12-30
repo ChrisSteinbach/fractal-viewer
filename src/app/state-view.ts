@@ -48,7 +48,7 @@ export function setPanelOpen(state: AppState, panelOpen: boolean): AppState {
  * Switch which renderer displays the attractor — see
  * `AppState.renderMode`. Session-only, like {@link selectTransform}:
  * never an undoable/persisted edit. The enter/exit choreography around a
- * change (spinning render workers up and down) lives in main.ts's
+ * change (spinning render workers up and down) lives in render-session.ts's
  * `RenderSession`s; this only records the mode.
  */
 export function setRenderMode(

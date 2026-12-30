@@ -1,13 +1,13 @@
 import { REAL_LIGHT_BEHIND } from "../fractal/real-light-gpu";
 import { type RealLightGrid, resolveRealLightRig } from "../fractal/real-light";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
+import type { RealLightCopies } from "./real-light-copy";
 import type {
-  RealLightCopies,
   RealLightCopyPipelines,
   RealLightShape,
   RealLightView,
   ShapeCopy,
-} from "./real-light-copy";
+} from "./real-light-view";
 import type { RealLightJobs } from "./real-light-jobs";
 import type { SeenPoint } from "./real-light-levels";
 import type { LitPipelines, RealLightLit } from "./real-light-lit";

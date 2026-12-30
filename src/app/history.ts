@@ -36,7 +36,7 @@ import type { CameraPose } from "./orbit";
  * camera plus — while the checkpointed system was non-flat — the 4D
  * view pose, so undo/redo across a replace restores the tumble
  * rotor and w-slice with the same fidelity as the 3D camera. Deliberately the
- * same `camera`/`fourD` field vocabulary as `persist.ts`'s `SceneSnapshot`
+ * same `camera`/`fourD` field vocabulary as `scene-snapshot.ts`'s `SceneSnapshot`
  * document — this is the identical framing, just carried OUTSIDE the encoded
  * string (see {@link HistoryEntry.pose}).
  */
@@ -73,7 +73,7 @@ export interface HistoryEntry {
    * the restored attractor — so undoing a preset/gallery load returns to the
    * exact pre-load framing. Deliberately NOT folded into {@link snapshot}: the
    * encoded string stays view-framing-less so `checkpoint`'s `===` dedup
-   * survives camera drift (see `persist.ts`'s `SceneSnapshot.camera` doc — and the live
+   * survives camera drift (see `scene-snapshot.ts`'s `SceneSnapshot.camera` doc — and the live
    * 4D rotor drifts every tumble frame, which would defeat it even harder).
    * Optional because a caller may push a step with no pose (tests, or a future
    * non-camera caller); a `replaced` step with no pose falls back to

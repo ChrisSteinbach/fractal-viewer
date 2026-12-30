@@ -3,23 +3,21 @@
  * WebGL Surface program compiles in ({@link surfaceSystemWants}), the
  * comparison that decides a rebuild ({@link surfaceSystemProgramMismatch}),
  * the escape arm's post flag, and the tracer's uniform-array capacities.
- * The tracer installs and packs on these (and `surface-material.ts`
- * re-exports them);
- * they live apart so a caller that judges programs without drawing them
- * carries no GLSL. The Surface leg verdict worker is that caller
+ * The tracer installs and packs on these; they live apart so a caller that
+ * judges programs without drawing them carries no GLSL. The Surface leg verdict worker is that caller
  * (`surface-leg-verdict-client.ts`): `surface-material.ts` builds its
  * fragment source at module load, so importing it put about 400 KB of
  * shader text into the worker's bundle.
  */
 import type { EscapeDE } from "../fractal/escape-de";
+import { SURFACE_FOLD_NONE } from "../fractal/surface-de-state";
 import {
-  SURFACE_FOLD_NONE,
   SURFACE_SHADE_DE_FAN_LIMIT_WEBGL,
   surfaceShadeDeWidth,
 } from "../fractal/surface-de";
 import { surfaceHasRootOpacity } from "../fractal/surface-opacity";
-import type { SurfaceDE } from "../fractal/surface-de";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { SurfaceDE } from "../fractal/surface-de-state";
+import type { ShapeSpec } from "../fractal/types";
 
 /** Compile-time size of the per-map default-block arrays: at ~7
  * vec4-equivalents per slot (mat3 = 3, plus vec3 + float + vec3 + float),

@@ -2,7 +2,7 @@
  * What a point-image plan is, built once per tiling: the resource limits, the
  * finite groups' matrices and stabilizer cosets, and the lattice cells with their
  * presentation ceilings and proposal CDFs. Nothing here walks a source point;
- * `point-tiling.ts` does, and re-exports these.
+ * `point-tiling.ts` does.
  */
 
 import {
@@ -10,7 +10,8 @@ import {
   LATTICE_PRESENTATION_RADIUS_MULT,
   latticePresentationVisibility,
 } from "./lattice-march";
-import { shapeSdf, type ShapeSpec } from "./shapes";
+import { shapeSdf } from "./shapes";
+import type { ShapeSpec } from "./types";
 import {
   TILING_GROUP_INFO,
   isCanonicalResolvedLatticeTiling,

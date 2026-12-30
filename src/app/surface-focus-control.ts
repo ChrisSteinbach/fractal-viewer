@@ -6,14 +6,15 @@ import type { SurfaceCalls } from "./surface-scene";
 import { MOBILE_BREAKPOINT } from "./constants";
 import { FocusPicker, type FocusView } from "./focus-picker";
 import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
-import { setPanelOpen, setSurfaceFocus } from "./state";
-import type { AppState } from "./state";
+import { setPanelOpen } from "./state-view";
+import { setSurfaceFocus } from "./state-renderers";
+import type { AppState } from "./state-model";
 import { FOCUS_HINTS } from "./surface-focus-controls";
 import type { FractalScene } from "./scene";
 import type { SurfaceFrames } from "./surface-frames";
 import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 export interface SurfaceFocusDeps {
   state: () => AppState;

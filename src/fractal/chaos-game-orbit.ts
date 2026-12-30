@@ -2,14 +2,13 @@
  * What runs every iteration: the picks, the orbit step and the plot seam, with
  * the warm-up, escape and sub-orbit re-fuse numbering they share. `stepOrbit`
  * and `plotPoint` are the reference the recorders' hand-inlined loops follow.
- * `chaos-game.ts` re-exports all of it.
  */
 
 import { applyAffine } from "./affine";
 import { emitterSeed } from "./chaos-game-emitters";
 import type { PreparedChaosGame } from "./chaos-game-prepare";
 import { mulberry32, type Rng } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * Iterations discarded so the orbit settles onto the attractor first. A
@@ -91,7 +90,7 @@ export function chaosRefuseIteration(sub: number): number {
  * differs from 1 (RNG-identical to `Math.floor(rng() * count)`), else the
  * lower-bound binary search, EXACTLY ONE `rng()` DRAW either way. The
  * parameter type is structural (the table fields alone) so
- * `chaos-game-4d.ts`'s `PreparedSchedule4` shares this one definition —
+ * `chaos-game-prepare-4d.ts`'s `PreparedSchedule4` shares this one definition —
  * the pick has no dimension.
  */
 export function pickScheduleIndex(

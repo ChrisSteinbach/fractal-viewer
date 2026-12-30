@@ -17,11 +17,12 @@ import {
   resolveFloorPentagrid,
 } from "../fractal/pentagrid-floor";
 import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { lightFrom } from "../fractal/vec";
 import { hexToRgb01 } from "../fractal/color";
 import { createGlassStudioBackground } from "./preset-background";
-import { sceneFloor, type AppState } from "./state";
+import { sceneFloor } from "./state-floor";
+import type { AppState } from "./state-model";
 import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
 import { resolveSceneBackground } from "./on-screen";
 import { focusMovedTo, type FocusInView } from "./surface-focus";
@@ -36,7 +37,7 @@ export function glassRoom(
     return { center, radius, ...GLASS_STUDIO, background: studioBackground };
   }
   // The scene's one floor, as Surface's block carries it: Glass and Surface
-  // read the same copy (state.ts's SceneFloor), which is what a pre-join link
+  // read the same copy (state-floor.ts's SceneFloor), which is what a pre-join link
   // with two different floors showed in Glass before.
   const floor = sceneFloor(state, "surface");
   const pattern = floor.enabled

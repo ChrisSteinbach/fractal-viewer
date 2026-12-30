@@ -1,15 +1,16 @@
 import { estimateBalloonDistance } from "../fractal/balloon-de";
 import { buildBalloon } from "../fractal/balloon-ball";
-import { buildSurfaceDE, estimateDistanceRefined } from "../fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "../fractal/surface-de-4d";
-import type { Vec3, Vec4 } from "../fractal/types";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { estimateDistanceRefined } from "../fractal/surface-de";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../fractal/surface-de-4d";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import { sphericalToCartesian, type CameraPose } from "./orbit";
-import { decodeScene, encodeScene, fromSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot } from "./scene-snapshot";
 import { rotorMatrix } from "./rotor4";
-import { initialState, sceneIsNonFlat } from "./state";
+import { initialState } from "./state-initial";
+import { sceneIsNonFlat } from "./state-view";
 import {
   createSurfaceLightingStarter,
   SURFACE_LIGHTING_STARTERS,

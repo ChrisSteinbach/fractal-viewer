@@ -5,7 +5,7 @@ import {
   type ClipSource,
   type OfflineExportDeps,
 } from "./offline-export";
-import type { ClipExportStatus } from "./ui";
+import type { ClipExportStatus } from "./output-panel";
 import type { OfflineEncoderSession } from "./video-encode";
 
 /** Scripted deps: logs every call in order, runs until `stopAfterSteps`

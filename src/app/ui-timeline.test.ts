@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { Ui } from "./ui";
 import {
   beginSampledSolidStatus,
   progressSampledSolidStatus,
   resolveSampledSolidResolution,
 } from "./solid-render-status";
-import { EXPORT_SCALES } from "./state";
+import { EXPORT_SCALES } from "./state-model";
 import { MORPH_DETAILS } from "./morph-budget";
 import {
   usePanelMarkup,

@@ -91,18 +91,16 @@
  * Like surface-beam.harness.ts, this file lives outside the main vitest
  * include and the tsc program: it only runs via the harness config.
  */
-import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
 import { buildSurfaceGrid } from "../src/fractal/surface-grid";
 import type { SurfaceGridEstimator } from "../src/fractal/surface-grid";
 import {
   defaultTransforms,
-  mandelboxKifs,
   sierpinskiTetrahedron,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-flakes";
+import { mandelboxKifs } from "../src/fractal/presets-surface";
 import type { Transform } from "../src/fractal/types";
 import {
   countingDE,

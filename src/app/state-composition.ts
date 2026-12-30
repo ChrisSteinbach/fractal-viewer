@@ -1,15 +1,15 @@
 /** Transform, lens, schedule, depth and symmetry edits and the morph input. */
 import type { AppState } from "./state-model";
 import type { Rng } from "../fractal/rng";
-import { appendTransform } from "../fractal/presets";
+import { appendTransform } from "./append-transform";
 import { MIN_TRANSFORMS, clampToSpec, PARAM } from "./state-params";
 import type {
   Transform,
   SymmetryParams,
   SymmetryPlane,
+  ShapeSpec,
 } from "../fractal/types";
-import type { ShapeSpec } from "../fractal/shapes";
-import { MAX_SCHEDULE_DEPTH } from "../fractal/chaos-game";
+import { MAX_SCHEDULE_DEPTH } from "../fractal/chaos-game-prepare";
 import {
   type CondensationDepthBand,
   resolveCondensationDepthBand,
@@ -147,7 +147,7 @@ export function stripScheduleTransform(t: Transform, id: number): Transform {
  * into 1..{@link MAX_SCHEDULE_DEPTH}, and a depth of 0 or below — or an
  * empty B list — stores ABSENT (`undefined`, the classic-removal rule), so
  * the persisted snapshot of an unauthored scene stays byte-identical and
- * `chaos-game.ts`'s `resolveScheduleDepth` can never see a half-formed
+ * `chaos-game-prepare.ts`'s `resolveScheduleDepth` can never see a half-formed
  * block from this app's own state.
  */
 export function setSchedule(

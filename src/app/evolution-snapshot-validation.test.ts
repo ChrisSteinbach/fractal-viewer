@@ -1,6 +1,6 @@
-import { MAX_TRANSFORMS } from "../fractal/chaos-game";
+import { MAX_TRANSFORMS } from "../fractal/chaos-game-prepare";
 import { VARIATION_TYPES } from "../fractal/types";
-import { sierpinskiTetrahedron } from "../fractal/presets";
+import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
 import { MAX_SHAPE_PARTS } from "../fractal/shapes";
 import {
   CROSSOVER_ALGORITHM_VERSION,
@@ -8,9 +8,9 @@ import {
 } from "./evolution-crossover";
 import { evolutionCrossoverCandidates } from "./evolution-crossover-candidate";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import type { RampPalette } from "../fractal/palette";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 
 type Corruption = (snapshot: SceneSnapshot) => void;
 

@@ -1,8 +1,11 @@
 import { EditSession } from "./edit-session";
 import { createMapEditor } from "./map-editor";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState, systemIsNonFlat, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import { systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 import { createTransformEdits } from "./transform-edits";
 

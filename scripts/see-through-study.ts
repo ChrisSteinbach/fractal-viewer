@@ -6,7 +6,7 @@
  * counts layers along it. Trace the whole fractal. A first hit on a solid
  * map is the pixel. A first hit on a faded map blends that map's shaded
  * surface over the same ray traced again with THAT map hidden at the root
- * (`surface-de.ts`'s `surfaceRootHides`, the shipped opacity-0 scene), and
+ * (`surface-de-query.ts`'s `surfaceRootHides`, the shipped opacity-0 scene), and
  * so on once per distinct faded map the ray meets. Masking the one map just
  * passed, rather than every faded map at once, is what keeps the picture
  * continuous as any single opacity reaches 0.
@@ -19,16 +19,13 @@ import { transformColors } from "../src/fractal/color";
 import {
   hyperMengerSpongeTransforms,
   mengerSponge,
-} from "../src/fractal/presets";
-import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "../src/fractal/surface-de-4d";
-import type { SymmetryParams, Transform, Vec4 } from "../src/fractal/types";
+} from "../src/fractal/presets-flakes";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
+import type { SymmetryParams, Transform } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import {
   identityRotorPair,
   rotateInPlane,

@@ -1,7 +1,8 @@
 /** Which engine an accepted route runs on, and how long WebGL would take. */
-import { buildSurfaceDE, deHasFolds } from "../fractal/surface-de";
-import type { SurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { deHasFolds } from "../fractal/surface-de-query";
+import type { SurfaceDE } from "../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import type { AppState } from "./state-model";
 import { SURFACE_MAX_MAPS } from "./surface-system-program";
 import type { SurfaceRouteKind } from "./surface-eligibility-types";

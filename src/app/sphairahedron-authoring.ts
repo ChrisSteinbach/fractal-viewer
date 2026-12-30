@@ -27,14 +27,14 @@
  * fallback rule applies (some union was found); a zero-union sweep
  * refuses.
  */
+import { buildSphairahedron } from "../fractal/sphairahedron-families";
+import { defaultSphairahedronInversion } from "../fractal/sphairahedron-construction";
 import {
-  buildSphairahedron,
-  defaultSphairahedronInversion,
   resolveSphairahedron,
-  SPHAIRAHEDRON_FOLD_CAPPED,
   type SphairahedronAuthored,
-  type SphairahedronConstruction,
 } from "../fractal/sphairahedron";
+import { SPHAIRAHEDRON_FOLD_CAPPED } from "../fractal/sphairahedron-fold";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import {
   buildSphairahedronDE,
   sphairahedronHitInfo,

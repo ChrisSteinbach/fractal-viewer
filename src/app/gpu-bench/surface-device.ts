@@ -5,17 +5,18 @@
 import type { BulbDE } from "../../fractal/bulb-de";
 import type { EscapeDE } from "../../fractal/escape-de";
 import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import type { SurfaceDE } from "../../fractal/surface-de";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
 import {
-  packSurface4GpuParams,
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
-} from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import type { ResolvedTiling } from "../../fractal/tiling";
-import type { Transform, Vec3 } from "../../fractal/types";
+import type { Transform } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { surfaceChaosStateBounds } from "./chaos";
 import { describeError, isSoftwareAdapter } from "./page";
 import type { BenchAdapterInfo } from "./page";

@@ -1,14 +1,12 @@
 import { surfaceComputeForceFrameKey } from "./surface-force-frame-key";
-import type { SurfaceComputeFrameSpec } from "./surface-compute";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
 import { CLASSIC_SURFACE_FINISH } from "../fractal/surface-finish";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
-import type {
-  SphairahedronAuthored,
-  SphairahedronConstruction,
-} from "../fractal/sphairahedron";
+import type { SphairahedronAuthored } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type {

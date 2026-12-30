@@ -7,7 +7,7 @@
  * then bisect the last-outside/first-inside interval. It is an oracle for
  * testing faster traversals, not a second rendering path.
  */
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** The Solid shader currently performs five crossing-refinement bisections. */
 export const VOXEL_RAYMARCH_REFINE_STEPS = 5;

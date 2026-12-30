@@ -1,9 +1,8 @@
 import {
   SPHAIRAHEDRON_FOLD_CAP,
-  SPHAIRAHEDRON_FUDGE,
   SPHAIRAHEDRON_POLE_FLOOR,
-  SPHAIRAHEDRON_TRAP_NORM,
-} from "./sphairahedron";
+} from "./sphairahedron-fold";
+import { SPHAIRAHEDRON_FUDGE, SPHAIRAHEDRON_TRAP_NORM } from "./sphairahedron";
 
 import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 

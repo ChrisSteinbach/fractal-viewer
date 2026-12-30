@@ -38,7 +38,7 @@ const sceneBase = {
   balloonRadius: 1.6,
 };
 
-// The REAL mandelboxKifs preset (presets.ts:722) — the surface fold
+// The REAL mandelboxKifs preset (presets-surface.ts) — the surface fold
 // monster; eligibility depends on these exact numbers.
 const mandelboxKifs = (() => {
   const transforms = [];

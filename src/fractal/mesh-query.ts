@@ -12,7 +12,7 @@ import {
   type PreparedTriangleGeometry,
 } from "./mesh-bvh";
 import type { Rng } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 // ------------------------------------------------------------- sampling
 

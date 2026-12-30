@@ -39,15 +39,11 @@ import { createCinematicLighting } from "./cinematic-lighting";
 import type { PreviewLinearHit, Vec3 } from "./de-preview";
 import { surfaceDeKernelWgsl } from "../src/fractal/surface-de-gpu";
 import { resolveTiling } from "../src/fractal/tiling";
-import type { ShapeSpec } from "../src/fractal/shapes";
-import {
-  createSurfaceMaterial,
-  surfaceFragmentFor,
-} from "../src/app/surface-material";
-import {
-  createSurfaceMaterial4,
-  surface4FragmentFor,
-} from "../src/app/surface-material-4d";
+import type { ShapeSpec } from "../src/fractal/types";
+import { createSurfaceMaterial } from "../src/app/surface-material";
+import { surfaceFragmentFor } from "../src/app/surface-material-assembler";
+import { createSurfaceMaterial4 } from "../src/app/surface-material-4d";
+import { surface4FragmentFor } from "../src/app/surface-material-4d-assembler";
 
 const N = 2048;
 

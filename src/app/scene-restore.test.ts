@@ -1,7 +1,10 @@
 import { createSceneRestore, type RestoreDeps } from "./scene-restore";
 import { PendingLoadHints } from "./load-hints";
-import { initialState, morphSystemOf, type AppState } from "./state";
-import { encodeScene, toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { morphSystemOf } from "./state-composition";
+import type { AppState } from "./state-model";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import type { FourDPose } from "./four-d-view";
 import type { CameraPose } from "./orbit";

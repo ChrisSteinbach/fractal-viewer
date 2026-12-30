@@ -25,7 +25,7 @@ import {
   type MistyAir,
 } from "../../fractal/real-light-mist-reference";
 import { realLightSky } from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import {
   CellsCheck,
   HOW,

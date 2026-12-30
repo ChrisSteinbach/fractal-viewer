@@ -4,14 +4,14 @@
  * and the session changes a new block owes.
  */
 import type { Transform } from "../fractal/types";
-import type { RenderMode, AppState } from "./state";
+import type { RenderMode, AppState } from "./state-model";
+import { surfaceEligibilityOf } from "./surface-eligibility";
 import {
-  surfaceEligibilityOf,
   sphereInversionRenderModeRefusal,
   sphairahedronRenderModeRefusal,
   subjectRenderModeRefusal,
-  type SurfaceEligibilityResult,
-} from "./surface-eligibility";
+} from "./surface-eligibility-subjects";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 import type { Ui } from "./ui";
 
@@ -107,7 +107,7 @@ export function createRendererEligibility(deps: RendererEligibilityDeps) {
   }
 
   // A sphere-inversion block has no Flame or Sampled Solid representation
-  // (surface-eligibility.ts's sphereInversionRenderModeRefusal). The
+  // (surface-eligibility-subjects.ts's sphereInversionRenderModeRefusal). The
   // generated flame backdrop draws the preserved transforms, so it rests on
   // its gradient placeholder while a block is present.
   function syncSphereInversionModes(): void {

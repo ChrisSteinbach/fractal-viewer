@@ -10,10 +10,10 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec3,
+  ShapeSpec,
 } from "./types";
+import type { Vec3, Mat4 } from "./vec";
 import type { Balloon } from "./balloon";
-import type { Mat4 } from "./vec";
 import type { PaletteSpec } from "./palette";
 import { composeAffine, composeLinearAffine, symmetryRotation } from "./affine";
 import {
@@ -24,19 +24,18 @@ import {
   derivedColorIndex,
   effectiveSymmetryOrder,
   expandedSlotWeights,
-  prepareEmitters,
   resolveFinalColor,
   resolvePlotWeight,
   resolveScheduleDepth,
-} from "./chaos-game";
-import type { ChaosSelection } from "./chaos-game";
+} from "./chaos-game-prepare";
+import { prepareEmitters } from "./chaos-game-emitters";
+import type { ChaosSelection } from "./chaos-game-prepare";
 import { resolveDepthLift } from "./depth-lift";
 import { inflateFinal, inflateTransforms } from "./depth-inflate";
 import { transformColors } from "./color";
 import { buildPaletteLUT } from "./palette";
 import { mulberry32 } from "./rng";
 import { MAX_SHAPE_PARTS } from "./shapes";
-import type { ShapeSpec } from "./shapes";
 import {
   CHAIN_STRIDE_BYTES,
   COLORS_BYTES,
@@ -83,7 +82,7 @@ const SLOT_CUM_WEIGHT = 66;
  * walk reads them straight off the picked slot. */
 const SLOT_COLOR_INDEX = 67;
 const SLOT_COLOR_SPEED = 68;
-/** `1 − plot weight` of the BASE map (`chaos-game.ts`'s resolvePlotWeight),
+/** `1 − plot weight` of the BASE map (`chaos-game-prepare.ts`'s resolvePlotWeight),
  * in the first trailing pad word: zero, the default, is fully visible. */
 const SLOT_PLOT_HIDE = 69;
 // Elements 70-71 are Slot's remaining trailing pad, left at the
@@ -414,7 +413,7 @@ export interface PackedGpuSystem {
 
 /**
  * Pack a {@link GpuFlameSystemSpec} into the kernel's Slot storage buffer and
- * 256-entry colors buffer — the flat-buffer restatement of `chaos-game.ts`'s
+ * 256-entry colors buffer — the flat-buffer restatement of `chaos-game-prepare.ts`'s
  * `prepareChaosGame` expansion and `flame.ts`'s `accumulateFlame` weight/
  * color handling (the spike's packing, ported to this module's
  * sparse-variation-lane, 64-bit-histogram Slot layout —
@@ -541,7 +540,7 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
   // Plot opacity per BASE map, through the CPU oracle's one definition.
   const plotWeights = transforms.map((t) => resolvePlotWeight(t.opacity));
 
-  // Shape emitters (condensation): chaos-game.ts's prepareEmitters is the
+  // Shape emitters (condensation): chaos-game-emitters.ts's prepareEmitters is the
   // ONE definition of which BASE transforms are (samplable) emitters — the
   // unsamplable-spec fallback lives there, so calling it here rather than
   // re-deriving "is this spec samplable" is what keeps this packer and the

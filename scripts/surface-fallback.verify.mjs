@@ -41,9 +41,9 @@
  *      attractor), analyzeEscapeSystem accepts (the canonical Mandelbox
  *      escape-time set) -- the user's original repro class. No built-in
  *      preset qualifies (checked against every entry in
- *      src/fractal/presets.ts), so this is loaded via a minted `#v1=`
+ *      src/fractal/presets-catalog.ts), so this is loaded via a minted `#v1=`
  *      hash.
- *   c. a fold IFS class: src/fractal/presets.ts's `mandelboxKifs()`
+ *   c. a fold IFS class: src/fractal/presets-surface.ts's `mandelboxKifs()`
  *      ("Mandelbox KIFS") — twelve maps, each exactly one fold-family
  *      variation, contracting -> analyzeSurfaceSystem eligible with
  *      `deHasFolds` true, i.e. the fold-descent GLSL variant, which links
@@ -79,7 +79,7 @@
  *
  * Both 3D hashes were minted by a throwaway `npx tsx` script that called the
  * app's own `initialState`/`toSnapshot`/`encodeScene`
- * (src/app/state.ts, src/app/persist.ts) and round-tripped the result
+ * (src/app/state-initial.ts, src/app/persist.ts) and round-tripped the result
  * through `decodeScene` before printing it — so each is exactly what the
  * app's own encoder produces and exactly what its own strict decoder
  * accepts (the throwaway script lived in /tmp deliberately, and is not part
@@ -139,7 +139,7 @@ const BASE = (process.argv[2] ?? "https://localhost:5173").replace(/\/+$/, "");
 const ESCAPE_HASH =
   "v1=eyJ0cmFuc2Zvcm1zIjpbeyJwb3NpdGlvbiI6WzAsMCwwXSwicm90YXRpb24iOlswLDAsMF0sInNjYWxlIjpbMSwxLDFdLCJ2YXJpYXRpb25zIjpbeyJ0eXBlIjoibWFuZGVsYm94Iiwid2VpZ2h0IjoyfV19XSwibnVtUG9pbnRzIjoxMDAwMDAsInBvaW50U2l6ZSI6MSwiY29sb3JNb2RlIjoidHJhbnNmb3JtIiwiY29sb3JHYW1tYSI6MSwicmFtcFBhbGV0dGVJZCI6ImxlZ2FjeSIsImZvdXJEQ29sb3IiOiJ3Qmx1ZU9yYW5nZSIsImZvdXJERGVwdGhGYWRlIjpmYWxzZSwicmVuZGVyU3R5bGUiOiJkZXB0aEZhZGUiLCJzaG93R3VpZGVzIjp0cnVlLCJmbGFtZSI6eyJleHBvc3VyZSI6MSwiaXRlcmF0aW9ucyI6MjAwMDAwMDAsImdhbW1hIjoyLjQsInZpYnJhbmN5IjoxLCJzdXBlcnNhbXBsZSI6MiwiZXN0aW1hdG9yUmFkaXVzIjo2LCJlc3RpbWF0b3JNaW5pbXVtUmFkaXVzIjowLCJlc3RpbWF0b3JDdXJ2ZSI6MC40LCJwYWxldHRlSWQiOiJzcGVjdHJ1bSJ9LCJzb2xpZCI6eyJyZXNvbHV0aW9uIjoxOTIsIml0ZXJhdGlvbnMiOjIwMDAwMDAwLCJ0aHJlc2hvbGQiOjAuMywibGlnaHRBemltdXRoIjoxMzUsImxpZ2h0RWxldmF0aW9uIjo1MCwiYW1iaWVudCI6MC4yNSwicGFsZXR0ZUlkIjoic3BlY3RydW0ifSwic3VyZmFjZSI6eyJsaWdodEF6aW11dGgiOjEzNSwibGlnaHRFbGV2YXRpb24iOjUwLCJhbWJpZW50IjowLjI1LCJjb2xvclNvdXJjZSI6InRyYW5zZm9ybSIsInBhbGV0dGVJZCI6InNwZWN0cnVtIiwiY29sb3JTcGVlZCI6MC41fSwic3ltbWV0cnkiOnsib3JkZXIiOjEsInBsYW5lIjoieHoifSwiZ2xvd0JyaWdodG5lc3MiOjF9";
 
-/** Case C: presets.ts's `mandelboxKifs()` verbatim — twelve maps, each one
+/** Case C: presets-surface.ts's `mandelboxKifs()` verbatim — twelve maps, each one
  * fold-family variation, contracting -> analyzeSurfaceSystem eligible,
  * `deHasFolds` true (verified at mint time). */
 const FOLD_HASH =

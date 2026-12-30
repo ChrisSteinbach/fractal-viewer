@@ -9,9 +9,9 @@
  * twin's, imported.
  */
 import { surfaceHasRootOpacity } from "../fractal/surface-opacity";
-import type { SurfaceDE4 } from "../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
 import { condensationShapeKey } from "./surface-system-program";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 
 /** Compile-time size of the per-map arrays — 24, matching the 3D tracer's
  * `SURFACE_MAX_MAPS`, so the 24-map presets (`twentyFourCell`, i.e.

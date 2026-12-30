@@ -10,13 +10,13 @@
  * built on the `julia` family, BLENDED. This sheet decides whether the gap
  * is the app's or the preset's, by rendering candidates through the SHIPPED
  * flame pipeline (`accumulateFlame` -> `adaptiveDownsampleFlame` ->
- * `tonemapFlame`, at `state.ts`'s own defaults) beside two controls the
+ * `tonemapFlame`, at `state-params.ts`'s own defaults) beside two controls the
  * answer has to beat: the shipped `juliaSet` rendered as a flame, and the
  * repo's existing flame showcases (`radiolarian`, `swirlFlame`).
  *
  * Every candidate is written as a full transform literal so any panel that
  * earns it can be lifted verbatim. Only the `doc: "transforms"` ones are
- * `presets.ts` material, though: `PRESETS` maps a name to `() =>
+ * `presets-catalog.ts` material, though: `PRESETS` maps a name to `() =>
  * Transform[]`, and `main.ts`'s `onPreset` calls `setTransforms` alone — so a
  * preset cannot carry the kaleidoscope (`SymmetryParams`) or the final-
  * transform lens, and loading one would render the base attractor with
@@ -85,23 +85,27 @@ import { hexToRgb01 } from "../src/fractal/color";
 import {
   WARMUP_ITERATIONS,
   plotPoint,
-  prepareChaosGame,
   stepOrbit,
-} from "../src/fractal/chaos-game";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game";
+} from "../src/fractal/chaos-game-orbit";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  accumulateFlame,
-  adaptiveDownsampleFlame,
   tonemapFlame,
-} from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/vec";
+} from "../src/fractal/flame-tonemap";
+import { accumulateFlame } from "../src/fractal/flame";
+import { adaptiveDownsampleFlame } from "../src/fractal/flame-adaptive";
+import type { Mat4, Vec3 } from "../src/fractal/vec";
 import { buildPaletteLUT } from "../src/fractal/palette";
 import type { FlamePaletteId } from "../src/fractal/palette";
-import { juliaSet, radiolarian, swirlFlame } from "../src/fractal/presets";
+import {
+  juliaSet,
+  radiolarian,
+  swirlFlame,
+} from "../src/fractal/presets-flame";
 import { mulberry32 } from "../src/fractal/rng";
 import type { Rng } from "../src/fractal/rng";
-import type { SymmetryParams, Transform, Vec3 } from "../src/fractal/types";
+import type { SymmetryParams, Transform } from "../src/fractal/types";
 import { encodePng } from "./de-preview";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,9 +113,9 @@ import { fileURLToPath } from "node:url";
 
 /** Panel edge in pixels — the sheet is a grid of these. */
 const PANEL = 420;
-/** `state.ts`'s DEFAULT_FLAME_SUPERSAMPLE. */
+/** `state-params.ts`'s DEFAULT_FLAME_SUPERSAMPLE. */
 const SUPERSAMPLE = 2;
-/** Iterations per panel. `state.ts`'s DEFAULT_FLAME_ITERATIONS is 20M for a
+/** Iterations per panel. `state-params.ts`'s DEFAULT_FLAME_ITERATIONS is 20M for a
  * full-window render; a 420px panel is ~1/12th that area, so this is a
  * comfortably CONVERGED frame, not a preview. */
 const ITERATIONS = 24_000_000;
@@ -127,7 +131,7 @@ const FRAMING_TRIM = 0.005;
 /** Slack around the trimmed box, so structure never touches the panel edge. */
 const FRAMING_MARGIN = 1.06;
 
-/** The tone-map every panel shares — `state.ts`'s flame defaults. Shared
+/** The tone-map every panel shares — `state-params.ts`'s flame defaults. Shared
  * shading is what lets the sheet carry a verdict about the SYSTEMS. */
 const TONEMAP = {
   exposure: 1,
@@ -136,7 +140,7 @@ const TONEMAP = {
   vibrancy: 1,
 };
 
-/** `state.ts`'s density-estimator defaults (the finished-render filter). */
+/** `state-params.ts`'s density-estimator defaults (the finished-render filter). */
 const ESTIMATOR = {
   estimatorRadius: 6,
   estimatorMinimumRadius: 0,
@@ -145,7 +149,7 @@ const ESTIMATOR = {
 
 const NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xz" };
 
-/** Douady's rabbit — `presets.ts`'s JULIA_SET_C, the constant `juliaSet`
+/** Douady's rabbit — `presets-flame.ts`'s JULIA_SET_C, the constant `juliaSet`
  * renders (a transform's pre-affine translation is `-c`). */
 const RABBIT: [number, number] = [-0.123, 0.745];
 /**
@@ -270,13 +274,13 @@ interface Composition {
   key: string;
   /** What it is, and why it might work. */
   note: string;
-  /** `presets.ts`-liftable (transform list alone) or document state too. */
+  /** `presets-catalog.ts`-liftable (transform list alone) or document state too. */
   doc: "transforms" | "+symmetry" | "+final" | "+symmetry+final";
   transforms: Transform[];
   final?: Transform;
   symmetry?: SymmetryParams;
   /** Chosen per composition — a flame's colour is half its impact. A
-   * built-in id only: `state.ts`'s own default set, nothing hand-authored,
+   * built-in id only: `state-params.ts`'s own default set, nothing hand-authored,
    * so every panel is a palette a user can pick from the `<select>`. */
   palette: FlamePaletteId;
   /** Eye direction; the default looks straight down `-z` at a flat sheet. */
@@ -313,7 +317,7 @@ interface Panel {
   ms: number;
 }
 
-/** Backdrop stops (`constants.ts`'s DARK_BACKDROP), screen-blended under the
+/** Backdrop stops (`background.ts`'s DARK_BACKDROP), screen-blended under the
  * flame exactly as `scene.ts` composites it: `flame + bg·(1 − flame)`. */
 const BG_TOP = hexToRgb01(DARK_BACKDROP.top);
 const BG_BOTTOM = hexToRgb01(DARK_BACKDROP.bottom);
@@ -475,7 +479,7 @@ function writeSheet(panels: Panel[], cols: number, fileName: string): string {
 
 // -------------------------------------------------------------- the sheet
 
-/** The IIM branch map at `c`, as `presets.ts`'s `juliaIim` builds it: the
+/** The IIM branch map at `c`, as `presets-flame.ts`'s `juliaIim` builds it: the
  * pre-affine translation is `-c` and `scale.z = 0` pins the sheet at z = 0. */
 function juliaMap(
   id: number,

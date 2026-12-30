@@ -8,7 +8,7 @@
  * names, collection cards, timeline rows, and exports.
  */
 
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 
 export const SAMPLED_SOLID_IDENTITY = "Solid";
 

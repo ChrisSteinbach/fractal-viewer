@@ -27,8 +27,8 @@
  * mirroring `edit-session.ts`'s injected `schedule`. Under reduced motion it
  * skips the glide entirely and snaps the camera to the fit in one step.
  */
-import type { Ball } from "../fractal/types";
-import type { Bounds, Vec3, Vec4 } from "../fractal/types";
+import type { Ball, Bounds } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import {
   DEFAULT_CAMERA_FOV,
   boundsCenter,

@@ -14,7 +14,7 @@ import {
   surfaceExposureStops,
 } from "./real-light";
 import { DEFAULT_SURFACE_LIGHTING } from "./surface-lighting";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 describe("what lights a scene", () => {
   it("gives a scene without lamps the sun from its own light direction, and a sky", () => {

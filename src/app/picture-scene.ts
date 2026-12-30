@@ -14,7 +14,11 @@ import {
   backgroundRadialScale,
   DEFAULT_BACKGROUND_SHAPE_CENTER,
 } from "../fractal/background-shape";
-import type { BackgroundShapeSpec } from "../fractal/background-shape";
+import type {
+  BackgroundShapeSpec,
+  BackgroundShape,
+  TraceBackgroundImage,
+} from "../fractal/background-shape";
 import { clamp } from "../fractal/vec";
 
 import {
@@ -22,9 +26,8 @@ import {
   DEFAULT_BACKGROUND,
   resolveBackground,
 } from "./background";
-import type { BackgroundGradient, BackgroundShape } from "./background";
+import type { BackgroundGradient } from "./background";
 import { rgbToHex } from "../fractal/palette";
-import { type TraceBackgroundImage } from "../fractal/background-shape";
 import { flameBackdropWindow } from "./flame-backdrop-generator";
 import type {
   FlameBackdropImage,

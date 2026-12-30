@@ -36,7 +36,8 @@
  * chase's own low-pass (`CAMERA_TRACK_TAU_MS`) further smooths whatever
  * wobble is left, so no extra smoothing belongs here.
  */
-import type { Bounds, Vec4 } from "../fractal/types";
+import type { Bounds } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 
 /**
  * Fraction of samples trimmed from EACH tail before taking the extent —

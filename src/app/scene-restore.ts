@@ -1,8 +1,8 @@
 /** Shared document arrival for explicit loads, shows, Undo and Redo.
  * A pending load owns its mesh pins until it lands or is superseded. */
 import type { Ui } from "./ui";
-import type { AppState, RenderMode } from "./state";
-import type { SceneSnapshot } from "./persist";
+import type { AppState, RenderMode } from "./state-model";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { PendingLoadHints, HistoryStep } from "./load-hints";
 import type { OpenedLink } from "./opened-link";
 import type { CameraPose } from "./orbit";
@@ -19,8 +19,9 @@ import {
 import {
   setPinnedCustomMeshAssets,
   type pinCustomMeshAssets,
-} from "../fractal/mesh-shapes";
-import { toSnapshot, decodeScene, encodeScene, fromSnapshot } from "./persist";
+} from "../fractal/mesh-registry";
+import { toSnapshot, fromSnapshot } from "./scene-snapshot";
+import { decodeScene, encodeScene } from "./persist";
 export interface RestoreDeps {
   state: () => AppState;
   replace: (next: AppState) => void;

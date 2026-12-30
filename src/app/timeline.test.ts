@@ -19,8 +19,9 @@ import {
 } from "./timeline";
 import type { SampledSolidStatus } from "./solid-render-status";
 import type { SavedSceneMode } from "./collection";
-import { encodeScene, toSnapshot } from "./persist";
-import { initialState } from "./state";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 import { MAX_IMPORT_THUMBNAIL_CHARS } from "./collection";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 

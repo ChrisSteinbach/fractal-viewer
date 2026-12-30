@@ -21,11 +21,13 @@ import {
   turnedShells,
   mandelboxBrick,
   mandelboxColumn,
+} from "./presets-escape";
+import {
   PRESET_RENDER_HINTS,
   PRESET_SYMMETRIES,
   PRESET_TRAPS,
-  presetTransforms,
-} from "./presets";
+} from "./presets-tables";
+import { presetTransforms } from "./presets-catalog";
 
 describe("PRESET_TRAPS", () => {
   it("keeps Mandelbox Peace color-only and reaches gear geometry through a fold-only surface preset", () => {

@@ -117,7 +117,7 @@
  *                 backend with GPU work still submitted.
  *   --iterations=N
  *                 sets `#flameIterationsSlider` to DETENT INDEX N (0-10;
- *                 see src/app/state.ts's `FLAME_ITERATION_DETENTS`, a 1-2-5
+ *                 see src/app/state-params.ts's `FLAME_ITERATION_DETENTS`, a 1-2-5
  *                 series from 1M to 2B) immediately after entering Flame
  *                 mode, so the accumulation runs for minutes rather than
  *                 seconds and every toggle in the storm necessarily lands
@@ -138,7 +138,7 @@
  *   --display=:N       X display Firefox renders on (default :0)
  *   --preset=NAME       flame-hinted preset to select from #presetSelect,
  *                       the door that auto-enters Flame mode (default swirl
- *                       — see src/fractal/presets.ts's PRESET_RENDER_HINTS)
+ *                       — see src/fractal/presets-tables.ts's PRESET_RENDER_HINTS)
  *   --toggleId=ID       #id of the control to storm, or the sentinel
  *                       __modeExit (default flamePalette)
  *   --toggles=N         number of toggles to fire (default 12)
@@ -208,7 +208,7 @@ const PRESET = args.preset ?? "swirl";
 const TOGGLE_ID = args.toggleId ?? "flamePalette";
 const TOGGLES = Number(args.toggles ?? 12);
 const TOGGLE_GAP_MS = Number(args.toggleGapMs ?? 700);
-// index into FLAME_ITERATION_DETENTS (state.ts) — 0..10, see this file's
+// index into FLAME_ITERATION_DETENTS (state-params.ts) — 0..10, see this file's
 // header doc for why 10 (the slider's own max, 2,000,000,000) is the
 // conservative default.
 const ITERATIONS_INDEX = Number(args.iterations ?? 10);
@@ -229,7 +229,7 @@ const VIEWPORT = { width: vw || 1280, height: vh || 720 };
 const enc = (s) =>
   "#v1=" + Buffer.from(JSON.stringify(s)).toString("base64url");
 
-/** The "swirl" preset's transforms (src/fractal/presets.ts's swirlFlame),
+/** The "swirl" preset's transforms (src/fractal/presets-flame.ts's swirlFlame),
  * transcribed plain Node, no TS loader. */
 function swirlTransforms() {
   const base = [

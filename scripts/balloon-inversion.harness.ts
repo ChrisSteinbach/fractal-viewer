@@ -420,27 +420,25 @@
  */
 import { runChaosGame } from "../src/fractal/chaos-game";
 import type { ChaosGameResult } from "../src/fractal/chaos-game";
-import {
-  defaultTransforms,
-  mandelboxKifs,
-  spiral,
-} from "../src/fractal/presets";
+import { defaultTransforms, spiral } from "../src/fractal/presets-flakes";
+import { mandelboxKifs } from "../src/fractal/presets-surface";
 import { mulberry32 } from "../src/fractal/rng";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { deHasFolds } from "../src/fractal/surface-de-query";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
 } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
 import {
   buildSurfaceGrid,
   surfaceGridEstimator,
   surfaceGridSpec,
 } from "../src/fractal/surface-grid";
 import type { SurfaceGrid } from "../src/fractal/surface-grid";
-import type { SymmetryParams, Transform, Vec3 } from "../src/fractal/types";
+import type { SymmetryParams, Transform } from "../src/fractal/types";
+import type { Vec3 } from "../src/fractal/vec";
 import {
   countingDE,
   foldBoxfoldPair,

@@ -10,12 +10,9 @@ import {
   bundledTrapForShape,
   type BundledTrapKind,
 } from "./bundled-shapes";
-import {
-  setCondensationDepthBand,
-  setShapeTrap,
-  updateShapeTrap,
-} from "./state";
-import type { AppState } from "./state";
+import { setCondensationDepthBand } from "./state-composition";
+import { setShapeTrap, updateShapeTrap } from "./state-subjects";
+import type { AppState } from "./state-model";
 import {
   type ControlEffect,
   type ScalarControlSpec,
@@ -30,7 +27,7 @@ const shapeTrapLiveEffect: ControlEffect = (state, fx) => {
 };
 
 /** Patch one component of the trap's position through the block's one
- * normalization domain (state.ts's updateShapeTrap). */
+ * normalization domain (state-subjects.ts's updateShapeTrap). */
 function updateShapeTrapPosition(
   state: AppState,
   axis: 0 | 1 | 2,

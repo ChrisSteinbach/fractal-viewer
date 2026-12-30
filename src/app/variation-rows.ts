@@ -7,7 +7,7 @@ import {
 } from "../fractal/types";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import type { FinalSwirlRadiusControlAnalysis } from "./swirl-radius-control";
-import { MAX_VARIATION_WEIGHT } from "./persist";
+import { MAX_VARIATION_WEIGHT } from "./persist-variations";
 import {
   buildVariationPicker,
   paintVariationThumbnail,

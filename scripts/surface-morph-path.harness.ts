@@ -75,28 +75,30 @@ import {
   surfaceComputeSessionPlan,
   surfaceComputeSessionShape,
   surfaceComputeSessionShapeMismatch,
-} from "../src/app/surface-compute";
+} from "../src/app/surface-compute-plan";
+import type { SurfaceComputeAnyTarget } from "../src/app/surface-compute-target";
 import type {
-  SurfaceComputeAnyTarget,
   SurfaceComputeSessionSettings,
   SurfaceComputeSessionShape,
-} from "../src/app/surface-compute";
+} from "../src/app/surface-compute-plan";
 import { deriveSurfaceEligibility } from "../src/app/surface-eligibility";
-import type { SurfaceRouteKind } from "../src/app/surface-eligibility";
+import type { SurfaceRouteKind } from "../src/app/surface-eligibility-types";
+import { createSurfaceMaterial } from "../src/app/surface-material";
 import {
-  createSurfaceMaterial,
   retargetBulbSystem,
   retargetEscapeSystem,
-  retargetSurfaceSystem,
   setBulbSystem,
   setEscapeSystem,
-  setSurfaceSystem,
-} from "../src/app/surface-material";
+} from "../src/app/surface-material-escape-system";
 import {
-  createSurfaceMaterial4,
+  retargetSurfaceSystem,
+  setSurfaceSystem,
+} from "../src/app/surface-material-ifs-system";
+import { createSurfaceMaterial4 } from "../src/app/surface-material-4d";
+import {
   retargetSurfaceSystem4,
   setSurfaceSystem4,
-} from "../src/app/surface-material-4d";
+} from "../src/app/surface-material-4d-system";
 import {
   ifsShadeSlots,
   surfaceSlotColors,
@@ -112,28 +114,27 @@ import type { SetAdmissibleEnds } from "../src/fractal/morph-set-path";
 import {
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,
-  PRESET_NAMES,
   PRESET_SCHEDULES,
   PRESET_SPHAIRAHEDRONS,
   PRESET_SPHERE_INVERSIONS,
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-  presetTransforms,
-} from "../src/fractal/presets";
-import type { Preset } from "../src/fractal/presets";
+} from "../src/fractal/presets-tables";
+import { PRESET_NAMES, presetTransforms } from "../src/fractal/presets-catalog";
+import type { Preset } from "../src/fractal/presets-catalog";
 import { mulberry32 } from "../src/fractal/rng";
 import {
   balloonBall,
   balloonBall4,
   balloonEnclosure,
 } from "../src/fractal/balloon-ball";
-import { buildSurfaceDE } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
-import type { Ball } from "../src/fractal/types";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
-import type { Transform, Vec3 } from "../src/fractal/types";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import type { Ball, Transform } from "../src/fractal/types";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
+import type { Vec3 } from "../src/fractal/vec";
 
 const OUT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

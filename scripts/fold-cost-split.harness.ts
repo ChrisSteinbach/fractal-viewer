@@ -85,7 +85,7 @@
  *
  * WHICH ESTIMATOR. `estimateDistance` (refine = FALSE), not
  * `estimateDistanceRefined`. Two independent citations pin this down: (1)
- * `surface-de.ts`'s `descendFold` doc, "MIRROR NOTE: the GLSL fold tracer
+ * `surface-de-fold.ts`'s `descendFold` doc, "MIRROR NOTE: the GLSL fold tracer
  * marches this body's refine=FALSE path" — refine=false is the fold
  * production estimator everywhere (the GLSL variant, the WGSL fold core,
  * the grid); refined-on-folds is harness/test-only and carries the
@@ -101,7 +101,7 @@
  *
  * PIXEL EPSILON. `uAcceptPixelEps` at a full-resolution 800px-tall frame,
  * fov 60 — `fold-phantom.harness.ts`'s `ACCEPT_FULL_EPS` convention
- * (itself mirroring `scene.ts`'s `setSurfaceFrameUniforms`:
+ * (itself mirroring `surface-scene-pump.ts`'s `setSurfaceFrameUniforms`:
  * `angularPerPixel = 2 tan(fov*pi/360)`, `uAcceptPixelEps = angularPerPixel
  * / acceptHeight`). In the FULL tier `uPixelEps === uAcceptPixelEps` (the
  * settle frame's buffer height IS the accept height), so one constant
@@ -194,19 +194,20 @@
  * Usage:
  *   npx vitest run --config scripts/vitest.harness.config.ts scripts/fold-cost-split.harness.ts
  */
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { deHasFolds } from "../src/fractal/surface-de-query";
+import { estimateDistance } from "../src/fractal/surface-de";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  deHasFolds,
-  estimateDistance,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
-import { mandelboxKifs } from "../src/fractal/presets";
-import type { Transform, Vec3 } from "../src/fractal/types";
+} from "../src/fractal/surface-de-state";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import { mandelboxKifs } from "../src/fractal/presets-surface";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3 } from "../src/fractal/vec";
 import {
   countingDEFine,
   foldBoxfoldNegPlusAffine,
@@ -237,7 +238,7 @@ const FULL_FRAME_HEIGHT = 800;
 const FULL_FOV_DEG = 60;
 /** `uAcceptPixelEps` at the full-resolution settle frame — equal to
  * `uPixelEps` in the FULL tier, since `height === acceptHeight` there
- * (`scene.ts`'s `setSurfaceFrameUniforms`). */
+ * (`surface-scene-pump.ts`'s `setSurfaceFrameUniforms`). */
 const FULL_PIXEL_EPS =
   (2 * Math.tan((FULL_FOV_DEG * Math.PI) / 360)) / FULL_FRAME_HEIGHT;
 

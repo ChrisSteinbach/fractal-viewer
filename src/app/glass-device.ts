@@ -3,7 +3,7 @@
  * has compiled, dispatch and readback, and a teardown that waits for the job
  * in flight. What is drawn with it, and when, is glass-compute.ts.
  */
-import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
+import type { MeshSdfAtlas } from "../fractal/mesh-bake";
 import type { TraceBackgroundImage } from "../fractal/background-shape";
 import { meshSdfTexture } from "./mesh-sdf-texture";
 

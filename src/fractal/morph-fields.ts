@@ -8,13 +8,10 @@ import {
   lerpWPlanes,
 } from "./morph-lerp";
 import { lerp } from "./vec";
-import type { ShapeSpec, ShapePose, ShapePart } from "./shapes";
-import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
-import {
-  resolveSurfacePattern,
-  PATTERN_DEFAULT_SCALE,
-} from "./surface-pattern";
 import type {
+  ShapeSpec,
+  ShapePose,
+  ShapePart,
   Transform,
   WExtension,
   WPostExtension,
@@ -22,6 +19,11 @@ import type {
   SurfacePattern,
   Affine,
 } from "./types";
+import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
+import {
+  resolveSurfacePattern,
+  PATTERN_DEFAULT_SCALE,
+} from "./surface-pattern";
 
 /**
  * The per-map fields of a morph that have their own rule: xaos rows, the

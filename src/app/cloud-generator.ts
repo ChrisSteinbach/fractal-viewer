@@ -34,7 +34,7 @@
  * discipline as `edit-session.ts` and `regen-scheduler.ts`.
  */
 import type { CloudRequest, CloudResult } from "./cloud-worker-core";
-import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../fractal/mesh-shapes";
+import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../fractal/mesh-asset";
 import { LruMap } from "./lru-map";
 
 /** What a request looks like before the generator stamps its `id`. */

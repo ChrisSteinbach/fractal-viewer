@@ -63,20 +63,22 @@
  * existence path (`buildSphairahedron`), which is the caller's decision to
  * make, not this module's.
  */
+import { SPHAIRAHEDRON_FUDGE } from "./sphairahedron";
 import {
-  SPHAIRAHEDRON_FUDGE,
   foldSphairahedron,
-  invertPoint,
   makeSphairahedronScratch,
+  type SphairahedronScratch,
+} from "./sphairahedron-fold";
+import {
+  invertPoint,
   sphairahedronTileSDF,
   type SphairahedronConstruction,
-  type SphairahedronScratch,
-} from "./sphairahedron";
+} from "./sphairahedron-geometry";
 import { mulberry32, type Rng } from "./rng";
 
 /** Apply one face involution to `p` in place — the walk's step: the
  * inversion in a sphere face (`I(x) = c + R²(x−c)/|x−c|²`,
- * `sphairahedron.ts`'s shared `invertPoint`) or the reflection in a wall
+ * `sphairahedron-geometry.ts`'s shared `invertPoint`) or the reflection in a wall
  * plane. The face's own sense is already resolved into the construction's
  * `solidInside`/plane orientation, so the fold and the walk read the same
  * generator one layer apart. */

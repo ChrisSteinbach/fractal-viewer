@@ -1,27 +1,26 @@
 import { deriveLegend } from "./legend-spec";
 import type { LegendInputs, LegendSpec, LegendSwatchItem } from "./legend-spec";
-import { initialState, MAX_COLOR_GAMMA } from "./state";
-import type { AppState } from "./state";
-import { surfaceColorLUT, surfaceColorLUTFor } from "./control-spec";
-import { buildColorModeLUT } from "../fractal/color";
+import { initialState } from "./state-initial";
+import { MAX_COLOR_GAMMA } from "./state-params";
+import type { AppState } from "./state-model";
+import { surfaceColorLUT, surfaceColorLUTFor } from "./control-spec-color";
+import { buildColorModeLUT, transformColors } from "../fractal/color";
 import { buildPaletteLUT } from "../fractal/palette";
 import {
   defaultTransforms,
-  mandelboxClassic,
-  PRESET_SPHERE_INVERSIONS,
   sierpinskiTetrahedron,
-} from "../fractal/presets";
-import { transformColors } from "../fractal/color";
+} from "../fractal/presets-flakes";
+import { mandelboxClassic } from "../fractal/presets-escape";
 import {
-  setGlass,
-  setRenderMode,
-  setSphereInversion,
-  setSphairahedron,
-} from "./state";
+  PRESET_SPHERE_INVERSIONS,
+  PRESET_SPHAIRAHEDRONS,
+} from "../fractal/presets-tables";
+import { setGlass } from "./state-renderers";
+import { setRenderMode } from "./state-view";
+import { setSphereInversion, setSphairahedron } from "./state-subjects";
 import { presetLoadState } from "./preset-load";
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import type { GlassSettings } from "../fractal/glass-settings";
-import { PRESET_SPHAIRAHEDRONS } from "../fractal/presets";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { to255 } from "../fractal/vec";
 

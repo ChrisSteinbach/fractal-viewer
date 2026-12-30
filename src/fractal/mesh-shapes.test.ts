@@ -1,24 +1,27 @@
 import { mulberry32 } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
+import { MESH_ASSET_IDS, isMeshAssetId } from "./mesh-asset";
 import {
-  MESH_ASSET_IDS,
   MESH_SDF_BAKE_VERSION,
   bakeMeshSdf,
   bakePreparedMeshSdf,
   floorMeshValueToF32,
-  ingestMeshAsset,
-  isMeshAssetId,
+  meshSdfAtlas,
+  sampleMeshSdf,
+} from "./mesh-bake";
+import { ingestMeshAsset } from "./mesh-prepare";
+import {
   meshAsset,
   meshAssetCatalogIndex,
   meshAssetIdAtCatalogIndex,
+} from "./mesh-registry";
+import {
   meshContainsPoint,
   meshContainsPointExact,
-  meshSdfAtlas,
   meshUnsignedDistance,
   meshUnsignedDistanceExact,
-  sampleMeshSdf,
   sampleMeshSurface,
-} from "./mesh-shapes";
+} from "./mesh-query";
 
 const ID = "star-prism-v1" as const;
 

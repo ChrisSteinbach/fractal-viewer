@@ -1,7 +1,7 @@
 /** The floor follows the displayed cloud. Balloon inversion follows the
  * installed voxel grid. A finite tiling supplies its own origin ball. */
 import type { Ball } from "../fractal/types";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 function origin(radius: number): Ball {
   return { center: [0, 0, 0], radius };
 }

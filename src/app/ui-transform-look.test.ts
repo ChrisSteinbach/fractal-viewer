@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import type { UiHandlers } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 import type { Transform } from "../fractal/types";
 import {
   usePanelMarkup,
@@ -639,7 +639,7 @@ describe("Ui finish editor", () => {
 
     drag("Finish shininess", "32");
 
-    // The key is PRESENT and undefined, not omitted: state.ts's
+    // The key is PRESENT and undefined, not omitted: state-composition.ts's
     // updateTransform merges the emitted geometry over the transform, so an
     // omitted key would leave the document's `{shininess: 96}` in place.
     // persist writes nothing for an undefined finish, so the saved scene is
@@ -1405,7 +1405,7 @@ describe("Ui pattern editor", () => {
 
     pickFamily("none");
 
-    // The key is PRESENT and undefined, not omitted: state.ts's
+    // The key is PRESENT and undefined, not omitted: state-composition.ts's
     // updateTransform merges the emitted geometry over the transform, so an
     // omitted key would leave the document's old pattern in place. persist
     // writes nothing for an undefined surfacePattern, so the saved scene is

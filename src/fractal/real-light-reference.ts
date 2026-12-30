@@ -32,7 +32,7 @@ import {
   type RealLightGrid,
   type RealLightRig,
 } from "./real-light";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 // --- vectors ---------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 import { applyAffine, composeAffine } from "./affine";
 import { applyAffine4, composeAffine4, toTransform4 } from "./affine4";
-import { pentatope, sierpinskiTetrahedron } from "./presets";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
 import * as prepare3 from "./surface-de-prepare";
 import { prepareSurface4 } from "./surface-de-prepare-4d";
@@ -11,13 +11,8 @@ import {
   type SwirlLensRadiusEdit,
 } from "./swirl-lens-edit";
 import { SWIRL_LENS_MAX_RADIUS } from "./swirl-lens";
-import type {
-  HybridSchedule,
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "./types";
+import type { HybridSchedule, SymmetryParams, Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { composeVariations } from "./variations";
 import { composeVariations4 } from "./variations4";
 

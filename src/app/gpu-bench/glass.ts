@@ -67,9 +67,9 @@ import {
   traceGlass,
   type GlassTrace,
 } from "../../fractal/glass-optics";
-import type { Preset } from "../../fractal/presets";
+import type { Preset } from "../../fractal/presets-catalog";
 import { mulberry32 } from "../../fractal/rng";
-import type { Vec3, Vec4 } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 import {
   GlassCompute,
   fillGlassFormula,

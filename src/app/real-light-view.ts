@@ -10,7 +10,7 @@ import type {
   RealLightRig,
 } from "../fractal/real-light";
 import type { RealLightPlacedLevel } from "../fractal/real-light-gpu";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 /** One scene's shape, as the session that owns the device describes it. */
 export interface RealLightShape {

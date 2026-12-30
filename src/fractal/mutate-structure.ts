@@ -2,8 +2,9 @@ import type { MutationDomain } from "./mutate-streams";
 import { uniform } from "./rng";
 import type { Rng } from "./rng";
 import { VARIATION_TYPES } from "./types";
-import type { Transform, Vec3 } from "./types";
-import { isFoldVariationType } from "./variations";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
+import { isFoldVariationType } from "./variation-folds";
 
 /**
  * The wildcard's structural selection: which warps it may swap in, which maps

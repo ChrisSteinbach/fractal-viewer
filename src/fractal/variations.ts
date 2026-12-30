@@ -57,7 +57,8 @@ import {
   parametricVariationFn,
 } from "./flam3-variations";
 import type { Rng } from "./rng";
-import type { Vec3, VariationFn, VariationType, Variation } from "./types";
+import type { Vec3 } from "./vec";
+import type { VariationFn, VariationType, Variation } from "./types";
 import { EPS, TWO_PI, FLAM3_EPS } from "./variation-constants";
 import {
   isActiveVariation,
@@ -145,11 +146,6 @@ import {
   resolveWedgeSphParams,
 } from "./variation-params";
 import type { PreAffineCoupling } from "./variation-params";
-
-export * from "./flam3-variations";
-export * from "./variation-families";
-export * from "./variation-folds";
-export * from "./variation-params";
 
 /**
  * The White/Nylander triplex 8th power — the Mandelbulb's map.
@@ -355,7 +351,7 @@ const VARIATIONS: Record<VariationType, VariationFn> = {
   // `V(M v + t)` with the QUERY POINT re-added each iteration, this is the
   // map whose escape-time set is the Mandelbulb (`bulb-de.ts`); iterated
   // inside the chaos game it is simply a very sharp radial warp (`r⁸` sends
-  // anything past the unit sphere away fast, which `chaos-game.ts`'s
+  // anything past the unit sphere away fast, which `chaos-game-orbit.ts`'s
   // ESCAPE_LIMIT reseed then catches, exactly as it does for `qsquare`).
   bulb: triplexPow8,
 

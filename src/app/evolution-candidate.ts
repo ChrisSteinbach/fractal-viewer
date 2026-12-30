@@ -19,9 +19,11 @@
  */
 import {
   MUTATION_DOMAINS,
-  mutateSystemSeeded,
   type MutationDomain,
   type SeededMutationAlgorithmVersion,
+} from "../fractal/mutate-streams";
+import {
+  mutateSystemSeeded,
   type SeededMutationProfile,
   type SeededMutationRequest,
 } from "../fractal/mutate-system";
@@ -41,7 +43,7 @@ import {
 import type { MorphSystem } from "../fractal/morph";
 import type { HybridSchedule, Transform } from "../fractal/types";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import { evolutionSceneLooks } from "./evolution-identity";
 import { deriveEvolutionSeed } from "./evolution-seed";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";

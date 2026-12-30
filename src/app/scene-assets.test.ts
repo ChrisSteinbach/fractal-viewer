@@ -1,7 +1,7 @@
 import { createSceneAssets } from "./scene-assets";
 import { CustomMeshStore } from "./custom-mesh-store";
-import { toSnapshot } from "./persist";
-import { initialState } from "./state";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 
 it("ordinary documents send no local assets and never open the store", () => {
   const open = vi.fn(() => new CustomMeshStore());

@@ -1,6 +1,6 @@
 import { createFrameLoop, type FrameLoopDeps } from "./frame-loop";
 import { OrbitCamera } from "./orbit";
-import type { AppState, RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state-model";
 import { initialState } from "./state-initial";
 
 interface Options {

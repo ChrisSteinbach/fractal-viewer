@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  MAX_EMITTER_TRIANGLE_TABLE_BYTES,
-  buildFlameGpuPointTilingKernel,
-} from "./flame-gpu";
+import { MAX_EMITTER_TRIANGLE_TABLE_BYTES } from "./flame-gpu-emitters";
+import { buildFlameGpuPointTilingKernel } from "./flame-gpu";
 import {
   POINT_TILING_GPU_AUX_MAX_BYTES,
   POINT_TILING_GPU_F32_ROUNDING_REL_EPS,
@@ -15,8 +13,8 @@ import {
   pointTilingGpuWgsl,
   quantizePointTilingCdf,
 } from "./point-tiling-gpu";
-import { resolvePointTilingPlan } from "./point-tiling";
-import type { LatticePointTilingCdf } from "./point-tiling";
+import { resolvePointTilingPlan } from "./point-tiling-plan";
+import type { LatticePointTilingCdf } from "./point-tiling-plan";
 import { TILING_GROUPS, TILING_GROUP_INFO, resolveTiling } from "./tiling";
 
 function dot(a: readonly number[], b: readonly number[]): number {

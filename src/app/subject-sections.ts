@@ -10,7 +10,7 @@ import {
 } from "./editor-material-values";
 import { twistWIsNonTrivial } from "../fractal/twist";
 import { type SurfaceFinish } from "../fractal/types";
-import { type AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   SPHERE_INVERSION_AUTHORED_OPTION,
   SPHERE_INVERSION_CONTROLS_MODE_REASON,

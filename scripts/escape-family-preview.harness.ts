@@ -57,7 +57,8 @@ import {
   buildQJuliaDE,
   estimateQJuliaDistance,
 } from "../src/fractal/qjulia-de";
-import type { Transform, Vec4 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { PanelStats, Vec3 } from "./de-preview";
 

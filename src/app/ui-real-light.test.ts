@@ -2,8 +2,8 @@
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import type { SurfaceFinish } from "../fractal/types";
 import indexHtml from "./index.html?raw";
-import { initialState } from "./state";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 import type { SurfaceParams } from "./surface-params";
 import { Ui } from "./ui";
 

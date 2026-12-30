@@ -11,27 +11,23 @@ import {
   backgroundShapeCode,
   backgroundShapeSource,
 } from "./background-shape";
+import { FLAME_GPU_KERNEL_WGSL } from "./flame-gpu";
+import { WARMUP_ITERATIONS } from "./chaos-game-orbit";
+import { packGpuChains, packGpuParams, packGpuSystem } from "./flame-gpu-pack";
+import { FLAME_GPU_KERNEL_4D_WGSL } from "./flame-gpu-4d";
 import {
-  FLAME_GPU_KERNEL_WGSL,
-  WARMUP_ITERATIONS,
-  packGpuChains,
-  packGpuParams,
-  packGpuSystem,
-} from "./flame-gpu";
-import {
-  FLAME_GPU_KERNEL_4D_WGSL,
   packGpuChains4,
   packGpuParams4,
   packGpuSystem4,
-} from "./flame-gpu-4d";
+} from "./flame-gpu-4d-pack";
 import {
   GLASS_LABEL_BITS,
   GLASS_LABEL_MASK,
   GLASS_SEED,
   glassPalette,
   glassProjection,
+  GLASS_ORBIT_STEPS_MAX,
 } from "./glass";
-import { GLASS_ORBIT_STEPS_MAX } from "./glass";
 import type {
   GlassGrid,
   GlassOrbit,

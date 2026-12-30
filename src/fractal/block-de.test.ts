@@ -7,11 +7,12 @@ import {
   estimateBlockDistance,
   packBlocks,
 } from "./block-de";
-import { presetTransforms, type Preset } from "./presets";
+import { presetTransforms, type Preset } from "./presets-catalog";
 import { mulberry32 } from "./rng";
-import { buildSurfaceDE } from "./surface-de";
-import { buildSurfaceDE4 } from "./surface-de-4d";
-import type { Transform, Vec3 } from "./types";
+import { buildSurfaceDE } from "./surface-de-build";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 const map = (position: Vec3, scale: Vec3): Transform => ({
   id: 0,

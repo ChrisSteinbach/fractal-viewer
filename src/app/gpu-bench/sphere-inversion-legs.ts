@@ -38,29 +38,31 @@ import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_SHADE_BYTES,
+} from "../../fractal/surface-de-gpu-layout";
+import {
   packSphereInversion4GpuParams,
   packSphereInversionGpuParams,
-  packSurfaceGpuShade,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-pack4";
+import { packSurfaceGpuShade } from "../../fractal/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import type {
-  SurfaceGpu4View,
   SurfaceGpuKernelOptions,
   SurfaceGpuPose,
   SurfaceGpuRunParams,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-options";
 import { packSphereInversionGpuTables } from "../../fractal/surface-sphere-inversion-gpu";
 import type { SphereInversionGpuTables } from "../../fractal/surface-sphere-inversion-gpu";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS } from "../../fractal/finite-transport-work";
 import { sphereInversionGenerationSlots } from "../../fractal/sphere-inversion";
 import { sphereInversionShadeSlots } from "../surface-slots";
 import {
   SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
   SURFACE_COMPUTE_WORKGROUP_SIZE,
-  SurfaceComputeRenderer,
-} from "../surface-compute";
-import type { SurfaceComputeFrameSpec } from "../surface-compute";
+} from "../surface-compute-batches";
+import { SurfaceComputeRenderer } from "../surface-compute";
+import type { SurfaceComputeFrameSpec } from "../surface-compute-types";
 import {
   SI_BENCH_MARCH_STEPS,
   SI_BENCH_PIXEL_EPS,

@@ -3,7 +3,8 @@ import {
   createRendererSwitch,
   RendererLayout,
 } from "./renderer-switch";
-import { initialState, type RenderMode } from "./state";
+import { initialState } from "./state-initial";
+import type { RenderMode } from "./state-model";
 import { presetLoadState } from "./preset-load";
 import { SurfaceDoor, type SurfaceEntry } from "./surface-door";
 

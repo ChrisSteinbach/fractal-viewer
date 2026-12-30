@@ -1,6 +1,5 @@
 import { DialogFocus } from "./dialog-focus";
 import type { UiHandlers } from "./ui-handlers";
-export type { UiHandlers } from "./ui-handlers";
 import { OutputPanel, type ClipExportStatus } from "./output-panel";
 import { TimelineView, type TimelineLegVerdict } from "./timeline-view";
 import { LegendView } from "./legend-view";
@@ -19,8 +18,6 @@ import { SceneRows } from "./scene-rows";
 import { TilingSection } from "./tiling-section";
 import { SubjectSections } from "./subject-sections";
 import { ProgressView, type SurfaceProgress } from "./progress-view";
-export type { ClipExportStatus } from "./output-panel";
-export type { TimelineLegVerdict } from "./timeline-view";
 import { GalleryPanel, galleryTimestamp } from "./gallery-panel";
 import { EvolutionPanel, type EvolutionWorkspaceView } from "./evolution-panel";
 import {
@@ -28,7 +25,6 @@ import {
   type FinalSwirlRadiusState,
 } from "./transform-editor";
 import { surfaceForwardSlot } from "./surface-slots";
-export type { EvolutionWorkspaceView } from "./evolution-panel";
 
 import { ColorPanel } from "./color-panel";
 import { ShapeComposerPanel } from "./shape-composer-panel";
@@ -37,7 +33,7 @@ import { FormulaPanel } from "./formula-panel";
 import { glassContext, GlassPanel } from "./glass-panel";
 import { SchedulePanel } from "./schedule-panel";
 
-import { MAX_TRANSFORMS } from "../fractal/chaos-game";
+import { MAX_TRANSFORMS } from "../fractal/chaos-game-prepare";
 import type { PaletteSelection } from "../fractal/palette";
 import { type EditorRangeOptions } from "./editor-range";
 
@@ -46,7 +42,7 @@ import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import type { TimelineStep } from "./timeline";
 import { type SampledSolidStatus } from "./solid-render-status";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { FocusInView } from "./surface-focus";
 import {
   SurfaceFocusControls,
@@ -64,12 +60,12 @@ import type {
 import { displayedIsNonFlat } from "./on-screen";
 import { XaosPanel } from "./xaos-panel";
 
-import { shapeTrapSelectValue } from "./control-spec";
+import { shapeTrapSelectValue } from "./control-spec-trap";
 import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
-import {
-  type SurfaceEligibilityRecovery,
-  type SurfaceRouteKind,
-} from "./surface-eligibility";
+import type {
+  SurfaceEligibilityRecovery,
+  SurfaceRouteKind,
+} from "./surface-eligibility-types";
 import {
   type PanelContext,
   type SurfaceSessionKind,
@@ -651,7 +647,7 @@ export class Ui {
     // an owner's own disabled state (a one-transform Remove) wins afterwards.
     this.subjects.releaseReplaced(state);
     // What the ACTIVE mode draws: a sphere-inversion block's dimension in
-    // Surface, the preserved transforms' in Points/Flame/Solid (state.ts).
+    // Surface, the preserved transforms' in Points/Flame/Solid (on-screen.ts).
     const nonFlat = displayedIsNonFlat(state);
     const panelContext: PanelContext = {
       renderMode: state.renderMode,
@@ -1116,7 +1112,7 @@ export class Ui {
    * `transformCount` is how many base maps the system holds — everything else
    * the editor shows is a property of the transform itself, but the Color
    * group's derived palette slot is a property of the map's
-   * position among ALL of them (`chaos-game.ts`'s `derivedColorIndex`), so it
+   * position among ALL of them (`chaos-game-prepare.ts`'s `derivedColorIndex`), so it
    * has to be passed in rather than inferred here. Required, not defaulted:
    * a silently-assumed count would render a plausible but wrong slot.
    */

@@ -14,7 +14,7 @@
 // advancing.
 //
 // The SETTLE VERDICT comes from `?surfacestate`'s window.__surfaceState()
-// probe (main.ts's SurfaceStateProbe), not the #surfaceProgress text: the
+// probe (state-probes.ts's SurfaceStateProbe), not the #surfaceProgress text: the
 // row hides on completion and — since the ui.ts stale-text fix — clears
 // its stale text when it does, but a poll still can't tell
 // "hidden because done" from "hidden because nothing has started" from
@@ -77,7 +77,7 @@ const sceneBase = {
   balloonRadius: 1.6,
 };
 
-// The REAL mandelboxKifs preset (presets.ts:722) — the surface fold
+// The REAL mandelboxKifs preset (presets-surface.ts) — the surface fold
 // monster; eligibility depends on these exact numbers. Copied verbatim
 // from scripts/balloon-real-driver.probe.mjs.
 const mandelboxKifs = (() => {

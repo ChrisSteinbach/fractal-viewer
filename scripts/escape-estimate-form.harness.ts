@@ -195,14 +195,14 @@ import {
   mandelboxClassic,
   mandelboxCube,
   mandelboxRings,
-  PRESET_SYMMETRIES,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-escape";
+import { PRESET_SYMMETRIES } from "../src/fractal/presets-tables";
 import { mulberry32 } from "../src/fractal/rng";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-  transformSigmas,
-} from "../src/fractal/surface-de";
+} from "../src/fractal/surface-de-state";
+import { transformSigmas } from "../src/fractal/surface-de-transforms";
 import type {
   SymmetryParams,
   Transform,

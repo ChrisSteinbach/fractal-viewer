@@ -292,7 +292,7 @@ export const STRIP_MIN_PX = 32;
 
 /**
  * The strip cost model: `cost(px) = interceptMs + px * marginalMsPerPx`,
- * the strip twin of `surface-compute.ts`'s `ShadeHitCost`.
+ * the strip twin of `surface-compute-batches.ts`'s `ShadeHitCost`.
  *
  * The two terms are physically different things and conflating them is
  * the defect this type exists to name. `interceptMs` is what a batch
@@ -372,7 +372,7 @@ export function stripModelPx(cost: StripCost, targetMs: number): number {
 
 /**
  * Fold one measured batch — `measuredMs` of wall over `px` traced pixels
- * — into the cost model (mirroring `surface-compute.ts`'s
+ * — into the cost model (mirroring `surface-compute-batches.ts`'s
  * `nextShadeHitCost`).
  *
  * One observation, two unknowns — so the surprise (measured minus

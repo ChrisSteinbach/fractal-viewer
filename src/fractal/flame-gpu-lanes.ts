@@ -5,12 +5,14 @@
  * differ only in where the lane block starts.
  */
 import type { Transform, Variation } from "./types";
+import { isFoldVariationType, resolveFoldRadii } from "./variation-folds";
 import {
-  isFoldVariationType,
   isParametricVariationType,
+  isActiveVariation,
+} from "./variation-families";
+import {
   resolveBipolarShift,
   resolveCurlParams,
-  resolveFoldRadii,
   resolveJuliaParams,
   resolvePdjParams,
   resolvePerspectiveParams,
@@ -50,8 +52,7 @@ import {
   fan2Dx,
   preBlurWeight,
   rings2Dx,
-  isActiveVariation,
-} from "./variations";
+} from "./variation-params";
 import {
   KERNEL_VARIATION_INDEX,
   MAX_SLOT_LANES,

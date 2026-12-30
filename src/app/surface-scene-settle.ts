@@ -6,9 +6,9 @@ import { installSurfaceLightingUniforms } from "./surface-lighting-material";
 import {
   setSurfaceRootHidden,
   surfaceOpacityStatesOf,
-} from "./surface-material";
+} from "./surface-material-present";
 import { createStripPlanner } from "./strip-planner";
-import { setSurfaceRootHidden4 } from "./surface-material-4d";
+import { setSurfaceRootHidden4 } from "./surface-material-4d-system";
 import { surfaceOpacityPasses } from "../fractal/surface-opacity";
 import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import {
@@ -17,7 +17,7 @@ import {
   SURFACE_OUTPUT_GAMMA,
 } from "../fractal/surface-exposure";
 import type { SurfaceExposure } from "../fractal/surface-exposure";
-import { subPixelSample } from "./surface-compute";
+import { subPixelSample } from "./surface-compute-samples";
 import {
   decodeSurfaceRayCensus,
   type SurfaceRayCensus,

@@ -6,8 +6,9 @@ import {
   sanitizeThumbnailDataUrl,
 } from "./collection";
 import type { SampledSolidStatus } from "./solid-render-status";
-import { encodeScene, toSnapshot } from "./persist";
-import { initialState } from "./state";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 
 function fakeStorage(initial: Record<string, string> = {}) {

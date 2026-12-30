@@ -1,22 +1,16 @@
 import { sceneWithSurface } from "./scene-surface.fixture";
 import { describe, expect, it, vi } from "vitest";
-import { defaultTransforms, pentatope } from "../fractal/presets";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { defaultTransforms, pentatope } from "../fractal/presets-flakes";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import { buildBalloonFromBall, BALLOON_FAR_CAP_RHO } from "../fractal/balloon";
-import {
-  buildSurfaceDE,
-  surfaceOriginVisibleRadius,
-} from "../fractal/surface-de";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { surfaceOriginVisibleRadius } from "../fractal/surface-de-state";
 import { resolveTiling } from "../fractal/tiling";
-import {
-  createSurfaceMaterial,
-  setSurfaceBalloon as packSurfaceBalloon,
-  setSurfaceSystem as packSurfaceSystem,
-} from "./surface-material";
-import {
-  createSurfaceMaterial4,
-  setSurfaceSystem4 as packSurfaceSystem4,
-} from "./surface-material-4d";
+import { createSurfaceMaterial } from "./surface-material";
+import { setSurfaceBalloon as packSurfaceBalloon } from "./surface-material-scene";
+import { setSurfaceSystem as packSurfaceSystem } from "./surface-material-ifs-system";
+import { createSurfaceMaterial4 } from "./surface-material-4d";
+import { setSurfaceSystem4 as packSurfaceSystem4 } from "./surface-material-4d-system";
 
 describe("FractalScene Space tiling lifecycle", () => {
   it.each([3, 4] as const)(

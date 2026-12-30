@@ -3,10 +3,8 @@
  * fold and the sphere-inversion seed orbit.
  */
 import { MENGER_STEP_SCALE, type MengerDE } from "../fractal/menger-de";
-import {
-  SPHAIRAHEDRON_FOLD_CAP,
-  SPHAIRAHEDRON_STEP_SCALE,
-} from "../fractal/sphairahedron";
+import { SPHAIRAHEDRON_FOLD_CAP } from "../fractal/sphairahedron-fold";
+import { SPHAIRAHEDRON_STEP_SCALE } from "../fractal/sphairahedron";
 import {
   SPHERE_INVERSION_GPU_POLE_FLOOR,
   SPHERE_INVERSION_GPU_SLACK,
@@ -23,10 +21,10 @@ import {
   SURFACE_SPHAIRA_MAX_PIECES,
   SURFACE_SPHAIRA_MAX_TERMS,
 } from "./surface-material-limits";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 import type { SphairahedronDE } from "../fractal/sphairahedron-de";
 import type * as THREE from "three";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   applyShapeTrapInstall,
   materialTrapGeometry,
@@ -39,7 +37,7 @@ import {
 } from "./surface-material-blocks";
 import { installSurfaceTiling } from "./surface-material-tiling-install";
 import { mengerSystemRebuild } from "./surface-material-rebuild";
-import { packSphairaGpuTables } from "../fractal/surface-de-gpu";
+import { packSphairaGpuTables } from "../fractal/surface-de-gpu-pack-subjects";
 import { setSurfaceBalloon } from "./surface-material-scene";
 import {
   setSurfaceGrid,

@@ -48,14 +48,14 @@ import {
 import type { EscapeDE } from "../src/fractal/escape-de";
 import { resolveShapeTrap, shapeTrapPosedSdf } from "../src/fractal/shape-trap";
 import type { ResolvedShapeTrap } from "../src/fractal/shape-trap";
-import { foldChain, mandelboxClassic } from "../src/fractal/presets";
+import { foldChain, mandelboxClassic } from "../src/fractal/presets-escape";
 import { mulberry32 } from "../src/fractal/rng";
 import {
   GEAR_SHAPE,
   PEACE_SIGN_SHAPE,
   SHAPE_MARCH_SAFETY,
 } from "../src/fractal/shapes";
-import type { Vec3 } from "../src/fractal/types";
+import type { Vec3 } from "../src/fractal/vec";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats } from "./de-preview";
 

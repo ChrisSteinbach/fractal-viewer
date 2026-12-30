@@ -13,7 +13,8 @@ import {
   type SphairahedronAuthored,
 } from "../fractal/sphairahedron";
 import type { SurfaceNativeCalibration } from "../fractal/surface-pattern";
-import type { Transform, Vec3 } from "../fractal/types";
+import type { Transform } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 /**
  * The two per-slot shading inputs every surface tracer takes alongside its
@@ -97,7 +98,7 @@ export function surfaceSlotColors(
  * the authored maps that the surface has always used, leaving every existing
  * scene byte-identical.
  *
- * That fallback is written here rather than delegating to `chaos-game.ts`'s
+ * That fallback is written here rather than delegating to `chaos-game-prepare.ts`'s
  * `derivedColorIndex` on purpose: the two agree for every `n > 1` and diverge
  * at `n === 1`, where the flame's convention parks a lone map mid-ramp (`0.5`)
  * and the surface's parks it at the ramp start (`0`). Adopting the flame's

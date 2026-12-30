@@ -7,7 +7,7 @@ import {
 } from "./rotor4";
 import type { RotorPair } from "./rotor4";
 import { smoothstep } from "../fractal/vec";
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 
 /**
  * Live 4D projection VIEW state — the accumulated rotor (tumble ticks and

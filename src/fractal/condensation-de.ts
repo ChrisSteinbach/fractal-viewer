@@ -1,6 +1,6 @@
 /** CPU-side condensation shape terms shared by the 3D and 4D surface DEs. */
 import { SHAPE_MARCH_SAFETY, shapeSdf } from "./shapes";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 
 /** Inclusive word-depth band. Root is 0; ordinary-map children are 1. */
 export interface CondensationDepthBand {
@@ -73,10 +73,10 @@ interface CondensationEmitterBase {
   /** Conservative forward-image radius about `center`. */
   radius: number;
   /** The emitter's own C0 piece is never drawn (`Transform.opacity` 0;
-   * `surface-de.ts`'s `surfaceRootHides`): its term is skipped at word depth
+   * `surface-de-query.ts`'s `surfaceRootHides`): its term is skipped at word depth
    * 0 alone, and its images under the maps keep theirs. */
   rootHidden?: true;
-  /** An authored opacity above 0: `surface-de.ts`'s
+  /** An authored opacity above 0: `surface-de-state.ts`'s
    * `SurfaceDEMap.rootOpacity`. */
   rootOpacity?: number;
 }

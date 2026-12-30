@@ -1,4 +1,4 @@
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import { SurfaceDoor, type SurfaceEntry } from "./surface-door";
 
 const PRESSED: SurfaceEntry = {

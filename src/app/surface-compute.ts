@@ -84,15 +84,13 @@ import {
 } from "./surface-compute-batches";
 import { SurfaceDispatchSchedule } from "./surface-compute-schedule";
 import { SurfaceRaySweep } from "./surface-compute-sweep";
-import {
-  packSurfaceGpuSeed,
-  packSurfaceGpuShade,
-} from "../fractal/surface-de-gpu";
+import { packSurfaceGpuSeed } from "../fractal/surface-de-gpu-helpers";
+import { packSurfaceGpuShade } from "../fractal/surface-de-gpu-shade";
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
 import { surfaceOpacityPasses } from "../fractal/surface-opacity";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import { cloneSurfaceLighting } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { depthInOrdinaryLight, placeAtDepth } from "./surface-focus";
 import {
   surfaceComputePins,
@@ -122,10 +120,15 @@ import {
 } from "./surface-compute-bindings";
 import { SurfaceComputeFrameResources } from "./surface-compute-frame-buffers";
 import { SurfaceComputeRealLight } from "./surface-compute-real-light";
-import { subPixelSample } from "./surface-compute-samples";
+import {
+  subPixelSample,
+  mixSurfaceComputeLights,
+} from "./surface-compute-samples";
 import {
   buildSurfaceComputeSession,
   type SurfaceComputeRendererInit,
+  acquireSurfaceComputeDevice,
+  surfaceComputeSupported,
 } from "./surface-compute-setup";
 import { SurfaceComputeSystem } from "./surface-compute-system";
 import { SurfaceComputeTables } from "./surface-compute-tables";
@@ -164,39 +167,10 @@ import {
   SurfaceComputeSampleJob,
   SurfaceComputeSampleStore,
 } from "./surface-compute-sample-job";
-import { mixSurfaceComputeLights } from "./surface-compute-samples";
 import {
   SurfaceComputeStaging,
   SurfaceComputeSubmissions,
 } from "./surface-compute-submissions";
-import {
-  acquireSurfaceComputeDevice,
-  surfaceComputeSupported,
-} from "./surface-compute-setup";
-export {
-  transportBatchSize,
-  nextTransportQuantum,
-  transportQuantumCap,
-  SURFACE_COMPUTE_TRANSPORT_POOL_SLOTS,
-  SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS,
-} from "./surface-compute-transport";
-export * from "./surface-compute-batches";
-export * from "./surface-compute-plan";
-export * from "./surface-compute-raster";
-export { surfaceComputeLensRows } from "./surface-compute-real-light";
-export {
-  encodeSurfaceComputeHdr,
-  subPixelSample,
-  surfaceComputeLightingVisibility,
-} from "./surface-compute-samples";
-export * from "./surface-compute-target";
-export * from "./surface-compute-timing";
-export * from "./surface-compute-types";
-export {
-  setSurfaceComputeSchedulePins,
-  setSurfaceComputeTrace,
-} from "./surface-compute-pins";
-export { SurfaceComputeUnavailableError } from "./surface-compute-setup";
 export class SurfaceComputeRenderer {
   /** Cheap sync routing predicate — a context without `navigator.gpu`
    * never even attempts {@link create}. */

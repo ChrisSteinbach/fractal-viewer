@@ -5,7 +5,7 @@
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute";
+} from "../surface-compute-types";
 import type { BenchAdapterInfo, SkippedResult } from "./page";
 import type { SphereInversionBenchResults } from "./sphere-inversion-legs";
 
@@ -424,7 +424,7 @@ export interface SurfacePlaneFrameRow {
     active: number;
     plane: number;
   };
-  /** The floor the kernel was packed with, in world units — scene.ts's
+  /** The floor the kernel was packed with, in world units — surface-scene-systems.ts's
    * `surfaceGroundPlaneSpec` numbers for this system's session ball, echoed
    * so a row is readable without re-deriving them. */
   plane: { y: number; fadeStart: number; fadeEnd: number; ballRadius: number };

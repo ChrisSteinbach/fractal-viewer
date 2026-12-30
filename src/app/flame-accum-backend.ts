@@ -4,28 +4,24 @@
  * failure classes it may throw, and the two CPU engines. Which engine runs is
  * `flame-backend-selection.ts`'s decision; this module holds no session state.
  */
-import type {
-  accumulateFlame,
-  DensityEstimatorParams,
-  FlameBalloonEcho,
-  FlameHistogram,
-} from "../fractal/flame";
-import type { Mat4 } from "../fractal/vec";
-import type { PreparedChaosGame } from "../fractal/chaos-game";
-import type { PreparedChaosGame4 } from "../fractal/chaos-game-4d";
+import type { accumulateFlame, FlameBalloonEcho } from "../fractal/flame";
+import type { DensityEstimatorParams } from "../fractal/flame-adaptive";
+import type { FlameHistogram } from "../fractal/flame-histogram";
+import type { Mat4, Vec3 } from "../fractal/vec";
+import type { PreparedChaosGame } from "../fractal/chaos-game-prepare";
+import type { PreparedChaosGame4 } from "../fractal/chaos-game-prepare-4d";
 import { accumulateFlame4 } from "../fractal/flame-4d";
 import type { FourDRenderColor } from "../fractal/color";
 import type { FourDView, RotorProjection4 } from "../fractal/project4";
 import type { PaletteSpec } from "../fractal/palette";
 import type { Rng } from "../fractal/rng";
-import type { PointTilingPlan } from "../fractal/point-tiling";
+import type { PointTilingPlan } from "../fractal/point-tiling-plan";
 import type {
   DepthLift,
   HybridSchedule,
   SymmetryPlane,
   Transform,
   Transform4,
-  Vec3,
 } from "../fractal/types";
 
 /** Fixed reconstruction-filter radius (display pixels) `downsampleFlame` blurs
@@ -208,7 +204,7 @@ export interface GpuBackendRequest {
    * `FlameWorkerSession.baseTransforms`. */
   transforms: Transform[];
   finalTransform: Transform | null;
-  /** Kaleidoscope symmetry — see `chaos-game.ts`'s `prepareChaosGame`. */
+  /** Kaleidoscope symmetry — see `chaos-game-prepare.ts`'s `prepareChaosGame`. */
   order: number;
   plane: SymmetryPlane;
   /** The rotated copies' crossfade strength (`SymmetryParams.blend`),
@@ -272,7 +268,7 @@ export interface GpuBackendRequest4 {
    * `FlameWorkerSession.baseTransforms4`. */
   transforms4: Transform4[];
   finalTransform4: Transform4 | null;
-  /** Kaleidoscope symmetry — see `chaos-game-4d.ts`'s
+  /** Kaleidoscope symmetry — see `chaos-game-prepare-4d.ts`'s
    * `prepareChaosGame4`. Flattened exactly like {@link GpuBackendRequest}'s
    * `order`/`plane`, plus the `twist` only a 4D rotation can carry. */
   order: number;

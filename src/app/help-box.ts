@@ -2,7 +2,7 @@
  * The canvas help box: the gestures that work in the renderer, view layout
  * and selection on screen.
  */
-import { type AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   type PointsAxisProjection,
   type PointsViewLayout,

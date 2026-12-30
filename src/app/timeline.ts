@@ -1,7 +1,7 @@
 import { mulberry32 } from "../fractal/rng";
 import { sanitizedMode, sanitizeThumbnailDataUrl } from "./collection";
 import type { SavedSceneMode } from "./collection";
-import { RENDERER_NAMES } from "./state";
+import { RENDERER_NAMES } from "./state-model";
 import {
   sanitizedSolidStatusFields,
   type SampledSolidStatus,

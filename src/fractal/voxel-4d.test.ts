@@ -8,12 +8,12 @@ import { BOUNDS_MARGIN, BOUNDS_QUANTILE, createVoxelGrid } from "./voxel";
 import type { VoxelBounds } from "./voxel";
 import {
   CHAOS_SUB_ORBIT_POINTS,
-  DEFAULT_COLOR_SPEED,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  derivedColorIndex,
-} from "./chaos-game";
-import { plotPoint4, prepareChaosGame4, stepOrbit4 } from "./chaos-game-4d";
+} from "./chaos-game-orbit";
+import { DEFAULT_COLOR_SPEED, derivedColorIndex } from "./chaos-game-prepare";
+import { plotPoint4, stepOrbit4 } from "./chaos-game-orbit-4d";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
 import { rotationMatrix4, toTransform4 } from "./affine4";
 import {
   buildColorModeLUT,
@@ -27,18 +27,20 @@ import { composeRotorProjection4, sliceWeight } from "./project4";
 import type { FourDView, RotorProjection4 } from "./project4";
 import {
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
+  resolvePointTilingPlan,
+} from "./point-tiling-plan";
+import {
   createPointTilingCursorState,
   pointTilingLatticeVisibility,
-  resolvePointTilingPlan,
   visitPointTilingAttemptBounded,
 } from "./point-tiling";
-import type { PointTilingPlan } from "./point-tiling";
-import { pentatope } from "./presets";
+import type { PointTilingPlan } from "./point-tiling-plan";
+import { pentatope } from "./presets-flakes";
 import { mulberry32 } from "./rng";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec, Transform4 } from "./types";
 import { TILING_GROUP_INFO, foldToChamber, resolveTiling } from "./tiling";
 import type { TilingGroup } from "./tiling";
-import type { Transform4, Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /** A single map that ignores its input and always lands exactly on `point`:
  * scale 0 collapses the linear part to zero, so every orbit step (including
@@ -1578,7 +1580,7 @@ describe("accumulateVoxels4 with symmetry", () => {
       const d = expected.density[bucket] + 1;
       expected.density[bucket] = d;
       if (d > expected.maxDensity) expected.maxDensity = d;
-      // step.index is already the BASE map (see chaos-game-4d.ts's
+      // step.index is already the BASE map (see chaos-game-orbit-4d.ts's
       // stepOrbit4), so this indexes `palette` — sized to transforms4.length,
       // NOT the expanded slot count — exactly like the no-symmetry oracle.
       const rgb = palette[step.index] ?? [1, 1, 1];

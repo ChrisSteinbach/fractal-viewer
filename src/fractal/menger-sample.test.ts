@@ -16,7 +16,7 @@ import {
   sampleMengerCloud4,
 } from "./menger-sample";
 import { mulberry32 } from "./rng";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 function constructionOf(authored: Parameters<typeof resolveMengerTwist>[0]) {
   const resolution = resolveMengerTwist(authored);

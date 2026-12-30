@@ -1,4 +1,4 @@
-import { RENDER_MODES } from "./state";
+import { RENDER_MODES } from "./state-model";
 import {
   BALLOON_CENTRE_REFUSAL_REASON,
   matchesPanelConsumers,

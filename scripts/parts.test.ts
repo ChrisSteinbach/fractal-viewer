@@ -35,18 +35,22 @@ describe("what crosses a border", () => {
     expect(link("app/flame-worker.ts", "app/surface-compute.ts")).toEqual([
       "flame-worker <- surface-compute",
     ]);
-    expect(link("app/voxel-material.ts", "app/state.ts")).toHaveLength(1);
+    expect(link("app/voxel-material.ts", "app/state-model.ts")).toHaveLength(1);
   });
 
   it("is not a renderer that uses what the renderers share", () => {
     expect(link("app/flame-worker.ts", "fractal/chaos-game.ts")).toEqual([]);
-    expect(link("app/state.ts", "app/surface-compute.ts")).toEqual([]);
+    expect(link("app/state-model.ts", "app/surface-compute.ts")).toEqual([]);
   });
 
   it("is a test that needs more than the part it tests", () => {
     expect(link("fractal/flame.test.ts", "fractal/voxel.ts")).toHaveLength(1);
-    expect(link("fractal/flame.test.ts", "fractal/presets.ts")).toEqual([]);
-    expect(link("fractal/flame.ts", "fractal/presets.ts")).toHaveLength(1);
+    expect(link("fractal/flame.test.ts", "fractal/presets-flakes.ts")).toEqual(
+      [],
+    );
+    expect(link("fractal/flame.ts", "fractal/presets-flakes.ts")).toHaveLength(
+      1,
+    );
   });
 
   it("knows a new file by its place, unless its name says otherwise", () => {

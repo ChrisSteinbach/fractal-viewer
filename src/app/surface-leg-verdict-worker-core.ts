@@ -13,8 +13,9 @@
  * Each keyframe decodes over a fresh initial state: a leg reads document
  * fields only, which the encoding carries whole.
  */
-import { decodeScene, fromSnapshot } from "./persist";
-import { initialState } from "./state";
+import { decodeScene } from "./persist";
+import { fromSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 import {
   surfaceLegEngineOf,
   surfaceLegForecast,

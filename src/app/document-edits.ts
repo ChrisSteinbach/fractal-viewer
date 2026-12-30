@@ -3,16 +3,16 @@
  * picture: the choreography every edit goes through, the look handed to the
  * scene, and the selection and mesh pins that must not outlive their maps.
  */
-import { setPinnedCustomMeshAssets } from "../fractal/mesh-shapes";
+import { setPinnedCustomMeshAssets } from "../fractal/mesh-registry";
 import { hexToRgb01 } from "../fractal/color";
 import type { PendingLoadHints } from "./load-hints";
 import type { OpenedLink } from "./opened-link";
-import { toSnapshot } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import type { createPointsGeneration } from "./points-generation";
 import type { FractalScene } from "./scene";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
-import { selectTransform } from "./state";
-import type { AppState } from "./state";
+import { selectTransform } from "./state-view";
+import type { AppState } from "./state-model";
 import type { SurfaceCalls } from "./surface-scene";
 
 type Generation = ReturnType<typeof createPointsGeneration>;

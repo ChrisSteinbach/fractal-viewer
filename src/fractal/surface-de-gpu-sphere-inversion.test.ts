@@ -16,18 +16,18 @@ import { buildSphereInversionDE4 } from "./sphere-inversion-de-4d";
 import {
   packSphereInversion4GpuParams,
   packSphereInversionGpuParams,
+} from "./surface-de-gpu-pack4";
+import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_PARAMS4_PLANE_BYTES,
   SURFACE_GPU_PARAMS4_SPHERE_INV_BYTES,
   SURFACE_GPU_PARAMS_PLANE_BYTES,
   SURFACE_GPU_PARAMS_SPHERE_INV_BYTES,
   SURFACE_GPU_TRANSPORT_MEMBERSHIP_BISECT_STEPS,
-  surfaceDeKernelWgsl,
-} from "./surface-de-gpu";
-import type {
-  SurfaceGpuGroundPlane,
-  SurfaceGpuKernelOptions,
-} from "./surface-de-gpu";
+} from "./surface-de-gpu-layout";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import type { SurfaceGpuGroundPlane } from "./surface-de-gpu-pack";
+import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
 import {
   packSphereInversionGpuTables,
   SPHERE_INVERSION_GPU_SLACK,

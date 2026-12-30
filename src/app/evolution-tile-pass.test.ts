@@ -1,5 +1,5 @@
 import { initialState } from "./state-initial";
-import { toSnapshot } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { runTilePass, type TilePass } from "./evolution-tile-pass";
 
 /** A pass whose frames run only when asked. */

@@ -26,7 +26,7 @@ import type {
 import { buildPaletteLUT } from "./palette";
 import type { CustomPalette, PaletteSpec, RgbStop } from "./palette";
 import { mulberry32 } from "./rng";
-import { defaultTransforms } from "./presets";
+import { defaultTransforms } from "./presets-flakes";
 import type { Bounds, Bounds4, Transform } from "./types";
 
 type Cloud = Parameters<typeof buildColors>[0];

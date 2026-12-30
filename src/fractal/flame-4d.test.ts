@@ -1,13 +1,13 @@
 import { accumulateFlame4 } from "./flame-4d";
 import {
   CHAOS_SUB_ORBIT_POINTS,
-  DEFAULT_COLOR_SPEED,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  derivedColorIndex,
-} from "./chaos-game";
-import { plotPoint4, prepareChaosGame4, stepOrbit4 } from "./chaos-game-4d";
-import type { PreparedChaosGame4 } from "./chaos-game-4d";
+} from "./chaos-game-orbit";
+import { DEFAULT_COLOR_SPEED, derivedColorIndex } from "./chaos-game-prepare";
+import { plotPoint4, stepOrbit4 } from "./chaos-game-orbit-4d";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
+import type { PreparedChaosGame4 } from "./chaos-game-prepare-4d";
 import { rotationMatrix4, toTransform4 } from "./affine4";
 import {
   buildColorModeLUT,
@@ -29,26 +29,28 @@ import {
   SLICE_GHOST_FLOOR,
 } from "./project4";
 import type { FourDView } from "./project4";
-import { createFlameHistogram } from "./flame";
-import type { FlameHistogram } from "./flame";
-import type { Mat4 } from "./vec";
-import { pentatope } from "./presets";
+import { createFlameHistogram } from "./flame-histogram";
+import type { FlameHistogram } from "./flame-histogram";
+import type { Mat4, Vec3, Vec4 } from "./vec";
+import { pentatope } from "./presets-flakes";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
 import {
   createLatticePointTilingProposal,
-  createPointTilingCursorState,
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   resolvePointTilingPlan,
+} from "./point-tiling-plan";
+import {
+  createPointTilingCursorState,
   visitPointTilingAttemptBounded,
   visitPointTilingImagesExhaustive,
 } from "./point-tiling";
 import type {
   LatticePointTilingProposal,
-  PointTilingCursorState,
   PointTilingPlan,
-} from "./point-tiling";
-import type { ShapeSpec } from "./shapes";
+} from "./point-tiling-plan";
+import type { PointTilingCursorState } from "./point-tiling";
+import type { ShapeSpec, Transform4 } from "./types";
 import {
   enumerateOrbit,
   foldToChamber,
@@ -56,7 +58,6 @@ import {
   TILING_GROUP_INFO,
 } from "./tiling";
 import type { TilingSpec } from "./tiling";
-import type { Transform4, Vec3, Vec4 } from "./types";
 
 /** A single map that ignores its input and always lands exactly on `point`:
  * scale 0 collapses the linear part to zero, so `applyAffine4` (and thus
@@ -956,7 +957,7 @@ describe("accumulateFlame4 with symmetry", () => {
       expected.hits[bucket] += 1;
       expected.maxHits = Math.max(expected.maxHits, expected.hits[bucket]);
       expected.hitMass += 1;
-      // step.index is already the BASE map (see chaos-game-4d.ts's
+      // step.index is already the BASE map (see chaos-game-orbit-4d.ts's
       // stepOrbit4), so this indexes `palette` — sized to transforms4.length,
       // NOT the expanded slot count — exactly like the no-symmetry oracle.
       const rgb = palette[step.index] ?? [1, 1, 1];

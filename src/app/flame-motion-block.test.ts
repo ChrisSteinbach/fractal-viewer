@@ -1,18 +1,15 @@
 import { toTransform4 } from "../fractal/affine4";
-import type { Preset } from "../fractal/presets";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { Preset } from "../fractal/presets-catalog";
+import type { ShapeSpec } from "../fractal/types";
 import { BlockView, type SavedBlockView } from "./block-view";
 import { FlameMotionBlock, flameLookOf } from "./flame-motion-block";
-import type { FlameWorkerCommand } from "./flame-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-protocol";
 import { FourDView } from "./four-d-view";
 import { OrbitCamera } from "./orbit";
 import { presetLoadState } from "./preset-load";
-import {
-  initialState,
-  setRenderMode,
-  systemIsNonFlat,
-  type AppState,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setRenderMode, systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 import type { TimelineStep } from "./timeline";
 
 type Step = Extract<FlameWorkerCommand, { type: "setSystem" }>;

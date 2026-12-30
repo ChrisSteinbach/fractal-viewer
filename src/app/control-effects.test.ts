@@ -2,8 +2,8 @@ import {
   createControlEffects,
   type ControlEffectsDeps,
 } from "./control-effects";
-import { initialState } from "./state";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 
 function setup(
   over: {

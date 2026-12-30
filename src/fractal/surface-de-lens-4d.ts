@@ -20,7 +20,7 @@ import {
   inverseSwirlInto,
   swirlMarchInverseLipschitz,
 } from "./swirl-lens";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The 4D final-transform fold or swirl lens, the twin of

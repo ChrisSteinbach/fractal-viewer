@@ -99,7 +99,7 @@ export const PREVIEW_SCALE_RUNGS = [
 export const PREVIEW_START_SCALE = 0.3;
 
 /** Decades of feature size the full-quality depth resolves:
- * `-log10(DEPTH_RESOLUTION)` for `surface-de.ts`'s `DEPTH_RESOLUTION` of
+ * `-log10(DEPTH_RESOLUTION)` for `surface-de-state.ts`'s `DEPTH_RESOLUTION` of
  * `1e-4`. The depth formula is logarithmic in that resolution, so this is
  * the conversion factor between "depth fraction" and "resolved decades"
  * that {@link previewMaxDepth} inverts. */

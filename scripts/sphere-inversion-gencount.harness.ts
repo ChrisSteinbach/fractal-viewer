@@ -50,7 +50,7 @@ import {
   sampleSphereInversionPoint,
 } from "../src/fractal/sphere-inversion-sample";
 import { sphereInversionTableEntries } from "../src/fractal/surface-sphere-inversion-gpu";
-import type { Vec3, Vec4 } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 
 const QUERIES = 20_000;
 const POINTS = 200_000;

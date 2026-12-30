@@ -4,22 +4,22 @@ import {
   decodeScene,
   encodeLink,
   encodeScene,
-  fromSnapshot,
   loadScene,
   saveScene,
-  toSnapshot,
 } from "./persist";
-import type { SceneSnapshot } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
+import type { SceneSnapshot } from "./scene-snapshot";
 import {
   DEFAULT_COLOR_SPEED,
   MAX_SCHEDULE_DEPTH,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
 import {
   MAX_CUSTOM_PALETTE_STOPS,
   MIN_CUSTOM_PALETTE_STOPS,
 } from "../fractal/palette";
-import { PRESET_VIEWS, woodGrain } from "../fractal/presets";
+import { PRESET_VIEWS } from "../fractal/presets-tables";
+import { woodGrain } from "../fractal/presets-surface";
 import { presetFourDPose } from "./preset-view";
 import {
   CRESCENT_MOON_SHAPE,
@@ -31,14 +31,13 @@ import {
   STAR_PRISM_SHAPE,
   TREFOIL_KNOT_SHAPE,
 } from "../fractal/shapes";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec, Transform } from "../fractal/types";
 import { VARIATION_TYPES } from "../fractal/types";
-import type { Transform, Vec3 } from "../fractal/types";
-import { buildSurfaceDE, estimateDistanceRefined } from "../fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "../fractal/surface-de-4d";
+import type { Vec3 } from "../fractal/vec";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { estimateDistanceRefined } from "../fractal/surface-de";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../fractal/surface-de-4d";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import { VOXEL_RESOLUTION_STEP } from "../fractal/voxel";
 import { MAX_PHI, MAX_RADIUS, MIN_PHI, MIN_RADIUS } from "./orbit";
@@ -47,6 +46,8 @@ import { bundledEmitterForShape } from "./bundled-shapes";
 import {
   BALLOON_PALETTE_INHERIT,
   DEFAULT_BALLOON_PALETTE,
+} from "./state-model";
+import {
   DEFAULT_BALLOON_RADIUS,
   DEFAULT_BALLOON_TINT,
   DEFAULT_BALLOON_TINT_STRENGTH,
@@ -79,7 +80,6 @@ import {
   DEFAULT_SOLID_RESOLUTION,
   DEFAULT_SOLID_THRESHOLD,
   DEFAULT_SURFACE_COLOR_SPEED,
-  DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
   DEFAULT_SURFACE_DEPTH_OF_FIELD,
   DEFAULT_SURFACE_ENV_LIGHT,
   DEFAULT_SYMMETRY_PLANE,
@@ -121,11 +121,11 @@ import {
   MIN_SOLID_RESOLUTION,
   MIN_SYMMETRY_ORDER,
   PARAM,
-  initialState,
-  setSymmetryOrder,
-  setSymmetryTwist,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-params";
+import { DEFAULT_SURFACE_ANTIALIAS_SAMPLES } from "./surface-sampling";
+import { initialState } from "./state-initial";
+import { setSymmetryOrder, setSymmetryTwist } from "./state-composition";
+import type { AppState } from "./state-model";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -2003,7 +2003,7 @@ describe("decodeScene transform surface pattern", () => {
   });
 
   it("stores only values for a material-starting-point document, never a preset name", () => {
-    // Exactly what the panel's Wood starting point writes (ui.ts's
+    // Exactly what the panel's Wood starting point writes (editor-material-values.ts's
     // MATERIAL_PRESETS): the satin finish's three non-classic fields plus
     // the wood pattern at its own defaults. The wire has a `finish` block
     // and a `surfacePattern` block and NOTHING naming the preset — the
@@ -2763,7 +2763,7 @@ describe("decodeScene transform w (4D extension)", () => {
 // ---------------------------------------------------------------------------
 // Per-transform colorIndex / colorSpeed (flam3 xform color parity;
 // see fractal/types.ts's Transform.colorIndex/colorSpeed doc comments and
-// fractal/chaos-game.ts's DEFAULT_COLOR_SPEED/derivedColorIndex). colorSpeed
+// fractal/chaos-game-prepare.ts's DEFAULT_COLOR_SPEED/derivedColorIndex). colorSpeed
 // follows the weight/shear discipline (omit-the-default on encode); colorIndex
 // deliberately does NOT omit a default on encode — see encodeTransform's own
 // doc comment for why there is nothing to compare against. Both fields diverge

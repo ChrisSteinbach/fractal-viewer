@@ -7,8 +7,8 @@ import {
   isLatticeTilingSpec,
   isResolvedLatticeTiling,
 } from "../fractal/tiling";
-import { type AppState } from "./state";
-import { tilingClipSelectValue } from "./control-spec";
+import type { AppState } from "./state-model";
+import { tilingClipSelectValue } from "./control-spec-composition";
 import {
   resolvePanelApplicability,
   type PanelContext,

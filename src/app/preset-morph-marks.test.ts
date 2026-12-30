@@ -1,5 +1,6 @@
-import type { Preset } from "../fractal/presets";
-import { encodeScene, toSnapshot } from "./persist";
+import type { Preset } from "../fractal/presets-catalog";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import {
   PRESET_MORPH_MARK,
@@ -7,8 +8,8 @@ import {
   presetMorphHintCopy,
   presetMorphMarkLabel,
 } from "./preset-morph-marks";
-import { initialState } from "./state";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 import { SurfaceLegFrames } from "./surface-leg-verdict";
 import {
   createSurfaceLightingStarter,

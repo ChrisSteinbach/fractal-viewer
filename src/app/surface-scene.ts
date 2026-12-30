@@ -10,14 +10,16 @@ import {
 import * as THREE from "three";
 import { type SurfaceLightingRuntime } from "../fractal/surface-lighting";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
-import type { BackgroundShapeSpec } from "../fractal/background-shape";
-import type { ShapeTrap, Vec3, Vec4 } from "../fractal/types";
+import type {
+  BackgroundShapeSpec,
+  TraceBackgroundImage,
+} from "../fractal/background-shape";
+import type { ShapeTrap } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 
 import type { BackgroundGradient } from "./background";
-import {
-  createSurfaceBlitMaterial,
-  createSurfaceMaterial,
-} from "./surface-material";
+import { createSurfaceBlitMaterial } from "./surface-material-present";
+import { createSurfaceMaterial } from "./surface-material";
 import {
   createLearningPreviewGovernor,
   createPreviewGovernor,
@@ -29,7 +31,6 @@ import type { SurfaceExposure } from "../fractal/surface-exposure";
 import { type SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { SurfaceParams } from "./surface-params";
 import { type TraceBackgroundReference } from "../fractal/surface-background-layer";
-import { type TraceBackgroundImage } from "../fractal/background-shape";
 import type { SurfaceStripJob } from "./surface-scene-job";
 import * as capture from "./surface-scene-capture";
 import * as compute from "./surface-scene-compute";

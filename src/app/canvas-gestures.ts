@@ -8,7 +8,7 @@ import type { FourDView } from "./four-d-view";
 import type { InteractionCallbacks } from "./interactions";
 import type { OpenedLink } from "./opened-link";
 import type { createSolidSession } from "./solid-session";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { SurfaceSession } from "./surface-session";
 
 type Flame = ReturnType<typeof createFlameSession>;

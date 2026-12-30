@@ -15,7 +15,7 @@ import {
   type RealLightGrid,
 } from "../fractal/real-light";
 import { REAL_LIGHT_TALLY as TALLY } from "../fractal/real-light-gpu";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { viewDirection } from "./orbit";
 
 /** A copy is fine enough where one of its cells spans at most this many

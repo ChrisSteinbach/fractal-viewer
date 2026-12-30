@@ -1,12 +1,12 @@
 /**
- * The WebGPU flame-accumulation backend's PURE side, and its public door: the
- * 3D WGSL kernel is composed here from its stage modules
+ * The WebGPU flame-accumulation backend's PURE side: the 3D WGSL kernel is
+ * composed here from its stage modules
  * (`flame-gpu-wgsl-*.ts`), beside its point-tiling specialization. The
  * byte-layout contracts (`flame-gpu-wire.ts`), the packing/planning functions
  * that turn a plain-object system into the kernel's flat GPU buffers
  * (`flame-gpu-pack.ts`, `-lanes.ts`, `-emitters.ts`), the readback converters
  * (`-histogram.ts`) and the two display kernels (`-downsample.ts`,
- * `-adaptive.ts`) are their own modules, imported through this one.
+ * `-adaptive.ts`) are their own modules.
  *
  * All of them are dependency-free and browser-free — plain
  * data in, plain data out — so the layout rules, weight tables, chain
@@ -20,7 +20,7 @@
  * The kernel is that spike's kernel, productionized. For the blend-less
  * systems that can reach a render worker (see {@link packGpuSystem}'s weight
  * note), parity with `accumulateFlame` (see that function and
- * `chaos-game.ts`'s `stepOrbit`):
+ * `chaos-game-orbit.ts`'s `stepOrbit`):
  * same uniform/weighted transform pick (lower-bound binary search over
  * cumulative weights) — and, one layer over it, the same graph-directed
  * selection (`pickIndex`'s chi path: the prevBase row draw over
@@ -78,7 +78,6 @@
  *   legacy struct. A list past either bound is found before backend choice
  *   by {@link findSlotCapacityOverflow} and renders on the CPU, disclosed.
  */
-import { WARMUP_ITERATIONS } from "./chaos-game";
 import { WEIGHT_FIXED_POINT_SCALE } from "./flame-gpu-wire";
 import {
   EMITTER_WGSL_NOTES_3D,
@@ -90,55 +89,6 @@ import { LANE_HELPERS_WGSL } from "./flame-gpu-wgsl-shared";
 import { FLAME_GPU_SLOT_WGSL } from "./flame-gpu-wgsl-slot";
 import { FLAME_GPU_VARIATIONS_WGSL } from "./flame-gpu-wgsl-variations";
 import { FLAME_GPU_WARPS_WGSL } from "./flame-gpu-wgsl-warps";
-
-export {
-  BYTES_PER_GPU_BUCKET,
-  CHAIN_STRIDE_BYTES,
-  COLOR_FIXED_POINT_SCALE,
-  EMITTER_OVERLAP_ATTEMPTS,
-  HIST_U32_PER_BUCKET,
-  KERNEL_VARIATION_INDEX,
-  MAX_SLOT_LANES,
-  MAX_SLOT_PARAM_FLOATS,
-  PARAMS_BYTES,
-  PARAMS_ITERS_OFFSET_BYTES,
-  SLOT_STRIDE_BYTES,
-  WEIGHT_FIXED_POINT_SCALE,
-  WORKGROUP_SIZE,
-} from "./flame-gpu-wire";
-export {
-  FlameGpuSlotCapacityError,
-  findSlotCapacityOverflow,
-  slotLaneDemand,
-  variationLaneParams,
-  writeSlotLanes,
-} from "./flame-gpu-lanes";
-export type { SlotCapacityOverflow } from "./flame-gpu-lanes";
-export {
-  MAX_EMITTER_TRIANGLE_TABLE_BYTES,
-  MAX_EMITTER_TRIANGLE_TABLE_FLOATS,
-  buildGearTriangleTable,
-  buildMeshTriangleTable,
-  createGearTableBuilder,
-  writeEmitterPart,
-} from "./flame-gpu-emitters";
-export {
-  packChaosRowsTable,
-  packGpuChains,
-  packGpuColorLUT,
-  packGpuParams,
-  packGpuSystem,
-  planGpuDispatches,
-} from "./flame-gpu-pack";
-export type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu-pack";
-
-/** The GPU counterpart of `chaos-game.ts`'s WARMUP_ITERATIONS semantics:
- * every chain runs this many unrecorded steps (the PLOT=false pipeline)
- * once per accumulation, so recording starts on the attractor — and, since
- * the chi lift, the same constant is the per-chain re-fuse warm-up length
- * interpolated into the kernel below. Same constant, per chain instead of
- * per orbit. */
-export { WARMUP_ITERATIONS };
 
 export const FLAME_GPU_KERNEL_WGSL =
   FLAME_GPU_PRELUDE_WGSL +

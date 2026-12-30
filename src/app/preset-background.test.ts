@@ -1,10 +1,13 @@
-import { PRESET_NAMES } from "../fractal/presets";
+import { PRESET_NAMES } from "../fractal/presets-catalog";
 import { resolveBackground } from "./background";
 import { SceneHistory } from "./history";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
-import { applyPresetBackground } from "./preset-background";
-import { initialState } from "./state";
-import { createGlassStudioBackground } from "./preset-background";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import {
+  applyPresetBackground,
+  createGlassStudioBackground,
+} from "./preset-background";
+import { initialState } from "./state-initial";
 
 /** Every glass composition installs the same studio backdrop. */
 const GLASS_PRESETS = ["glassPearls", "glassPearls4"] as const;

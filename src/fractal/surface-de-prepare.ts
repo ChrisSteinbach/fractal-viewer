@@ -4,8 +4,8 @@ import {
   effectiveSymmetryOrder,
   prepareSchedule,
   systemHasChaos,
-  transformHasEmitter,
-} from "./chaos-game";
+} from "./chaos-game-prepare";
+import { transformHasEmitter } from "./chaos-game-emitters";
 import type { ChaosGameResult } from "./chaos-game";
 import type { CondensationDepthBand } from "./condensation-de";
 import { boundSurfaceSystem } from "./surface-de-bounds";

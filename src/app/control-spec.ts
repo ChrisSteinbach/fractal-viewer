@@ -25,31 +25,6 @@ import { SURFACE_ANTIALIAS, SURFACE_CONTROLS } from "./control-spec-surface";
 import { SURFACE_SHAPE_CONTROLS } from "./control-spec-trap";
 import type { ScalarControlSpec } from "./control-spec-core";
 
-export {
-  type ControlEffects,
-  type RangeControlSpec,
-  type ScalarControlSpec,
-  formatIterationCount,
-  applyScalarControl,
-} from "./control-spec-core";
-export {
-  surfaceColorSourceUsesOwnPalette,
-  surfaceColorLUT,
-  surfaceColorLUTFor,
-  renderColorInputs,
-  type ColorEffects,
-  applyRenderColorInputEffects,
-  applyPrimaryCustomPaletteEffects,
-  applyBalloonPaletteEffects,
-} from "./control-spec-color";
-export { SCENE_FLOOR_CONTROL_IDS } from "./control-spec-floor";
-export { tilingClipSelectValue } from "./control-spec-composition";
-export {
-  shapeTrapSelectValue,
-  condensationBandMode,
-  shapeTrapGeometryBandMode,
-} from "./control-spec-trap";
-
 /**
  * One binding order for element lookup, listeners and label updates in Ui.
  * Related controls can appear at different points in that order. Glass

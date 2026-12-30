@@ -8,6 +8,8 @@ import {
   DEFAULT_FLAME_PALETTE,
   DEFAULT_SOLID_PALETTE,
   PARAM,
+} from "./state-params";
+import {
   setBackgroundFlamePaletteId,
   setBackgroundShape,
   setBalloonEcho,
@@ -23,12 +25,13 @@ import {
   setRampPaletteId,
   setRenderStyle,
   setSolidPaletteId,
-  systemIsNonFlat,
-} from "./state";
+} from "./state-look";
+import { systemIsNonFlat } from "./state-view";
 import { setBackgroundMode } from "./on-screen";
-import type { AppState, BalloonPaletteSelection } from "./state";
+import type { AppState, BalloonPaletteSelection } from "./state-model";
 import type { RenderStyle } from "./points-style";
-import type { BackgroundMode, BackgroundShape } from "./background";
+import type { BackgroundMode } from "./background";
+import type { BackgroundShape } from "../fractal/background-shape";
 import {
   sliderToColorGamma,
   colorGammaToSlider,

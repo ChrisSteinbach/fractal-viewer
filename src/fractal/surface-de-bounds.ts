@@ -1,13 +1,13 @@
-import { composeAffine, isIdentityAffine } from "./affine";
+import { composeAffine, isIdentityAffine, symmetryRotation } from "./affine";
 import {
   resolveChaosEntry,
-  runChaosGame,
   systemHasChaos,
-  transformHasEmitter,
   visiblePointIndices,
-} from "./chaos-game";
-import { symmetryRotation } from "./affine";
-import type { ChaosGameResult, prepareSchedule } from "./chaos-game";
+} from "./chaos-game-prepare";
+import { runChaosGame } from "./chaos-game";
+import { transformHasEmitter } from "./chaos-game-emitters";
+import type { ChaosGameResult } from "./chaos-game";
+import type { prepareSchedule } from "./chaos-game-prepare";
 import type { CondensationDE3 } from "./condensation-de";
 import { mulberry32 } from "./rng";
 import {
@@ -39,9 +39,9 @@ import type {
   SymmetryParams,
   SymmetryPlane,
   Transform,
-  Vec3,
 } from "./types";
-import { foldVariationFn, resolveFoldRadii } from "./variations";
+import type { Vec3 } from "./vec";
+import { foldVariationFn, resolveFoldRadii } from "./variation-folds";
 
 /**
  * The enclosing balls a 3D Surface build certifies: the seeded probe's

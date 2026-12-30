@@ -18,7 +18,7 @@
  *      ray, and the blank-frame toast is absent.
  *   4. The six settled frames are pairwise DISTINCT objects.
  *   5. The document read out of the `#v1=` hash carries the preset's block,
- *      equal field for field to `presets.ts`'s table.
+ *      equal field for field to `presets-tables.ts`'s table.
  *   6. The link Copy link builds (the button's own string, recorded by a
  *      clipboard stub so the desktop clipboard is untouched) boots a FRESH
  *      context whose settled frame is byte-identical to the menu's, in both

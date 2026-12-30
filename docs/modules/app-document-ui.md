@@ -34,17 +34,16 @@ they say more.
   to every document predating it. `scene.ts`'s Shape select
   (`setBackgroundShape`) and `pushBackground` read it the same way the
   Background select reads `mode`.
-- `state.ts` is the public import for the state modules. Internally each
-  reducer imports its dependencies directly. `state-model.ts` owns
-  `AppState` and the renderer vocabulary. `state-params.ts` supplies the
+- `state-*` are the state modules. `state-model.ts` owns `AppState` and the
+  renderer vocabulary. `state-params.ts` supplies the
   same defaults, ranges and detents to reducers, editors and persistence.
   What the settings of a renderer ARE stands with the renderer, so that it can be
   used without the rest of the scene: `points-style.ts` (how the points show
   depth), `solid-params.ts`, `surface-params.ts` (with the sources of its base
   color, and `sessionLight`, which takes the placed lights from a glass session) and
-  `glass-settings.ts`. `state.ts` passes them on.
-  `state-initial.ts` assembles a fresh scene.
+  `glass-settings.ts`. `state-initial.ts` assembles a fresh scene.
 - `state-composition.ts` edits maps, schedules, symmetry and morphs.
+  `append-transform.ts` is one more map: its id and where "+ Add" puts it.
   `state-subjects.ts` edits optional subject blocks. `state-look.ts` owns
   color, background and palette changes, including the shared primary
   ramp and independent balloon ramp. `state-renderers.ts` edits renderer
@@ -56,8 +55,7 @@ they say more.
   transforms and of the scene.
 - `on-screen.ts` says what the renderer in front shows of the document: its
   palette, its backdrop, the floor's tint, and whether the picture is 4D. It stands
-  above the settings and is not passed on by `state.ts`, because the answer depends
-  on what a renderer can draw: Glass takes Surface's palette and dimension for a
+  above the settings, because the answer depends on what a renderer can draw: Glass takes Surface's palette and dimension for a
   scene that it draws from its formula. When these stood among the settings, every
   file that read a setting loaded Surface's eligibility and the distance estimate
   with it. Glass takes the dimension from the scene subject, including native 4D
@@ -481,14 +479,13 @@ they say more.
   timeline backup sharing `{app, kind, version}` envelope. `decodeImportFile`
   is the never-throwing trust boundary (entries keep ORIGINAL encoded
   strings). Pure, tested.
-- `flame-file.ts` — flam3/Apophysis `.flame` XML codec (see
+- `flame-file-*` — flam3/Apophysis `.flame` XML codec (see
   `docs/flame-interop.md`). Import QR-decomposes 2D coefs onto our
   `Transform`, folds pure-linear blends/posts, degrades unsupported features
   to warnings; palette becomes a full-resolution `RampPalette` (preserved
   whole — see `docs/flame-interop.md`). Export writes XY
   shadow with kaleidoscope baked into explicit xforms. Xaos rows parse and
   export in raw xform order, reindex around dropped maps, and omit at unity.
-  The file is the public door and the mapping's header. Behind it:
   `flame-file-vocabulary.ts` is the one owner of the attribute names both
   directions use (a new variation parameter is added there),
   `flame-file-coefs.ts` the 2D affine reading and its decomposition,
@@ -705,7 +702,7 @@ they say more.
   `widenLimit` stops it where the saved file would change the value (a
   variation weight's ±100, `w.scale`'s 1.5 ceiling, a Scale below 0). The
   transform editor passes explicit precision (`editor-axis.ts`'s
-  `EXACT_LINEAR_PRECISION` 4, matching `persist.ts`'s `round4`;
+  `EXACT_LINEAR_PRECISION` 4, matching `persist-wire.ts`'s `round4`;
   `EXACT_DEGREE_PRECISION` 2) to its channel, weight and W rows, and its
   weight row widens past the 20 convenience span on load, sync and typed
   entry.

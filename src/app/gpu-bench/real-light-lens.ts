@@ -23,7 +23,7 @@ import {
 } from "../../fractal/real-light-lens-reference";
 import { dot, scaled } from "../../fractal/real-light-reference";
 import { mulberry32 } from "../../fractal/rng";
-import { blurOf } from "../real-light-copy";
+import { blurOf } from "../real-light-view";
 import { unpackHalves } from "./glass";
 import { CellsCheck, HOW, type CellsCase } from "./real-light-cells";
 import {

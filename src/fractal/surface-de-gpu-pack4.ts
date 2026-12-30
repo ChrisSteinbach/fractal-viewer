@@ -6,7 +6,11 @@ import {
 } from "./escape-de";
 import type { ResolvedShapeTrap } from "./shape-trap";
 import { SYM_PLANE_CODE4, type EscapeDE4 } from "./escape-de-4d";
-import { SURFACE_LENS_SWIRL } from "./surface-de";
+import {
+  SURFACE_LENS_SWIRL,
+  validatedSwirlLensRadius,
+  validatedSwirlLensLipschitz,
+} from "./swirl-lens";
 import {
   SPHERE_INVERSION_GPU_POLE_FLOOR,
   SPHERE_INVERSION_GPU_SLACK,
@@ -16,17 +20,10 @@ import {
   SPHERE_INVERSION_STEP_SCALE,
   sphereInversionGenerationSlots,
 } from "./sphere-inversion";
-import {
-  validatedSwirlLensRadius,
-  validatedSwirlLensLipschitz,
-} from "./swirl-lens";
-import {
-  radiusBandInvRange,
-  slabSupported4,
-  type SurfaceDE4,
-} from "./surface-de-4d";
+import { radiusBandInvRange, slabSupported4 } from "./surface-de-4d";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 import type { ResolvedTiling } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 import {
   SURFACE_GPU_HIT_FLOOR,
@@ -79,7 +76,7 @@ import {
  * ROW-MAJOR pose rotor (`fourDView.matrix()`'s output), and the packer
  * stores its TRANSPOSE — the world→attractor rotation the body applies
  * — as the rotorInv rows (the exact `setSurfaceView4` dance); `w0` and
- * `sliceHalfW` are LITERAL world w (scene.ts's `wSupport` conversion
+ * `sliceHalfW` are LITERAL world w (rotor4.ts's `wSupport` conversion
  * happens before this seam). */
 export interface SurfaceGpu4View {
   rotor: ArrayLike<number>;

@@ -1,18 +1,24 @@
 import {
   SPHAIRAHEDRON_AUTHORED_FIELDS,
-  SPHAIRAHEDRON_FAMILIES,
-  SPHAIRAHEDRON_FOLD_CAP,
   SPHAIRAHEDRON_MAX_FACE_SLOTS,
   analyzeSphairahedronSystem,
-  buildSphairahedron,
-  defaultSphairahedronInversion,
   resolveSphairahedron,
-  sphairahedronAuthoredDimension,
   sphairahedronFinishFor,
+} from "./sphairahedron";
+import {
+  SPHAIRAHEDRON_FAMILIES,
   sphairahedronTileSDF,
+} from "./sphairahedron-geometry";
+import {
+  SPHAIRAHEDRON_FOLD_CAP,
   foldSphairahedron,
   makeSphairahedronScratch,
-} from "./sphairahedron";
+} from "./sphairahedron-fold";
+import {
+  buildSphairahedron,
+  sphairahedronAuthoredDimension,
+} from "./sphairahedron-families";
+import { defaultSphairahedronInversion } from "./sphairahedron-construction";
 import type { SphairahedronAuthored } from "./sphairahedron";
 
 function resolved(authored: SphairahedronAuthored) {

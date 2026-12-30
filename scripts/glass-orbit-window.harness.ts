@@ -22,19 +22,15 @@ import {
   glassOrbitFrame,
   type GlassOrbit,
 } from "../src/fractal/glass";
-import {
-  buildSurfaceDE,
-  evaluateSurfaceNativeCarriers,
-} from "../src/fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  surfaceNativeCarriers4,
-} from "../src/fractal/surface-de-4d";
-import type { Preset } from "../src/fractal/presets";
-import type { Vec4 } from "../src/fractal/types";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { evaluateSurfaceNativeCarriers } from "../src/fractal/surface-de-carriers";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { surfaceNativeCarriers4 } from "../src/fractal/surface-de-carriers-4d";
+import type { Preset } from "../src/fractal/presets-catalog";
+import type { Vec4 } from "../src/fractal/vec";
 import { presetLoadState } from "../src/app/preset-load";
 import { glassSystem } from "../src/app/glass-view";
-import { initialState } from "../src/app/state";
+import { initialState } from "../src/app/state-initial";
 
 const PRESETS: Preset[] = [
   "sierpinski",

@@ -17,11 +17,8 @@ import {
   tilingReflectionWalls,
   tilingSlabSource,
 } from "../fractal/tiling";
-import {
-  type ShapeSpec,
-  shapeMeshIds,
-  shapeSdfSource,
-} from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
+import { shapeMeshIds, shapeSdfSource } from "../fractal/shapes";
 import { latticePresentationCarrierSource } from "../fractal/lattice-march";
 
 /** Compose a paired march sample through the same tiling intersections as

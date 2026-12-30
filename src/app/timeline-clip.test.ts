@@ -1,5 +1,5 @@
 import type { ClipSource } from "./offline-export";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import { TimelineClip } from "./timeline-clip";
 import type { TimelineStep } from "./timeline";
 

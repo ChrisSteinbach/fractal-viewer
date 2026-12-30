@@ -13,7 +13,7 @@ import {
   MIN_W_POSITION,
   MIN_W_SCALE,
   MIN_W_SHEAR,
-} from "./state";
+} from "./state-params";
 
 import {
   type AxisRows,
@@ -225,7 +225,7 @@ export class WEditor {
 
     // Rotation/Shear W share the same three plane keys (see W_PLANES) and the
     // same MIN_W_ANGLE/MAX_W_ANGLE range persist.ts clamps against on decode
-    // (state.ts's doc) — deriving the slider's degree bounds from those
+    // (state-params.ts's doc) — deriving the slider's degree bounds from those
     // radian constants, rather than repeating -180/180 as a bare literal,
     // keeps the wire format and this widget sharing one source.
     const rotationGroup = this.rows.subgroup(details, "Rotation W");

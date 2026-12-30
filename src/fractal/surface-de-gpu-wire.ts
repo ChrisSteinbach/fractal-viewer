@@ -9,7 +9,7 @@ import {
   type ResolvedLatticeTiling,
   type ResolvedTiling,
 } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 import {
   SURFACE_GPU_SCHEDULE_MAX_DEPTH,

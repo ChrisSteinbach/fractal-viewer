@@ -6,14 +6,15 @@ import {
   type ResolvedTiling,
   isResolvedLatticeTiling,
 } from "../fractal/tiling";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 import {
   type Surface4SystemProgram,
   type Surface4SystemWants,
   surface4SystemProgramMismatch,
   surface4SystemWants,
 } from "./surface-system-program-4d";
-import { type SurfaceDE4, slabExact4 } from "../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
+import { slabExact4 } from "../fractal/surface-de-4d";
 import type * as THREE from "three";
 import { surfaceTilingWouldChange } from "./surface-material-tiling-install";
 

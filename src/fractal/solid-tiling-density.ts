@@ -1,6 +1,6 @@
 import { shapeSdf } from "./shapes";
 import { foldToChamber, type ResolvedFiniteTiling } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import { sampleVoxelAlpha } from "./voxel-raymarch";
 
 /**

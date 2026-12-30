@@ -5,7 +5,7 @@ import {
   framingRadius4,
 } from "./framing-bounds";
 import { mulberry32 } from "../fractal/rng";
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 
 describe("framingBounds", () => {
   it("stays within the raw extent and keeps ~90%+ of it for a compact, outlier-free cloud", () => {

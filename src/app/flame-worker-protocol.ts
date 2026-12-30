@@ -5,12 +5,12 @@
  * in `flame-worker-core.ts`.
  */
 import type { accumulateFlame, FlameBalloonEcho } from "../fractal/flame";
-import type { Mat4 } from "../fractal/vec";
+import type { Mat4, Vec4 } from "../fractal/vec";
 import type { RenderColorInputs, PositionAxisColors } from "../fractal/color";
 import type { FlameLook } from "../fractal/flame-look-morph";
 import type { PaletteSpec } from "../fractal/palette";
 import type { TilingSpec } from "../fractal/tiling";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-shapes";
+import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
 import type {
   FlameAccumBackend,
   GpuBackendRequest,
@@ -25,7 +25,6 @@ import type {
   SymmetryPlane,
   Transform,
   Transform4,
-  Vec4,
 } from "../fractal/types";
 
 /**
@@ -55,7 +54,7 @@ export type FlameWorkerCommand =
       meshAssets?: readonly SerializedPreparedMeshAsset[];
       transforms: Transform[];
       finalTransform: Transform | null;
-      /** Row-major camera projection*view — see `flame.ts`'s `Mat4` doc. */
+      /** Row-major camera projection*view — see `vec.ts`'s `Mat4` doc. */
       projection: Mat4;
       /** Display resolution — fixed for the session's life. */
       width: number;
@@ -160,7 +159,7 @@ export type FlameWorkerCommand =
        * (see `FlameBackendSelection.handleGpuFailure`).
        */
       fourD?: {
-        /** The 4D transform set — see `chaos-game-4d.ts`'s `PreparedChaosGame4`. */
+        /** The 4D transform set — see `chaos-game-prepare-4d.ts`'s `PreparedChaosGame4`. */
         transforms4: Transform4[];
         finalTransform4: Transform4 | null;
         /** Initial row-major 4x4 rotor matrix (the

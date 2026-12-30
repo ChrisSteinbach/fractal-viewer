@@ -7,39 +7,57 @@ import {
   RedFormat,
   Texture,
 } from "three";
+import { buildSurfaceFragment } from "./surface-material-fragment";
+import { createSurfaceBlitMaterial } from "./surface-material-present";
+import { createSurfaceMaterial } from "./surface-material";
+import { materialSurfaceTiling } from "./surface-material-tiling-install";
 import {
-  buildSurfaceFragment,
-  createSurfaceBlitMaterial,
-  createSurfaceMaterial,
-  materialSurfaceTiling,
   packSurfaceBalloonPalette,
   packSurfaceBalloonTint,
+  setSurfaceBalloon,
+  setSurfaceMaterials,
+  setSurfaceGroundPlane,
+} from "./surface-material-scene";
+import {
   setBulbSystem,
+  setEscapeSystem,
+} from "./surface-material-escape-system";
+import {
   setSphereInversionSystem,
   setMengerSystem,
-  sphereInversionFitsFragmentArm,
   sphereInversionHitFloor,
-  SURFACE_SPHERE_INVERSION_COLOR_SLOTS,
-  SURFACE_SPHERE_INVERSION_TABLE_ENTRIES,
-  setEscapeSystem,
   setSphairahedronSystem,
   sphairahedronFragmentArmLimit,
+} from "./surface-material-subject-system";
+import {
+  sphereInversionFitsFragmentArm,
+  SPHERE_INVERSION_GLSL_COLOR_SLOTS as SURFACE_SPHERE_INVERSION_COLOR_SLOTS,
+  SPHERE_INVERSION_GLSL_TABLE_ENTRIES as SURFACE_SPHERE_INVERSION_TABLE_ENTRIES,
+  packSphereInversionGpuTables,
+  SPHERE_INVERSION_GPU_POLE_FLOOR,
+  SPHERE_INVERSION_GPU_SLACK,
+  sphereInversionF32,
+  sphereInversionWgslSource,
+  type SphereInversionGpuTables,
+} from "../fractal/surface-sphere-inversion-gpu";
+import {
   SURFACE_SPHAIRA_MAX_FACES,
   SURFACE_SPHAIRA_MAX_PIECES,
   SURFACE_SPHAIRA_MAX_TERMS,
-  setSurfaceBalloon,
+  SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
+} from "./surface-material-limits";
+import {
   setSurfaceGrid,
   setSurfaceGridEnabled,
-  setSurfaceMaterials,
-  setSurfaceGroundPlane,
   setSurfaceShapeMeshSdf,
-  setSurfaceSystem,
+} from "./surface-material-textures";
+import { setSurfaceSystem } from "./surface-material-ifs-system";
+import {
   surfaceFragmentFor,
   surfaceFragmentResolvedFor,
-  SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
-  SURFACE_GLSL_STRIP_BYTES,
-  SURFACE_MAX_MAPS,
-} from "./surface-material";
+} from "./surface-material-assembler";
+import { SURFACE_GLSL_STRIP_BYTES } from "./surface-material-preprocess";
+import { SURFACE_MAX_MAPS } from "./surface-system-program";
 
 import {
   PENTAGRID_FLOOR_GLSL,
@@ -67,33 +85,29 @@ import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
 import { shapeTrapInvNorm } from "../fractal/shape-trap";
 import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
+import { MESH_ASSET_IDS, type MeshAssetId } from "../fractal/mesh-asset";
 import {
-  MESH_ASSET_IDS,
   installCustomMeshAsset,
   meshAssetCatalogIndex,
   uninstallCustomMeshAsset,
-  type MeshAssetId,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
 import { prepareCustomMeshObj } from "../fractal/custom-mesh";
-import {
-  PEACE_SIGN_SHAPE,
-  SHAPE_MARCH_SAFETY,
-  type ShapeSpec,
-} from "../fractal/shapes";
+import { PEACE_SIGN_SHAPE, SHAPE_MARCH_SAFETY } from "../fractal/shapes";
+import type { ShapeSpec, ShapeTrap, Transform } from "../fractal/types";
 import type {
   SurfaceBalloonSpec,
   SurfaceGroundPlaneSpec,
-} from "./surface-material";
+} from "./surface-material-scene";
 import { balloonBall, buildBalloon } from "../fractal/balloon-ball";
 import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "../fractal/balloon";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
 import {
-  buildSurfaceDE,
   surfaceFoldRadii,
   CLASSIC_SURFACE_FOLD_RADII,
   SURFACE_FOLD_BEAM_WIDTH,
-  SURFACE_LENS_SWIRL,
-} from "../fractal/surface-de";
-import type { SurfaceDE, SurfaceDEMap } from "../fractal/surface-de";
+} from "../fractal/surface-de-state";
+import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
+import type { SurfaceDE, SurfaceDEMap } from "../fractal/surface-de-state";
 import {
   resolveTiling,
   TILING_GROUP_INFO,
@@ -101,8 +115,11 @@ import {
   type ResolvedFiniteTiling,
   type ResolvedLatticeTiling,
 } from "../fractal/tiling";
-import { defaultTransforms, sierpinskiTetrahedron } from "../fractal/presets";
-import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
+import {
+  defaultTransforms,
+  sierpinskiTetrahedron,
+} from "../fractal/presets-flakes";
+import type { Vec3 } from "../fractal/vec";
 import { createHash } from "node:crypto";
 import { PRE_PATTERN_SOURCE_HASHES } from "./surface-pattern-baseline";
 import { swirlLensShaderSource } from "../fractal/swirl-lens-shader";
@@ -121,14 +138,6 @@ import {
   sphereInversionHitInfo,
 } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
-import {
-  packSphereInversionGpuTables,
-  SPHERE_INVERSION_GPU_POLE_FLOOR,
-  SPHERE_INVERSION_GPU_SLACK,
-  sphereInversionF32,
-  sphereInversionWgslSource,
-  type SphereInversionGpuTables,
-} from "../fractal/surface-sphere-inversion-gpu";
 
 /** Intentional pattern-off source advance for the balloon palette arm. Kept
  * local to this feature test so the pre-pattern fixture remains the baseline

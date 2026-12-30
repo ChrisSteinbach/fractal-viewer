@@ -1,9 +1,13 @@
 /** Isolated-block picker, leak controls and the advanced transition matrix. */
-import { prepareChaosGame, resolveChaosEntry } from "../fractal/chaos-game";
+import {
+  prepareChaosGame,
+  resolveChaosEntry,
+} from "../fractal/chaos-game-prepare";
 import { transformColors } from "../fractal/color";
-import type { Transform, Vec3 } from "../fractal/types";
+import type { Transform } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { to255 } from "../fractal/vec";
-import { detectXaosBlocks, detectXaosLeaks, type XaosLeak } from "./state";
+import { detectXaosBlocks, detectXaosLeaks, type XaosLeak } from "./state-xaos";
 import type { XaosHandlers } from "./xaos-editor";
 import type { RangeNumberBounds } from "./range-number-control";
 
@@ -190,7 +194,7 @@ export class XaosPanel {
 
   /**
    * The n×n chi matrix, behind the Advanced disclosure: rows = FROM map,
-   * columns = TO map (`chaos-game.ts`'s `Transform.chaos` convention),
+   * columns = TO map (`types.ts`'s `Transform.chaos` convention),
    * every cell a NUMERIC input rather than a slider — a grid of two dozen
    * or more tiny range thumbs is exactly the tap-jump/pan hazard
    * `slider-scroll-guard.ts` exists to police, and a plain number input

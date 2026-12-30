@@ -6,9 +6,7 @@
  * what every variant arm, textual substitution and size rule adds up to, so
  * this pins that text (digest and length, resolved and emitted) across a
  * matrix of variants of the 3D and 4D tracers, every refusal message, and
- * the material each install leaves behind. It reaches the tracers only
- * through their public exports, so moving code between modules leaves it
- * untouched.
+ * the material each install leaves behind.
  *
  * The matrix is each family alone, each option alone, each pair of options,
  * each tiling choice with every option that composes with it, and that
@@ -27,8 +25,8 @@ import { buildBulbDE } from "../fractal/bulb-de";
 import { buildEscapeDE } from "../fractal/escape-de";
 import { buildMengerDE } from "../fractal/menger-de";
 import { resolveMengerTwist } from "../fractal/menger-twist";
-import { twentyFourCellFlake } from "../fractal/presets";
-import type { ShapeSpec } from "../fractal/shapes";
+import { twentyFourCellFlake } from "../fractal/presets-flakes";
+import type { ShapeSpec, ShapeTrap, Transform } from "../fractal/types";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import {
   resolveSphereInversion,
@@ -44,12 +42,9 @@ import {
   SURFACE_FOLD_SPHEREFOLD,
   type SurfaceDE,
   type SurfaceDEMap,
-} from "../fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  type SurfaceDE4,
-  type SurfaceDE4Map,
-} from "../fractal/surface-de-4d";
+} from "../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import type { SurfaceDE4, SurfaceDE4Map } from "../fractal/surface-de-state-4d";
 import { resolveSurfaceFinish } from "../fractal/surface-finish";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import {
@@ -58,9 +53,65 @@ import {
   type SurfaceMaterialSlots,
 } from "../fractal/surface-material-wire";
 import { resolveTiling, type ResolvedTiling } from "../fractal/tiling";
-import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
-import * as surface3 from "./surface-material";
-import * as surface4 from "./surface-material-4d";
+import type { Vec3 } from "../fractal/vec";
+import {
+  surfaceFragmentResolvedFor,
+  surfaceFragmentFor,
+} from "./surface-material-assembler";
+import { buildSurfaceFragment } from "./surface-material-fragment";
+import {
+  setSurfaceSystem,
+  retargetSurfaceSystem,
+} from "./surface-material-ifs-system";
+import {
+  setEscapeSystem,
+  setBulbSystem,
+  retargetEscapeSystem,
+  retargetBulbSystem,
+} from "./surface-material-escape-system";
+import {
+  setMengerSystem,
+  setSphairahedronSystem,
+  setSphereInversionSystem,
+  retargetMengerSystem,
+} from "./surface-material-subject-system";
+import { createSurfaceMaterial } from "./surface-material";
+import { surfaceSystemVariant } from "./surface-material-rebuild";
+import {
+  configureSurfaceLUTTexture,
+  setSurfaceGrid,
+  setSurfaceGridEnabled,
+  setSurfaceShapeMeshSdf,
+} from "./surface-material-textures";
+import {
+  setSurfaceLighting,
+  setSurfaceMaterials,
+  setSurfaceGroundPlane,
+  setSurfaceBalloon,
+  packSurfaceBalloonTint,
+  packSurfaceBalloonPalette,
+} from "./surface-material-scene";
+import {
+  createSurfaceBlitMaterial,
+  createSurfaceOpacityMixMaterial,
+} from "./surface-material-present";
+import {
+  surface4FragmentResolvedFor,
+  surface4FragmentFor,
+} from "./surface-material-4d-assembler";
+import {
+  setSurfaceSystem4,
+  retargetSurfaceSystem4,
+} from "./surface-material-4d-system";
+import { createSurfaceMaterial4 } from "./surface-material-4d";
+import { surface4SystemVariant } from "./surface-material-4d-rebuild";
+import {
+  setSurfaceView4,
+  setSurface4Lighting,
+  setSurface4Materials,
+  setSurface4GroundPlane,
+  setSurface4Balloon,
+} from "./surface-material-4d-scene";
 
 const FIXTURE = fileURLToPath(
   new URL("./surface-material-digest.json", import.meta.url),
@@ -154,9 +205,7 @@ interface Variant3 {
   hidden?: number;
 }
 
-function args3(
-  v: Variant3,
-): Parameters<typeof surface3.surfaceFragmentResolvedFor> {
+function args3(v: Variant3): Parameters<typeof surfaceFragmentResolvedFor> {
   return [
     v.escape ?? 0,
     v.lens ?? 0,
@@ -198,9 +247,7 @@ interface Variant4 {
   hidden?: number;
 }
 
-function args4(
-  v: Variant4,
-): Parameters<typeof surface4.surface4FragmentResolvedFor> {
+function args4(v: Variant4): Parameters<typeof surface4FragmentResolvedFor> {
   return [
     v.balloon ?? 0,
     v.plane ?? 0,
@@ -221,14 +268,14 @@ function args4(
 function pin3(v: Variant3): string {
   return attempt(
     () =>
-      `${textDigest(surface3.surfaceFragmentResolvedFor(...args3(v)))} ${textDigest(surface3.surfaceFragmentFor(...args3(v)))}`,
+      `${textDigest(surfaceFragmentResolvedFor(...args3(v)))} ${textDigest(surfaceFragmentFor(...args3(v)))}`,
   );
 }
 
 function pin4(v: Variant4): string {
   return attempt(
     () =>
-      `${textDigest(surface4.surface4FragmentResolvedFor(...args4(v)))} ${textDigest(surface4.surface4FragmentFor(...args4(v)))}`,
+      `${textDigest(surface4FragmentResolvedFor(...args4(v)))} ${textDigest(surface4FragmentFor(...args4(v)))}`,
   );
 }
 
@@ -481,7 +528,7 @@ function sourceBuilds(): Record<string, string> {
   return Object.fromEntries(
     [null, 1, 2, 3, 4].map((width) => [
       `3d|source|width=${width}`,
-      textDigest(surface3.buildSurfaceFragment(width)),
+      textDigest(buildSurfaceFragment(width)),
     ]),
   );
 }
@@ -751,13 +798,7 @@ const colors3: Vec3[] = [
 ];
 
 function pack3(material: THREE.ShaderMaterial, system: System3): void {
-  surface3.setSurfaceSystem(
-    material,
-    system.de,
-    colors3,
-    undefined,
-    system.tiling,
-  );
+  setSurfaceSystem(material, system.de, colors3, undefined, system.tiling);
 }
 
 const IDENTITY4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -908,7 +949,7 @@ function colors4(system: System4): Vec3[] {
 }
 
 function pack4(material: THREE.ShaderMaterial, system: System4): void {
-  surface4.setSurfaceSystem4(
+  setSurfaceSystem4(
     material,
     system.de,
     colors4(system),
@@ -982,25 +1023,24 @@ function forwardSystems(): Record<string, ForwardSystem> {
   const red: Vec3 = [1, 0, 0];
   const chain = () => buildEscapeDE([mandelbox([0.4, 0.3, 0.2])]);
   return {
-    escape: (m) => surface3.setEscapeSystem(m, chain(), red),
+    escape: (m) => setEscapeSystem(m, chain(), red),
     escapePosts: (m) =>
-      surface3.setEscapeSystem(
+      setEscapeSystem(
         m,
         buildEscapeDE([mandelbox([0.4, 0.3, 0.2], true)]),
         red,
       ),
-    escapeTrap: (m) => surface3.setEscapeSystem(m, chain(), red, TRAP),
+    escapeTrap: (m) => setEscapeSystem(m, chain(), red, TRAP),
     escapeGeometryTrap: (m) =>
-      surface3.setEscapeSystem(m, chain(), red, { ...TRAP, geometry: true }),
+      setEscapeSystem(m, chain(), red, { ...TRAP, geometry: true }),
     escapeMeshTrap: (m) =>
-      surface3.setEscapeSystem(m, chain(), red, { ...TRAP, shape: MESH }),
-    escapeTiled: (m) => surface3.setEscapeSystem(m, chain(), red, null, A3),
-    bulb: (m) => surface3.setBulbSystem(m, buildBulbDE([bulbTransform]), red),
-    bulbTrap: (m) =>
-      surface3.setBulbSystem(m, buildBulbDE([bulbTransform]), red, TRAP),
-    menger: (m) => surface3.setMengerSystem(m, mengerDE(), red),
+      setEscapeSystem(m, chain(), red, { ...TRAP, shape: MESH }),
+    escapeTiled: (m) => setEscapeSystem(m, chain(), red, null, A3),
+    bulb: (m) => setBulbSystem(m, buildBulbDE([bulbTransform]), red),
+    bulbTrap: (m) => setBulbSystem(m, buildBulbDE([bulbTransform]), red, TRAP),
+    menger: (m) => setMengerSystem(m, mengerDE(), red),
     sphaira: (m) =>
-      surface3.setSphairahedronSystem(m, sphairaDE(), [
+      setSphairahedronSystem(m, sphairaDE(), [
         [1, 0, 0],
         [0, 1, 0],
         [0, 0, 1],
@@ -1008,7 +1048,7 @@ function forwardSystems(): Record<string, ForwardSystem> {
       ]),
     sphereInversion: (m) => {
       const de = sphereInversionDE();
-      surface3.setSphereInversionSystem(m, de, sphereInversionColors(de.depth));
+      setSphereInversionSystem(m, de, sphereInversionColors(de.depth));
     },
     ifs: (m) => pack3(m, systems3().plain),
   };
@@ -1024,46 +1064,40 @@ function installs(): Record<string, string> {
   const s3 = systems3();
   for (const [from, a] of Object.entries(s3)) {
     for (const [to, b] of Object.entries(s3)) {
-      const material = surface3.createSurfaceMaterial();
+      const material = createSurfaceMaterial();
       pack3(material, a);
       pack3(material, b);
       out[`state|3d|${from}>${to}`] = state(material);
       out[`rebuild|3d|${from}>${to}`] = refusalOrNull(
-        () => surface3.surfaceSystemVariant(material, a.de, a.tiling).rebuild,
+        () => surfaceSystemVariant(material, a.de, a.tiling).rebuild,
       );
     }
-    const base = surface3.createSurfaceMaterial();
+    const base = createSurfaceMaterial();
     pack3(base, s3.plain);
     out[`retarget|3d|plain>${from}`] = refusalOrNull(() =>
-      surface3.retargetSurfaceSystem(base, a.de, colors3, undefined, a.tiling),
+      retargetSurfaceSystem(base, a.de, colors3, undefined, a.tiling),
     );
     out[`retargetState|3d|plain>${from}`] = state(base);
   }
   const s4 = systems4();
   for (const [from, a] of Object.entries(s4)) {
     for (const [to, b] of Object.entries(s4)) {
-      const material = surface4.createSurfaceMaterial4();
+      const material = createSurfaceMaterial4();
       pack4(material, a);
       pack4(material, b);
       out[`state|4d|${from}>${to}`] = state(material);
       out[`rebuild|4d|${from}>${to}`] = refusalOrNull(
-        () => surface4.surface4SystemVariant(material, a.de, a.tiling).rebuild,
+        () => surface4SystemVariant(material, a.de, a.tiling).rebuild,
       );
     }
-    const base = surface4.createSurfaceMaterial4();
+    const base = createSurfaceMaterial4();
     pack4(base, s4.plain);
     out[`retarget|4d|plain>${from}`] = refusalOrNull(() =>
-      surface4.retargetSurfaceSystem4(
-        base,
-        a.de,
-        colors4(a),
-        undefined,
-        a.tiling,
-      ),
+      retargetSurfaceSystem4(base, a.de, colors4(a), undefined, a.tiling),
     );
     out[`retargetState|4d|plain>${from}`] = state(base);
   }
-  const swirl = surface4.createSurfaceMaterial4();
+  const swirl = createSurfaceMaterial4();
   pack4(swirl, { de: swirlDE4(), tiling: null });
   out["state|4d|swirl"] = variantKey(swirl);
 
@@ -1072,13 +1106,13 @@ function installs(): Record<string, string> {
   const forward = forwardSystems();
   for (const [from, a] of Object.entries(forward)) {
     for (const [to, b] of Object.entries(forward)) {
-      const material = surface3.createSurfaceMaterial();
+      const material = createSurfaceMaterial();
       a(material);
       b(material);
       out[`state|forward|${from}>${to}`] = variantKey(material);
     }
     for (const [arm, retarget] of Object.entries(FORWARD_RETARGETS)) {
-      const m = surface3.createSurfaceMaterial();
+      const m = createSurfaceMaterial();
       a(m);
       out[`retarget|forward|${from}|${arm}`] = refusalOrNull(() => retarget(m));
       out[`retargetKey|forward|${from}|${arm}`] = variantKey(m);
@@ -1092,21 +1126,20 @@ const FORWARD_RETARGETS: Record<
   (material: THREE.ShaderMaterial) => string | null
 > = {
   escape: (m) =>
-    surface3.retargetEscapeSystem(
+    retargetEscapeSystem(
       m,
       buildEscapeDE([mandelbox([0.1, -0.2, 0.6])]),
       [0, 1, 0],
     ),
   escapeTrap: (m) =>
-    surface3.retargetEscapeSystem(
+    retargetEscapeSystem(
       m,
       buildEscapeDE([mandelbox([0.1, -0.2, 0.6])]),
       [0, 1, 0],
       TRAP,
     ),
-  bulb: (m) =>
-    surface3.retargetBulbSystem(m, buildBulbDE([bulbTransform]), [0, 0, 1]),
-  menger: (m) => surface3.retargetMengerSystem(m, mengerDE(), [0, 1, 0]),
+  bulb: (m) => retargetBulbSystem(m, buildBulbDE([bulbTransform]), [0, 0, 1]),
+  menger: (m) => retargetMengerSystem(m, mengerDE(), [0, 1, 0]),
 };
 
 function gridTexture(fill: number): THREE.Data3DTexture {
@@ -1126,7 +1159,7 @@ function lutTexture(): THREE.DataTexture {
     4,
     1,
   );
-  surface3.configureSurfaceLUTTexture(texture);
+  configureSurfaceLUTTexture(texture);
   return texture;
 }
 
@@ -1196,98 +1229,77 @@ function lifecycle(): Record<string, string> {
       }
     }
   };
-  const m3 = surface3.createSurfaceMaterial();
+  const m3 = createSurfaceMaterial();
   const s3 = systems3();
   run("3d", m3, [
     ["install", () => pack3(m3, s3.plain)],
-    ["grid", () => surface3.setSurfaceGrid(m3, gridTexture(1), 2)],
-    ["grid again", () => surface3.setSurfaceGrid(m3, gridTexture(2), 3)],
-    ["grid off", () => surface3.setSurfaceGridEnabled(m3, false)],
-    ["grid none", () => surface3.setSurfaceGrid(m3, null)],
-    ["mesh sdf", () => surface3.setSurfaceShapeMeshSdf(m3, [MESH])],
-    ["mesh sdf gone", () => surface3.setSurfaceShapeMeshSdf(m3, [])],
-    [
-      "lighting",
-      () => surface3.setSurfaceLighting(m3, DEFAULT_SURFACE_LIGHTING),
-    ],
-    ["lighting off", () => surface3.setSurfaceLighting(m3, undefined)],
-    ["finish", () => surface3.setSurfaceMaterials(m3, finishSlots(false))],
-    ["pattern", () => surface3.setSurfaceMaterials(m3, finishSlots(true))],
-    ["materials off", () => surface3.setSurfaceMaterials(m3, null)],
-    ["ground", () => surface3.setSurfaceGroundPlane(m3, GROUND)],
-    ["ground off", () => surface3.setSurfaceGroundPlane(m3, null)],
-    ["balloon", () => surface3.setSurfaceBalloon(m3, BALLOON)],
-    [
-      "balloon tint",
-      () => surface3.packSurfaceBalloonTint(m3, [1, 0.5, 0], 0.5),
-    ],
-    [
-      "balloon palette",
-      () => surface3.packSurfaceBalloonPalette(m3, lutTexture()),
-    ],
-    ["ground over balloon", () => surface3.setSurfaceGroundPlane(m3, GROUND)],
-    ["balloon palette off", () => surface3.packSurfaceBalloonPalette(m3, null)],
-    ["balloon off", () => surface3.setSurfaceBalloon(m3, null)],
+    ["grid", () => setSurfaceGrid(m3, gridTexture(1), 2)],
+    ["grid again", () => setSurfaceGrid(m3, gridTexture(2), 3)],
+    ["grid off", () => setSurfaceGridEnabled(m3, false)],
+    ["grid none", () => setSurfaceGrid(m3, null)],
+    ["mesh sdf", () => setSurfaceShapeMeshSdf(m3, [MESH])],
+    ["mesh sdf gone", () => setSurfaceShapeMeshSdf(m3, [])],
+    ["lighting", () => setSurfaceLighting(m3, DEFAULT_SURFACE_LIGHTING)],
+    ["lighting off", () => setSurfaceLighting(m3, undefined)],
+    ["finish", () => setSurfaceMaterials(m3, finishSlots(false))],
+    ["pattern", () => setSurfaceMaterials(m3, finishSlots(true))],
+    ["materials off", () => setSurfaceMaterials(m3, null)],
+    ["ground", () => setSurfaceGroundPlane(m3, GROUND)],
+    ["ground off", () => setSurfaceGroundPlane(m3, null)],
+    ["balloon", () => setSurfaceBalloon(m3, BALLOON)],
+    ["balloon tint", () => packSurfaceBalloonTint(m3, [1, 0.5, 0], 0.5)],
+    ["balloon palette", () => packSurfaceBalloonPalette(m3, lutTexture())],
+    ["ground over balloon", () => setSurfaceGroundPlane(m3, GROUND)],
+    ["balloon palette off", () => packSurfaceBalloonPalette(m3, null)],
+    ["balloon off", () => setSurfaceBalloon(m3, null)],
     ["dispose", () => m3.dispose()],
     ["reinstall", () => pack3(m3, s3.plain)],
   ]);
-  const lattice3 = surface3.createSurfaceMaterial();
+  const lattice3 = createSurfaceMaterial();
   run("3d lattice", lattice3, [
     ["install", () => pack3(lattice3, s3.lattice)],
-    ["balloon", () => surface3.setSurfaceBalloon(lattice3, BALLOON)],
+    ["balloon", () => setSurfaceBalloon(lattice3, BALLOON)],
   ]);
-  const scheduled = surface3.createSurfaceMaterial();
+  const scheduled = createSurfaceMaterial();
   run("3d arms", scheduled, [
     ["install", () => pack3(scheduled, s3.schedule)],
-    ["ground", () => surface3.setSurfaceGroundPlane(scheduled, GROUND)],
-    [
-      "lighting",
-      () => surface3.setSurfaceLighting(scheduled, DEFAULT_SURFACE_LIGHTING),
-    ],
-    [
-      "materials",
-      () => surface3.setSurfaceMaterials(scheduled, finishSlots(true)),
-    ],
+    ["ground", () => setSurfaceGroundPlane(scheduled, GROUND)],
+    ["lighting", () => setSurfaceLighting(scheduled, DEFAULT_SURFACE_LIGHTING)],
+    ["materials", () => setSurfaceMaterials(scheduled, finishSlots(true))],
     ["emitter", () => pack3(scheduled, s3.meshEmitter)],
-    ["balloon", () => surface3.setSurfaceBalloon(scheduled, BALLOON)],
+    ["balloon", () => setSurfaceBalloon(scheduled, BALLOON)],
   ]);
   const forward = forwardSystems();
   for (const name of ["menger", "sphaira", "escapeTrap", "bulb"]) {
-    const material = surface3.createSurfaceMaterial();
+    const material = createSurfaceMaterial();
     run(`3d ${name}`, material, [
       ["install", () => forward[name](material)],
-      [
-        "materials",
-        () => surface3.setSurfaceMaterials(material, finishSlots(false)),
-      ],
-      ["ground", () => surface3.setSurfaceGroundPlane(material, GROUND)],
+      ["materials", () => setSurfaceMaterials(material, finishSlots(false))],
+      ["ground", () => setSurfaceGroundPlane(material, GROUND)],
       [
         "lighting",
-        () => surface3.setSurfaceLighting(material, DEFAULT_SURFACE_LIGHTING),
+        () => setSurfaceLighting(material, DEFAULT_SURFACE_LIGHTING),
       ],
-      ["balloon", () => surface3.setSurfaceBalloon(material, BALLOON)],
+      ["balloon", () => setSurfaceBalloon(material, BALLOON)],
     ]);
   }
-  const m4 = surface4.createSurfaceMaterial4();
+  const m4 = createSurfaceMaterial4();
   const s4 = systems4();
   const rotor = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.6, 0.8, 0, 0, -0.8, 0.6];
   run("4d", m4, [
     ["install", () => pack4(m4, s4.plain)],
-    ["view", () => surface4.setSurfaceView4(m4, rotor, 0.25, 0.1)],
-    ["mesh sdf", () => surface3.setSurfaceShapeMeshSdf(m4, [MESH])],
-    [
-      "lighting",
-      () => surface4.setSurface4Lighting(m4, DEFAULT_SURFACE_LIGHTING),
-    ],
-    ["lighting off", () => surface4.setSurface4Lighting(m4, undefined)],
-    ["finish", () => surface4.setSurface4Materials(m4, finishSlots(false))],
-    ["pattern", () => surface4.setSurface4Materials(m4, finishSlots(true))],
-    ["materials off", () => surface4.setSurface4Materials(m4, null)],
-    ["ground", () => surface4.setSurface4GroundPlane(m4, GROUND)],
-    ["balloon", () => surface4.setSurface4Balloon(m4, BALLOON)],
-    ["ground over balloon", () => surface4.setSurface4GroundPlane(m4, GROUND)],
-    ["balloon off", () => surface4.setSurface4Balloon(m4, null)],
-    ["ground off", () => surface4.setSurface4GroundPlane(m4, null)],
+    ["view", () => setSurfaceView4(m4, rotor, 0.25, 0.1)],
+    ["mesh sdf", () => setSurfaceShapeMeshSdf(m4, [MESH])],
+    ["lighting", () => setSurface4Lighting(m4, DEFAULT_SURFACE_LIGHTING)],
+    ["lighting off", () => setSurface4Lighting(m4, undefined)],
+    ["finish", () => setSurface4Materials(m4, finishSlots(false))],
+    ["pattern", () => setSurface4Materials(m4, finishSlots(true))],
+    ["materials off", () => setSurface4Materials(m4, null)],
+    ["ground", () => setSurface4GroundPlane(m4, GROUND)],
+    ["balloon", () => setSurface4Balloon(m4, BALLOON)],
+    ["ground over balloon", () => setSurface4GroundPlane(m4, GROUND)],
+    ["balloon off", () => setSurface4Balloon(m4, null)],
+    ["ground off", () => setSurface4GroundPlane(m4, null)],
     ["dispose", () => m4.dispose()],
     ["reinstall", () => pack4(m4, s4.plain)],
   ]);
@@ -1297,34 +1309,31 @@ function lifecycle(): Record<string, string> {
     "tiledFolded",
     "lattice",
   ]) {
-    const material = surface4.createSurfaceMaterial4();
+    const material = createSurfaceMaterial4();
     run(`4d ${name}`, material, [
       ["install", () => pack4(material, s4[name])],
-      ["slab", () => surface4.setSurfaceView4(material, rotor, 0.25, 0.1)],
-      [
-        "materials",
-        () => surface4.setSurface4Materials(material, finishSlots(true)),
-      ],
-      ["ground", () => surface4.setSurface4GroundPlane(material, GROUND)],
-      ["balloon", () => surface4.setSurface4Balloon(material, BALLOON)],
+      ["slab", () => setSurfaceView4(material, rotor, 0.25, 0.1)],
+      ["materials", () => setSurface4Materials(material, finishSlots(true))],
+      ["ground", () => setSurface4GroundPlane(material, GROUND)],
+      ["balloon", () => setSurface4Balloon(material, BALLOON)],
       [
         "lighting",
-        () => surface4.setSurface4Lighting(material, DEFAULT_SURFACE_LIGHTING),
+        () => setSurface4Lighting(material, DEFAULT_SURFACE_LIGHTING),
       ],
     ]);
   }
-  const swirl = surface4.createSurfaceMaterial4();
+  const swirl = createSurfaceMaterial4();
   run("4d swirl", swirl, [
     ["install", () => pack4(swirl, { de: swirlDE4(), tiling: null })],
-    ["slab", () => surface4.setSurfaceView4(swirl, rotor, 0.25, 0.1)],
-    ["ground", () => surface4.setSurface4GroundPlane(swirl, GROUND)],
+    ["slab", () => setSurfaceView4(swirl, rotor, 0.25, 0.1)],
+    ["ground", () => setSurface4GroundPlane(swirl, GROUND)],
   ]);
-  const blit = surface3.createSurfaceBlitMaterial(lutTexture());
+  const blit = createSurfaceBlitMaterial(lutTexture());
   out["life|blit"] = state(blit);
-  const mix = surface3.createSurfaceOpacityMixMaterial(lutTexture());
+  const mix = createSurfaceOpacityMixMaterial(lutTexture());
   out["life|opacity mix"] = state(mix);
-  out["life|fresh 3d"] = state(surface3.createSurfaceMaterial());
-  out["life|fresh 4d"] = state(surface4.createSurfaceMaterial4());
+  out["life|fresh 3d"] = state(createSurfaceMaterial());
+  out["life|fresh 4d"] = state(createSurfaceMaterial4());
   return out;
 }
 
@@ -1361,19 +1370,19 @@ function setterRefusals(): Record<string, string> {
   };
   const bare = () =>
     new THREE.ShaderMaterial({
-      uniforms: surface3.createSurfaceMaterial().uniforms,
+      uniforms: createSurfaceMaterial().uniforms,
     });
   const bare4 = () =>
     new THREE.ShaderMaterial({
-      uniforms: surface4.createSurfaceMaterial4().uniforms,
+      uniforms: createSurfaceMaterial4().uniforms,
     });
   const chain = buildEscapeDE([mandelbox([0.4, 0.3, 0.2])]);
   const sphaira = sphairaDE();
   const inversion = sphereInversionDE();
   const vault = resolveSphereInversion({ arrangement: "cross8", depth: 3 });
   if (!vault.ok) throw new Error(vault.reasons.join("; "));
-  const fresh3 = () => surface3.createSurfaceMaterial();
-  const fresh4 = () => surface4.createSurfaceMaterial4();
+  const fresh3 = () => createSurfaceMaterial();
+  const fresh4 = () => createSurfaceMaterial4();
   const lattice = TILINGS3.lattice;
   const clippedMesh = resolveTiling({ group: "a3", clip: MESH })!;
   const overflowSlots: SurfaceMaterialSlots = {
@@ -1383,38 +1392,28 @@ function setterRefusals(): Record<string, string> {
     optics: false,
   };
   const cases: Record<string, () => void> = {
-    "3d too many records": () =>
-      surface3.setSurfaceSystem(fresh3(), many(30), colors3),
+    "3d too many records": () => setSurfaceSystem(fresh3(), many(30), colors3),
     "3d too many shade slots": () =>
-      surface3.setSurfaceSystem(fresh3(), tooManyShades, colors3),
-    "3d too few colors": () =>
-      surface3.setSurfaceSystem(fresh3(), s3.plain.de, []),
-    "3d no post block": () =>
-      surface3.setSurfaceSystem(bare(), s3.posts.de, colors3),
-    "3d bad state wire": () =>
-      surface3.setSurfaceSystem(fresh3(), badWire, colors3),
+      setSurfaceSystem(fresh3(), tooManyShades, colors3),
+    "3d too few colors": () => setSurfaceSystem(fresh3(), s3.plain.de, []),
+    "3d no post block": () => setSurfaceSystem(bare(), s3.posts.de, colors3),
+    "3d bad state wire": () => setSurfaceSystem(fresh3(), badWire, colors3),
     "3d tiling non-canonical info": () =>
-      surface3.setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, {
+      setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, {
         ...A3,
         info: { ...A3.info },
       }),
     "3d tiling 4D group": () =>
-      surface3.setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, A4),
+      setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, A4),
     "3d tiling mesh clip": () =>
-      surface3.setSurfaceSystem(
-        fresh3(),
-        s3.plain.de,
-        colors3,
-        undefined,
-        clippedMesh,
-      ),
+      setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, clippedMesh),
     "3d lattice non-canonical": () =>
-      surface3.setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, {
+      setSurfaceSystem(fresh3(), s3.plain.de, colors3, undefined, {
         ...lattice,
         h: 9,
       }),
     "3d lattice radius": () =>
-      surface3.setSurfaceSystem(
+      setSurfaceSystem(
         fresh3(),
         s3.plain.de,
         colors3,
@@ -1423,43 +1422,39 @@ function setterRefusals(): Record<string, string> {
       ),
     "3d lattice over balloon": () => {
       const m = fresh3();
-      surface3.setSurfaceBalloon(m, BALLOON);
-      surface3.setSurfaceSystem(m, s3.plain.de, colors3, undefined, lattice);
+      setSurfaceBalloon(m, BALLOON);
+      setSurfaceSystem(m, s3.plain.de, colors3, undefined, lattice);
     },
     "3d escape too many links": () =>
-      surface3.setEscapeSystem(
+      setEscapeSystem(
         fresh3(),
         { ...chain, links: Array.from({ length: 30 }, () => chain.links[0]) },
         [1, 0, 0],
       ),
-    "3d escape no post block": () =>
-      surface3.setEscapeSystem(bare(), chain, [1, 0, 0]),
+    "3d escape no post block": () => setEscapeSystem(bare(), chain, [1, 0, 0]),
     "3d sphaira too big": () =>
-      surface3.setSphairahedronSystem(
-        fresh3(),
-        { ...sphaira, faceCount: 999 },
-        [[1, 0, 0]],
-      ),
+      setSphairahedronSystem(fresh3(), { ...sphaira, faceCount: 999 }, [
+        [1, 0, 0],
+      ]),
     "3d sphaira too few colors": () =>
-      surface3.setSphairahedronSystem(fresh3(), sphaira, [[1, 0, 0]]),
+      setSphairahedronSystem(fresh3(), sphaira, [[1, 0, 0]]),
     "3d sphere inversion 4D tables": () =>
-      surface3.setSphereInversionSystem(
+      setSphereInversionSystem(
         fresh3(),
         buildSphereInversionDE4(vault.construction),
         sphereInversionColors(3),
       ),
     "3d sphere inversion too few colors": () =>
-      surface3.setSphereInversionSystem(fresh3(), inversion, []),
+      setSphereInversionSystem(fresh3(), inversion, []),
     "3d sphere inversion no block": () =>
-      surface3.setSphereInversionSystem(
+      setSphereInversionSystem(
         bare(),
         inversion,
         sphereInversionColors(inversion.depth),
       ),
-    "3d too many materials": () =>
-      surface3.setSurfaceMaterials(fresh3(), overflowSlots),
+    "3d too many materials": () => setSurfaceMaterials(fresh3(), overflowSlots),
     "4d fold final": () =>
-      surface4.setSurfaceSystem4(
+      setSurfaceSystem4(
         fresh4(),
         {
           ...s4.plain.de,
@@ -1470,26 +1465,22 @@ function setterRefusals(): Record<string, string> {
         colors4(s4.plain),
       ),
     "4d too many records": () =>
-      surface4.setSurfaceSystem4(fresh4(), many4(60), colors3),
+      setSurfaceSystem4(fresh4(), many4(60), colors3),
     "4d too many shade slots": () =>
-      surface4.setSurfaceSystem4(fresh4(), tooManyShades4, colors3),
-    "4d too few colors": () =>
-      surface4.setSurfaceSystem4(fresh4(), s4.plain.de, []),
-    "4d no map block": () =>
-      surface4.setSurfaceSystem4(bare4(), s4.plain.de, colors3),
-    "4d bad state wire": () =>
-      surface4.setSurfaceSystem4(fresh4(), badWire4, colors3),
+      setSurfaceSystem4(fresh4(), tooManyShades4, colors3),
+    "4d too few colors": () => setSurfaceSystem4(fresh4(), s4.plain.de, []),
+    "4d no map block": () => setSurfaceSystem4(bare4(), s4.plain.de, colors3),
+    "4d bad state wire": () => setSurfaceSystem4(fresh4(), badWire4, colors3),
     "4d too many materials": () =>
-      surface4.setSurface4Materials(fresh4(), {
+      setSurface4Materials(fresh4(), {
         ...overflowSlots,
         slots: Array.from({ length: 70 }, () => finishSlots(false).slots[0]),
       }),
-    "4d materials no map block": () =>
-      surface4.setSurface4Materials(bare4(), null),
+    "4d materials no map block": () => setSurface4Materials(bare4(), null),
     "4d plane over balloon": () => {
       const m = fresh4();
-      surface4.setSurface4Balloon(m, BALLOON);
-      surface4.setSurface4GroundPlane(m, GROUND);
+      setSurface4Balloon(m, BALLOON);
+      setSurface4GroundPlane(m, GROUND);
     },
   };
   return Object.fromEntries(
@@ -1500,27 +1491,7 @@ function setterRefusals(): Record<string, string> {
   );
 }
 
-/** The two facades' export lists and the value of every plain export. */
-function exportsOf(): Record<string, string> {
-  const describeModule = (module: Record<string, unknown>): string =>
-    JSON.stringify(
-      Object.keys(module)
-        .sort()
-        .map((name) => {
-          const value = module[name];
-          return typeof value === "function"
-            ? [name, "function", value.length]
-            : [name, typeof value, value];
-        }),
-    );
-  return {
-    "exports|surface-material": sha(describeModule(surface3)),
-    "exports|surface-material-4d": sha(describeModule(surface4)),
-  };
-}
-
 const GROUPS: Record<string, () => Record<string, string>> = {
-  exports: exportsOf,
   sources: sourceBuilds,
   "3D variants": matrix3,
   "4D variants": matrix4,

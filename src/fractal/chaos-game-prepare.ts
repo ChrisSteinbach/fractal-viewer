@@ -4,7 +4,6 @@
  * schedule's table, the kaleidoscope's slots and rotations, and
  * `prepareChaosGame`. Selection, weights, color and the schedule table have no
  * dimension, so `chaos-game-prepare-4d.ts` imports them from here.
- * `chaos-game.ts` re-exports the public names.
  */
 
 import { composeAffine, symmetryRotation } from "./affine";
@@ -18,14 +17,11 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec3,
   Affine,
 } from "./types";
-import {
-  composeVariations,
-  preAffineCoupling,
-  type VariationBlend,
-} from "./variations";
+import type { Vec3 } from "./vec";
+import { composeVariations, type VariationBlend } from "./variations";
+import { preAffineCoupling } from "./variation-params";
 
 /** Uint8 transform indices cap the system at 256 maps. */
 export const MAX_TRANSFORMS = 256;
@@ -97,7 +93,7 @@ export function resolvePlotWeight(opacity: number | undefined): number {
  * once, so an opacity-free document runs the pre-feature deposit exactly.
  * Indexed like `PreparedChaosGame.colorIndex` (`idx % baseTransformCount`),
  * so every kaleidoscope copy plots as the map it copies. Shared by
- * `prepareChaosGame` and `chaos-game-4d.ts`'s `prepareChaosGame4`.
+ * `prepareChaosGame` and `chaos-game-prepare-4d.ts`'s `prepareChaosGame4`.
  */
 export function preparePlotWeights(
   transforms: readonly { opacity?: number }[],
@@ -180,7 +176,7 @@ export function compactPoints<T extends Float32Array | Uint8Array>(
  * the `[0, 1]` gradient, `0.5` for a lone map (there is no "spread" to speak
  * of, and `0 / 0` would not be one). This is the ONE definition of that
  * derived slot — {@link prepareChaosGame}, `chaos-game-4d.ts`'s
- * {@link import("./chaos-game-4d").prepareChaosGame4}, both WGSL packers
+ * {@link import("./chaos-game-prepare-4d").prepareChaosGame4}, both WGSL packers
  * (`flame-gpu.ts` / `flame-gpu-4d.ts`), `morph.ts`'s absent-side fallback and
  * the transform editor's readout all resolve through it, so a flame's colors
  * cannot drift between the CPU oracle, the GPU kernel and the UI.
@@ -273,7 +269,7 @@ export interface ChaosSelection {
  * degenerate row belongs to the chi matrix editor.
  *
  * Selection has no dimension — this is shared by `prepareChaosGame` and
- * `chaos-game-4d.ts`'s `prepareChaosGame4` rather than duplicated, exactly
+ * `chaos-game-prepare-4d.ts`'s `prepareChaosGame4` rather than duplicated, exactly
  * like {@link effectiveSymmetryOrder}.
  */
 export function buildChaosSelection(
@@ -359,7 +355,7 @@ export interface PreparedSchedule {
  * exactly the way {@link prepareChaosGame} builds the main table (absent
  * weight means 1; `weighted` only when some weight differs from 1 AND the
  * total is a positive finite number). Shared by {@link prepareSchedule} and
- * `chaos-game-4d.ts`'s `prepareSchedule4` — selection has no dimension,
+ * `chaos-game-prepare-4d.ts`'s `prepareSchedule4` — selection has no dimension,
  * `buildChaosSelection`'s own reasoning — so the two dimensions cannot
  * drift on what a B weight means.
  */
@@ -434,7 +430,7 @@ export function prepareSchedule(
  * Largest symmetry order `<= requestedOrder` (and always `>= 1`) whose
  * expanded transform count (`order * baseTransformCount`) fits within
  * {@link MAX_TRANSFORMS} — the same "ask for N, get the largest N that fits"
- * shape as `flame.ts`'s `clampSupersampleToBudget`. `requestedOrder` is
+ * shape as `flame-histogram.ts`'s `clampSupersampleToBudget`. `requestedOrder` is
  * floored to an integer and floored at 1 first, so a fractional or
  * non-finite input degrades gracefully rather than propagating; exported so
  * the UI can show the same "reduced to Nx" fact `prepareChaosGame` itself
@@ -460,7 +456,7 @@ export function effectiveSymmetryOrder(
  * further scaled by `symmetry.blend` clamped to [0, 1] (absent = 1, the full
  * kaleidoscope).
  *
- * The ONE table {@link prepareChaosGame}, `chaos-game-4d.ts`'s
+ * The ONE table {@link prepareChaosGame}, `chaos-game-prepare-4d.ts`'s
  * `prepareChaosGame4` and both GPU flame packers (`flame-gpu.ts`,
  * `flame-gpu-4d.ts`) build, so a crossfading kaleidoscope (`morph.ts`'s
  * symmetry rule) thins identically on every engine. At the default blend the

@@ -6,7 +6,7 @@
  */
 
 import { latticePresentationPolicyOf } from "../fractal/lattice-march";
-import { writeSurfaceGpuRootHidden } from "../fractal/surface-de-gpu";
+import { writeSurfaceGpuRootHidden } from "../fractal/surface-de-gpu-maps";
 import type { SurfaceOpacityState } from "../fractal/surface-opacity";
 import { isResolvedLatticeTiling, resolveTiling } from "../fractal/tiling";
 import {

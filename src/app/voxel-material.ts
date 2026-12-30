@@ -11,13 +11,12 @@ import {
   type ResolvedTiling,
 } from "../fractal/tiling";
 import type { PresentationFloorSpec } from "../fractal/presentation-floor";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { lightDirection } from "../fractal/vec";
 import {
   VOXEL_MAX_HIERARCHY_TRAVERSAL_CELL_SPAN,
   type VoxelMaxHierarchy,
 } from "../fractal/voxel-max-hierarchy";
-export { sampleVoxelAlpha } from "../fractal/voxel-raymarch";
 import { DARK_BACKDROP } from "./background";
 import { hexToRgb01 } from "../fractal/color";
 import { VOXEL_VERTEX } from "./voxel-shader-base";

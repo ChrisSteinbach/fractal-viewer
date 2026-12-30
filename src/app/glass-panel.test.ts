@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import type { UiHandlers } from "./ui";
-import { initialState, setGlass, setRenderMode } from "./state";
-import type { AppState } from "./state";
+import type { UiHandlers } from "./ui-handlers";
+import { initialState } from "./state-initial";
+import { setGlass } from "./state-renderers";
+import { setRenderMode } from "./state-view";
+import type { AppState } from "./state-model";
 import { presetLoadState } from "./preset-load";
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import type { GlassSettings } from "../fractal/glass-settings";
 import indexHtml from "./index.html?raw";
 

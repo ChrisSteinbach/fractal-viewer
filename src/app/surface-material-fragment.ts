@@ -2,7 +2,7 @@
  * The 3D tracer's fragment source: every variant arm in one template,
  * resolved per variant by surface-material-assembler.ts.
  */
-import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de-state";
 import { SURFACE_CONDENSATION_DECLS_GLSL } from "./surface-material-glsl-condensation";
 import {
   SURFACE_QUERY_HELPERS_GLSL,

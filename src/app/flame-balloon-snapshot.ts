@@ -12,8 +12,8 @@ import { resolvePointTilingSession } from "../fractal/point-tiling-session";
 import { isLatticeTilingSpec } from "../fractal/tiling";
 import { hexToRgb01 } from "../fractal/color";
 import type { FractalScene } from "./scene";
-import { resolveBalloonPalette } from "./state";
-import type { AppState } from "./state";
+import { resolveBalloonPalette } from "./state-look";
+import type { AppState } from "./state-model";
 
 export interface BalloonSnapshotDeps {
   state: () => AppState;

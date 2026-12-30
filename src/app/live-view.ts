@@ -3,17 +3,18 @@
 import type { SurfaceCalls } from "./surface-scene";
 import { toTransform4 } from "../fractal/affine4";
 import { resolvePalette } from "../fractal/palette";
-import type { Vec4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 import { AUTO_ORBIT_RATE } from "./block-motion";
 import type { CloudResult4D } from "./cloud-worker-core";
-import type { FlameWorkerCommand } from "./flame-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-protocol";
 import type { FourDView, FourDTween, FourDPose } from "./four-d-view";
 import type { OrbitCamera } from "./orbit";
 import { FOUR_D_SLICE_WIDTH } from "./points-look";
 import { wSupport } from "./rotor4";
 import type { FractalScene } from "./scene";
-import type { AppState } from "./state";
-import type { Ui, UiHandlers } from "./ui";
+import type { AppState } from "./state-model";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 import { resolveAutoMotion } from "./viewer-prefs";
 type WorkerView = Extract<FlameWorkerCommand, { type: "setFourDView" }>["view"];
 type Handlers = Pick<

@@ -4,8 +4,8 @@
  */
 import type { OpenedLink } from "./opened-link";
 import type { RendererLayout } from "./renderer-switch";
-import { setPanelOpen } from "./state";
-import type { AppState, RenderMode } from "./state";
+import { setPanelOpen } from "./state-view";
+import type { AppState, RenderMode } from "./state-model";
 import type { PointsAxisProjection } from "./points-view-layout";
 import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";

@@ -4,7 +4,8 @@
  */
 
 import { STAR_PRISM_SHAPE } from "./shapes";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /** A ring of the {@link christmasTree}: so many branches, each so much of the
  * whole tree's size and pointing so far below the horizontal. */

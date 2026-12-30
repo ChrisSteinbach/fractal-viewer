@@ -1,9 +1,9 @@
 /** Scalar binding contract, model-domain numeric adapters and input dispatch. */
 import type { ShapeTrap } from "../fractal/types";
-import type { FlameWorkerCommand } from "./flame-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-protocol";
 import type { VoxelWorkerCommand } from "./voxel-worker-core";
-import { MAX_COLOR_GAMMA } from "./state";
-import type { AppState } from "./state";
+import { MAX_COLOR_GAMMA } from "./state-params";
+import type { AppState } from "./state-model";
 import type { SurfaceParams } from "./surface-params";
 import type { SolidParams } from "./solid-params";
 import type { RenderStyle } from "./points-style";
@@ -95,7 +95,7 @@ export interface ControlSceneEffects {
      * colorSources (see `surfaceColorLUT` in `control-spec-color.ts`) — uploaded once per change,
      * unlike `setSurfaceParams`' every-frame uniforms. */
     setSurfaceColorLUT(lut: Float32Array): void;
-    /** Set the SURFACE balloon's normalized radius — see `scene.ts`'s
+    /** Set the SURFACE balloon's normalized radius — see `surface-scene-systems.ts`'s
      * `setSurfaceBalloonRadius`, whose uniform-only cheap path makes it
      * safe per drag tick. The on/off TOGGLE has no scene effect here on
      * purpose: it is applied by the surface session re-enter
@@ -279,7 +279,7 @@ interface ScalarControlBase {
   view?: "flat" | "nonFlat";
   /**
    * `false` for AppState fields that never enter the encoded scene document
-   * (see persist.ts's SceneSnapshot): no undo checkpoint, no debounced save.
+   * (see scene-snapshot.ts's SceneSnapshot): no undo checkpoint, no debounced save.
    * Omitted = the edit routes through main.ts's beginSceneEdit.
    */
   persisted?: false;

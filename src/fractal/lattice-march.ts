@@ -1,4 +1,5 @@
-import type { Bounds, Vec3, Vec4 } from "./types";
+import type { Bounds } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * Dependency-free CPU authority for a mirrored lattice's finite presentation
