@@ -1,8 +1,18 @@
 import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
   codeLines,
   LONG_FUNCTION,
   measureProject,
   parse,
+  readSources,
   REPEATED_BLOCK,
 } from "./source-measures.ts";
 
@@ -12,6 +22,32 @@ const measure = (sources: Record<string, string>) =>
 /** So many lines of code that are all different. */
 const lines = (count: number, name: string) =>
   Array.from({ length: count }, (_, i) => `${name}(${String(i)});`).join("\n");
+
+it("reads the checkout's sources with generated output and directory links present", () => {
+  const root = mkdtempSync(join(tmpdir(), "source-measures-"));
+  try {
+    mkdirSync(join(root, "src", "app"), { recursive: true });
+    mkdirSync(join(root, "scripts", "out"), { recursive: true });
+    writeFileSync(join(root, "src", "app", "app.ts"), "export const app = 1;");
+    writeFileSync(
+      join(root, "scripts", "verify.mjs"),
+      "export const gate = 2;",
+    );
+    writeFileSync(
+      join(root, "scripts", "out", "generated.ts"),
+      "export const generated = 3;",
+    );
+    symlinkSync(root, join(root, "scripts", "out", "checkout"), "junction");
+    symlinkSync(root, join(root, "scripts", "linked"), "junction");
+
+    expect([...readSources({ root })]).toEqual([
+      ["scripts/verify.mjs", "export const gate = 2;"],
+      ["src/app/app.ts", "export const app = 1;"],
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 describe("codeLines", () => {
   it("counts lines with code and passes over comments and blank lines", () => {

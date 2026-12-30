@@ -1,24 +1,21 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createSurfaceMaterial } from "../src/surface/surface-material";
 import { createSurfaceMaterial4 } from "../src/surface/surface-material-4d";
 import { MARK_OF_4D_WEBGL } from "./lib/browser.mjs";
+import { readSources } from "./source-measures.ts";
 
 /** What `lib/browser.mjs` rests on: every script asks it for a browser, and it
  * knows the program it has to refuse. The refusal itself needs a page. */
 it("lets no script take a browser from playwright-core itself", () => {
-  const own = join("lib", "browser.mjs");
-  const direct = readdirSync(import.meta.dirname, {
-    encoding: "utf8",
-    recursive: true,
-  })
-    .filter((path) => /\.(mjs|ts)$/.test(path) && !path.startsWith("out"))
-    .filter((path) => path !== own && !path.endsWith(".test.ts"))
-    .filter((path) =>
-      /^import \{[^}]*\} from "playwright|import\("playwright[^)]*\)(?!\.)/m.test(
-        readFileSync(join(import.meta.dirname, path), "utf8"),
-      ),
-    );
+  const direct = [...readSources({ folders: ["scripts"] })]
+    .filter(
+      ([path, source]) =>
+        path !== "scripts/lib/browser.mjs" &&
+        !path.endsWith(".test.ts") &&
+        /^import \{[^}]*\} from "playwright|import\("playwright[^)]*\)(?!\.)/m.test(
+          source,
+        ),
+    )
+    .map(([path]) => path);
   expect(
     direct,
     "Take chromium and firefox from scripts/lib/browser.mjs: it keeps the 4D " +
