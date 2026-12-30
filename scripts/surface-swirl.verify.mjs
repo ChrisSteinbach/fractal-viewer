@@ -70,8 +70,9 @@
  * diagnostic.
  */
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { build } from "esbuild";
 import {
   captureSettledSurface,
   launchSurfaceBrowser,
@@ -79,7 +80,7 @@ import {
 } from "./lib/surface-browser-runner.mjs";
 import { surfaceEngines } from "./lib/browser.mjs";
 import { decodePng } from "./lib/pattern-release-artifacts.mjs";
-import { guardFreshDist } from "./lib/dist-freshness.mjs";
+import { guardFreshDist, REPO_ROOT } from "./lib/dist-freshness.mjs";
 
 const options = {
   url: "https://localhost:4173",
@@ -249,21 +250,31 @@ const decode = (hash) =>
   JSON.parse(Buffer.from(hash.replace(/^#?v1=/, ""), "base64url").toString());
 
 // The linear dark gradient cannot exceed either authored stop in a channel;
-// the DOM vignette and overlay shadows only darken it. Read the owning source
-// so changing the built-in palette cannot silently invalidate this bound.
-const darkStops = (
-  await readFile(new URL("../src/app/constants.ts", import.meta.url), "utf8")
-).match(
-  /DARK_BACKDROP\s*=\s*\{\s*top:\s*"(#[0-9a-f]{6})",\s*bottom:\s*"(#[0-9a-f]{6})"/i,
+// the DOM vignette and overlay shadows only darken it. Import the stops from
+// their owner, so that changing the built-in palette cannot silently invalidate
+// this bound, and moving them fails `npm test` instead of the next card run.
+const stops = await build({
+  stdin: {
+    // Written as an import: the form that `npm test` follows into a script's text.
+    contents: `import { DARK_BACKDROP } from "./src/look/background.ts";
+export default DARK_BACKDROP;`,
+    resolveDir: REPO_ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "node",
+  logLevel: "error",
+});
+const { default: DARK_BACKDROP } = await import(
+  `data:text/javascript;base64,${Buffer.from(stops.outputFiles[0].contents).toString("base64")}`
 );
-assert.ok(darkStops, "the pinned dark backdrop must disclose its RGB stops");
-const DARK_STOP_RGB = darkStops
-  .slice(1)
-  .map((hex) =>
-    [0, 1, 2].map((channel) =>
-      Number.parseInt(hex.slice(1 + channel * 2, 3 + channel * 2), 16),
-    ),
-  );
+const DARK_STOP_RGB = [DARK_BACKDROP.top, DARK_BACKDROP.bottom].map((hex) =>
+  [0, 1, 2].map((channel) =>
+    Number.parseInt(hex.slice(1 + channel * 2, 3 + channel * 2), 16),
+  ),
+);
 const DARK_MAX_RGB = [0, 1, 2].map((channel) =>
   Math.max(...DARK_STOP_RGB.map((stop) => stop[channel])),
 );
