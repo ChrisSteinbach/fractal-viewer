@@ -6,8 +6,8 @@ import {
   GLASS_SAMPLE_CHOICES,
   GLASS_SURROUNDINGS,
   resolveGlass,
-} from "../fractal/glass-settings";
-import type { PaletteSelection } from "../fractal/palette";
+} from "../look/glass-settings";
+import type { PaletteSelection } from "../look/palette";
 import { PARAM } from "./state-params";
 import { setGlass, setSurfaceColorSpeed } from "./state-renderers";
 import {

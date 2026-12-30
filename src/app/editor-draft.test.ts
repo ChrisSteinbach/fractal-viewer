@@ -1,5 +1,5 @@
 import { transformDraft, publishTransform } from "./editor-draft";
-import type { Transform, Variation } from "../fractal/types";
+import type { Transform, Variation } from "../shape/types";
 
 const map: Transform = {
   id: 1,

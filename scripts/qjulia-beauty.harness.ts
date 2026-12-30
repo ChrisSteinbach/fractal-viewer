@@ -159,18 +159,18 @@ import {
   estimateQJuliaDistance,
   QJULIA_ITERATIONS,
   QJULIA_STEP_SCALE,
-} from "../src/fractal/qjulia-de";
-import type { QJuliaDE } from "../src/fractal/qjulia-de";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Rng } from "../src/fractal/rng";
+} from "../src/distance/qjulia-de";
+import type { QJuliaDE } from "../src/distance/qjulia-de";
+import { mulberry32 } from "../src/shape/rng";
+import type { Rng } from "../src/shape/rng";
 import {
   identityRotorPair,
   rotateInPlane,
   rotorMatrix,
-} from "../src/app/rotor4";
-import type { RotorPair } from "../src/app/rotor4";
-import type { Rotation4, Transform } from "../src/fractal/types";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/view/rotor4";
+import type { RotorPair } from "../src/view/rotor4";
+import type { Rotation4, Transform } from "../src/shape/types";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats } from "./de-preview";
 import { sampleSetFill, SET_SAMPLE_POINTS } from "./set-extent";

@@ -6,21 +6,21 @@
  * There is no WebGL twin: pictures that are only a help are not worth a
  * program that may take a minute to compile.
  */
-import { surfaceExposureStops } from "../fractal/real-light";
+import { surfaceExposureStops } from "../surface/real-light";
 import {
   encodeExposedSurface,
   resolveSurfaceExposure,
   SURFACE_BYTE_TO_LIGHT,
   SURFACE_OUTPUT_GAMMA,
   surfaceLightFloats,
-} from "../fractal/surface-exposure";
+} from "../surface/surface-exposure";
 import { fromSnapshot, type SceneSnapshot } from "./scene-snapshot";
-import type { PictureView } from "./picture-view";
+import type { PictureView } from "../view/picture-view";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
-import { SurfaceComputeRenderer } from "./surface-compute";
-import type { SurfaceComputeFrame } from "./surface-compute-types";
-import type { SurfaceComputeSessionSystem } from "./surface-compute-plan";
+import { SurfaceComputeRenderer } from "../surface/surface-compute";
+import type { SurfaceComputeFrame } from "../surface/surface-compute-types";
+import type { SurfaceComputeSessionSystem } from "../surface/surface-compute-plan";
 import { surfacePictureFrame } from "./surface-picture-frame";
 
 /** The picture is traced so many times larger than it comes out. Fine dust needs

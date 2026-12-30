@@ -536,7 +536,7 @@ zero exhausted rays. Five decks received independent hidden permutations; the
 key, unblinded sheet, manifest, and class counts stayed unavailable to those
 reviewers until their choices and confidence scores were frozen.
 
-Exact accepted V3 constants live in `src/fractal/surface-pattern.ts` and the
+Exact accepted V3 constants live in `src/look/surface-pattern.ts` and the
 manifest: Wood/Marble/Strata scales remain 3/1.35/2.6; all families crossfade fully to
 structured detail; detail scale multipliers are 1/1.25/1; maximum dyadic octave
 is 8; footprint full/off thresholds are 0.009/0.012; and native sheet warp caps
@@ -779,7 +779,7 @@ above.
 ### finish-pattern-model
 
 The accepted V3 pattern arithmetic's own executable pin, run on
-`src/fractal/surface-pattern.ts` itself, so the prototype evidence and the
+`src/look/surface-pattern.ts` itself, so the prototype evidence and the
 document domain cannot acquire separate definitions. It asserts the model's behavior
 rather than rendering new panels: deterministic p03/p97 carrier calibration
 with clamps and the degenerate-span disable bit, the footprint detail gate's
@@ -1595,8 +1595,8 @@ The argument for why slices dust, exact parameters and pose sequences:
 ### sphere-inversion-oracle
 
 The production sphere-inversion estimators
-(`src/fractal/sphere-inversion-de.ts` and its 4D twin) against the independent
-explicit-orbit oracle (`src/fractal/sphere-inversion-oracle.ts`) at every depth
+(`src/distance/sphere-inversion-de.ts` and its 4D twin) against the independent
+explicit-orbit oracle (`src/distance/sphere-inversion-oracle.ts`) at every depth
 the oracle affords, plus the stress fixtures where a conservative step is most
 likely to fail. About 30 s on one core. Violations are reported per fixture and
 per depth, and any one fails the sheet.
@@ -1635,7 +1635,7 @@ Full record: `docs/sphere-inversion-family.md`'s CPU core section.
 
 ### sphere-inversion-sample
 
-The Points sampler's cost (`src/fractal/sphere-inversion-sample.ts`): prepare
+The Points sampler's cost (`src/chaos/sphere-inversion-sample.ts`): prepare
 time, ns per emitted point over a 200k cloud (median of three, one core),
 skipped fraction, patch count and generation histogram, beside the chaos game
 on the default preset. Set identity is the unit tests' job, not this sheet's.

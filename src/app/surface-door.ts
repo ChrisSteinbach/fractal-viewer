@@ -9,7 +9,7 @@
  * renderer that is chosen, the entry that waited never happens.
  */
 import type { RenderMode } from "./state-model";
-import type { WebgpuAccess } from "./webgpu-access";
+import type { WebgpuAccess } from "../browser/webgpu-access";
 
 /** What opens a renderer when nobody pressed its button: the link that asks for
  * it, or a ready-made scene, whose tip is said with the first picture. */

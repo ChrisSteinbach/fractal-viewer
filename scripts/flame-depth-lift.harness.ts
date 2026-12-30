@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The depth lift (`src/fractal/depth-lift.ts`) on real Electric Sheep
+ * The depth lift (`src/shape/depth-lift.ts`) on real Electric Sheep
  * genomes, through the PRODUCTION CPU accumulators — the look record and the
  * exactness check in one sheet.
  *
@@ -29,21 +29,21 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodeFlameFile } from "../src/app/flame-file-import";
 import { decodeScene } from "../src/app/persist";
-import { toTransform4 } from "../src/fractal/affine4";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import { runChaosGame } from "../src/fractal/chaos-game";
-import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
+import { toTransform4 } from "../src/shape/affine4";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import { prepareChaosGame4 } from "../src/chaos/chaos-game-prepare-4d";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
-import { accumulateFlame } from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import type { Mat4 } from "../src/fractal/vec";
-import { accumulateFlame4 } from "../src/fractal/flame-4d";
-import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
-import type { FourDView } from "../src/fractal/project4";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/flame/flame-tonemap";
+import { accumulateFlame } from "../src/flame/flame";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import type { Mat4 } from "../src/shape/vec";
+import { accumulateFlame4 } from "../src/flame/flame-4d";
+import { buildPaletteLUT, resolvePalette } from "../src/look/palette";
+import type { FourDView } from "../src/shape/project4";
+import { mulberry32 } from "../src/shape/rng";
 import { encodePng } from "./de-preview";
 
 const SIZE = 320;

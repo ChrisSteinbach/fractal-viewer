@@ -47,20 +47,20 @@ development machine. Peak heap was 108 MB or less in all twelve, far from any
 limit, so memory is no reason to cut. Time is a reason only for the two Surface
 estimator files.
 
-| Test file                         | Lines | Seconds | Partition                                           |
-| --------------------------------- | ----: | ------: | --------------------------------------------------- |
-| `fractal/surface-de-gpu.test.ts`  | 9,992 |     3.6 | By WGSL core and packer, as `surface-de-gpu-*.ts`   |
-| `app/persist.test.ts`             | 7,920 |     2.2 | By document domain, as `persist-*.ts`               |
-| `app/surface-material.test.ts`    | 5,989 |     3.6 | By variant and install, as `surface-material-*.ts`  |
-| `app/surface-compute.test.ts`     | 4,907 |     2.1 | Move plan, raster and sample cases to those modules |
-| `fractal/surface-de-4d.test.ts`   | 4,650 |    17.0 | By analysis, fold frontier and queries              |
-| `fractal/surface-de.test.ts`      | 4,607 |    11.1 | The same cuts as its 4D twin                        |
-| `app/flame-worker-core.test.ts`   | 4,169 |     1.3 | By backend, 4D render, system swap and tiling       |
-| `fractal/flame.test.ts`           | 3,751 |     0.6 | Accumulation apart from display                     |
-| `app/state.test.ts`               | 2,713 |     0.0 | By reducer domain, as `state-*.ts`                  |
-| `app/surface-eligibility.test.ts` | 2,703 |     1.0 | By route, as `surface-eligibility-*.ts`             |
-| `fractal/variations.test.ts`      | 2,652 |     0.1 | Catalog apart from parameters and folds             |
-| `fractal/flame-gpu.test.ts`       | 2,585 |     0.7 | Wire and packing apart from the kernels             |
+| Test file                          | Lines | Seconds | Partition                                           |
+| ---------------------------------- | ----: | ------: | --------------------------------------------------- |
+| `distance/surface-de-gpu.test.ts`  | 9,992 |     3.6 | By WGSL core and packer, as `surface-de-gpu-*.ts`   |
+| `app/persist.test.ts`              | 7,920 |     2.2 | By document domain, as `persist-*.ts`               |
+| `surface/surface-material.test.ts` | 5,989 |     3.6 | By variant and install, as `surface-material-*.ts`  |
+| `surface/surface-compute.test.ts`  | 4,907 |     2.1 | Move plan, raster and sample cases to those modules |
+| `distance/surface-de-4d.test.ts`   | 4,650 |    17.0 | By analysis, fold frontier and queries              |
+| `distance/surface-de.test.ts`      | 4,607 |    11.1 | The same cuts as its 4D twin                        |
+| `flame/flame-worker-core.test.ts`  | 4,169 |     1.3 | By backend, 4D render, system swap and tiling       |
+| `flame/flame.test.ts`              | 3,751 |     0.6 | Accumulation apart from display                     |
+| `app/state.test.ts`                | 2,713 |     0.0 | By reducer domain, as `state-*.ts`                  |
+| `app/surface-eligibility.test.ts`  | 2,703 |     1.0 | By route, as `surface-eligibility-*.ts`             |
+| `shape/variations.test.ts`         | 2,652 |     0.1 | Catalog apart from parameters and folds             |
+| `chaos/flame-gpu.test.ts`          | 2,585 |     0.7 | Wire and packing apart from the kernels             |
 
 The 29 other test files are between 1,000 and 2,500 lines, each about one
 module. Split one when work on its module makes the file hard to use.

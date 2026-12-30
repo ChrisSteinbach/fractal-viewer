@@ -5,19 +5,19 @@
  * with the rest of the URL, so a script that asked for one keeps it.
  */
 
-import type { SurfaceScene } from "./surface-scene";
-import { glassCoreZoom } from "../fractal/glass-core";
-import type { ResolvedLatticePresentation } from "../fractal/lattice-march";
-import type { FloorPentagrid } from "../fractal/pentagrid-floor";
-import type { FourDView } from "./four-d-view";
+import type { SurfaceScene } from "../surface/surface-scene";
+import { glassCoreZoom } from "../glass/glass-core";
+import type { ResolvedLatticePresentation } from "../shape/lattice-march";
+import type { FloorPentagrid } from "../look/pentagrid-floor";
+import type { FourDView } from "../view/four-d-view";
 import type { createGlassSession } from "./glass-session";
 import type { createSceneBackdrop } from "./scene-backdrop";
-import type { OrbitCamera } from "./orbit";
+import type { OrbitCamera } from "../view/orbit";
 import type { FractalScene } from "./scene";
 import type { AppState, RenderMode } from "./state-model";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceMotionBlock } from "./surface-motion-block";
-import type { SurfaceRayCensus } from "./surface-ray-census";
+import type { SurfaceRayCensus } from "../surface/surface-ray-census";
 import type { SurfaceSession } from "./surface-session";
 
 /**

@@ -59,7 +59,7 @@
  * back to idle (returning `null`) with no further action required from the
  * caller.
  */
-import { clamp } from "../fractal/vec";
+import { clamp } from "../shape/vec";
 
 /** Which stage of the replay's story is currently playing. */
 export type ReplayPhase = "hop" | "accrete" | "emerge" | "spotlight" | "done";

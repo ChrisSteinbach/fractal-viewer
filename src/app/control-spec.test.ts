@@ -32,21 +32,21 @@ import {
   setSphereInversion,
 } from "./state-subjects";
 import { setSymmetryOrder, setSymmetryPlane } from "./state-composition";
-import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
-import { buildColorModeLUT } from "../fractal/color";
-import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
-import { resolveBackground } from "./background";
-import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
+import { SURFACE_ANTIALIAS_DETENTS } from "../surface/surface-sampling";
+import { buildColorModeLUT } from "../look/color";
+import { buildPaletteLUT, resolvePalette } from "../look/palette";
+import { resolveBackground } from "../look/background";
+import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../shape/shapes";
 import {
   LATTICE_CELL_SCALE_DEFAULT,
   LATTICE_CELL_SCALE_MAX,
   LATTICE_CELL_SCALE_MIN,
 } from "./constants";
-import { pentatope } from "../fractal/presets-flakes";
+import { pentatope } from "../examples/presets-flakes";
 import {
   PRESET_TRAPS,
   PRESET_SPHERE_INVERSIONS,
-} from "../fractal/presets-tables";
+} from "../examples/presets-tables";
 import { decodeScene, encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { BUNDLED_SHAPES, BUNDLED_TRAP_SHAPES } from "./bundled-shapes";

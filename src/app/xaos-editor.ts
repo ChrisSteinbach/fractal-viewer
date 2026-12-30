@@ -1,8 +1,8 @@
 /** Compose isolated systems and drive the document's transition weights.
  * History and renderer timing belong to the shared transform edit path. */
-import type { Transform } from "../fractal/types";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import type { pinCustomMeshAssets } from "../fractal/mesh-registry";
+import type { Transform } from "../shape/types";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import type { pinCustomMeshAssets } from "../shape/mesh-registry";
 import type { CompositionSources } from "./composition-source";
 import { encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";

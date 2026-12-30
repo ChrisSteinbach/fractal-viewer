@@ -136,24 +136,24 @@ import {
   WARMUP_ITERATIONS,
   plotPoint,
   stepOrbit,
-} from "../src/fractal/chaos-game-orbit";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
-import { transformColors } from "../src/fractal/color";
+} from "../src/chaos/chaos-game-orbit";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/chaos/chaos-game-prepare";
+import { transformColors } from "../src/look/color";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
-import { accumulateFlame } from "../src/fractal/flame";
-import { createAdaptiveDownsampleJob } from "../src/fractal/flame-adaptive";
-import { createFlameHistogram } from "../src/fractal/flame-histogram";
-import { downsampleFlame } from "../src/fractal/flame-downsample";
-import type { DensityEstimatorParams } from "../src/fractal/flame-adaptive";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import type { Mat4 } from "../src/fractal/vec";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/flame/flame-tonemap";
+import { accumulateFlame } from "../src/flame/flame";
+import { createAdaptiveDownsampleJob } from "../src/flame/flame-adaptive";
+import { createFlameHistogram } from "../src/flame/flame-histogram";
+import { downsampleFlame } from "../src/flame/flame-downsample";
+import type { DensityEstimatorParams } from "../src/flame/flame-adaptive";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import type { Mat4 } from "../src/shape/vec";
+import { mulberry32 } from "../src/shape/rng";
 import { decodeFlameFile } from "../src/app/flame-file-import";
-import { FLAME_FILTER_RADIUS } from "../src/app/flame-accum-backend";
+import { FLAME_FILTER_RADIUS } from "../src/flame/flame-accum-backend";
 import { decodeScene } from "../src/app/persist";
 
 const envStr = (key: string, fallback: string): string => {

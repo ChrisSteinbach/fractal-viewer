@@ -1,13 +1,13 @@
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets-tables";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { PRESET_SPHERE_INVERSIONS } from "../examples/presets-tables";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
 import { initialState } from "./state-initial";
 import {
   SPHERE_INVERSION_GLASS_MAX_DEPTH,
   glassUsesExactSpheres,
   sphereInversionGlassMaterials,
 } from "./surface-optics-backend";
-import { sessionLight } from "./surface-params";
+import { sessionLight } from "../surface/surface-params";
 
 describe("exact Glass for sphere inversion", () => {
   it("uses the formula skin for the two cut-shell Vaults and exact transport for the other presets", () => {

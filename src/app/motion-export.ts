@@ -19,7 +19,7 @@
  * it has.
  */
 import { clipRate, MOTION_EXPORT_FPS } from "./clip-rate";
-import type { FourDView } from "./four-d-view";
+import type { FourDView } from "../view/four-d-view";
 import type { ClipMaker, ClipSource } from "./offline-export";
 import { MAX_RECORDING_SECONDS } from "./recorder";
 import type { RenderProgress } from "./render-progress";

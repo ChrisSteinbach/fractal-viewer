@@ -1,5 +1,5 @@
-import type { Ball, Bounds } from "../fractal/types";
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import type { Ball, Bounds } from "../shape/types";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
 import { LightGuides, type LightGuidesDeps } from "./light-guides";
 import { initialState } from "./state-initial";
 import { setRenderMode } from "./state-view";

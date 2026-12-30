@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The regression gate for the WebGPU flame-accumulation backend's
- * teardown race — `GpuFlameBackend` (src/app/flame-gpu-backend.ts), the
+ * teardown race — `GpuFlameBackend` (src/flame/flame-gpu-backend.ts), the
  * module one dimension over from `SurfaceComputeRenderer`
  * (scripts/surface-teardown.verify.mjs), which this script is a close
  * sibling of: same launch, same toggle-storm shape, same crash-detection
@@ -138,7 +138,7 @@
  *   --display=:N       X display Firefox renders on (default :0)
  *   --preset=NAME       flame-hinted preset to select from #presetSelect,
  *                       the door that auto-enters Flame mode (default swirl
- *                       — see src/fractal/presets-tables.ts's PRESET_RENDER_HINTS)
+ *                       — see src/examples/presets-tables.ts's PRESET_RENDER_HINTS)
  *   --toggleId=ID       #id of the control to storm, or the sentinel
  *                       __modeExit (default flamePalette)
  *   --toggles=N         number of toggles to fire (default 12)
@@ -229,7 +229,7 @@ const VIEWPORT = { width: vw || 1280, height: vh || 720 };
 const enc = (s) =>
   "#v1=" + Buffer.from(JSON.stringify(s)).toString("base64url");
 
-/** The "swirl" preset's transforms (src/fractal/presets-flame.ts's swirlFlame),
+/** The "swirl" preset's transforms (src/examples/presets-flame.ts's swirlFlame),
  * transcribed plain Node, no TS loader. */
 function swirlTransforms() {
   const base = [

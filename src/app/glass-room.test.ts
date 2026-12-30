@@ -1,5 +1,5 @@
-import { glassCamera } from "../fractal/glass-optics";
-import { lightFrom } from "../fractal/vec";
+import { glassCamera } from "../glass/glass-optics";
+import { lightFrom } from "../shape/vec";
 import {
   glassFocusInView,
   glassFocusMovedTo,

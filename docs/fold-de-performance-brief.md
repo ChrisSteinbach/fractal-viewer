@@ -8,13 +8,13 @@ maps (`boxfold` / `spherefold` / `mandelbox`) is unusably slow
 and locks up browsers on anything visually interesting.
 
 **Ground rules.** Everything below must preserve the validity argument in
-`src/fractal/surface-de.ts`'s module doc: the DE must remain a certified **lower
+`src/distance/surface-de.ts`'s module doc: the DE must remain a certified **lower
 bound** on distance to the attractor. An idea that trades soundness for speed is
 not on this list, and anything that looks like it does should be rejected rather
 than fudged. Follow the existing oracle discipline: change
-`src/fractal/surface-de.ts` first, re-run `scripts/surface-beam.harness.ts`
+`src/distance/surface-de.ts` first, re-run `scripts/surface-beam.harness.ts`
 (violations, void false hits, DE/D tightness, inverse applications), and only
-then mirror into the GLSL in `src/app/surface-material-glsl-fold.ts`.
+then mirror into the GLSL in `src/surface/surface-material-glsl-fold.ts`.
 
 ---
 
@@ -43,7 +43,7 @@ presets. Roughly 4x more march steps, multiplying factor A.
 
 ### Factor C — GPU occupancy (suspected silent killer)
 
-`src/app/surface-material-glsl-fold.ts`, the `#if SURFACE_FOLDS` variant of `surfaceDE`,
+`src/surface/surface-material-glsl-fold.ts`, the `#if SURFACE_FOLDS` variant of `surfaceDE`,
 declares ten **dynamically indexed** private arrays at `FOLD_W = 12`:
 
 ```
@@ -115,8 +115,8 @@ proves that piece is `>= best`, so not folding them cannot change the result.
 `mandelbox` is `81 = 3 * 27` and inherits the box ordering inside each spherefold
 branch. Expect 27 to collapse to ~2–5 in practice.
 
-**Where.** `descendFold` in `src/fractal/surface-de.ts` (~line 1880 onward), then
-the `#if SURFACE_FOLDS` body in `src/app/surface-material-glsl-fold.ts`.
+**Where.** `descendFold` in `src/distance/surface-de.ts` (~line 1880 onward), then
+the `#if SURFACE_FOLDS` body in `src/surface/surface-material-glsl-fold.ts`.
 Note the GLSL currently precomputes `pre0/pre1/pre2`, `dUp`, `dDn` before the
 branch loop — the sort fits naturally there.
 
@@ -157,7 +157,7 @@ sampling density.
 ### 3.3 Make descent depth a function of cone radius, per march step
 
 `uMaxDepth` is a per-frame uniform, clamped per tier by `previewMaxDepth` in
-`src/app/render-tier.ts`. But a chain at depth `d` tracks a piece of diameter
+`src/surface/render-tier.ts`. But a chain at depth `d` tracks a piece of diameter
 `<= 2R * sigma_max^d`. Once that is below the ray's own footprint
 (`uAcceptPixelEps * t`), descending further resolves detail smaller than the
 pixel.
@@ -183,7 +183,7 @@ failure mode if the coupling is got wrong.
 
 ### 3.4 Build the empty-space grid on the GPU
 
-`src/fractal/surface-grid.ts` currently runs a CPU worker with a 3-second budget,
+`src/distance/surface-grid.ts` currently runs a CPU worker with a 3-second budget,
 downshifting a 64/48/32 ladder, and buys 8–13%. That is the tell that the
 structure is too coarse, not that the idea is weak — a 32^3 grid over a fractal is
 almost no information.
@@ -346,7 +346,7 @@ committing.
 
 The §3.7 compute-port hypothesis was spiked, measured, and shipped
 as the fold surface session's preferred tracer
-(`src/app/surface-compute.ts`) — though with the OPPOSITE internal shape to
+(`src/surface/surface-compute.ts`) — though with the OPPOSITE internal shape to
 §3.7's sketch: private per-thread frontiers beat the workgroup-shared layout
 2-3.3x, and wavefront-style stage-2 compaction stayed off (1.4-1.6x slower).
 The march itself landed at 49µs/ray where the fragment tracer was unbounded.

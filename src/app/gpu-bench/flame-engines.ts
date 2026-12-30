@@ -3,44 +3,44 @@
  * prepared from the same system, view and palette. What follows them is one
  * pipeline for both dimensions, so the comparison itself cannot differ.
  */
-import { rotationMatrix4, toTransform4 } from "../../fractal/affine4";
-import { buildBalloonFromBall } from "../../fractal/balloon";
-import { prepareChaosGame } from "../../fractal/chaos-game-prepare";
-import type { PreparedChaosGame } from "../../fractal/chaos-game-prepare";
-import { prepareChaosGame4 } from "../../fractal/chaos-game-prepare-4d";
-import { runChaosGame4 } from "../../fractal/chaos-game-4d";
-import type { PreparedChaosGame4 } from "../../fractal/chaos-game-prepare-4d";
+import { rotationMatrix4, toTransform4 } from "../../shape/affine4";
+import { buildBalloonFromBall } from "../../shape/balloon";
+import { prepareChaosGame } from "../../chaos/chaos-game-prepare";
+import type { PreparedChaosGame } from "../../chaos/chaos-game-prepare";
+import { prepareChaosGame4 } from "../../chaos/chaos-game-prepare-4d";
+import { runChaosGame4 } from "../../chaos/chaos-game-4d";
+import type { PreparedChaosGame4 } from "../../chaos/chaos-game-prepare-4d";
 import {
   UNIFORM_POINT_COLOR,
   W_SIDE_PALETTES,
   buildColorModeLUT,
   transformColors,
-} from "../../fractal/color";
-import type { FourDRenderColor } from "../../fractal/color";
-import { accumulateFlame } from "../../fractal/flame";
-import type { FlameBalloonEcho } from "../../fractal/flame";
-import type { FlameHistogram } from "../../fractal/flame-histogram";
-import type { Mat4, Vec3, Vec4 } from "../../fractal/vec";
-import { accumulateFlame4 } from "../../fractal/flame-4d";
-import { buildPaletteLUT } from "../../fractal/palette";
+} from "../../look/color";
+import type { FourDRenderColor } from "../../look/color";
+import { accumulateFlame } from "../../flame/flame";
+import type { FlameBalloonEcho } from "../../flame/flame";
+import type { FlameHistogram } from "../../flame/flame-histogram";
+import type { Mat4, Vec3, Vec4 } from "../../shape/vec";
+import { accumulateFlame4 } from "../../flame/flame-4d";
+import { buildPaletteLUT } from "../../look/palette";
 import {
   composeFlameProjection4,
   composeRotorProjection4,
-} from "../../fractal/project4";
-import type { FourDView } from "../../fractal/project4";
-import { mulberry32 } from "../../fractal/rng";
-import type { Transform4 } from "../../fractal/types";
+} from "../../shape/project4";
+import type { FourDView } from "../../shape/project4";
+import { mulberry32 } from "../../shape/rng";
+import type { Transform4 } from "../../shape/types";
 import {
   createGpuFlameBackend,
   createGpuFlameBackend4,
-} from "../flame-gpu-backend";
-import { FLAME_FILTER_RADIUS } from "../flame-accum-backend";
+} from "../../flame/flame-gpu-backend";
+import { FLAME_FILTER_RADIUS } from "../../flame/flame-accum-backend";
 import type {
   FlameAccumBackend,
   GpuBackendRequest,
   GpuBackendRequest4,
-} from "../flame-accum-backend";
-import { wSupport } from "../rotor4";
+} from "../../flame/flame-accum-backend";
+import { wSupport } from "../../view/rotor4";
 import * as THREE from "three";
 import { resolveSeed } from "./equal-n";
 import type {

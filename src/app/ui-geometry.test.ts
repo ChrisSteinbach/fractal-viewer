@@ -3,7 +3,7 @@ import { Ui } from "./ui";
 import type {
   FlameTilingOutcome,
   PointTilingOutcome,
-} from "./point-tiling-outcome";
+} from "../chaos/point-tiling-outcome";
 import { initialState } from "./state-initial";
 import { setShapeTrap, setTiling } from "./state-subjects";
 import { setSymmetryOrder } from "./state-composition";
@@ -11,17 +11,17 @@ import type { AppState } from "./state-model";
 import { applyScalarControl } from "./control-spec-core";
 import type { ControlEffects, ScalarControlSpec } from "./control-spec-core";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
-import { defaultTransforms } from "../fractal/presets-flakes";
+import { defaultTransforms } from "../examples/presets-flakes";
 import {
   foldChain,
   hybridChainCube,
   mandelbulbClassic,
-} from "../fractal/presets-escape";
-import { gearworks } from "../fractal/presets-compositions";
-import { SYMMETRY_PLANES } from "../fractal/types";
-import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
-import { resolveTiling } from "../fractal/tiling";
-import type { TilingSpec } from "../fractal/tiling";
+} from "../examples/presets-escape";
+import { gearworks } from "../examples/presets-compositions";
+import { SYMMETRY_PLANES } from "../shape/types";
+import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../shape/shapes";
+import { resolveTiling } from "../shape/tiling";
+import type { TilingSpec } from "../shape/tiling";
 import {
   BUNDLED_TILING_CLIP_SHAPES,
   BUNDLED_EMITTER_SHAPES,

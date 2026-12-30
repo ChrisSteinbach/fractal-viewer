@@ -32,7 +32,7 @@
  *  - March every ray with a CPU emulator of `surface-material-glsl-march.ts`'s
  *    loop (sphere gate, cone-eps hit test, step budget, `t += d *
  *    stepScale`) at the shipped FULL tier's budget (`SURFACE_FULL_MARCH_STEPS
- *    = 160`, in `src/app/surface-material-limits.ts`) and hit floor
+ *    = 160`, in `src/surface/surface-material-limits.ts`) and hit floor
  *    (`SURFACE_FULL_HIT_FLOOR = 1.0e-5`, same file), GRIDLESS
  *    (`grid = null` throughout — no empty-space skip): the brief's ask is
  *    the DE's own cost, and a grid would substitute cheap texture reads for
@@ -194,20 +194,20 @@
  * Usage:
  *   npx vitest run --config scripts/vitest.harness.config.ts scripts/fold-cost-split.harness.ts
  */
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { deHasFolds } from "../src/fractal/surface-de-query";
-import { estimateDistance } from "../src/fractal/surface-de";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { deHasFolds } from "../src/distance/surface-de-query";
+import { estimateDistance } from "../src/distance/surface-de";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { mandelboxKifs } from "../src/fractal/presets-surface";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/bounds/surface-de-state";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { mandelboxKifs } from "../src/examples/presets-surface";
+import type { Transform } from "../src/shape/types";
+import type { Vec3 } from "../src/shape/vec";
 import {
   countingDEFine,
   foldBoxfoldNegPlusAffine,
@@ -225,9 +225,9 @@ import {
 // (`FULL_MARCH_STEPS`) and `fold-phantom.harness.ts` (`ACCEPT_FULL_HIT_FLOOR`).
 // ---------------------------------------------------------------------
 
-/** `SURFACE_FULL_MARCH_STEPS`, `src/app/surface-material-limits.ts`. */
+/** `SURFACE_FULL_MARCH_STEPS`, `src/surface/surface-material-limits.ts`. */
 const SURFACE_FULL_MARCH_STEPS = 160;
-/** `SURFACE_FULL_HIT_FLOOR`, `src/app/surface-material-limits.ts`. */
+/** `SURFACE_FULL_HIT_FLOOR`, `src/surface/surface-material-limits.ts`. */
 const SURFACE_FULL_HIT_FLOOR = 1.0e-5;
 
 /** Full-resolution frame height the shipped app derives `uAcceptPixelEps`

@@ -26,7 +26,7 @@ on the canvas; see **View** below.
 | Two finger pinch | Zoom                             |
 
 Phi (vertical orbit) is clamped just shy of the poles and ordinary zoom keeps
-the orbit radius within `[1, 100]` — see `src/app/orbit.ts`. Turn on
+the orbit radius within `[1, 100]` — see `src/view/orbit.ts`. Turn on
 **Continuous zoom** in **View** to continue inward after radius 1: the camera
 stays one unit from its maintained target and the lens narrows instead of
 crossing through that focus. Right-drag or two-finger drag first to place the

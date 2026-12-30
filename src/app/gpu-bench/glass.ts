@@ -1,5 +1,5 @@
-import { backgroundRadialScale } from "../../fractal/background-shape";
-import { sampleTraceBackground } from "../../fractal/surface-background-layer";
+import { backgroundRadialScale } from "../../look/background-shape";
+import { sampleTraceBackground } from "../../surface/surface-background-layer";
 /**
  * Rounded glass against its CPU reference, stage by stage, so a failure names
  * where it is: the fixed-point grid, the integer passes, the distances and
@@ -22,18 +22,18 @@ import {
   glassTableLabel,
   glassVolume,
   GLASS_ORBIT_STEPS_MAX,
-} from "../../fractal/glass";
-import type { GlassGrid, GlassOrbit, GlassRamp } from "../../fractal/glass";
+} from "../../glass/glass";
+import type { GlassGrid, GlassOrbit, GlassRamp } from "../../glass/glass";
 import {
   glassFormulaSeeds,
   glassNormalFootprint,
-} from "../../fractal/glass-formula";
+} from "../../glass/glass-formula";
 import {
   depositCore,
   glassCore,
   glassCoreColor,
   glassCoreHit,
-} from "../../fractal/glass-core";
+} from "../../glass/glass-core";
 import {
   GLASS_BLUR,
   GLASS_CLEAR,
@@ -49,7 +49,7 @@ import {
   GLASS_TEXTURE,
   packGlassParams,
   type GlassFrame,
-} from "../../fractal/glass-gpu";
+} from "../../glass/glass-gpu";
 import {
   GLASS_LIGHT,
   glassAdvance,
@@ -66,10 +66,10 @@ import {
   glassUnit,
   traceGlass,
   type GlassTrace,
-} from "../../fractal/glass-optics";
-import type { Preset } from "../../fractal/presets-catalog";
-import { mulberry32 } from "../../fractal/rng";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../glass/glass-optics";
+import type { Preset } from "../../examples/presets-catalog";
+import { mulberry32 } from "../../shape/rng";
+import type { Vec3, Vec4 } from "../../shape/vec";
 import {
   GlassCompute,
   fillGlassFormula,
@@ -78,8 +78,8 @@ import {
   glassGridGroups,
   type GlassPicture,
   type GlassResult,
-} from "../glass-compute";
-import type { GlassDevice } from "../glass-device";
+} from "../../glass/glass-compute";
+import type { GlassDevice } from "../../glass/glass-device";
 import {
   GLASS_FORMULA_FIXTURES,
   GLASS_FORWARD_FIXTURES,

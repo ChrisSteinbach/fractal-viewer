@@ -68,11 +68,12 @@ export default tseslint.config(
     ignores: [
       "**/*.{test,fixture}.ts",
       "src/app/gpu-bench/**",
-      "src/app/scene.ts",
-      "src/app/{guide,picture,points,solid,surface}-scene*.ts",
-      "src/app/surface-material*.ts",
-      "src/app/{surface-lighting,voxel}-material.ts",
-      "src/app/interactions.ts",
+      "src/app/{scene,interactions}.ts",
+      "src/app/{guide,picture}-scene*.ts",
+      "src/points/points-scene*.ts",
+      "src/solid/{solid-scene,voxel-material}.ts",
+      "src/surface/surface-{scene,material}*.ts",
+      "src/surface/surface-lighting-material.ts",
     ],
     rules: {
       "no-restricted-imports": [
@@ -90,11 +91,24 @@ export default tseslint.config(
     },
   },
 
-  // The fractal core knows nothing of the app, of packages or of a web page:
-  // here only the language's own names exist, and the two global ones below.
+  // A part of the project calculates, and knows no package, no web page and no
+  // app: here only the language's own names exist, and the two global ones below.
+  // What does need the browser is named, file by file or by family.
   {
-    files: ["src/fractal/**/*.ts"],
-    ignores: ["**/*.test.ts"],
+    files: ["src/!(app|browser)/*.ts"],
+    ignores: [
+      "**/*.test.ts",
+      "src/distance/mesh-sdf-texture.ts",
+      "src/flame/flame-{worker,gpu-adaptive-pass,gpu-backend,gpu-resources}.ts",
+      "src/flame/flame-gpu-fake.fixture.ts",
+      "src/glass/glass-{compute,device}.ts",
+      "src/points/{cloud-generator,cloud-worker,points-scene*}.ts",
+      "src/solid/{solid-scene,voxel-material,voxel-worker}.ts",
+      "src/surface/real-light-{blur,compute,copy,floor,jobs,lit,motion,rays,view}.ts",
+      "src/surface/surface-{compute,grid-worker,material,scene}*.ts",
+      "src/surface/surface-{diagnostics,grid-pin,lighting-material}.ts",
+      "src/surface/surface-{query,sampling}.ts",
+    ],
     languageOptions: {
       parserOptions: { lib: ["es2022"] },
       globals: { crypto: "readonly", TextEncoder: "readonly" },
@@ -106,9 +120,9 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: "^(?!\\./)",
+              regex: "^(?!\\.\\.?/(?!app/))",
               message:
-                "The fractal core imports only its own files, so that it runs and is tested without the app.",
+                "A part of the project uses no package and nothing of the app, so that it runs and is tested without them.",
             },
           ],
         },

@@ -1,15 +1,15 @@
-import { repaintWhenEmptied } from "./scene-image";
+import { repaintWhenEmptied } from "../browser/scene-image";
 import * as THREE from "three";
 import {
   resolveSurfaceLighting,
   type SurfaceDiskLight,
   type SurfaceLighting,
-} from "../fractal/surface-lighting";
-import { shearMatrix } from "../fractal/affine";
-import { transformColors } from "../fractal/color";
-import { clone3, lightDirection } from "../fractal/vec";
-import type { Transform } from "../fractal/types";
-import type { Vec3, Vec4 } from "../fractal/vec";
+} from "../look/surface-lighting";
+import { shearMatrix } from "../shape/affine";
+import { transformColors } from "../look/color";
+import { clone3, lightDirection } from "../shape/vec";
+import type { Transform } from "../shape/types";
+import type { Vec3, Vec4 } from "../shape/vec";
 import type { SubjectGuideSpec } from "./subject-guides";
 
 interface GuideHost {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fold beam-width spill probe: sweeps `SURFACE_FOLD_BEAM_WIDTH`
- * (src/fractal/surface-de.ts) across a list of widths and measures
+ * (src/distance/surface-de.ts) across a list of widths and measures
  * settled-frame GPU trace cost on the "Mandelbox KIFS" preset, to find
  * where narrowing the fold-descent frontier (docs/fold-de-performance-brief.md
  * §2 item 1) stops paying for itself.
@@ -18,7 +18,7 @@
  *   4. Drive it with the SAME launch/scenario mechanics as
  *      `scripts/surface-fold.probe.mjs`'s x11 "preset" scenario (open the
  *      app, select "Mandelbox KIFS" from the preset menu — whose render
- *      hint auto-enters Surface mode, src/fractal/presets-tables.ts's
+ *      hint auto-enters Surface mode, src/examples/presets-tables.ts's
  *      `PRESET_RENDER_HINTS`), with the `?surfperf` query param appended
  *      (src/app/scene.ts) so every COMPLETED surface strip job
  *      logs `[surfperf] settle complete <W>x<H> spentMs=<N>` to the
@@ -105,11 +105,11 @@ import { contendedReason, quietBaseline } from "./lib/machine-quiet.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const SURFACE_DE_PATH = path.join(REPO_ROOT, "src/fractal/surface-de.ts");
+const SURFACE_DE_PATH = path.join(REPO_ROOT, "src/distance/surface-de.ts");
 const VITE_BIN = path.join(REPO_ROOT, "node_modules/vite/bin/vite.js");
 
 /** Matches the single `export const SURFACE_FOLD_BEAM_WIDTH = <n>;`
- * declaration (src/fractal/surface-de.ts) this script rewrites per width. */
+ * declaration (src/distance/surface-de.ts) this script rewrites per width. */
 const BEAM_WIDTH_RE = /export const SURFACE_FOLD_BEAM_WIDTH = \d+;/;
 
 /** Matches scene.ts's `[surfperf] settle complete <W>x<H> spentMs=<N>` line
@@ -733,7 +733,7 @@ async function main() {
   try {
     const diffStat = execFileSync(
       "git",
-      ["diff", "--stat", "--", "src/fractal/surface-de.ts"],
+      ["diff", "--stat", "--", "src/distance/surface-de.ts"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     ).trim();
     console.error(

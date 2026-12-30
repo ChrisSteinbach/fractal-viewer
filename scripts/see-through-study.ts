@@ -15,22 +15,22 @@
  * the hit point decides it. Shadows fade with the piece, as a blend of the
  * frame lit with it and the frame lit without it.
  */
-import { transformColors } from "../src/fractal/color";
+import { transformColors } from "../src/look/color";
 import {
   hyperMengerSpongeTransforms,
   mengerSponge,
-} from "../src/fractal/presets-flakes";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec4 } from "../src/fractal/vec";
+} from "../src/examples/presets-flakes";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/distance/surface-de-4d";
+import type { SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec4 } from "../src/shape/vec";
 import {
   identityRotorPair,
   rotateInPlane,
   rotorMatrix,
-} from "../src/app/rotor4";
+} from "../src/view/rotor4";
 import type { DistanceEstimator, PreviewScene, Vec3 } from "./de-preview";
 
 const FLAT: SymmetryParams = { order: 1, plane: "xz" };

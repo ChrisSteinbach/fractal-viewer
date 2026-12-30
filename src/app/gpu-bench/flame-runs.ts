@@ -5,15 +5,15 @@
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../../fractal/flame-tonemap";
-import { createFlameHistogram } from "../../fractal/flame-histogram";
-import { downsampleFlame } from "../../fractal/flame-downsample";
-import type { FlameHistogram } from "../../fractal/flame-histogram";
-import type { TonemapParams } from "../../fractal/flame-tonemap";
-import { mulberry32 } from "../../fractal/rng";
-import { clamp } from "../../fractal/vec";
-import { FLAME_FILTER_RADIUS } from "../flame-accum-backend";
-import type { FlameAccumBackend } from "../flame-accum-backend";
+} from "../../flame/flame-tonemap";
+import { createFlameHistogram } from "../../flame/flame-histogram";
+import { downsampleFlame } from "../../flame/flame-downsample";
+import type { FlameHistogram } from "../../flame/flame-histogram";
+import type { TonemapParams } from "../../flame/flame-tonemap";
+import { mulberry32 } from "../../shape/rng";
+import { clamp } from "../../shape/vec";
+import { FLAME_FILTER_RADIUS } from "../../flame/flame-accum-backend";
+import type { FlameAccumBackend } from "../../flame/flame-accum-backend";
 import {
   DEFAULT_FLAME_EXPOSURE,
   DEFAULT_FLAME_GAMMA,

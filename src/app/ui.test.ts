@@ -9,15 +9,15 @@ import {
 } from "./state-params";
 import { initialState } from "./state-initial";
 import { setShapeTrap } from "./state-subjects";
-import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
+import { SURFACE_ANTIALIAS_DETENTS } from "../surface/surface-sampling";
 import type { AppState } from "./state-model";
 import type { ParamSpec } from "./state-params";
 import { SCALAR_CONTROLS } from "./control-spec";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { foldChain } from "../fractal/presets-escape";
-import { gearworks } from "../fractal/presets-compositions";
-import type { Transform } from "../fractal/types";
-import { GEAR_SHAPE } from "../fractal/shapes";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { foldChain } from "../examples/presets-escape";
+import { gearworks } from "../examples/presets-compositions";
+import type { Transform } from "../shape/types";
+import { GEAR_SHAPE } from "../shape/shapes";
 import indexHtml from "./index.html?raw";
 import {
   usePanelMarkup,

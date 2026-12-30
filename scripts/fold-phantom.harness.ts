@@ -82,24 +82,24 @@
  *   npx vitest run --config scripts/vitest.harness.config.ts scripts/fold-phantom.harness.ts
  * Env: CLOUD (ground-truth sample count, default 60000).
  */
-import { runChaosGame } from "../src/fractal/chaos-game";
-import type { ChaosGameResult } from "../src/fractal/chaos-game";
-import { mulberry32 } from "../src/fractal/rng";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import type { ChaosGameResult } from "../src/chaos/chaos-game";
+import { mulberry32 } from "../src/shape/rng";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { defaultTransforms } from "../src/fractal/presets-flakes";
-import { applyAffine, composeAffine } from "../src/fractal/affine";
+} from "../src/distance/surface-de";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { defaultTransforms } from "../src/examples/presets-flakes";
+import { applyAffine, composeAffine } from "../src/shape/affine";
 import { initialState } from "../src/app/state-initial";
 import { encodeScene } from "../src/app/persist";
 import { toSnapshot } from "../src/app/scene-snapshot";
-import { previewMaxDepth } from "../src/app/render-tier";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/vec";
+import { previewMaxDepth } from "../src/surface/render-tier";
+import type { Transform } from "../src/shape/types";
+import type { Vec3 } from "../src/shape/vec";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];

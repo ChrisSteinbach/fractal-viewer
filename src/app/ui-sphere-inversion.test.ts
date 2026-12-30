@@ -3,11 +3,11 @@ import { Ui } from "./ui";
 import { initialState } from "./state-initial";
 import { setSphereInversion } from "./state-subjects";
 import type { AppState } from "./state-model";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { SPHERE_INVERSION_ARRANGEMENTS } from "../fractal/sphere-inversion";
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets-tables";
-import { fernSpongeIsolated } from "../fractal/presets-compositions";
-import { pentatope } from "../fractal/presets-flakes";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import { SPHERE_INVERSION_ARRANGEMENTS } from "../shape/sphere-inversion";
+import { PRESET_SPHERE_INVERSIONS } from "../examples/presets-tables";
+import { fernSpongeIsolated } from "../examples/presets-compositions";
+import { pentatope } from "../examples/presets-flakes";
 import indexHtml from "./index.html?raw";
 
 const parsed = new DOMParser().parseFromString(indexHtml, "text/html");

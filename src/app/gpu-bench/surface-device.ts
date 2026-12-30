@@ -2,21 +2,21 @@
  * The device, pipelines and buffers of Surface's legs, and what a prepared system
  * consists of.
  */
-import type { BulbDE } from "../../fractal/bulb-de";
-import type { EscapeDE } from "../../fractal/escape-de";
-import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
-import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
+import type { BulbDE } from "../../distance/bulb-de";
+import type { EscapeDE } from "../../distance/escape-de";
+import type { EscapeDE4 } from "../../distance/escape-de-4d";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
+import { packSurface4GpuParams } from "../../distance/surface-de-gpu-pack4";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-} from "../../fractal/surface-de-gpu-maps";
-import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { ResolvedTiling } from "../../fractal/tiling";
-import type { Transform } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../distance/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../distance/surface-de-gpu-pack";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { ResolvedTiling } from "../../shape/tiling";
+import type { Transform } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
 import { surfaceChaosStateBounds } from "./chaos";
 import { describeError, isSoftwareAdapter } from "./page";
 import type { BenchAdapterInfo } from "./page";

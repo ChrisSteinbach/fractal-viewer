@@ -1,5 +1,5 @@
 import { SceneHistory } from "./history";
-import type { FourDPose } from "./four-d-view";
+import type { FourDPose } from "../view/four-d-view";
 import type { ViewPose } from "./history";
 
 describe("SceneHistory undo", () => {

@@ -17,8 +17,8 @@
  * are the tapped swatch's own.
  */
 
-import { hsvToRgb, rgbToHsv } from "../fractal/palette-ramp";
-import { hexToRgb, rgbToHex } from "../fractal/palette";
+import { hsvToRgb, rgbToHsv } from "../look/palette-ramp";
+import { hexToRgb, rgbToHex } from "../look/palette";
 
 /** Arrow-key increments, as fractions: fine, and coarse with Shift. */
 const KEY_STEP = 0.01;

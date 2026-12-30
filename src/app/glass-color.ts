@@ -5,25 +5,25 @@
  * orbit sources through Surface's palette. Formula subjects use Surface's
  * color source and tables. See docs/rounded-glass.md.
  */
-import { transformColors } from "../fractal/color";
-import { resolveGlass } from "../fractal/glass-settings";
-import type { GlassFamily } from "../fractal/glass-formula";
-import { resolveShapeTrap } from "../fractal/shape-trap";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
+import { transformColors } from "../look/color";
+import { resolveGlass } from "../look/glass-settings";
+import type { GlassFamily } from "../glass/glass-formula";
+import { resolveShapeTrap } from "../shape/shape-trap";
+import { resolveSphairahedron } from "../shape/sphairahedron";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
-} from "../fractal/sphere-inversion";
-import type { Vec3 } from "../fractal/vec";
+} from "../shape/sphere-inversion";
+import type { Vec3 } from "../shape/vec";
 import { surfaceColorLUTFor } from "./control-spec-color";
 import type { AppState } from "./state-model";
-import type { SurfaceColorSource } from "./surface-params";
+import type { SurfaceColorSource } from "../surface/surface-params";
 import {
   sphairahedronShadeSlots,
   sphereInversionShadeSlots,
   surfaceForwardSlot,
   surfaceSlotColors,
-} from "./surface-slots";
+} from "../distance/surface-slots";
 
 /** One label per slot: a map, a sphairahedron face or a sphere-inversion
  * generation. A forward formula has a single slot, its first weighted map. */

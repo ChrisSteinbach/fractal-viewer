@@ -1,4 +1,4 @@
-# `src/fractal/` — Flame, Solid and Glass render cores
+# Flame, Solid and Glass: what they calculate
 
 The CPU fractal-flame accumulator and its WebGPU kernels (3D and 4D), the Solid render's voxel accumulators, and the rounded-glass engine's skin and light.
 

@@ -1,7 +1,7 @@
 /** Shared analytic composer for map emitters and the Surface shape trap.
  * Drafts and coupled numeric bounds belong to the controls until commit. */
-import { MAX_SHAPE_PARTS } from "../fractal/shapes";
-import type { ShapeSpec } from "../fractal/types";
+import { MAX_SHAPE_PARTS } from "../shape/shapes";
+import type { ShapeSpec } from "../shape/types";
 import type { RangeNumberControl } from "./range-number-control";
 import {
   AUTHORED_SHAPE_KINDS,

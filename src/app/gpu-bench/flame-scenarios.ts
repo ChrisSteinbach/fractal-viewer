@@ -7,30 +7,30 @@
  * adds to the accumulation. `scripts/gpu-ci-impact.ts` reads the names and
  * dimensions out of {@link SCENARIOS} as it is written here, so they are literals.
  */
-import { buildBalloonFromBall } from "../../fractal/balloon";
-import type { Balloon } from "../../fractal/balloon";
-import type { PositionAxisColors } from "../../fractal/color";
-import type { FlameBalloonEcho } from "../../fractal/flame";
-import type { FlamePaletteId } from "../../fractal/palette";
-import { resolvePointTilingPlan } from "../../fractal/point-tiling-plan";
-import type { PointTilingPlan } from "../../fractal/point-tiling-plan";
-import { barnsleyFern, hyperfern } from "../../fractal/presets-fern";
+import { buildBalloonFromBall } from "../../shape/balloon";
+import type { Balloon } from "../../shape/balloon";
+import type { PositionAxisColors } from "../../look/color";
+import type { FlameBalloonEcho } from "../../flame/flame";
+import type { FlamePaletteId } from "../../look/palette";
+import { resolvePointTilingPlan } from "../../chaos/point-tiling-plan";
+import type { PointTilingPlan } from "../../chaos/point-tiling-plan";
+import { barnsleyFern, hyperfern } from "../../examples/presets-fern";
 import {
   doubleRotation,
   mengerSponge,
   pentatope,
   sierpinskiTetrahedron,
-} from "../../fractal/presets-flakes";
+} from "../../examples/presets-flakes";
 import {
   fernSpongeIsolated,
   fernSpongeLeak,
   gearworks,
-} from "../../fractal/presets-compositions";
-import { swirlFlame } from "../../fractal/presets-flame";
-import { prepareSurface } from "../../fractal/surface-de-prepare";
-import { prepareSurface4 } from "../../fractal/surface-de-prepare-4d";
-import { surfaceOriginVisibleRadius } from "../../fractal/surface-de-state";
-import { resolveTiling } from "../../fractal/tiling";
+} from "../../examples/presets-compositions";
+import { swirlFlame } from "../../examples/presets-flame";
+import { prepareSurface } from "../../bounds/surface-de-prepare";
+import { prepareSurface4 } from "../../bounds/surface-de-prepare-4d";
+import { surfaceOriginVisibleRadius } from "../../bounds/surface-de-state";
+import { resolveTiling } from "../../shape/tiling";
 import type {
   DepthLift,
   FourDColorMode,
@@ -38,8 +38,8 @@ import type {
   Rotation4,
   SymmetryParams,
   Transform,
-} from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
 
 export interface ScenarioDef3D {
   kind: "3d";

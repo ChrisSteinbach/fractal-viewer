@@ -2,94 +2,94 @@
  * Surface's whole section, leg after leg, and its verdict. What each leg pins, its
  * fixtures and its known false failure: docs/gpu-bench-surface.md.
  */
-import { symmetryRotation4 } from "../../fractal/affine4";
-import { BALLOON_FAR_CAP_RHO } from "../../fractal/balloon";
-import { balloonBall, buildBalloon } from "../../fractal/balloon-ball";
-import { estimateBalloonDistance } from "../../fractal/balloon-de";
-import { buildBulbDE, estimateBulbDistance } from "../../fractal/bulb-de";
-import { analyzeBulbSystem } from "../../fractal/bulb-system";
+import { symmetryRotation4 } from "../../shape/affine4";
+import { BALLOON_FAR_CAP_RHO } from "../../shape/balloon";
+import { balloonBall, buildBalloon } from "../../bounds/balloon-ball";
+import { estimateBalloonDistance } from "../../distance/balloon-de";
+import { buildBulbDE, estimateBulbDistance } from "../../distance/bulb-de";
+import { analyzeBulbSystem } from "../../bounds/bulb-system";
 import {
   ESCAPE_LINK_SPHEREFOLD,
   ESCAPE_TIME_ITERATIONS,
   analyzeEscapeSystem,
   buildEscapeDE,
   estimateEscapeDistance,
-} from "../../fractal/escape-de";
+} from "../../distance/escape-de";
 import {
   analyzeEscapeSystem4,
   buildEscapeDE4,
-} from "../../fractal/escape-de-4d";
-import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import { buildMengerDE, estimateMengerDistance } from "../../fractal/menger-de";
-import type { MengerDE } from "../../fractal/menger-de";
-import { buildMengerDE4 } from "../../fractal/menger-de-4d";
-import type { MengerDE4 } from "../../fractal/menger-de-4d";
-import { resolveMengerTwist } from "../../fractal/menger-twist";
-import type { MengerTwistAuthored } from "../../fractal/menger-twist";
-import { PRESET_SCHEDULES } from "../../fractal/presets-tables";
-import { gearworks } from "../../fractal/presets-compositions";
-import { mandelboxKifs } from "../../fractal/presets-surface";
-import { pentatope } from "../../fractal/presets-flakes";
-import { presetTransforms } from "../../fractal/presets-catalog";
-import { resolveShapeTrap } from "../../fractal/shape-trap";
-import { PEACE_SIGN_SHAPE } from "../../fractal/shapes";
-import { defaultSphairahedronInversion } from "../../fractal/sphairahedron-construction";
-import { resolveSphairahedron } from "../../fractal/sphairahedron";
-import type { SphairahedronAuthored } from "../../fractal/sphairahedron";
+} from "../../distance/escape-de-4d";
+import type { EscapeDE4 } from "../../distance/escape-de-4d";
+import { buildMengerDE, estimateMengerDistance } from "../../shape/menger-de";
+import type { MengerDE } from "../../shape/menger-de";
+import { buildMengerDE4 } from "../../shape/menger-de-4d";
+import type { MengerDE4 } from "../../shape/menger-de-4d";
+import { resolveMengerTwist } from "../../shape/menger-twist";
+import type { MengerTwistAuthored } from "../../shape/menger-twist";
+import { PRESET_SCHEDULES } from "../../examples/presets-tables";
+import { gearworks } from "../../examples/presets-compositions";
+import { mandelboxKifs } from "../../examples/presets-surface";
+import { pentatope } from "../../examples/presets-flakes";
+import { presetTransforms } from "../../examples/presets-catalog";
+import { resolveShapeTrap } from "../../shape/shape-trap";
+import { PEACE_SIGN_SHAPE } from "../../shape/shapes";
+import { defaultSphairahedronInversion } from "../../shape/sphairahedron-construction";
+import { resolveSphairahedron } from "../../shape/sphairahedron";
+import type { SphairahedronAuthored } from "../../shape/sphairahedron";
 import {
   buildSphairahedronDE,
   estimateSphairahedronDistance,
-} from "../../fractal/sphairahedron-de";
-import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
-import { buildSphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
-import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
-import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { deHasFolds } from "../../fractal/surface-de-query";
+} from "../../distance/sphairahedron-de";
+import type { SphairahedronDE } from "../../distance/sphairahedron-de";
+import { buildSphairahedronDE4 } from "../../distance/sphairahedron-de-4d";
+import type { SphairahedronDE4 } from "../../distance/sphairahedron-de-4d";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../bounds/surface-de-state";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { deHasFolds } from "../../distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../../fractal/surface-de";
-import { analyzeSurfaceSystem4 } from "../../fractal/surface-de-prepare-4d";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
-import { slabExact4, slabSupported4 } from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+} from "../../distance/surface-de";
+import { analyzeSurfaceSystem4 } from "../../bounds/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
+import { slabExact4, slabSupported4 } from "../../distance/surface-de-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 import {
   SURFACE_GPU_MAP_VEC4,
   SURFACE_GPU_PARAMS_BYTES,
   SURFACE_GPU_RAY_HIT,
-} from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/surface-de-gpu-layout";
 import {
   packBulbGpuParams,
   packEscapeGpuMaps,
   packEscapeGpuParams,
   packSurfaceGpuParams,
-} from "../../fractal/surface-de-gpu-pack";
+} from "../../distance/surface-de-gpu-pack";
 import {
   packEscape4GpuMaps,
   packEscape4GpuParams,
   packSurface4GpuParams,
-} from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-gpu-pack4";
 import {
   packMenger4GpuParams,
   packMengerGpuParams,
   packSphaira4GpuParams,
   packSphairaGpuParams,
   packSphairaGpuTables,
-} from "../../fractal/surface-de-gpu-pack-subjects";
+} from "../../distance/surface-de-gpu-pack-subjects";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-} from "../../fractal/surface-de-gpu-maps";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import { surfaceGpuWorkgroupBytes } from "../../fractal/surface-de-gpu-options";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import { resolveTiling } from "../../fractal/tiling";
+} from "../../distance/surface-de-gpu-maps";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
+import { surfaceGpuWorkgroupBytes } from "../../distance/surface-de-gpu-options";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import { resolveTiling } from "../../shape/tiling";
 import type {
   ResolvedFiniteTiling,
   ResolvedLatticeTiling,
-} from "../../fractal/tiling";
+} from "../../shape/tiling";
 import {
   estimateBulbDistanceTiled,
   estimateDistance4RefinedTiled,
@@ -98,11 +98,11 @@ import {
   estimateDistanceTiled,
   estimateEscapeDistance4Tiled,
   estimateEscapeDistanceTiled,
-} from "../../fractal/tiling-de";
-import type { TwistAuthored } from "../../fractal/twist";
-import type { SymmetryParams, Transform } from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
-import { setSurfaceComputeSchedulePins } from "../surface-compute-pins";
+} from "../../distance/tiling-de";
+import type { TwistAuthored } from "../../shape/twist";
+import type { SymmetryParams, Transform } from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
+import { setSurfaceComputeSchedulePins } from "../../surface/surface-compute-pins";
 import {
   SURFACE_CHAOS_ROW_3D,
   SURFACE_CHAOS_ROW_4D,

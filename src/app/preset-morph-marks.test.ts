@@ -1,4 +1,4 @@
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import { encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";

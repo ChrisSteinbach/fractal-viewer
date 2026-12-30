@@ -2,7 +2,7 @@
  * The panel's edits of the subject blocks: the sphairahedron's inversion
  * sphere and face finishes, and the shape trap's shape.
  */
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
 import { setShapeTrap, setSphairahedron } from "./state-subjects";

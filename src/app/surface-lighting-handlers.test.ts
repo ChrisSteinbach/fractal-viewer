@@ -1,4 +1,4 @@
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
 import {
   createSurfaceLightingHandlers,
   type SurfaceLightingDeps,

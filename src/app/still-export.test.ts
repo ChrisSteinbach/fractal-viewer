@@ -1,7 +1,7 @@
 import { createStillExport, nextPaint } from "./still-export";
 import { beginSampledSolidStatus } from "./solid-render-status";
 import type { RenderMode } from "./state-model";
-import type { ExportRun } from "./export-progress";
+import type { ExportRun } from "../browser/export-progress";
 
 function setup(mode: RenderMode = "surface") {
   const size = { width: 512, height: 256 };

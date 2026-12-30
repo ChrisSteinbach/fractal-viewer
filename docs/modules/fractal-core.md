@@ -1,4 +1,4 @@
-# `src/fractal/` — core vocabulary, affine algebra, chaos game, colour, presets
+# Core vocabulary, affine algebra, chaos game, colour, presets
 
 The dependency-free core's shared vocabulary: types, affine maps (3D and 4D), the chaos-game iterators, variations, colour and palettes, morph/mutation/random generation, presets and their side tables, shapes, and the sphere-inversion identity.
 

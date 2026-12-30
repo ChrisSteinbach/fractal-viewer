@@ -8,19 +8,19 @@
  * this editor is open in Points, independently of transform guide visibility.
  * Convenience ranges expand around imported values; only an explicit edit
  * changes the document. Every range uses the panel's exact-number companion. */
-import { hexToRgb, rgbToHex } from "../fractal/palette";
+import { hexToRgb, rgbToHex } from "../look/palette";
 import {
   REAL_LIGHT_LAMP_STOPS,
   type SurfaceRealLight,
-} from "../fractal/real-light";
-import { resolveGlass } from "../fractal/glass-settings";
+} from "../surface/real-light";
+import { resolveGlass } from "../look/glass-settings";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
   surfaceLightingEqual,
   type SurfaceLighting,
-} from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/vec";
+} from "../look/surface-lighting";
+import type { Vec3 } from "../shape/vec";
 import {
   resolvePanelApplicability,
   type PanelContext,

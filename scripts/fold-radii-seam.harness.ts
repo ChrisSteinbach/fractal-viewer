@@ -33,14 +33,14 @@
  */
 import { describe, it } from "vitest";
 
-import { sierpinskiTetrahedron } from "../src/fractal/presets-flakes";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
-import { analyzeEscapeSystem } from "../src/fractal/escape-de";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/vec";
+import { sierpinskiTetrahedron } from "../src/examples/presets-flakes";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
+import { analyzeEscapeSystem } from "../src/distance/escape-de";
+import { mulberry32 } from "../src/shape/rng";
+import type { Transform } from "../src/shape/types";
+import type { Vec3 } from "../src/shape/vec";
 
 /** The tetra with map 0 turned into a pure mandelbox fold carrying the three
  * authored lengths — the shape the reporter was editing. */

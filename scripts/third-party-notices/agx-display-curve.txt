@@ -1,6 +1,6 @@
 AgX display curve, polynomial fit
 https://iolite-engine.com/blog_posts/minimal_agx_implementation
-Copied into src/fractal/surface-exposure.ts.
+Copied into src/surface/surface-exposure.ts.
 
 MIT License
 

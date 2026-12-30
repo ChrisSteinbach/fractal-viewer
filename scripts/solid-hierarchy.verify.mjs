@@ -35,7 +35,7 @@ import {
   NONLINEAR_SOLID_FIXTURE_SEED,
   canonicalTwoMapSolidSystem,
   stochasticJuliaSolidLens,
-} from "../src/fractal/nonlinear-solid.fixture.ts";
+} from "../src/solid/nonlinear-solid.fixture.ts";
 import {
   comparePixelChannels,
   isKnownServiceWorkerSslNoise,

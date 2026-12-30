@@ -5,7 +5,7 @@
  * panel, the full cloud and the address's renderer. Each step leans on the
  * ones before it.
  */
-import { setPinnedCustomMeshAssets } from "../fractal/mesh-registry";
+import { setPinnedCustomMeshAssets } from "../shape/mesh-registry";
 import type { createPointsGeneration } from "./points-generation";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import type { loadScene } from "./persist";

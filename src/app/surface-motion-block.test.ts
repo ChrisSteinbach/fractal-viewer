@@ -1,7 +1,7 @@
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import { BlockView, type SavedBlockView } from "./block-view";
-import { FourDView } from "./four-d-view";
-import { OrbitCamera } from "./orbit";
+import { FourDView } from "../view/four-d-view";
+import { OrbitCamera } from "../view/orbit";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import { morphSystemOf } from "./state-composition";

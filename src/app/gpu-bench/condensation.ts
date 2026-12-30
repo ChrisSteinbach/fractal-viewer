@@ -1,6 +1,6 @@
-import type { ShapeSpec } from "../../fractal/types";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import type { ShapeSpec } from "../../shape/types";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 
 /**
  * The code-generated half of a condensation surface kernel. The numeric

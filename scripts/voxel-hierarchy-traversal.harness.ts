@@ -16,13 +16,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { marchStepsForGrid } from "../src/app/voxel-material";
+import { marchStepsForGrid } from "../src/solid/voxel-material";
 import {
   buildVoxelMaxHierarchy,
   type VoxelMaxHierarchy,
   type VoxelMaxHierarchyLevel,
-} from "../src/fractal/voxel-max-hierarchy";
-import { samplePackedVoxelDensity } from "../src/fractal/voxel-raymarch";
+} from "../src/solid/voxel-max-hierarchy";
+import { samplePackedVoxelDensity } from "../src/solid/voxel-raymarch";
 
 const SIZE = 192;
 const WIDTH = 64;

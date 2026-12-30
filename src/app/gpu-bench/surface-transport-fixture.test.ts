@@ -1,27 +1,27 @@
-import { mulberry32 } from "../../fractal/rng";
+import { mulberry32 } from "../../shape/rng";
 
 import {
   DIELECTRIC_CROSSING_EPS_REL,
   DIELECTRIC_ERROR_BUDGET,
   DIELECTRIC_INITIAL_BRANCH_THETA,
   type DielectricMaterial,
-} from "../../fractal/surface-dielectric";
+} from "../../look/surface-dielectric";
 import {
   resolveSphereInversion,
   type SphereInversionAuthored,
   type SphereInversionConstruction,
-} from "../../fractal/sphere-inversion";
+} from "../../shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   sphereInversionContains,
   sphereInversionSignedDistance,
-} from "../../fractal/sphere-inversion-de";
+} from "../../distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   sphereInversionContains4,
   sphereInversionSignedDistance4,
-} from "../../fractal/sphere-inversion-de-4d";
-import { SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS } from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/sphere-inversion-de-4d";
+import { SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS } from "../../distance/surface-de-gpu-layout";
 import {
   transportBoundaryQueryCPU,
   transportShadowCorridorGate,
@@ -33,9 +33,9 @@ import {
   type TransportFixtureSystem,
   type TransportReplayEntry,
 } from "./surface-transport-fixture";
-import { SHAPE_MARCH_SAFETY, shapeSdf } from "../../fractal/shapes";
-import type { ShapeSpec } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
+import { SHAPE_MARCH_SAFETY, shapeSdf } from "../../shape/shapes";
+import type { ShapeSpec } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
 
 /**
  * The closed-solid boundary query's traversal laws, pinned against exact

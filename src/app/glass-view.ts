@@ -1,28 +1,28 @@
 /** The live Glass renderer's document inputs and moving quality policy.
  * Both dimensions share the skin and picture; only the 4D view supplies a
  * rotor and a slice. See docs/rounded-glass.md. */
-import { findSlotCapacityOverflow } from "../fractal/flame-gpu-lanes";
-import { glassGrid, glassMeasure, glassOrbitFrame } from "../fractal/glass";
+import { findSlotCapacityOverflow } from "../chaos/flame-gpu-lanes";
+import { glassGrid, glassMeasure, glassOrbitFrame } from "../glass/glass";
 import {
   glassTint,
   isGlassOrbitSource,
   resolveGlass,
-} from "../fractal/glass-settings";
-import type { GlassOrbitFrame, GlassPose, GlassSystem } from "../fractal/glass";
+} from "../look/glass-settings";
+import type { GlassOrbitFrame, GlassPose, GlassSystem } from "../glass/glass";
 import {
   glassAdvance,
   glassInterval,
   type GlassCamera,
-} from "../fractal/glass-optics";
-import type { Transform } from "../fractal/types";
+} from "../glass/glass-optics";
+import type { Transform } from "../shape/types";
 import { glassColoringPalette, glassPointColoring } from "./glass-color";
 import {
   glassQuality,
   type GlassPicture,
   type GlassPointColor,
-} from "./glass-compute";
+} from "../glass/glass-compute";
 import { glassFamily, glassFormula } from "./glass-source";
-import { surfaceTrapIndices } from "./surface-slots";
+import { surfaceTrapIndices } from "../distance/surface-slots";
 import { glassLens, glassRoom } from "./glass-room";
 import { systemIsNonFlat } from "./state-view";
 import type { AppState } from "./state-model";

@@ -4,8 +4,8 @@
  * same scene from wherever it is seen, and automatic motion moves the view all
  * the time.
  */
-import { drawnSettings, subjectOf } from "../fractal/subject-variation";
-import type { Transform } from "../fractal/types";
+import { drawnSettings, subjectOf } from "../shape/subject-variation";
+import type { Transform } from "../shape/types";
 import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 

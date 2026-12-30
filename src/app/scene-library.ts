@@ -40,12 +40,12 @@ import type { downloadBlob } from "./download";
 import { setTransformEmitter } from "./state-composition";
 import { encodeScene, decodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
-import { MAX_CUSTOM_MESH_OBJ_BYTES } from "../fractal/custom-mesh";
+import { MAX_CUSTOM_MESH_OBJ_BYTES } from "../shape/custom-mesh";
 import {
   pinCustomMeshAssets,
   installSerializedCustomMeshAsset,
-} from "../fractal/mesh-registry";
-import { installSerializedMeshSdfBake } from "../fractal/mesh-bake";
+} from "../shape/mesh-registry";
+import { installSerializedMeshSdfBake } from "../shape/mesh-bake";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

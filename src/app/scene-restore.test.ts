@@ -6,8 +6,8 @@ import type { AppState } from "./state-model";
 import { encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import type { FourDPose } from "./four-d-view";
-import type { CameraPose } from "./orbit";
+import type { FourDPose } from "../view/four-d-view";
+import type { CameraPose } from "../view/orbit";
 const camera: CameraPose = { target: [0, 0, 0], radius: 7, phi: 1, theta: 2 };
 const fourD: FourDPose = {
   pair: { p: [1, 0, 0, 0], q: [1, 0, 0, 0] },

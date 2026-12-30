@@ -1,6 +1,6 @@
 name: GPU agreement
 
-# The WebGPU kernels against the maths of src/fractal/, renderer by renderer on
+# The WebGPU kernels against the same maths on the processor, renderer by renderer on
 # SwiftShader: after every merge into main those that the change can reach, at night
 # all of them. Nothing waits for it, and `npm test` says when it is red. What has to
 # happen then is in docs/gates.md. What is compared, how a change that cannot reach

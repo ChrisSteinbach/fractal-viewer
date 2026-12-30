@@ -58,7 +58,7 @@
  * SIA_FIELD (re-draws the jitter displacement field, to check a breakpoint).
  * Writes `scripts/out/sphere-inversion-authored-{r3d,par,jit3,jit4}.png`.
  */
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats, PreviewScene, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

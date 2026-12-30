@@ -2,14 +2,18 @@
  * What a generated cloud owes when it lands: the upload, the view it resets
  * or restores, the framing, and the renderer a load asked for.
  */
-import { ballFramingBounds } from "./camera-tween";
+import { ballFramingBounds } from "../view/camera-tween";
 import {
   cloudHalfExtents4,
   cloudResultBalloonBall,
   type CloudRequest,
   type CloudResult,
-} from "./cloud-worker-core";
-import { viewTransition, type FourDTween, type FourDView } from "./four-d-view";
+} from "../points/cloud-worker-core";
+import {
+  viewTransition,
+  type FourDTween,
+  type FourDView,
+} from "../view/four-d-view";
 import type { Guides } from "./guides";
 import type { LightGuides } from "./light-guides";
 import type { createLiveCamera } from "./live-camera";

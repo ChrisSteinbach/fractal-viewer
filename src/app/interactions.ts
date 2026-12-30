@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { ROTATE_SPEED } from "./orbit";
-import type { OrbitCamera } from "./orbit";
+import { ROTATE_SPEED } from "../view/orbit";
+import type { OrbitCamera } from "../view/orbit";
 import type { FractalScene } from "./scene";
-import type { PointsInteractionView } from "./points-scene-views";
-import type { PointsViewportKind } from "./points-view-layout";
+import type { PointsInteractionView } from "../points/points-scene-views";
+import type { PointsViewportKind } from "../points/points-view-layout";
 import { cameraKeyAction } from "./keyboard-camera";
-import { clamp } from "../fractal/vec";
+import { clamp } from "../shape/vec";
 import { MIN_GUIDE_SCALE, MAX_GUIDE_SCALE } from "./constants";
-import type { Vec3 } from "../fractal/vec";
+import type { Vec3 } from "../shape/vec";
 
 export interface TransformGeometry {
   position: Vec3;

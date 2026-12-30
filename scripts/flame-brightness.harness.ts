@@ -75,18 +75,18 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import { transformColors } from "../src/fractal/color";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import { transformColors } from "../src/look/color";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
-import { accumulateFlame } from "../src/fractal/flame";
-import { adaptiveDownsampleFlame } from "../src/fractal/flame-adaptive";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import type { Mat4, Vec3 } from "../src/fractal/vec";
-import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/flame/flame-tonemap";
+import { accumulateFlame } from "../src/flame/flame";
+import { adaptiveDownsampleFlame } from "../src/flame/flame-adaptive";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import type { Mat4, Vec3 } from "../src/shape/vec";
+import { buildPaletteLUT, resolvePalette } from "../src/look/palette";
+import { mulberry32 } from "../src/shape/rng";
 import { decodeFlameFile } from "../src/app/flame-file-import";
 import {
   flam3ExposureFromBrightness,

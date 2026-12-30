@@ -1,10 +1,10 @@
 /** System B and depth-lift inputs, including their exact numeric companions. */
-import { MAX_SCHEDULE_DEPTH } from "../fractal/chaos-game-prepare";
+import { MAX_SCHEDULE_DEPTH } from "../chaos/chaos-game-prepare";
 import {
   NO_DEPTH_LIFT,
   resolveDepthLift,
   type ResolvedDepthLift,
-} from "../fractal/depth-lift";
+} from "../shape/depth-lift";
 import {
   enhanceRangeWithNumber,
   type RangeNumberControl,

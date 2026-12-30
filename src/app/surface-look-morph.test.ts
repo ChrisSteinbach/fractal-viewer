@@ -1,15 +1,15 @@
-import { buildPaletteLUT } from "../fractal/palette";
-import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
-import { realLightLensBlur } from "../fractal/real-light";
+import { buildPaletteLUT } from "../look/palette";
+import { resolveFloorPentagrid } from "../look/pentagrid-floor";
+import { realLightLensBlur } from "../surface/real-light";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
-} from "../fractal/surface-lighting";
-import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/vec";
+} from "../look/surface-lighting";
+import type { SurfaceLighting } from "../look/surface-lighting";
+import type { Vec3 } from "../shape/vec";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
-import type { SurfaceParams } from "./surface-params";
+import type { SurfaceParams } from "../surface/surface-params";
 import { surfaceLookMorph, surfaceLookOf } from "./surface-look-morph";
 
 /** A fresh document with `overrides` on top and `surface` merged into its

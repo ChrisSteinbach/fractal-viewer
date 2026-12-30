@@ -56,8 +56,8 @@ import { join } from "node:path";
 import {
   MAX_SLOT_LANES,
   MAX_SLOT_PARAM_FLOATS,
-} from "../src/fractal/flame-gpu-wire";
-import { VARIATION_TYPES } from "../src/fractal/types";
+} from "../src/chaos/flame-gpu-wire";
+import { VARIATION_TYPES } from "../src/shape/types";
 
 const CORPUS_DIR =
   process.env.FLAM3_CENSUS_CORPUS !== undefined &&

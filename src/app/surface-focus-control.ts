@@ -2,7 +2,7 @@
  * Depth of Field's sharp plane, as the app moves it: which renderer's picture
  * has one, the edit that moves it, and picking the sharp place on the canvas.
  */
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import { MOBILE_BREAKPOINT } from "./constants";
 import { FocusPicker, type FocusView } from "./focus-picker";
 import { glassFocusInView, glassFocusMovedTo } from "./glass-room";
@@ -14,7 +14,7 @@ import type { FractalScene } from "./scene";
 import type { SurfaceFrames } from "./surface-frames";
 import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
-import type { Vec3 } from "../fractal/vec";
+import type { Vec3 } from "../shape/vec";
 
 export interface SurfaceFocusDeps {
   state: () => AppState;

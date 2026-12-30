@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The depth lift's INFLATE tilts (`src/fractal/depth-inflate.ts`) on real
+ * The depth lift's INFLATE tilts (`src/shape/depth-inflate.ts`) on real
  * Electric Sheep genomes, through the PRODUCTION CPU preparers and
  * accumulators — the look record and the escape measurement in one sheet.
  *
@@ -29,23 +29,23 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodeFlameFile } from "../src/app/flame-file-import";
 import { decodeScene } from "../src/app/persist";
-import { toTransform4 } from "../src/fractal/affine4";
-import { plotPoint, stepOrbit } from "../src/fractal/chaos-game-orbit";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
-import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
+import { toTransform4 } from "../src/shape/affine4";
+import { plotPoint, stepOrbit } from "../src/chaos/chaos-game-orbit";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/chaos/chaos-game-prepare";
+import { prepareChaosGame4 } from "../src/chaos/chaos-game-prepare-4d";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
-import { accumulateFlame } from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import type { Mat4 } from "../src/fractal/vec";
-import { accumulateFlame4 } from "../src/fractal/flame-4d";
-import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
-import type { FourDView } from "../src/fractal/project4";
-import { mulberry32 } from "../src/fractal/rng";
-import type { DepthLift } from "../src/fractal/types";
+} from "../src/flame/flame-tonemap";
+import { accumulateFlame } from "../src/flame/flame";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import type { Mat4 } from "../src/shape/vec";
+import { accumulateFlame4 } from "../src/flame/flame-4d";
+import { buildPaletteLUT, resolvePalette } from "../src/look/palette";
+import type { FourDView } from "../src/shape/project4";
+import { mulberry32 } from "../src/shape/rng";
+import type { DepthLift } from "../src/shape/types";
 import { encodePng } from "./de-preview";
 
 const SIZE = 280;

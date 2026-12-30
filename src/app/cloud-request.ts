@@ -3,10 +3,10 @@
  * read off its document: what the live view sends to its worker, and what a
  * picture of a scene that is not on screen is made from.
  */
-import type { MorphSystem } from "../fractal/morph";
-import { resolvePalette } from "../fractal/palette";
-import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
-import type { CloudParams } from "./cloud-generator";
+import type { MorphSystem } from "../remix/morph";
+import { resolvePalette } from "../look/palette";
+import { scenePartsAreNonFlat } from "../shape/scene-dimension";
+import type { CloudParams } from "../points/cloud-generator";
 import { morphSystemOf } from "./state-composition";
 import type { AppState } from "./state-model";
 

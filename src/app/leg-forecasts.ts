@@ -26,7 +26,7 @@ import {
 } from "./surface-leg-verdict-client";
 import type { TimelineLegVerdict } from "./timeline-view";
 import type { Ui } from "./ui";
-import type { WebgpuAccess } from "./webgpu-access";
+import type { WebgpuAccess } from "../browser/webgpu-access";
 
 /** After a change, so that a few at once are judged once. */
 const SETTLE_MS = 50;

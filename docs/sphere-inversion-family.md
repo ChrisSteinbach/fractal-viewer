@@ -107,7 +107,7 @@ route was rendered or gated in section (d) of the harness.
 - **Space tiling** folds by finite reflection groups in PLANES; a sphere
   inversion group is neither finite nor planar.
 
-What does carry over is `src/fractal/inversion.ts`. `inversionDistanceLowerBound`
+What does carry over is `src/shape/inversion.ts`. `inversionDistanceLowerBound`
 is used unchanged as the transport. The generalized-ball image needs a SIGNED
 form of `inversionBallScale` (a ball containing the centre maps to a ball
 complement), which the prototype restates locally. A production module should
@@ -556,12 +556,12 @@ which is a production kernel question (the GLSL tracers' 24-slot per-map uniform
 
 The production CPU core that follows the gate. Modules:
 
-- `src/fractal/sphere-inversion.ts` — the shared vocabulary: authored form,
+- `src/shape/sphere-inversion.ts` — the shared vocabulary: authored form,
   resolver, construction gate, covering tables, hit record, and the transport
   and cutoff scalars.
-- `src/fractal/sphere-inversion-de.ts` and `sphere-inversion-de-4d.ts` — the
+- `src/distance/sphere-inversion-de.ts` and `sphere-inversion-de-4d.ts` — the
   estimator twins; only the vector arithmetic is duplicated.
-- `src/fractal/sphere-inversion-oracle.ts` — the independent explicit-orbit
+- `src/distance/sphere-inversion-oracle.ts` — the independent explicit-orbit
   oracle.
 - `scripts/sphere-inversion-oracle.harness.ts` — the increased-depth
   reference.
@@ -820,7 +820,7 @@ block-less scenes.
 
 ### Scene dimensionality
 
-`src/fractal/scene-dimension.ts`'s `scenePartsAreNonFlat` is the one
+`src/shape/scene-dimension.ts`'s `scenePartsAreNonFlat` is the one
 derivation: a present block whose arrangement id names a registry entry decides
 (3D or native 4D); otherwise the transform system's `systemPartsAreNonFlat`.
 `sphereInversionAuthoredDimension` reads only the arrangement, so a block
@@ -947,7 +947,7 @@ ratifies or overturns it.
 | Flame         | REFUSED at the disabled mode button   | REFUSED, same reason                                              |
 | Sampled Solid | REFUSED at the disabled mode button   | REFUSED, same reason                                              |
 
-**Points.** `src/fractal/sphere-inversion-sample.ts` draws points ON the
+**Points.** `src/chaos/sphere-inversion-sample.ts` draws points ON the
 boundary of the depth-D seed orbit: uniform patch samples of `∂(K ∩ F)`
 carried through random reduced words of length `<= D`. Every point lies on the
 same set the Surface estimator certifies; only the density over it is a choice

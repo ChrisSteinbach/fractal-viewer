@@ -1,9 +1,9 @@
 import {
   installSerializedCustomMeshAsset,
   uninstallCustomMeshAsset,
-} from "../fractal/mesh-registry";
-import { installSerializedMeshSdfBake } from "../fractal/mesh-bake";
-import { meshContainsPoint } from "../fractal/mesh-query";
+} from "../shape/mesh-registry";
+import { installSerializedMeshSdfBake } from "../shape/mesh-bake";
+import { meshContainsPoint } from "../shape/mesh-query";
 import {
   prepareCustomMeshImport,
   prepareCustomMeshWorkerRequest,

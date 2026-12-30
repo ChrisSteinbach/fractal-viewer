@@ -46,43 +46,60 @@ const PANEL = [
   "app/view-rows",
 ];
 /** What turns a Surface scene into a picture, on each engine. */
-const COMPUTE = ["app/surface-compute", "fractal/surface-de-gpu"];
-const WEBGL = ["app/surface-material", "app/surface-scene"];
-const TILING = ["fractal/tiling", "fractal/point-tiling", "fractal/lattice-"];
+const COMPUTE = ["surface/surface-compute", "distance/surface-de-gpu"];
+const WEBGL = ["surface/surface-material", "surface/surface-scene"];
+const TILING = [
+  "distance/tiling",
+  "shape/tiling",
+  "chaos/point-tiling",
+  "bounds/point-tiling",
+  "shape/lattice-",
+];
 
 /** @type {Record<string, BrowserCheck>} */
 export const GATES = {
   // ---- after every merge, on SwiftShader ------------------------------------
   "capture-export": {
     runs: ["merge"],
-    covers: ["app/still-export", "app/strip-", "app/surface-scene-capture"],
+    covers: [
+      "app/still-export",
+      "surface/strip-",
+      "surface/surface-scene-capture",
+    ],
     modeFlag: null,
     only: "sw",
     url: "positional",
   },
   "evolution-lab": {
     runs: ["merge"],
-    covers: ["app/evolution-", "app/thumbnail-patch", "fractal/mutat"],
+    covers: ["app/evolution-", "app/thumbnail-patch", "remix/mutat"],
   },
   "explorer-balloon-4d": {
     runs: ["merge"],
     covers: [
-      "app/points-scene-materials",
-      "fractal/balloon-",
-      "fractal/project4",
+      "points/points-scene-materials",
+      "bounds/balloon-",
+      "distance/balloon-",
+      "shape/project4",
     ],
     only: "sw",
   },
   "flame-backdrop-view": {
     runs: ["merge"],
-    covers: ["app/flame-backdrop", "app/panel-inset", "app/picture-"],
+    covers: [
+      "app/flame-backdrop",
+      "app/panel-inset",
+      "app/picture-",
+      "view/picture-",
+    ],
   },
   "flame-export": {
     runs: ["merge"],
     covers: [
-      "app/capture-cost",
+      "browser/capture-cost",
       "app/download",
       "app/export-",
+      "browser/export-",
       "app/flame-session",
       "app/still-export",
     ],
@@ -100,18 +117,18 @@ export const GATES = {
     covers: [
       "app/guide-scene",
       "app/picture-scene",
-      "app/points-scene",
+      "points/points-scene",
       "app/worker-host",
     ],
   },
   guides: {
     runs: ["merge"],
     covers: [
-      "app/four-d-view",
+      "view/four-d-view",
       "app/guide",
-      "app/rotor4",
+      "view/rotor4",
       "app/subject-guides",
-      "fractal/polytopes",
+      "shape/polytopes",
     ],
   },
   "isolation-reload": {
@@ -127,13 +144,18 @@ export const GATES = {
   },
   "ready-made-scenes": {
     runs: ["merge"],
-    covers: ["app/preset-", "fractal/presets-scenes", "fractal/presets-tables"],
+    covers: [
+      "app/preset-",
+      "examples/presets-scenes",
+      "examples/presets-tables",
+    ],
   },
   "scene-restore": {
     runs: ["merge"],
     covers: [
       "app/address-scenes",
       "app/cloud-",
+      "points/cloud-",
       "app/collection",
       "app/edit-session",
       "app/gallery-panel",
@@ -157,9 +179,9 @@ export const GATES = {
   "surface-camera-keep": {
     runs: ["merge"],
     covers: [
-      "app/camera-tween",
+      "view/camera-tween",
       "app/live-camera",
-      "app/orbit",
+      "view/orbit",
       "app/surface-session",
       "app/timeline-play",
     ],
@@ -169,18 +191,18 @@ export const GATES = {
   },
   "surface-engines": {
     runs: ["merge"],
-    covers: [...COMPUTE, ...WEBGL, "fractal/surface-de"],
+    covers: [...COMPUTE, ...WEBGL, "distance/surface-de", "bounds/surface-de"],
     modeFlag: null,
     only: "sw",
   },
   "surface-fallback": {
     runs: ["merge"],
     covers: [
-      "app/render-backend",
+      "browser/render-backend",
       "app/surface-door",
       "app/surface-eligibility",
       "app/surface-frames",
-      "app/webgpu-access",
+      "browser/webgpu-access",
     ],
     modeFlag: null,
     only: "sw",
@@ -188,31 +210,45 @@ export const GATES = {
   },
   "surface-light-guides": {
     runs: ["merge"],
-    covers: ["app/light-guides", "app/surface-lighting-"],
+    covers: [
+      "app/light-guides",
+      "app/surface-lighting-",
+      "surface/surface-lighting-",
+    ],
     modeFlag: null,
     only: "sw",
     url: "positional",
   },
   "surface-lighting-ui": {
     runs: ["merge"],
-    covers: ["app/surface-lighting-", "fractal/surface-lighting"],
+    covers: [
+      "app/surface-lighting-",
+      "surface/surface-lighting-",
+      "distance/surface-lighting",
+      "look/surface-lighting",
+    ],
     modeFlag: "--display",
   },
   "surface-tier": {
     runs: ["merge"],
     covers: [
-      "app/render-tier",
-      "app/strip-",
-      "app/surface-scene-preview",
-      "app/surface-scene-pump",
-      "app/surface-scene-settle",
+      "surface/render-tier",
+      "surface/strip-",
+      "surface/surface-scene-preview",
+      "surface/surface-scene-pump",
+      "surface/surface-scene-settle",
     ],
     modeFlag: null,
     only: "sw",
   },
   "swirl-glsl": {
     runs: ["merge"],
-    covers: ["fractal/swirl-", "app/surface-material"],
+    covers: [
+      "bounds/swirl-",
+      "distance/swirl-",
+      "shape/swirl-",
+      "surface/surface-material",
+    ],
     modeFlag: null,
     only: "sw",
     url: "none",
@@ -221,57 +257,74 @@ export const GATES = {
   // ---- on a real graphics card, in the health check -------------------------
   "cinematic-lighting": {
     runs: ["card"],
-    covers: ["app/surface-lighting-", "fractal/surface-lighting"],
+    covers: [
+      "app/surface-lighting-",
+      "surface/surface-lighting-",
+      "distance/surface-lighting",
+      "look/surface-lighting",
+    ],
     modeFlag: "--display",
   },
   "escape-family": {
     runs: ["card"],
     covers: [
       "app/formula-panel",
-      "fractal/bulb-de",
-      "fractal/escape-de",
-      "fractal/presets-escape",
-      "fractal/qjulia-de",
+      "distance/bulb-de",
+      "distance/escape-de",
+      "examples/presets-escape",
+      "distance/qjulia-de",
     ],
   },
   "final-swirl-radius": {
     runs: ["card"],
-    covers: ["app/swirl-radius-control", "app/variation-", "fractal/swirl-"],
+    covers: [
+      "app/swirl-radius-control",
+      "app/variation-",
+      "bounds/swirl-",
+      "distance/swirl-",
+      "shape/swirl-",
+    ],
     modeFlag: "--display",
   },
   finish: {
     runs: ["card"],
     covers: [
       "app/editor-material",
-      "app/surface-slots",
-      "fractal/surface-finish",
+      "distance/surface-slots",
+      "look/surface-finish",
     ],
   },
   "flame-adaptive": {
     runs: ["card"],
     covers: [
-      "app/flame-accum",
-      "app/flame-gpu",
-      "app/flame-worker",
-      "fractal/flame-adaptive",
-      "fractal/flame-gpu-adaptive",
+      "flame/flame-accum",
+      "flame/flame-gpu",
+      "flame/flame-worker",
+      "flame/flame-adaptive",
+      "flame/flame-gpu-adaptive",
     ],
     modeFlag: "--display",
   },
   "flame-teardown": {
     runs: ["card"],
-    covers: ["app/flame-gpu", "app/flame-session"],
+    covers: ["flame/flame-gpu", "app/flame-session"],
     modeFlag: null,
     only: "x11",
     args: ["--toggles=12"],
   },
   glass: {
     runs: ["card"],
-    covers: ["app/glass-", "fractal/glass"],
+    covers: ["app/glass-", "glass/glass-", "glass/glass", "look/glass"],
   },
   "glass-controls": {
     runs: ["card"],
-    covers: ["app/control-spec-glass", "app/glass-", "fractal/glass"],
+    covers: [
+      "app/control-spec-glass",
+      "app/glass-",
+      "glass/glass-",
+      "glass/glass",
+      "look/glass",
+    ],
   },
   "motion-export": {
     runs: ["card"],
@@ -286,15 +339,19 @@ export const GATES = {
   },
   pattern: {
     runs: ["card"],
-    covers: ["fractal/surface-pattern", ...WEBGL],
+    covers: ["look/surface-pattern", "distance/surface-pattern", ...WEBGL],
   },
   "pattern.compute": {
     runs: ["card"],
-    covers: ["fractal/surface-pattern", ...COMPUTE],
+    covers: ["look/surface-pattern", "distance/surface-pattern", ...COMPUTE],
   },
   "pattern-ui": {
     runs: ["card"],
-    covers: ["app/editor-material", "fractal/surface-pattern"],
+    covers: [
+      "app/editor-material",
+      "look/surface-pattern",
+      "distance/surface-pattern",
+    ],
   },
   "scene-floor": {
     runs: ["card"],
@@ -302,13 +359,13 @@ export const GATES = {
       "app/control-spec-floor",
       "app/glass-room",
       "app/state-floor",
-      "fractal/pentagrid-floor",
-      "fractal/presentation-floor",
+      "look/pentagrid-floor",
+      "look/presentation-floor",
     ],
   },
   "solid-hierarchy": {
     runs: ["card"],
-    covers: ["app/solid-", "app/voxel-", "fractal/voxel"],
+    covers: ["solid/solid-", "app/solid-", "solid/voxel-", "solid/voxel"],
     modeFlag: null,
     only: "x11",
     args: [
@@ -321,62 +378,81 @@ export const GATES = {
     runs: ["card"],
     covers: [
       "app/sphairahedron-",
-      "fractal/chamber-content",
-      "fractal/sphairahedron",
+      "chaos/chamber-content",
+      "shape/sphairahedron",
+      "distance/sphairahedron",
+      "chaos/sphairahedron",
     ],
   },
   "sphere-inversion-family": {
     runs: ["card"],
-    covers: ["app/sphere-inversion-", "fractal/sphere-inversion"],
+    covers: [
+      "app/sphere-inversion-",
+      "distance/sphere-inversion",
+      "chaos/sphere-inversion",
+      "shape/sphere-inversion",
+    ],
   },
   "sphere-inversion-glass": {
     runs: ["card"],
     covers: [
-      "fractal/finite-transport",
-      "fractal/sphere-inversion",
-      "fractal/surface-optics",
+      "look/finite-transport",
+      "distance/sphere-inversion",
+      "chaos/sphere-inversion",
+      "shape/sphere-inversion",
+      "look/surface-optics",
     ],
   },
   "sphere-inversion-presets": {
     runs: ["card"],
-    covers: ["fractal/presets-surface", "fractal/sphere-inversion"],
+    covers: [
+      "examples/presets-surface",
+      "distance/sphere-inversion",
+      "chaos/sphere-inversion",
+      "shape/sphere-inversion",
+    ],
   },
   "surface-4d-lift": {
     runs: ["card"],
-    covers: ["app/four-d-", "fractal/surface-de-4d", ...COMPUTE],
+    covers: ["view/four-d-", "distance/surface-de-4d", ...COMPUTE],
     modeFlag: "--display",
   },
   "surface-balloon-tint": {
     runs: ["card"],
-    covers: ["fractal/balloon-", ...COMPUTE, ...WEBGL],
+    covers: ["bounds/balloon-", "distance/balloon-", ...COMPUTE, ...WEBGL],
     modeFlag: "--display",
   },
   "surface-chaos": {
     runs: ["card"],
-    covers: ["app/xaos-", "fractal/chaos-game", ...COMPUTE, ...WEBGL],
+    covers: ["app/xaos-", "chaos/chaos-game", ...COMPUTE, ...WEBGL],
   },
   "surface-dof": {
     runs: ["card"],
-    covers: ["app/canvas-pick", "app/focus-picker", "app/surface-focus"],
+    covers: [
+      "app/canvas-pick",
+      "app/focus-picker",
+      "app/surface-focus",
+      "view/surface-focus",
+    ],
     modeFlag: "--display",
   },
   "surface-emitter-only": {
     runs: ["card"],
     covers: [
       "app/shape-composer-panel",
-      "fractal/chaos-game-emitters",
-      "fractal/condensation-de",
-      "fractal/shapes",
+      "chaos/chaos-game-emitters",
+      "shape/condensation-de",
+      "shape/shapes",
     ],
   },
   "surface-export-tile": {
     runs: ["card"],
-    covers: ["app/capture-cost", "app/still-export", "app/surface-picture"],
+    covers: ["browser/capture-cost", "app/still-export", "app/surface-picture"],
     modeFlag: "--display",
   },
   "surface-exposure": {
     runs: ["card"],
-    covers: ["app/exposure", "app/surface-picture", "fractal/surface-exposure"],
+    covers: ["app/exposure", "app/surface-picture", "surface/surface-exposure"],
   },
   "surface-lattice": {
     runs: ["card"],
@@ -391,10 +467,10 @@ export const GATES = {
   "surface-real-light": {
     runs: ["card"],
     covers: [
-      "app/gpu-wait",
-      "app/job-pacer",
-      "app/real-light-",
-      "fractal/real-light",
+      "browser/gpu-wait",
+      "browser/job-pacer",
+      "surface/real-light-",
+      "surface/real-light",
     ],
   },
   "surface-schedule": {
@@ -403,24 +479,34 @@ export const GATES = {
   },
   "surface-slab-4d": {
     runs: ["card"],
-    covers: ["app/four-d-", "fractal/surface-de-4d"],
+    covers: ["view/four-d-", "distance/surface-de-4d"],
     modeFlag: "--display",
   },
   "surface-swirl": {
     runs: ["card"],
-    covers: ["fractal/swirl-", ...COMPUTE, ...WEBGL],
+    covers: [
+      "bounds/swirl-",
+      "distance/swirl-",
+      "shape/swirl-",
+      ...COMPUTE,
+      ...WEBGL,
+    ],
     modeFlag: "--display",
   },
   "surface-teardown": {
     runs: ["card"],
-    covers: ["app/gpu-wait", "app/surface-compute", "app/surface-session"],
+    covers: [
+      "browser/gpu-wait",
+      "surface/surface-compute",
+      "app/surface-session",
+    ],
     modeFlag: null,
     only: "x11",
     args: ["--lens", "--toggleId=__modeExit", "--toggles=20"],
   },
   "surface-tiled-slab": {
     runs: ["card"],
-    covers: ["fractal/surface-de-4d", ...TILING],
+    covers: ["distance/surface-de-4d", ...TILING],
     modeFlag: "--display",
   },
   "surface-tiling": {
@@ -430,17 +516,17 @@ export const GATES = {
   },
   "surface-transport-invalidation": {
     runs: ["card"],
-    covers: ["app/surface-compute-transport", "fractal/finite-transport"],
+    covers: ["surface/surface-compute-transport", "look/finite-transport"],
     modeFlag: "--display",
   },
   "tiling-balloon": {
     runs: ["card"],
-    covers: ["fractal/balloon-", ...TILING],
+    covers: ["bounds/balloon-", "distance/balloon-", ...TILING],
     modeFlag: "--display",
   },
   "tiling-symmetry": {
     runs: ["card"],
-    covers: [...TILING, "fractal/solid-tiling-"],
+    covers: [...TILING, "solid/solid-tiling-", "bounds/solid-tiling-"],
     modeFlag: "--display",
   },
   "tiling-ui": {
@@ -454,11 +540,11 @@ export const GATES = {
     covers: [
       "app/block-",
       "app/flame-motion-block",
-      "app/morph-",
+      "remix/morph-",
       "app/surface-block-",
       "app/surface-motion-block",
       "app/timeline",
-      "fractal/morph",
+      "remix/morph",
     ],
     swArgs: ["--only=flame"],
   },
@@ -466,7 +552,7 @@ export const GATES = {
   // ---- by a step of their own in ci.yml and deploy.yml ----------------------
   "live-4d-presets": {
     runs: ["ci"],
-    covers: ["app/surface-eligibility", "fractal/presets"],
+    covers: ["app/surface-eligibility", "examples/presets"],
   },
   "live-site": {
     runs: ["ci"],

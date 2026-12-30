@@ -1,12 +1,12 @@
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import type { SurfaceGrid } from "../fractal/surface-grid";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import type { SurfaceGrid } from "../distance/surface-grid";
 import {
   surfaceGridHolds,
   SurfaceGridRequests,
   type SurfaceGridRequestsDeps,
 } from "./surface-grid-requests";
-import type { SurfaceGridRequest } from "./surface-grid-worker-core";
+import type { SurfaceGridRequest } from "../surface/surface-grid-worker-core";
 
 const PLAIN = { tiled: false, balloon: null };
 const system = () =>

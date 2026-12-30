@@ -14,7 +14,7 @@ import {
 import { setGlowBrightness } from "./state-look";
 import { setNumPoints, setPointSize } from "./state-renderers";
 import type { ExportScale } from "./state-model";
-import type { MorphDetail } from "./morph-budget";
+import type { MorphDetail } from "../remix/morph-budget";
 import {
   detentValue,
   type SelectControlSpec,

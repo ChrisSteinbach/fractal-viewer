@@ -8,9 +8,9 @@ import {
   cloudColorSlots,
   type CloudResult3D,
   type CloudResult4D,
-} from "./cloud-worker-core";
-import { buildColors, buildColors4, dimColorsExcept } from "../fractal/color";
-import { resolvePalette } from "../fractal/palette";
+} from "../points/cloud-worker-core";
+import { buildColors, buildColors4, dimColorsExcept } from "../look/color";
+import { resolvePalette } from "../look/palette";
 export function createBuildShowcase(app: {
   now: () => number;
   state: () => AppState;

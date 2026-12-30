@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { RampPalette, RgbStop } from "../fractal/palette";
-import { composeAffine } from "../fractal/affine";
+import type { RampPalette, RgbStop } from "../look/palette";
+import { composeAffine } from "../shape/affine";
 import {
   DEFAULT_COLOR_SPEED,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game-prepare";
+} from "../chaos/chaos-game-prepare";
 import { COLLECTION_CAP } from "./collection";
 import {
   FLAM3_BRIGHTNESS_KAPPA_FALLBACK,
@@ -19,12 +19,12 @@ import {
   cameraUpVector,
   sphericalToCartesian,
   type CameraPose,
-} from "./orbit";
+} from "../view/orbit";
 import { decodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import type { SceneSnapshot } from "./scene-snapshot";
 import { initialState } from "./state-initial";
-import type { Transform, Variation } from "../fractal/types";
+import type { Transform, Variation } from "../shape/types";
 
 /** Load one decoded flame's first scene as a SceneSnapshot, asserting the
  * chain the module promises: flame XML → encoded string → decodeScene. */

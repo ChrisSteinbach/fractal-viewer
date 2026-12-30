@@ -2,7 +2,7 @@
 
 This note records the proof, payload contract, and construction measurements
 for Solid's conservative max-alpha hierarchy. The implementation is
-`src/fractal/voxel-max-hierarchy.ts`; the executable measurement record is
+`src/solid/voxel-max-hierarchy.ts`; the executable measurement record is
 `scripts/voxel-max-hierarchy.harness.ts`.
 
 The hierarchy accelerates empty-space decisions only. It does not change the

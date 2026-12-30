@@ -1,7 +1,7 @@
-import { PRESET_VIEWS, type PresetFourDView } from "../fractal/presets-tables";
-import type { Bounds4 } from "../fractal/types";
-import type { Vec4 } from "../fractal/vec";
-import { MIN_RADIUS, sphericalToCartesian } from "./orbit";
+import { PRESET_VIEWS, type PresetFourDView } from "../examples/presets-tables";
+import type { Bounds4 } from "../shape/types";
+import type { Vec4 } from "../shape/vec";
+import { MIN_RADIUS, sphericalToCartesian } from "../view/orbit";
 import {
   presetCameraPose,
   presetFourDPose,
@@ -13,7 +13,7 @@ import {
   rotatedW,
   rotorMatrix,
   wSupport,
-} from "./rotor4";
+} from "../view/rotor4";
 
 const CENTRED: Vec4 = [0, 0, 0, 0];
 

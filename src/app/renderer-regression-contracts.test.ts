@@ -1,4 +1,4 @@
-import { resolveGlass } from "../fractal/glass-settings";
+import { resolveGlass } from "../look/glass-settings";
 // @vitest-environment jsdom
 import {
   PRESET_FINALS,
@@ -6,9 +6,9 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-} from "../fractal/presets-tables";
-import { presetTransforms, type Preset } from "../fractal/presets-catalog";
-import type { SymmetryParams } from "../fractal/types";
+} from "../examples/presets-tables";
+import { presetTransforms, type Preset } from "../examples/presets-catalog";
+import type { SymmetryParams } from "../shape/types";
 import { decodeScene, encodeScene } from "./persist";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { deriveSurfaceEligibility } from "./surface-eligibility";

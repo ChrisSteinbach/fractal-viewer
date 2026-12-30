@@ -9,18 +9,18 @@ import { installColorPicker } from "./color-picker";
 import { installColorPickerAnchor } from "./color-picker-anchor";
 import { AppClock } from "./app-clock";
 import { RenderProgress } from "./render-progress";
-import { FourDTween, FourDView } from "./four-d-view";
-import { SurfaceComputeRenderer } from "./surface-compute";
+import { FourDTween, FourDView } from "../view/four-d-view";
+import { SurfaceComputeRenderer } from "../surface/surface-compute";
 import { Guides } from "./guides";
 import { LightGuides } from "./light-guides";
 import { SurfacePictures } from "./surface-picture";
 import { drawsBlocksOf } from "./surface-session-facts";
 import { PendingLoadHints } from "./load-hints";
-import { parseSurfaceQuery } from "./surface-query";
+import { parseSurfaceQuery } from "../surface/surface-query";
 import { createRendererModes, RendererLayout } from "./renderer-switch";
-import { WebgpuAccess } from "./webgpu-access";
-import { generateCloud } from "./cloud-worker-core";
-import type { CloudRequest, CloudResult } from "./cloud-worker-core";
+import { WebgpuAccess } from "../browser/webgpu-access";
+import { generateCloud } from "../points/cloud-worker-core";
+import type { CloudRequest, CloudResult } from "../points/cloud-worker-core";
 import { createRendererEligibility } from "./renderer-eligibility";
 import { createCloudArrival } from "./cloud-arrival";
 import { createBalloonInflate } from "./balloon-inflate";
@@ -28,9 +28,9 @@ import { createBalloonSnapshots } from "./flame-balloon-snapshot";
 import { createFrameLoop } from "./frame-loop";
 import { composeShows } from "./compose-shows";
 import { installStateProbes } from "./state-probes";
-import { installSurfaceDiagnostics } from "./surface-diagnostics";
+import { installSurfaceDiagnostics } from "../surface/surface-diagnostics";
 import { EvolutionLab } from "./evolution-lab";
-import { BOOT_CAMERA_POSITION, OrbitCamera } from "./orbit";
+import { BOOT_CAMERA_POSITION, OrbitCamera } from "../view/orbit";
 import { pointsPicture } from "./points-picture";
 import { FractalScene } from "./scene";
 import { attachInteractions } from "./interactions";
@@ -38,7 +38,7 @@ import { registerServiceWorker } from "./register-sw";
 import { consumeIsolationHandoff } from "./isolation-handoff";
 import { Ui } from "./ui";
 import { hydrateCustomMeshIds } from "./custom-mesh-hydrator";
-import { createExportProgress } from "./export-progress";
+import { createExportProgress } from "../browser/export-progress";
 import { OpenedLink } from "./opened-link";
 import { createCanvasRecorder, formatElapsed } from "./recorder";
 
@@ -53,7 +53,7 @@ import { loadScene } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection } from "./collection";
 import { MOBILE_BREAKPOINT } from "./constants";
-import { CameraTween } from "./camera-tween";
+import { CameraTween } from "../view/camera-tween";
 import { createBuildShowcase } from "./build-showcase";
 import { surfaceMotionKeyframe } from "./timeline";
 import { createCanvasGestures } from "./canvas-gestures";
@@ -77,7 +77,10 @@ import {
   showError,
   showUpdateBanner,
 } from "./page-notices";
-import { prefersReducedMotion, webglAvailable } from "./browser-queries";
+import {
+  prefersReducedMotion,
+  webglAvailable,
+} from "../browser/browser-queries";
 
 declare global {
   interface Window {
@@ -604,9 +607,12 @@ async function main(): Promise<void> {
     onResult: (result, request) => applyCloudResult(result, request),
     createWorker: (onResult, onError) => {
       if (typeof Worker === "undefined") return null;
-      const worker = new Worker(new URL("./cloud-worker.ts", import.meta.url), {
-        type: "module",
-      });
+      const worker = new Worker(
+        new URL("../points/cloud-worker.ts", import.meta.url),
+        {
+          type: "module",
+        },
+      );
       return createWorkerHost<CloudRequest, CloudResult>(
         worker,
         onResult,

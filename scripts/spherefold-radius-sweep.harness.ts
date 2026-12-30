@@ -250,16 +250,16 @@ import {
   ESCAPE_STEP_SCALE,
   ESCAPE_TIME_ITERATIONS,
   ESCAPE_TIME_RADIUS,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { transformSigmas } from "../src/fractal/surface-de-transforms";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { transformSigmas } from "../src/bounds/surface-de-transforms";
 import {
   CONTRACTION_LIMIT,
   SPHEREFOLD_LIPSCHITZ,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
+} from "../src/bounds/surface-de-state";
 import {
   foldChain,
   foldChainBoulder,
@@ -267,17 +267,13 @@ import {
   mandelboxClassic,
   mandelboxCube,
   mandelboxRings,
-} from "../src/fractal/presets-escape";
-import { mandelboxKifs } from "../src/fractal/presets-surface";
-import { mandelboxLattice } from "../src/fractal/presets-flame";
-import { PRESET_SYMMETRIES } from "../src/fractal/presets-tables";
-import { runChaosGame } from "../src/fractal/chaos-game";
-import { mulberry32 } from "../src/fractal/rng";
-import type {
-  SymmetryParams,
-  Transform,
-  Variation,
-} from "../src/fractal/types";
+} from "../src/examples/presets-escape";
+import { mandelboxKifs } from "../src/examples/presets-surface";
+import { mandelboxLattice } from "../src/examples/presets-flame";
+import { PRESET_SYMMETRIES } from "../src/examples/presets-tables";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import { mulberry32 } from "../src/shape/rng";
+import type { SymmetryParams, Transform, Variation } from "../src/shape/types";
 import { renderPreview, writeContactSheet, PREVIEW_HIT } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 

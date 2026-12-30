@@ -3,12 +3,12 @@ import {
   resolveChaosEntry,
   chaosRowIsNonTrivial,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game-prepare";
-import { runChaosGame } from "../fractal/chaos-game";
+} from "../chaos/chaos-game-prepare";
+import { runChaosGame } from "../chaos/chaos-game";
 import type { AppState } from "./state-model";
-import type { Transform } from "../fractal/types";
-import { mulberry32 } from "../fractal/rng";
-import { conjugateApart } from "../fractal/presets-compositions";
+import type { Transform } from "../shape/types";
+import { mulberry32 } from "../shape/rng";
+import { conjugateApart } from "../examples/presets-compositions";
 import { nextId } from "./append-transform";
 
 /**

@@ -114,7 +114,7 @@ export function plant(text: string, mistakes: readonly Mistake[]): string {
     }, text);
 }
 
-/** So many of them, half from the app and half from the fractal core. The same
+/** So many of them, half from the app and half from the other parts. The same
  * seed gives the same ones. */
 export function sample(
   places: readonly Mistake[],

@@ -1,22 +1,22 @@
 /** Wire form of the Flame, Solid and Surface settings blocks, floor and
  * lighting included. */
 
-import { resolveHighlightPower } from "../fractal/flame-tonemap";
+import { resolveHighlightPower } from "../flame/flame-tonemap";
 import {
   cloneSurfaceLighting,
   SURFACE_LIGHTING_MAX_LIGHTS,
-} from "../fractal/surface-lighting";
+} from "../look/surface-lighting";
 import type {
   SurfaceDiskLight,
   SurfaceLighting,
-} from "../fractal/surface-lighting";
+} from "../look/surface-lighting";
 import {
   REAL_LIGHT_LENS_MOST_BLUR,
   type SurfaceRealLight,
-} from "../fractal/real-light";
-import { CUSTOM_PALETTE_ID } from "../fractal/palette";
-import type { PaletteSelection } from "../fractal/palette";
-import type { Vec3 } from "../fractal/vec";
+} from "../surface/real-light";
+import { CUSTOM_PALETTE_ID } from "../look/palette";
+import type { PaletteSelection } from "../look/palette";
+import type { Vec3 } from "../shape/vec";
 import {
   DEFAULT_FLAME_PALETTE,
   DEFAULT_SOLID_ENV_LIGHT,
@@ -29,23 +29,26 @@ import {
   PARAM,
   clampToSpec,
 } from "./state-params";
-import { SURFACE_COLOR_SOURCES } from "./surface-params";
-import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
+import { SURFACE_COLOR_SOURCES } from "../surface/surface-params";
+import { PRESENTATION_FLOOR_PATTERNS } from "../look/presentation-floor";
 import type { FlameParams } from "./state-model";
-import type { SurfaceColorSource, SurfaceParams } from "./surface-params";
-import type { SolidParams } from "./solid-params";
-import type { PresentationFloorPattern } from "../fractal/presentation-floor";
+import type {
+  SurfaceColorSource,
+  SurfaceParams,
+} from "../surface/surface-params";
+import type { SolidParams } from "../solid/solid-params";
+import type { PresentationFloorPattern } from "../look/presentation-floor";
 import {
   PENTAGRID_COLOR_RULES,
   PENTAGRID_PALETTES,
   type FloorPentagrid,
   type PentagridColorRule,
   type PentagridPalette,
-} from "../fractal/pentagrid-floor";
+} from "../look/pentagrid-floor";
 import {
   DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
   nearestSurfaceAntialiasSamples,
-} from "./surface-sampling";
+} from "../surface/surface-sampling";
 import { isVec3, round4 } from "./persist-wire";
 import { VALID_PALETTE_IDS } from "./persist-look";
 

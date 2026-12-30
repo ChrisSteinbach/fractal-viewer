@@ -12,7 +12,7 @@
  * (a Playwright/launch problem unrelated to the invariant under test).
  *
  * INVARIANT PROTECTED: tearing down or restarting `SurfaceComputeRenderer`
- * (src/app/surface-compute.ts) while a frame is still parked on live
+ * (src/surface/surface-compute.ts) while a frame is still parked on live
  * submitted GPU work — a `mapAsync` over a submitted `copyBufferToBuffer`,
  * or `onSubmittedWorkDone` over a submitted dispatch — must never crash the
  * browser. Before the fix, `destroy()` called `this.device.destroy()`
@@ -191,7 +191,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const HALF = 0.5;
 
-/** src/fractal/presets-flakes.ts's sierpinskiTetrahedron(), transcribed (plain Node,
+/** src/examples/presets-flakes.ts's sierpinskiTetrahedron(), transcribed (plain Node,
  * no TS loader for src/). */
 function tetra() {
   return [

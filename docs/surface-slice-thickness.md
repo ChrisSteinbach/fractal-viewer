@@ -80,7 +80,7 @@ result appears instead of drawing a partial calculation.
 
 ## The shipped bounded midpoint cover
 
-`src/fractal/surface-de-4d.ts` answers a nonlinear slab query by splitting
+`src/distance/surface-de-4d.ts` answers a nonlinear slab query by splitting
 the segment into `SLAB_COVER_PIECES` (16) equal pieces, running the POINT
 estimator at each piece's midpoint, and returning
 

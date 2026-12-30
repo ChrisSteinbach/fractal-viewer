@@ -1,4 +1,4 @@
-# `src/app/` — scene, motion, workers, sessions and export
+# Scene, motion, workers, sessions and export
 
 The Three.js scene, camera and morph motion, shows, the generation/render workers and their clients, render sessions, 4D view, and image/video export.
 

@@ -1,5 +1,5 @@
 import { createCloudArrival, type CloudArrivalDeps } from "./cloud-arrival";
-import type { CloudRequest, CloudResult } from "./cloud-worker-core";
+import type { CloudRequest, CloudResult } from "../points/cloud-worker-core";
 import { PendingLoadHints } from "./load-hints";
 import { initialState } from "./state-initial";
 

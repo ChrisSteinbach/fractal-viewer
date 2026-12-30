@@ -23,22 +23,22 @@ const program = await build({
     resolveDir: process.cwd(),
     contents: `
 import * as THREE from 'three';
-import { createSurfaceMaterial } from './src/app/surface-material';
-import { setSurfaceSystem } from './src/app/surface-material-ifs-system';
-import { setSurfaceBalloon } from './src/app/surface-material-scene';
-import { createSurfaceMaterial4 } from './src/app/surface-material-4d';
-import { setSurfaceSystem4 } from './src/app/surface-material-4d-system';
-import { setSurfaceView4, setSurface4Balloon } from './src/app/surface-material-4d-scene';
-import { buildSurfaceDE } from './src/fractal/surface-de-build';
-import { estimateDistanceRefinedSample, estimateDistanceRefined } from './src/fractal/surface-de';
-import { buildSurfaceDE4 } from './src/fractal/surface-de-build-4d';
-import { estimateDistance4RefinedSample, estimateDistance4Refined } from './src/fractal/surface-de-4d';
-import { estimateBalloonDistance4Sample, estimateBalloonDistanceSample, estimateBalloonDistance4, estimateBalloonDistance } from './src/fractal/balloon-de';
-import {invertBalloon} from './src/fractal/balloon';
-import {buildBalloon,buildBalloon4} from './src/fractal/balloon-ball';
-import { sierpinskiTetrahedron, pentatope } from './src/fractal/presets-flakes';
-import { swirlTetrahedronLens, swirlPentatopeLens } from './src/fractal/presets-surface';
-import {mulberry32} from './src/fractal/rng';
+import { createSurfaceMaterial } from './src/surface/surface-material';
+import { setSurfaceSystem } from './src/surface/surface-material-ifs-system';
+import { setSurfaceBalloon } from './src/surface/surface-material-scene';
+import { createSurfaceMaterial4 } from './src/surface/surface-material-4d';
+import { setSurfaceSystem4 } from './src/surface/surface-material-4d-system';
+import { setSurfaceView4, setSurface4Balloon } from './src/surface/surface-material-4d-scene';
+import { buildSurfaceDE } from './src/distance/surface-de-build';
+import { estimateDistanceRefinedSample, estimateDistanceRefined } from './src/distance/surface-de';
+import { buildSurfaceDE4 } from './src/distance/surface-de-build-4d';
+import { estimateDistance4RefinedSample, estimateDistance4Refined } from './src/distance/surface-de-4d';
+import { estimateBalloonDistance4Sample, estimateBalloonDistanceSample, estimateBalloonDistance4, estimateBalloonDistance } from './src/distance/balloon-de';
+import {invertBalloon} from './src/shape/balloon';
+import {buildBalloon,buildBalloon4} from './src/bounds/balloon-ball';
+import { sierpinskiTetrahedron, pentatope } from './src/examples/presets-flakes';
+import { swirlTetrahedronLens, swirlPentatopeLens } from './src/examples/presets-surface';
+import {mulberry32} from './src/shape/rng';
 async function run() {
   THREE.ColorManagement.enabled=false;
   const renderer=new THREE.WebGLRenderer({antialias:false});

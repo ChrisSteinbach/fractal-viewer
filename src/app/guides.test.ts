@@ -4,9 +4,9 @@ import {
   SIXTEEN_CELL,
   TESSERACT,
   TWENTY_FOUR_CELL,
-} from "../fractal/polytopes";
-import type { Preset } from "../fractal/presets-catalog";
-import type { Vec4 } from "../fractal/vec";
+} from "../shape/polytopes";
+import type { Preset } from "../examples/presets-catalog";
+import type { Vec4 } from "../shape/vec";
 import { Guides, type GuidesDeps } from "./guides";
 import { decodeScene, encodeScene } from "./persist";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";

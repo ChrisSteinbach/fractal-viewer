@@ -23,7 +23,7 @@ import { encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { initialState } from "./state-initial";
 import { MAX_IMPORT_THUMBNAIL_CHARS } from "./collection";
-import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
+import { PEACE_SIGN_SHAPE } from "../shape/shapes";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const store: Record<string, string> = { ...initial };

@@ -8,9 +8,9 @@
  * `colorIndex`/`colorSpeed` or the fallbacks the render itself resolves
  * through, so the file states what we draw rather than what we store.
  */
-import { resolveDepthLift } from "../fractal/depth-lift";
-import { composeAffine, symmetryRotation } from "../fractal/affine";
-import { isFlatTransform, planeHasW } from "../fractal/affine4";
+import { resolveDepthLift } from "../shape/depth-lift";
+import { composeAffine, symmetryRotation } from "../shape/affine";
+import { isFlatTransform, planeHasW } from "../shape/affine4";
 import {
   DEFAULT_COLOR_SPEED,
   derivedColorIndex,
@@ -19,18 +19,18 @@ import {
   resolveFinalColor,
   resolveScheduleDepth,
   systemHasChaos,
-} from "../fractal/chaos-game-prepare";
-import { systemHasEmitters } from "../fractal/chaos-game-emitters";
-import { transformColors } from "../fractal/color";
-import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
-import type { PaletteSpec, RampPalette } from "../fractal/palette";
-import { RAMP_AUTHOR_ENTRIES } from "../fractal/palette-ramp";
-import type { Variation, VariationType } from "../fractal/types";
+} from "../chaos/chaos-game-prepare";
+import { systemHasEmitters } from "../chaos/chaos-game-emitters";
+import { transformColors } from "../look/color";
+import { buildPaletteLUT, resolvePalette } from "../look/palette";
+import type { PaletteSpec, RampPalette } from "../look/palette";
+import { RAMP_AUTHOR_ENTRIES } from "../look/palette-ramp";
+import type { Variation, VariationType } from "../shape/types";
 import {
   isClassicFoldRadii,
   isFoldVariationType,
   resolveFoldRadii,
-} from "../fractal/variation-folds";
+} from "../shape/variation-folds";
 import type { SceneSnapshot } from "./scene-snapshot";
 import {
   affineToCoefs,

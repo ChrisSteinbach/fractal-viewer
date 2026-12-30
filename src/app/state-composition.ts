@@ -1,6 +1,6 @@
 /** Transform, lens, schedule, depth and symmetry edits and the morph input. */
 import type { AppState } from "./state-model";
-import type { Rng } from "../fractal/rng";
+import type { Rng } from "../shape/rng";
 import { appendTransform } from "./append-transform";
 import { MIN_TRANSFORMS, clampToSpec, PARAM } from "./state-params";
 import type {
@@ -8,14 +8,14 @@ import type {
   SymmetryParams,
   SymmetryPlane,
   ShapeSpec,
-} from "../fractal/types";
-import { MAX_SCHEDULE_DEPTH } from "../fractal/chaos-game-prepare";
+} from "../shape/types";
+import { MAX_SCHEDULE_DEPTH } from "../chaos/chaos-game-prepare";
 import {
   type CondensationDepthBand,
   resolveCondensationDepthBand,
-} from "../fractal/condensation-de";
-import { type ResolvedDepthLift, authorDepthLift } from "../fractal/depth-lift";
-import type { MorphSystem } from "../fractal/morph";
+} from "../shape/condensation-de";
+import { type ResolvedDepthLift, authorDepthLift } from "../shape/depth-lift";
+import type { MorphSystem } from "../remix/morph";
 
 export function addTransform(
   state: AppState,
@@ -273,7 +273,7 @@ export function setSymmetryOrder(state: AppState, order: number): AppState {
 
 /**
  * Set the plane the kaleidoscope's copies rotate in. Not clamped — it is
- * an enum (see `fractal/types.ts`'s `SymmetryPlane`), and the UI only offers
+ * an enum (see `shape/types.ts`'s `SymmetryPlane`), and the UI only offers
  * valid values (persistence validates untrusted input in `decodeScene`), like
  * `setFlamePaletteId`.
  *

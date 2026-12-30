@@ -11,27 +11,27 @@
  * Coordinates, palettes and rigs are explicit so the owner sheet can be
  * reproduced without a live editor or a remembered camera gesture.
  */
-import { estimateBalloonDistance } from "../src/fractal/balloon-de";
-import { buildBalloon } from "../src/fractal/balloon-ball";
-import { BALLOON_FAR_CAP_RHO } from "../src/fractal/balloon";
-import { systemIsFlat } from "../src/fractal/affine4";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import { estimateBalloonDistance } from "../src/distance/balloon-de";
+import { buildBalloon } from "../src/bounds/balloon-ball";
+import { BALLOON_FAR_CAP_RHO } from "../src/shape/balloon";
+import { systemIsFlat } from "../src/shape/affine4";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
 import {
   buildEscapeDE4,
   estimateEscapeDistance4,
-} from "../src/fractal/escape-de-4d";
-import { ESCAPE_STEP_SCALE } from "../src/fractal/escape-de";
-import { hybridChainShells } from "../src/fractal/presets-escape";
-import { mengerSponge } from "../src/fractal/presets-flakes";
+} from "../src/distance/escape-de-4d";
+import { ESCAPE_STEP_SCALE } from "../src/distance/escape-de";
+import { hybridChainShells } from "../src/examples/presets-escape";
+import { mengerSponge } from "../src/examples/presets-flakes";
 import {
   identityRotorPair,
   rotateInPlane,
   rotorMatrix,
-} from "../src/app/rotor4";
-import type { RotorPair } from "../src/app/rotor4";
-import type { Transform } from "../src/fractal/types";
-import type { Vec4 } from "../src/fractal/vec";
+} from "../src/view/rotor4";
+import type { RotorPair } from "../src/view/rotor4";
+import type { Transform } from "../src/shape/types";
+import type { Vec4 } from "../src/shape/vec";
 import type { CinematicDiskLight } from "./cinematic-lighting";
 import type { DistanceEstimator, PreviewScene, Vec3 } from "./de-preview";
 

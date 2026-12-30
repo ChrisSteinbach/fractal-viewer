@@ -1,10 +1,10 @@
-import { systemPartsAreNonFlat } from "../fractal/affine4";
+import { systemPartsAreNonFlat } from "../shape/affine4";
 import {
   resolveFinalColor,
   resolvePlotWeight,
-} from "../fractal/chaos-game-prepare";
-import { resolveSurfaceOpacity } from "../fractal/surface-opacity";
-import type { PaletteSelection } from "../fractal/palette";
+} from "../chaos/chaos-game-prepare";
+import { resolveSurfaceOpacity } from "../look/surface-opacity";
+import type { PaletteSelection } from "../look/palette";
 import type {
   ColorMode,
   FourDColorMode,
@@ -12,14 +12,14 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-} from "../fractal/types";
+} from "../shape/types";
 import type { RenderMode } from "./state-model";
-import type { SurfaceColorSource } from "./surface-params";
+import type { SurfaceColorSource } from "../surface/surface-params";
 import type {
   SurfaceEligibilityResult,
   SurfaceRouteKind,
 } from "./surface-eligibility-types";
-import { surfaceForwardSlot } from "./surface-slots";
+import { surfaceForwardSlot } from "../distance/surface-slots";
 
 /** The scene-document subset whose composition editors can change or reroute. */
 export interface TransformEditSnapshot {

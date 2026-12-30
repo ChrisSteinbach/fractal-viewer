@@ -1,4 +1,4 @@
-# Surface GPU kernels (`src/fractal/surface-de-gpu.ts`)
+# Surface GPU kernels (`src/distance/surface-de-gpu.ts`)
 
 See [the module index](modules/fractal-surface-gpu.md) for the emitters,
 parameter packers and frozen offsets. The public entry point and options
@@ -1087,7 +1087,7 @@ but no shipped spec reaches that case.
 
 `ShadeParams` grows two `vec2f` — `bgOffset` at offset 160, `bgExtent` at
 168, `SURFACE_GPU_SHADE_BYTES` 160 → 176 — the WGSL half of
-`fractal/background-shape.ts`'s coordinate contract: every tracer now
+`look/background-shape.ts`'s coordinate contract: every tracer now
 evaluates the backdrop shape at the pixel's FULL-IMAGE normalized
 coordinates, `(px + 0.5 + bgOffset) / bgExtent`, rather than at a stop
 pair pre-remapped for its own raster. `BACKGROUND_SHAPE_WGSL` emits the
@@ -1118,7 +1118,7 @@ per pixel from the full extent works for any shape.
 `ShadeParams` grows a further `vec2f` + `vec2f` + `u32` — `bgCenter` at
 176, `bgScale` at 184, `bgShape` at 192 — `SURFACE_GPU_SHADE_BYTES` 176 ->
 208 (192 + 4 = 196, rounded up to the struct's 16-byte alignment). These
-carry `fractal/background-shape.ts`'s second shape, `"radial"`: `bgShape`
+carry `look/background-shape.ts`'s second shape, `"radial"`: `bgShape`
 is `backgroundShapeCode`'s numeric kind (0 linear, 1 radial), `bgCenter`
 the shape's normalized-image centre, `bgScale` `backgroundRadialScale` of
 whatever full image `bgExtent` names — the per-axis correction that keeps
@@ -1464,7 +1464,7 @@ side channel. Mis-index the slots and the hit rate diverges.
 
 ## Consumed by / pinned by
 
-Consumed by `src/app/surface-compute.ts` (the fold- and escape-shaped
+Consumed by `src/surface/surface-compute.ts` (the fold- and escape-shaped
 surface sessions' preferred tracer) and pinned by `src/app/gpu-bench/`'s
 surface section (`npm run bench:surface`; real-driver timing via
 `--display=:0`; `--surface-shade-width=N` reruns the probe-width A/B).

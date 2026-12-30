@@ -1,5 +1,5 @@
 /** Sphere inversion and sphairahedron subjects. Sliders and discrete choices settle differently. */
-import { SPHERE_INVERSION_SEED_KINDS } from "../fractal/sphere-inversion";
+import { SPHERE_INVERSION_SEED_KINDS } from "../shape/sphere-inversion";
 import {
   defaultSphairahedronBlock,
   sphairahedronFamilyValue,
@@ -11,7 +11,7 @@ import {
   withSphairahedronFinite,
   type SphairahedronNumericField,
 } from "./sphairahedron-controls";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
 import {
   defaultSphereInversionBlock,
   sphereInversionArrangementValue,

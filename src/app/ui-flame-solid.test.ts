@@ -12,8 +12,8 @@ import {
   SOLID_ITERATION_DETENTS,
 } from "./state-params";
 import { initialState } from "./state-initial";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../look/palette";
 import {
   usePanelMarkup,
   nonFlatTransforms,

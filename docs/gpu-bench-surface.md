@@ -116,7 +116,7 @@ evidence note begins
 `compute frame schedule scheduledSpongeOfFerns3` and records passes, the four
 terminal counts, truncation and the derived activation/geometry/settled gates.
 
-`surface-schedule.test.ts` remains the independent finite-word oracle: it pins
+`surface-de-schedule.test.ts` remains the independent finite-word oracle: it pins
 `k=1`/`k=2`, last-B-first inverse order, lens-outside ordering, weighted
 support and the all-zero uniform fallback, every child-level bound, no B
 symmetry, the condensation depth shift, sampled-cloud lower bounds and flat
@@ -236,14 +236,14 @@ landings, run the static gates before adapter evidence:
 npx vitest run src/app/gpu-bench/condensation.test.ts \
   src/app/gpu-bench/chaos.test.ts \
   src/app/gpu-bench/schedule.test.ts \
-  src/fractal/condensation-de.test.ts src/fractal/surface-de-gpu.test.ts \
-  src/fractal/surface-schedule.test.ts src/fractal/surface-chaos.test.ts \
-  src/fractal/shape-trap.test.ts src/fractal/escape-de.test.ts \
-  src/fractal/escape-de-4d.test.ts \
-  src/app/surface-compute.test.ts src/app/surface-eligibility.test.ts \
-  src/app/surface-material.test.ts src/app/surface-material-4d.test.ts \
-  src/fractal/surface-grid.test.ts src/fractal/balloon-de.test.ts \
-  src/fractal/tiling.test.ts
+  src/shape/condensation-de.test.ts src/distance/surface-de-gpu.test.ts \
+  src/distance/surface-de-schedule.test.ts src/distance/surface-de-chaos.test.ts \
+  src/shape/shape-trap.test.ts src/distance/escape-de.test.ts \
+  src/distance/escape-de-4d.test.ts \
+  src/surface/surface-compute.test.ts src/app/surface-eligibility.test.ts \
+  src/surface/surface-material.test.ts src/surface/surface-material-4d.test.ts \
+  src/distance/surface-grid.test.ts src/distance/balloon-de.test.ts \
+  src/shape/tiling.test.ts
 npx tsc --noEmit
 npm run bench:surface -- --display=:0
 ```

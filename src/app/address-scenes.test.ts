@@ -4,7 +4,7 @@ import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import type { RenderMode } from "./state-model";
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 
 /** A scene, seen from `theta`. */
 function scene(preset: Preset, theta: number): SceneSnapshot {

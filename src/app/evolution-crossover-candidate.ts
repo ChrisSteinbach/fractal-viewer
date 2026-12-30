@@ -1,5 +1,5 @@
 /** Strict exact-document candidate gate layered over evolution-crossover.ts. */
-import { mulberry32, type Rng } from "../fractal/rng";
+import { mulberry32, type Rng } from "../shape/rng";
 import {
   evaluateEvolutionCandidateQuality,
   judgeEvolutionChild,
@@ -27,7 +27,7 @@ import {
   type EvolutionSurfaceAdmission,
 } from "./evolution-surface-constraint";
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 
 /** Fixed reproduction budget, not a caller preference. */
 export const CROSSOVER_MAX_ATTEMPTS = 8 as const;

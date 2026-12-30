@@ -1,5 +1,5 @@
 /** Exact crossover checks for one variation entry of a transform. */
-import { VARIATION_TYPES, type Variation } from "../fractal/types";
+import { VARIATION_TYPES, type Variation } from "../shape/types";
 import { MAX_VARIATION_WEIGHT } from "./persist-variations";
 import {
   enumeration,

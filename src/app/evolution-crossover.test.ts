@@ -1,7 +1,7 @@
-import { systemPartsAreNonFlat } from "../fractal/affine4";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
-import type { Transform } from "../fractal/types";
+import { systemPartsAreNonFlat } from "../shape/affine4";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import { sierpinskiTetrahedron } from "../examples/presets-flakes";
+import type { Transform } from "../shape/types";
 import { initialState } from "./state-initial";
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import {

@@ -9,7 +9,7 @@
  * Shaped one level up from `build-replay.ts`'s `BuildReplay` and
  * `morph-tween.ts`'s `MorphTween`: the frame loop is expected to
  * poll {@link DriftShow.frame} once per animation frame, and when it returns
- * true, roll a fresh random system (`../fractal/random-system`'s
+ * true, roll a fresh random system (`../remix/random-system`'s
  * `randomSystem`) and hand the current-vs-fresh pair to a `MorphTween`,
  * passing {@link DRIFT_MORPH_MS} as its `durationMs` (see that module's own
  * header for how ITS morph is actually driven frame by frame). This module

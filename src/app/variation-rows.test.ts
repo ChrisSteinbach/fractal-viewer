@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Transform, Variation } from "../fractal/types";
+import type { Transform, Variation } from "../shape/types";
 import { Ui } from "./ui";
 import {
   editorNumber,

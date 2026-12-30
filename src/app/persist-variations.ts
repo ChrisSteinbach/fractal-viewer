@@ -1,10 +1,10 @@
 /** Wire form of a map's variation list: the strict decoder and the
  * encoding of each family's optional parameters. */
 
-import { VARIATION_TYPES } from "../fractal/types";
-import { isActiveVariation } from "../fractal/variation-families";
-import type { Variation, VariationType } from "../fractal/types";
-import { clamp } from "../fractal/vec";
+import { VARIATION_TYPES } from "../shape/types";
+import { isActiveVariation } from "../shape/variation-families";
+import type { Variation, VariationType } from "../shape/types";
+import { clamp } from "../shape/vec";
 
 import { round4 } from "./persist-wire";
 

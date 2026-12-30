@@ -4,7 +4,7 @@
  */
 import { sceneHasCustomMeshes } from "./scene-mesh-assets";
 import type { SceneSnapshot } from "./scene-snapshot";
-import type { PointsAxisProjection } from "./points-view-layout";
+import type { PointsAxisProjection } from "../points/points-view-layout";
 import type { RendererLayout } from "./renderer-switch";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state-model";

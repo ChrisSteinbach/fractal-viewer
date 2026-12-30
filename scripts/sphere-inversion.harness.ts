@@ -43,22 +43,22 @@ import {
   ESCAPE_TIME_RADIUS,
   escapeSetContains,
   estimateEscapeDistance,
-} from "../src/fractal/escape-de";
-import { estimateBalloonDistance } from "../src/fractal/balloon-de";
-import { buildBalloon } from "../src/fractal/balloon-ball";
-import { mandelboxCube } from "../src/fractal/presets-escape";
-import { mengerSponge, octahedronFlake } from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { deHasFolds } from "../src/fractal/surface-de-query";
+} from "../src/distance/escape-de";
+import { estimateBalloonDistance } from "../src/distance/balloon-de";
+import { buildBalloon } from "../src/bounds/balloon-ball";
+import { mandelboxCube } from "../src/examples/presets-escape";
+import { mengerSponge, octahedronFlake } from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { deHasFolds } from "../src/distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import { resolveTiling } from "../src/fractal/tiling";
-import { estimateDistanceRefinedTiled } from "../src/fractal/tiling-de";
-import type { Transform } from "../src/fractal/types";
+} from "../src/distance/surface-de";
+import { resolveTiling } from "../src/shape/tiling";
+import { estimateDistanceRefinedTiled } from "../src/distance/tiling-de";
+import type { Transform } from "../src/shape/types";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats, PreviewScene, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

@@ -1,5 +1,5 @@
 import { OpenedLink } from "./opened-link";
-import type { CameraPose } from "./orbit";
+import type { CameraPose } from "../view/orbit";
 
 const VIEW: CameraPose = {
   target: [0.1, -0.2, 0.3],

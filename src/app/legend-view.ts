@@ -4,7 +4,7 @@
 import { deriveLegend } from "./legend-spec";
 import type { LegendPaletteControl, LegendSpec } from "./legend-spec";
 import type { AppState } from "./state-model";
-import type { PaletteSelection } from "../fractal/palette";
+import type { PaletteSelection } from "../look/palette";
 
 export class LegendView {
   private readonly legend: HTMLElement;

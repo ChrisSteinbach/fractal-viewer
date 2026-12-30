@@ -43,20 +43,20 @@ import {
   BULB_ITERATIONS,
   BULB_POWER,
   BULB_STEP_SCALE,
-} from "../src/fractal/bulb-de";
-import type { BulbDE } from "../src/fractal/bulb-de";
+} from "../src/distance/bulb-de";
+import type { BulbDE } from "../src/distance/bulb-de";
 import {
   buildEscapeDE,
   ESCAPE_STEP_SCALE,
   estimateEscapeDistance,
-} from "../src/fractal/escape-de";
+} from "../src/distance/escape-de";
 import {
   buildQJuliaDE,
   estimateQJuliaDistance,
-} from "../src/fractal/qjulia-de";
-import { triplexPow8 } from "../src/fractal/variations";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3 as CoreVec3 } from "../src/fractal/vec";
+} from "../src/distance/qjulia-de";
+import { triplexPow8 } from "../src/shape/variations";
+import type { Transform } from "../src/shape/types";
+import type { Vec3 as CoreVec3 } from "../src/shape/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

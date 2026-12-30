@@ -39,19 +39,19 @@
  *        scripts/sphaira-infinite-points.harness.ts
  */
 import { writeFileSync } from "node:fs";
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 import { encodePng } from "./de-preview";
-import { SPHAIRAHEDRON_FUDGE } from "../src/fractal/sphairahedron";
-import { buildSphairahedron } from "../src/fractal/sphairahedron-families";
+import { SPHAIRAHEDRON_FUDGE } from "../src/shape/sphairahedron";
+import { buildSphairahedron } from "../src/shape/sphairahedron-families";
 import {
   foldSphairahedron,
   makeSphairahedronScratch,
-} from "../src/fractal/sphairahedron-fold";
+} from "../src/shape/sphairahedron-fold";
 import {
   sphairahedronTileSDF,
   type SphairahedronConstruction,
-} from "../src/fractal/sphairahedron-geometry";
-import { sampleSphairahedronCloud } from "../src/fractal/sphairahedron-sample";
+} from "../src/shape/sphairahedron-geometry";
+import { sampleSphairahedronCloud } from "../src/chaos/sphairahedron-sample";
 
 const FUDGE = SPHAIRAHEDRON_FUDGE;
 

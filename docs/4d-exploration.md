@@ -26,7 +26,7 @@ the unrolled coordinates. Per-point cost goes from 9 multiplies to 16.
 Attractor existence (Hutchinson's theorem) holds in any complete metric space.
 
 **The `Transform` parameterization is already dimension-complete.**
-`composeAffine` builds `M = R · diag(scale) · U` (`src/fractal/affine.ts`) —
+`composeAffine` builds `M = R · diag(scale) · U` (`src/shape/affine.ts`) —
 orthogonal × upper-triangular, i.e. a **QR decomposition**. QR exists in every
 dimension and reaches the whole affine group in every dimension:
 
@@ -134,21 +134,21 @@ _is_ the demo.
 
 ## 4. Codebase impact map
 
-| Area                       | Change                                                                       | Notes                                                                                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `fractal/affine.ts`        | parallel `Affine4` path: 4×4 from six plane angles, scale, translation       | keep the 3D path byte-identical; shear later                                                                                                     |
-| `fractal/chaos-game.ts`    | 4D step/escape/bounds/plot                                                   | house style is hand-unrolled hot loops (flame inlines `stepOrbit`), so a dedicated Vec4 path beats an n-generic abstraction                      |
-| `fractal/types.ts`         | `Vec4`, rotation/shear arity, `Bounds` + w                                   | a v2 of the `Transform` shape                                                                                                                    |
-| `fractal/variations.ts`    | apply the documented scheme with w carried through                           | radial warps use the full 4D radius — a later third family (the Mandelbox folds) needed no scheme change: w just folds like any other axis       |
-| `fractal/color.ts`         | `"w"` color mode                                                             | shader-side when the rotation is shader-side                                                                                                     |
-| `fractal/presets-*.ts`     | pentatope gasket, tesseract flake, double-rotation spiral                    | 3D presets embed at w = 0                                                                                                                        |
-| `fractal/random-system.ts` | 4D "surprise" with the same contraction heuristics                           | later                                                                                                                                            |
-| `app/scene.ts`             | w attribute, `mat4` rotation uniform, slice uniforms                         | `onBeforeCompile`                                                                                                                                |
-| `app/orbit.ts`             | unchanged                                                                    | the 3D camera orbits the projection; 4D view rotation is separate state (a quaternion pair)                                                      |
-| `app/persist.ts`           | v2 hash with a `dims` field; v1 decodes as 3D                                | the strict decoder was built for this — **superseded by §8**: shipped as an additive `w` block inside the existing v1 codec, no `dims`/v2 needed |
-| `app/ui.ts`                | grouped/collapsible 4D parameter rows                                        | the real cost — **superseded by §8**: shipped as one collapsed 4D group in the existing editor, not a parallel one                               |
-| `app/interactions.ts`      | modifier-retargeted drags; guide boxes become projected tesseract wireframes | raycast the projection as today                                                                                                                  |
-| flame / voxel workers      | must be generalized in lockstep, or gated "3D only"                          | voxel could consume the projected cloud but re-voxelizes per 4D rotation; flame's inlined loop needs real work                                   |
+| Area                     | Change                                                                       | Notes                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shape/affine.ts`        | parallel `Affine4` path: 4×4 from six plane angles, scale, translation       | keep the 3D path byte-identical; shear later                                                                                                     |
+| `chaos/chaos-game.ts`    | 4D step/escape/bounds/plot                                                   | house style is hand-unrolled hot loops (flame inlines `stepOrbit`), so a dedicated Vec4 path beats an n-generic abstraction                      |
+| `shape/types.ts`         | `Vec4`, rotation/shear arity, `Bounds` + w                                   | a v2 of the `Transform` shape                                                                                                                    |
+| `shape/variations.ts`    | apply the documented scheme with w carried through                           | radial warps use the full 4D radius — a later third family (the Mandelbox folds) needed no scheme change: w just folds like any other axis       |
+| `look/color.ts`          | `"w"` color mode                                                             | shader-side when the rotation is shader-side                                                                                                     |
+| `examples/presets-*.ts`  | pentatope gasket, tesseract flake, double-rotation spiral                    | 3D presets embed at w = 0                                                                                                                        |
+| `remix/random-system.ts` | 4D "surprise" with the same contraction heuristics                           | later                                                                                                                                            |
+| `app/scene.ts`           | w attribute, `mat4` rotation uniform, slice uniforms                         | `onBeforeCompile`                                                                                                                                |
+| `view/orbit.ts`          | unchanged                                                                    | the 3D camera orbits the projection; 4D view rotation is separate state (a quaternion pair)                                                      |
+| `app/persist.ts`         | v2 hash with a `dims` field; v1 decodes as 3D                                | the strict decoder was built for this — **superseded by §8**: shipped as an additive `w` block inside the existing v1 codec, no `dims`/v2 needed |
+| `app/ui.ts`              | grouped/collapsible 4D parameter rows                                        | the real cost — **superseded by §8**: shipped as one collapsed 4D group in the existing editor, not a parallel one                               |
+| `app/interactions.ts`    | modifier-retargeted drags; guide boxes become projected tesseract wireframes | raycast the projection as today                                                                                                                  |
+| flame / voxel workers    | must be generalized in lockstep, or gated "3D only"                          | voxel could consume the projected cloud but re-voxelizes per 4D rotation; flame's inlined loop needs real work                                   |
 
 ## 5. Why cap at n = 4
 
@@ -205,7 +205,7 @@ here so the "why" doesn't have to be reconstructed from the git log:
 
 - **A unified model, not a mode.** `Transform` gained one optional field,
   `w?: WExtension` (`position?`, `scale?`, `rotation?: {xw,yw,zw}`,
-  `shear?: {xw,yw,zw}` — `fractal/types.ts`), rather than a second
+  `shear?: {xw,yw,zw}` — `shape/types.ts`), rather than a second
   `Transform4[]` system living beside it. An absent `w` block (or one with
   every field absent or exactly `0`) means the map is flat in the `w = 0`
   slice; an absent `w.scale` specifically means DERIVED — recomputed at lift

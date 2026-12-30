@@ -47,17 +47,17 @@
 import {
   SPHAIRAHEDRON_FAMILIES,
   type SphairahedronFamilyId,
-} from "../fractal/sphairahedron-geometry";
+} from "../shape/sphairahedron-geometry";
 import {
   SPHAIRAHEDRON_MAX_FACE_SLOTS,
   resolveSphairahedron,
   type SphairahedronAuthored,
-} from "../fractal/sphairahedron";
+} from "../shape/sphairahedron";
 import {
   CLASSIC_SURFACE_FINISH,
   type ResolvedSurfaceFinish,
-} from "../fractal/surface-finish";
-import type { SurfaceFinish } from "../fractal/types";
+} from "../look/surface-finish";
+import type { SurfaceFinish } from "../shape/types";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 
 /** The numeric fields the panel exposes. */

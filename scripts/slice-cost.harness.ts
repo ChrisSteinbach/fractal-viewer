@@ -82,14 +82,14 @@
  *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts scripts/slice-cost.harness.ts
  */
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import { toTransform4 } from "../src/fractal/affine4";
-import { mulberry32 } from "../src/fractal/rng";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec4 } from "../src/fractal/vec";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/distance/surface-de-4d";
+import type { SurfaceDE4 } from "../src/bounds/surface-de-state-4d";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import { toTransform4 } from "../src/shape/affine4";
+import { mulberry32 } from "../src/shape/rng";
+import type { SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec4 } from "../src/shape/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 

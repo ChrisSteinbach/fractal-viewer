@@ -9,7 +9,7 @@ import type { RangeControlSpec } from "./control-spec-core";
 import {
   PENTAGRID_COLOR_RULES,
   PENTAGRID_PALETTES,
-} from "../fractal/pentagrid-floor";
+} from "../look/pentagrid-floor";
 import indexHtml from "./index.html?raw";
 import {
   usePanelMarkup,
@@ -896,7 +896,7 @@ describe("Ui pentagrid floor details", () => {
 });
 
 // The pentagrid sliders' HTML ranges present the resolver's own domains (the
-// spec entries read them from fractal/pentagrid-floor.ts), so this pin is
+// spec entries read them from look/pentagrid-floor.ts), so this pin is
 // spec-vs-markup: editing one side without the other fails here. Deliberately
 // NOT ui.test.ts's PARAM pin — the pentagrid setters do not clamp through PARAM;
 // the resolver owns the domains.

@@ -6,13 +6,9 @@ import {
   analyzeSwirlLensRadius,
   setSwirlLensRadius,
   type SwirlLensRadiusEdit,
-} from "../fractal/swirl-lens-edit";
-import { pureSwirlFinal, SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
-import type {
-  HybridSchedule,
-  SymmetryParams,
-  Transform,
-} from "../fractal/types";
+} from "../bounds/swirl-lens-edit";
+import { pureSwirlFinal, SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
+import type { HybridSchedule, SymmetryParams, Transform } from "../shape/types";
 import { MAX_VARIATION_WEIGHT } from "./persist-variations";
 import { MAX_W_SCALE, MIN_W_SCALE } from "./state-params";
 

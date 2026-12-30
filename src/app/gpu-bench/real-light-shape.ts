@@ -7,17 +7,17 @@
 import {
   realLightRowWords,
   type RealLightPlacedLevel,
-} from "../../fractal/real-light-gpu";
+} from "../../surface/real-light-gpu";
 import type {
   RealLightCopy,
   RealLightSolid,
-} from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/vec";
-import type { RealLightBlurs } from "../real-light-blur";
-import type { RealLightCopies } from "../real-light-copy";
-import type { RealLightShape } from "../real-light-view";
-import type { RealLightJobs } from "../real-light-jobs";
-import type { RealLightLit } from "../real-light-lit";
+} from "../../surface/real-light-reference";
+import type { Vec3 } from "../../shape/vec";
+import type { RealLightBlurs } from "../../surface/real-light-blur";
+import type { RealLightCopies } from "../../surface/real-light-copy";
+import type { RealLightShape } from "../../surface/real-light-view";
+import type { RealLightJobs } from "../../surface/real-light-jobs";
+import type { RealLightLit } from "../../surface/real-light-lit";
 import { unpackHalves } from "./glass";
 
 /** The ball's middle and radius, and the block's half sides. */

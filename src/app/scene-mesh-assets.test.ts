@@ -6,8 +6,8 @@ import {
   sceneHasCustomMeshes,
   sceneMeshIds,
 } from "./scene-mesh-assets";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import type { ShapeSpec } from "../fractal/types";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import type { ShapeSpec } from "../shape/types";
 
 const custom = (digit: string): CustomMeshAssetId =>
   `mesh-sha256-${digit.repeat(64)}`;

@@ -4,10 +4,10 @@
  * slice.
  */
 import { BlockView, type SavedBlockView } from "./block-view";
-import type { CameraTween } from "./camera-tween";
-import type { FourDTween, FourDView } from "./four-d-view";
-import type { OrbitCamera } from "./orbit";
-import { rotorMatrix } from "./rotor4";
+import type { CameraTween } from "../view/camera-tween";
+import type { FourDTween, FourDView } from "../view/four-d-view";
+import type { OrbitCamera } from "../view/orbit";
+import { rotorMatrix } from "../view/rotor4";
 import type { FractalScene } from "./scene";
 
 export interface BlockViewsDeps {

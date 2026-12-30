@@ -33,17 +33,17 @@ import {
   SURFACE_LIGHTING_LANE_COUNT,
   surfaceLightingLanes,
   type SurfaceLighting,
-} from "../src/fractal/surface-lighting";
-import { surfaceLightingShaderSource } from "../src/fractal/surface-lighting-shader";
+} from "../src/look/surface-lighting";
+import { surfaceLightingShaderSource } from "../src/distance/surface-lighting-shader";
 import { createCinematicLighting } from "./cinematic-lighting";
 import type { PreviewLinearHit, Vec3 } from "./de-preview";
-import { surfaceDeKernelWgsl } from "../src/fractal/surface-de-gpu";
-import { resolveTiling } from "../src/fractal/tiling";
-import type { ShapeSpec } from "../src/fractal/types";
-import { createSurfaceMaterial } from "../src/app/surface-material";
-import { surfaceFragmentFor } from "../src/app/surface-material-assembler";
-import { createSurfaceMaterial4 } from "../src/app/surface-material-4d";
-import { surface4FragmentFor } from "../src/app/surface-material-4d-assembler";
+import { surfaceDeKernelWgsl } from "../src/distance/surface-de-gpu";
+import { resolveTiling } from "../src/shape/tiling";
+import type { ShapeSpec } from "../src/shape/types";
+import { createSurfaceMaterial } from "../src/surface/surface-material";
+import { surfaceFragmentFor } from "../src/surface/surface-material-assembler";
+import { createSurfaceMaterial4 } from "../src/surface/surface-material-4d";
+import { surface4FragmentFor } from "../src/surface/surface-material-4d-assembler";
 
 const N = 2048;
 

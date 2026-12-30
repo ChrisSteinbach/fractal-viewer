@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSurfaceMaterial } from "../src/app/surface-material";
-import { createSurfaceMaterial4 } from "../src/app/surface-material-4d";
+import { createSurfaceMaterial } from "../src/surface/surface-material";
+import { createSurfaceMaterial4 } from "../src/surface/surface-material-4d";
 import { MARK_OF_4D_WEBGL } from "./lib/browser.mjs";
 
 /** What `lib/browser.mjs` rests on: every script asks it for a browser, and it

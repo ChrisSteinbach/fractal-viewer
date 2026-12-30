@@ -317,14 +317,14 @@ describe("the share of the code that stands in two places", () => {
 
   it("lets a 3D file and its 4D twin repeat each other, and no third one", () => {
     const twins = {
-      "src/fractal/flame.ts": block,
-      "src/fractal/flame-4d.ts": block,
-      "src/fractal/folds.ts": lines(REPEATED_BLOCK, "fold"),
-      "src/fractal/folds4.ts": lines(REPEATED_BLOCK, "fold"),
+      "src/flame/flame.ts": block,
+      "src/flame/flame-4d.ts": block,
+      "src/shape/folds.ts": lines(REPEATED_BLOCK, "fold"),
+      "src/shape/folds4.ts": lines(REPEATED_BLOCK, "fold"),
     };
     expect(measure(twins).repeatedShare).toBe(0);
     expect(
-      measure({ ...twins, "src/fractal/voxel.ts": block }).repeatedShare,
+      measure({ ...twins, "src/solid/voxel.ts": block }).repeatedShare,
     ).toBeCloseTo(60);
   });
 });

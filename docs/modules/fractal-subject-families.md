@@ -1,4 +1,4 @@
-# `src/fractal/` — escape-time and subject-block families
+# Escape-time and subject-block families
 
 The forward-orbit (escape-time chain, Mandelbulb, quaternion Julia) estimators and the subject blocks that replace the transform system: twisted Menger, sphere inversion, sphairahedra.
 

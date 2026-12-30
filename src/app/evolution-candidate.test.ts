@@ -1,14 +1,14 @@
-import { MIN_OCCUPIED_CELLS } from "../fractal/random-system";
-import { presetTransforms, type Preset } from "../fractal/presets-catalog";
-import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
+import { MIN_OCCUPIED_CELLS } from "../remix/random-system";
+import { presetTransforms, type Preset } from "../examples/presets-catalog";
+import { sierpinskiTetrahedron } from "../examples/presets-flakes";
 import {
   MUTATION_DOMAINS,
   SEEDED_MUTATION_ALGORITHM_VERSION,
   type MutationDomain,
-} from "../fractal/mutate-streams";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import { mulberry32 } from "../fractal/rng";
-import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
+} from "../remix/mutate-streams";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import { mulberry32 } from "../shape/rng";
+import { scenePartsAreNonFlat } from "../shape/scene-dimension";
 import { initialState } from "./state-initial";
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import {

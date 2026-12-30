@@ -1,18 +1,15 @@
-import {
-  bakePreparedMeshSdf,
-  serializeMeshSdfBake,
-} from "../fractal/mesh-bake";
+import { bakePreparedMeshSdf, serializeMeshSdfBake } from "../shape/mesh-bake";
 import {
   hasMeshAsset,
   serializePreparedCustomMeshAsset,
   uninstallCustomMeshAsset,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-registry";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+} from "../shape/mesh-registry";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
   prepareCustomMeshObj,
-} from "../fractal/custom-mesh";
+} from "../shape/custom-mesh";
 import {
   importPortableCustomMeshSources,
   PORTABLE_MESH_VALIDATION_CONCURRENCY,

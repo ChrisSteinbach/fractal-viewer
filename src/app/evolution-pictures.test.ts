@@ -1,4 +1,4 @@
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import { DRAWING, EvolutionPictures, NO_PICTURE } from "./evolution-pictures";
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";

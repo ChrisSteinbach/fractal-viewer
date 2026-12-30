@@ -4,7 +4,7 @@
  * interactions.ts reads the pointer; this answers its questions.
  */
 import type { createFlameSession } from "./flame-session";
-import type { FourDView } from "./four-d-view";
+import type { FourDView } from "../view/four-d-view";
 import type { InteractionCallbacks } from "./interactions";
 import type { OpenedLink } from "./opened-link";
 import type { createSolidSession } from "./solid-session";

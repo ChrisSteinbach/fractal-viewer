@@ -130,7 +130,7 @@ import {
 import {
   DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
   SURFACE_ANTIALIAS_DETENTS,
-} from "./surface-sampling";
+} from "../surface/surface-sampling";
 import { initialState } from "./state-initial";
 import {
   resolveBalloonPalette,
@@ -210,31 +210,31 @@ import {
 } from "./state-renderers";
 import { setSceneFloor, sceneFloor, sceneFloorsDiffer } from "./state-floor";
 import type { AppState } from "./state-model";
-import { DARK_GRADIENT } from "./background";
-import { barnsleyFern } from "../fractal/presets-fern";
-import { defaultFinalTransform } from "../fractal/presets-surface";
+import { DARK_GRADIENT } from "../look/background";
+import { barnsleyFern } from "../examples/presets-fern";
+import { defaultFinalTransform } from "../examples/presets-surface";
 import {
   fernSpongeIsolated,
   fernSpongeLeak,
-} from "../fractal/presets-compositions";
-import { mengerSponge } from "../fractal/presets-flakes";
-import { presetTransforms } from "../fractal/presets-catalog";
-import { seedRamp } from "../fractal/palette-ramp";
-import { MAX_RAMP_ENTRIES } from "../fractal/palette";
-import type { RampPalette, RgbStop } from "../fractal/palette";
+} from "../examples/presets-compositions";
+import { mengerSponge } from "../examples/presets-flakes";
+import { presetTransforms } from "../examples/presets-catalog";
+import { seedRamp } from "../look/palette-ramp";
+import { MAX_RAMP_ENTRIES } from "../look/palette";
+import type { RampPalette, RgbStop } from "../look/palette";
 
 /** A ramp payload over `entries`, the shape every editor operation sends. */
 function ramp(entries: readonly RgbStop[]): RampPalette {
   return { kind: "ramp", entries };
 }
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import { mulberry32 } from "../fractal/rng";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import { mulberry32 } from "../shape/rng";
 import {
   chaosRowIsNonTrivial,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game-prepare";
-import type { ShapeTrap, Transform } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
+} from "../chaos/chaos-game-prepare";
+import type { ShapeTrap, Transform } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
 import {
   CRESCENT_MOON_SHAPE,
   FACETED_CRYSTAL_SHAPE,
@@ -245,7 +245,7 @@ import {
   SNOWFLAKE_PRISM_SHAPE,
   STAR_PRISM_SHAPE,
   TREFOIL_KNOT_SHAPE,
-} from "../fractal/shapes";
+} from "../shape/shapes";
 
 describe("initialState", () => {
   it("starts in camera mode with the default system", () => {

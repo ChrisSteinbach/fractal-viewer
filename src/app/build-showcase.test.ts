@@ -1,5 +1,5 @@
 import { createBuildShowcase } from "./build-showcase";
-import { generateCloud } from "./cloud-worker-core";
+import { generateCloud } from "../points/cloud-worker-core";
 import { documentCloudParams } from "./cloud-request";
 import { initialState } from "./state-initial";
 import { HOP_MS, ACCRETE_MS } from "./build-replay";

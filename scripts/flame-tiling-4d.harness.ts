@@ -416,52 +416,52 @@
  *   FLAME4_ATTEMPTS=2000000
  */
 
-import { rotationMatrix4, toTransform4 } from "../src/fractal/affine4";
-import { WARMUP_ITERATIONS } from "../src/fractal/chaos-game-orbit";
-import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
-import { plotPoint4, stepOrbit4 } from "../src/fractal/chaos-game-orbit-4d";
+import { rotationMatrix4, toTransform4 } from "../src/shape/affine4";
+import { WARMUP_ITERATIONS } from "../src/chaos/chaos-game-orbit";
+import { prepareChaosGame4 } from "../src/chaos/chaos-game-prepare-4d";
+import { plotPoint4, stepOrbit4 } from "../src/chaos/chaos-game-orbit-4d";
 import {
   chamberContentFit,
   poseTilingForContent,
-} from "../src/fractal/chamber-content";
+} from "../src/chaos/chamber-content";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
+} from "../src/flame/flame-tonemap";
 import {
   createFlameHistogram,
   viewFlameHistogram,
-} from "../src/fractal/flame-histogram";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import type { Mat4 } from "../src/fractal/vec";
-import { accumulateFlame4 } from "../src/fractal/flame-4d";
+} from "../src/flame/flame-histogram";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import type { Mat4 } from "../src/shape/vec";
+import { accumulateFlame4 } from "../src/flame/flame-4d";
 import {
   createLatticePointTilingProposal,
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   resolvePointTilingPlan,
   type LatticePointTilingPlan,
   type LatticePointTilingProposal,
-} from "../src/fractal/point-tiling-plan";
+} from "../src/chaos/point-tiling-plan";
 import {
   createPointTilingCursorState,
   visitPointTilingAttemptBounded,
   visitPointTilingImagesExhaustive,
   type PointTilingImageVisitor,
-} from "../src/fractal/point-tiling";
-import { pentatope } from "../src/fractal/presets-flakes";
+} from "../src/chaos/point-tiling";
+import { pentatope } from "../src/examples/presets-flakes";
 import {
   composeFlameProjection4,
   composeRotorProjection4,
   sliceWeight,
   SLICE_GHOST_FLOOR,
   type FourDView,
-} from "../src/fractal/project4";
-import { mulberry32 } from "../src/fractal/rng";
-import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de-state";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { resolveTiling, type LatticeTilingSpec } from "../src/fractal/tiling";
-import type { SymmetryParams } from "../src/fractal/types";
-import { FOUR_D_SLICE_WIDTH } from "../src/app/points-look";
+} from "../src/shape/project4";
+import { mulberry32 } from "../src/shape/rng";
+import { surfaceOriginVisibleRadius } from "../src/bounds/surface-de-state";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { resolveTiling, type LatticeTilingSpec } from "../src/shape/tiling";
+import type { SymmetryParams } from "../src/shape/types";
+import { FOUR_D_SLICE_WIDTH } from "../src/points/points-look";
 
 // ------------------------------------------------------- predeclared limits
 

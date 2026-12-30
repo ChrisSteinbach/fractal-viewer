@@ -15,7 +15,7 @@
  * and a future lift that admits another warp shows up here unchanged.
  */
 
-import type { Transform, VariationType } from "../fractal/types";
+import type { Transform, VariationType } from "../shape/types";
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import { surfaceEligibilityHasRoute } from "./surface-eligibility";
 

@@ -3,17 +3,17 @@
 import {
   MAX_SCHEDULE_DEPTH,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game-prepare";
+} from "../chaos/chaos-game-prepare";
 import {
   SHAPE_TRAP_MODES,
   type DepthLift,
   type HybridSchedule,
   type ShapeTrap,
-} from "../fractal/types";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
-import { SHAPE_TRAP_GEOMETRY_LEVEL_MAX } from "../fractal/shape-trap";
-import { TILING_GROUPS } from "../fractal/tiling";
-import type { FiniteTilingSpec, LatticeTilingSpec } from "../fractal/tiling";
+} from "../shape/types";
+import type { CondensationDepthBand } from "../shape/condensation-de";
+import { SHAPE_TRAP_GEOMETRY_LEVEL_MAX } from "../shape/shape-trap";
+import { TILING_GROUPS } from "../shape/tiling";
+import type { FiniteTilingSpec, LatticeTilingSpec } from "../shape/tiling";
 import { shape } from "./evolution-exact-shapes";
 import { transform } from "./evolution-exact-transforms";
 import {

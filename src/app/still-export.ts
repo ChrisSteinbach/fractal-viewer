@@ -1,7 +1,7 @@
 /** One still at a time, from the renderer the user chose, in 3D or 4D. */
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import type { FractalScene } from "./scene";
-import type { ExportImage } from "./scene-image";
+import type { ExportImage } from "../browser/scene-image";
 import type { Ui } from "./ui";
 import type { AppState } from "./state-model";
 import type { SurfaceFrames } from "./surface-frames";
@@ -12,7 +12,7 @@ import {
   EXPORT_MODAL_SLOW_PREDICTION_MS,
   type ExportProgressDriver,
   type ExportRun,
-} from "./export-progress";
+} from "../browser/export-progress";
 import {
   endSampledSolidStatus,
   sampledSolidFileTag,
@@ -20,7 +20,7 @@ import {
   sampledSolidStatusText,
   type SampledSolidStatus,
 } from "./solid-render-status";
-import { SurfaceCaptureCostError } from "./capture-cost";
+import { SurfaceCaptureCostError } from "../browser/capture-cost";
 import type { downloadBlob } from "./download";
 /** What a Save-PNG is about to do, resolved once so the modal and the
  * capture cannot disagree about which engine is tracing. */

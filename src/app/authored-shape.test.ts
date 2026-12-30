@@ -17,8 +17,8 @@ import {
   type AuthoredShapeComposerDraft,
   type AuthoredShapeDraft,
 } from "./authored-shape";
-import { MAX_SHAPE_PARTS, shapeSdfSource } from "../fractal/shapes";
-import type { ShapeSpec } from "../fractal/types";
+import { MAX_SHAPE_PARTS, shapeSdfSource } from "../shape/shapes";
+import type { ShapeSpec } from "../shape/types";
 import { bundledEmitterForShape, bundledTrapForShape } from "./bundled-shapes";
 
 function draftFor(kind: (typeof AUTHORED_SHAPE_KINDS)[number]) {

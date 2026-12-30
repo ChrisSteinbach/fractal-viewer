@@ -1,5 +1,5 @@
 /**
- * Real light against its CPU reference (`fractal/real-light-reference.ts`),
+ * Real light against its CPU reference (`surface/real-light-reference.ts`),
  * part by part, so a failure names where it is: the grid, the copy's distances
  * and colors, the camera's hits, and the light on them. Then the light that is
  * kept in cells, on the same copy (`real-light-cells.ts`).
@@ -12,23 +12,26 @@
 import {
   resolveRealLightRig,
   type RealLightRig,
-} from "../../fractal/real-light";
+} from "../../surface/real-light";
 import {
   REAL_LIGHT_BEHIND,
   REAL_LIGHT_TILE,
-} from "../../fractal/real-light-gpu";
+} from "../../surface/real-light-gpu";
 import {
   makeRealLightCopy,
   realLightPathsOf,
   scanRealLight,
   type RealLightCopy,
   type RealLightScene,
-} from "../../fractal/real-light-reference";
-import { DEFAULT_SURFACE_LIGHTING } from "../../fractal/surface-lighting";
-import type { Vec3 } from "../../fractal/vec";
-import { RealLightCompute, type RealLightPicture } from "../real-light-compute";
-import type { RealLightShape } from "../real-light-view";
-import { webgpuAdapterStatus } from "../render-backend";
+} from "../../surface/real-light-reference";
+import { DEFAULT_SURFACE_LIGHTING } from "../../look/surface-lighting";
+import type { Vec3 } from "../../shape/vec";
+import {
+  RealLightCompute,
+  type RealLightPicture,
+} from "../../surface/real-light-compute";
+import type { RealLightShape } from "../../surface/real-light-view";
+import { webgpuAdapterStatus } from "../../browser/render-backend";
 import { checkRealLightCells, type CellsCase } from "./real-light-cells";
 import { checkRealLightLens } from "./real-light-lens";
 import { checkRealLightMist } from "./real-light-mist";

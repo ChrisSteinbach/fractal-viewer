@@ -1,7 +1,7 @@
 import { createRendererModes } from "./renderer-switch";
 import { createGlassSession, type GlassSessionDeps } from "./glass-session";
 import { initialState } from "./state-initial";
-import type { GlassCompute } from "./glass-compute";
+import type { GlassCompute } from "../glass/glass-compute";
 
 function setup() {
   let resolve!: (device: GlassCompute) => void;

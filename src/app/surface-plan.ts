@@ -12,42 +12,45 @@
  * place are built by the leg's own builder (`surface-block-frame.ts`), so a
  * session draws the same whether it is entered or swapped into.
  */
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import {
   chamberContentFit,
   poseTilingForContent,
-} from "../fractal/chamber-content";
-import type { LatticePresentationPolicy } from "../fractal/lattice-march";
-import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
-import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
+} from "../chaos/chamber-content";
+import type { LatticePresentationPolicy } from "../shape/lattice-march";
+import { buildSphairahedronDE } from "../distance/sphairahedron-de";
+import { buildSphairahedronDE4 } from "../distance/sphairahedron-de-4d";
+import { resolveSphairahedron } from "../shape/sphairahedron";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
-} from "../fractal/sphere-inversion";
-import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
-import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
-import { deHasFolds } from "../fractal/surface-de-query";
+} from "../shape/sphere-inversion";
+import { buildSphereInversionDE } from "../distance/sphere-inversion-de";
+import { buildSphereInversionDE4 } from "../distance/sphere-inversion-de-4d";
+import { deHasFolds } from "../distance/surface-de-query";
 import {
   surfaceOriginVisibleRadius,
   type SurfaceDE,
-} from "../fractal/surface-de-state";
-import { deHasFolds4 } from "../fractal/surface-de-query-4d";
-import { slabSupported4 } from "../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
-import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
+} from "../bounds/surface-de-state";
+import { deHasFolds4 } from "../distance/surface-de-query-4d";
+import { slabSupported4 } from "../distance/surface-de-4d";
+import type { SurfaceDE4 } from "../bounds/surface-de-state-4d";
+import type { SurfaceMaterialSlots } from "../distance/surface-material-wire";
+import { SURFACE_LENS_SWIRL } from "../shape/swirl-lens";
 import {
   isLatticeTilingSpec,
   isResolvedLatticeTiling,
   resolveTiling,
   type ResolvedLatticeTiling,
   type ResolvedTiling,
-} from "../fractal/tiling";
-import type { Vec3 } from "../fractal/vec";
+} from "../shape/tiling";
+import type { Vec3 } from "../shape/vec";
 import { GLASS_WEBGPU_REASON } from "./glass-view";
 import type { SurfaceSessionKind } from "./panel-applicability";
-import { surfaceWebglDetail, type SurfaceComputeBlock } from "./render-backend";
+import {
+  surfaceWebglDetail,
+  type SurfaceComputeBlock,
+} from "../browser/render-backend";
 import { morphSystemOf } from "./state-composition";
 import { setSurfaceRealLight } from "./state-renderers";
 import type { AppState } from "./state-model";
@@ -59,7 +62,7 @@ import {
   type SurfaceBlockKind,
   type SurfaceBlockSession,
 } from "./surface-block-frame";
-import type { SurfaceComputeAnyTarget } from "./surface-compute-target";
+import type { SurfaceComputeAnyTarget } from "../surface/surface-compute-target";
 import {
   MENGER_BALLOON_REFUSAL,
   sphairahedronSessionRefusal,
@@ -78,7 +81,7 @@ import {
 import {
   sphairahedronShadeSlots,
   sphereInversionShadeSlots,
-} from "./surface-slots";
+} from "../distance/surface-slots";
 import type { Ui } from "./ui";
 
 /** What the browser can do for a session. */

@@ -3,7 +3,7 @@
  * looked at with.
  */
 import { cloudIsNonFlat } from "./cloud-request";
-import type { FourDPose } from "./four-d-view";
+import type { FourDPose } from "../view/four-d-view";
 import type { ViewPose } from "./history";
 import type { PendingLoadHints } from "./load-hints";
 import { toSnapshot } from "./scene-snapshot";

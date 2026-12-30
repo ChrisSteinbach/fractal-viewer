@@ -8,7 +8,7 @@ import { DriftPlayback } from "./drift-playback";
 import { encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import { initialState } from "./state-initial";
 
 const saved = (

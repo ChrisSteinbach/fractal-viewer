@@ -20,27 +20,27 @@
  * exactly what the renderer's own create failure would say.
  */
 
-import { systemPartsAreNonFlat } from "../../fractal/affine4";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { deHasFolds } from "../../fractal/surface-de-query";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
-import type { EscapeDE } from "../../fractal/escape-de";
-import type { TwistAuthored } from "../../fractal/twist";
-import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import type { BulbDE } from "../../fractal/bulb-de";
+import { systemPartsAreNonFlat } from "../../shape/affine4";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { deHasFolds } from "../../distance/surface-de-query";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
+import type { EscapeDE } from "../../distance/escape-de";
+import type { TwistAuthored } from "../../shape/twist";
+import type { EscapeDE4 } from "../../distance/escape-de-4d";
+import type { BulbDE } from "../../distance/bulb-de";
 import type {
   SphereInversionDE,
   SphereInversionAuthored,
   SphereInversionConstruction,
-} from "../../fractal/sphere-inversion";
-import type { MengerDE } from "../../fractal/menger-de";
-import type { MengerDE4 } from "../../fractal/menger-de-4d";
-import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
-import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
-import { resolveMengerTwist } from "../../fractal/menger-twist";
+} from "../../shape/sphere-inversion";
+import type { MengerDE } from "../../shape/menger-de";
+import type { MengerDE4 } from "../../shape/menger-de-4d";
+import type { SphairahedronDE } from "../../distance/sphairahedron-de";
+import type { SphairahedronDE4 } from "../../distance/sphairahedron-de-4d";
+import { resolveMengerTwist } from "../../shape/menger-twist";
 import {
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,
@@ -50,34 +50,34 @@ import {
   PRESET_TRAPS,
   PRESET_TILINGS,
   PRESET_VIEWS,
-} from "../../fractal/presets-tables";
+} from "../../examples/presets-tables";
 import {
   PRESET_NAMES,
   presetTransforms,
   type Preset,
-} from "../../fractal/presets-catalog";
-import { resolveSphereInversion } from "../../fractal/sphere-inversion";
-import type { MengerTwistAuthored } from "../../fractal/menger-twist";
-import { buildMengerDE } from "../../fractal/menger-de";
-import { buildMengerDE4 } from "../../fractal/menger-de-4d";
-import { resolveSphairahedron } from "../../fractal/sphairahedron";
-import type { SphairahedronAuthored } from "../../fractal/sphairahedron";
-import { buildSphairahedronDE } from "../../fractal/sphairahedron-de";
-import { buildSphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
-import type { CondensationDepthBand } from "../../fractal/condensation-de";
+} from "../../examples/presets-catalog";
+import { resolveSphereInversion } from "../../shape/sphere-inversion";
+import type { MengerTwistAuthored } from "../../shape/menger-twist";
+import { buildMengerDE } from "../../shape/menger-de";
+import { buildMengerDE4 } from "../../shape/menger-de-4d";
+import { resolveSphairahedron } from "../../shape/sphairahedron";
+import type { SphairahedronAuthored } from "../../shape/sphairahedron";
+import { buildSphairahedronDE } from "../../distance/sphairahedron-de";
+import { buildSphairahedronDE4 } from "../../distance/sphairahedron-de-4d";
+import type { CondensationDepthBand } from "../../shape/condensation-de";
 import type {
   HybridSchedule,
   ShapeTrap,
   SymmetryParams,
   Transform,
-} from "../../fractal/types";
-import { buildEscapeDE4 } from "../../fractal/escape-de-4d";
-import { buildEscapeDE } from "../../fractal/escape-de";
-import { buildBulbDE } from "../../fractal/bulb-de";
-import { buildSphereInversionDE } from "../../fractal/sphere-inversion-de";
-import { buildSphereInversionDE4 } from "../../fractal/sphere-inversion-de-4d";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import { rotatedW, rotorMatrix } from "../rotor4";
+} from "../../shape/types";
+import { buildEscapeDE4 } from "../../distance/escape-de-4d";
+import { buildEscapeDE } from "../../distance/escape-de";
+import { buildBulbDE } from "../../distance/bulb-de";
+import { buildSphereInversionDE } from "../../distance/sphere-inversion-de";
+import { buildSphereInversionDE4 } from "../../distance/sphere-inversion-de-4d";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import { rotatedW, rotorMatrix } from "../../view/rotor4";
 import { presetRotorPair } from "../preset-view";
 import {
   DEFAULT_SYMMETRY_ORDER,

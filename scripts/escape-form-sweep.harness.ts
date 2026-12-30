@@ -65,13 +65,13 @@ import {
   ESCAPE_STEP_SCALE,
   ESCAPE_TIME_ITERATIONS,
   ESCAPE_TIME_RADIUS,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
-import type { Transform, VariationType } from "../src/fractal/types";
+} from "../src/bounds/surface-de-state";
+import type { Transform, VariationType } from "../src/shape/types";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

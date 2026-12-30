@@ -38,31 +38,31 @@ import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_SHADE_BYTES,
-} from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/surface-de-gpu-layout";
 import {
   packSphereInversion4GpuParams,
   packSphereInversionGpuParams,
-} from "../../fractal/surface-de-gpu-pack4";
-import { packSurfaceGpuShade } from "../../fractal/surface-de-gpu-shade";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-gpu-pack4";
+import { packSurfaceGpuShade } from "../../distance/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
 import type {
   SurfaceGpuKernelOptions,
   SurfaceGpuPose,
   SurfaceGpuRunParams,
-} from "../../fractal/surface-de-gpu-options";
-import { packSphereInversionGpuTables } from "../../fractal/surface-sphere-inversion-gpu";
-import type { SphereInversionGpuTables } from "../../fractal/surface-sphere-inversion-gpu";
-import type { Vec3 } from "../../fractal/vec";
-import { SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS } from "../../fractal/finite-transport-work";
-import { sphereInversionGenerationSlots } from "../../fractal/sphere-inversion";
-import { sphereInversionShadeSlots } from "../surface-slots";
+} from "../../distance/surface-de-gpu-options";
+import { packSphereInversionGpuTables } from "../../distance/surface-sphere-inversion-gpu";
+import type { SphereInversionGpuTables } from "../../distance/surface-sphere-inversion-gpu";
+import type { Vec3 } from "../../shape/vec";
+import { SPHERE_INVERSION_TRANSPORT_CHUNK_PATHS } from "../../look/finite-transport-work";
+import { sphereInversionGenerationSlots } from "../../shape/sphere-inversion";
+import { sphereInversionShadeSlots } from "../../distance/surface-slots";
 import {
   SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
   SURFACE_COMPUTE_WORKGROUP_SIZE,
-} from "../surface-compute-batches";
-import { SurfaceComputeRenderer } from "../surface-compute";
-import type { SurfaceComputeFrameSpec } from "../surface-compute-types";
+} from "../../surface/surface-compute-batches";
+import { SurfaceComputeRenderer } from "../../surface/surface-compute";
+import type { SurfaceComputeFrameSpec } from "../../surface/surface-compute-types";
 import {
   SI_BENCH_MARCH_STEPS,
   SI_BENCH_PIXEL_EPS,

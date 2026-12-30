@@ -1,4 +1,4 @@
-import { createStripPlanner } from "./strip-planner";
+import { createStripPlanner } from "../surface/strip-planner";
 import { sceneWithSurface } from "./scene-surface.fixture";
 
 it("restores the settled sequence once without retaining export arrays or advancing the live pass", () => {

@@ -24,7 +24,7 @@ import {
   TransformEditor,
   type FinalSwirlRadiusState,
 } from "./transform-editor";
-import { surfaceForwardSlot } from "./surface-slots";
+import { surfaceForwardSlot } from "../distance/surface-slots";
 
 import { ColorPanel } from "./color-panel";
 import { ShapeComposerPanel } from "./shape-composer-panel";
@@ -33,17 +33,17 @@ import { FormulaPanel } from "./formula-panel";
 import { glassContext, GlassPanel } from "./glass-panel";
 import { SchedulePanel } from "./schedule-panel";
 
-import { MAX_TRANSFORMS } from "../fractal/chaos-game-prepare";
-import type { PaletteSelection } from "../fractal/palette";
+import { MAX_TRANSFORMS } from "../chaos/chaos-game-prepare";
+import type { PaletteSelection } from "../look/palette";
 import { type EditorRangeOptions } from "./editor-range";
 
-import type { Transform } from "../fractal/types";
+import type { Transform } from "../shape/types";
 import type { EvolutionPicture } from "./evolution-pictures";
 import type { SavedScene } from "./collection";
 import type { TimelineStep } from "./timeline";
 import { type SampledSolidStatus } from "./solid-render-status";
 import type { AppState } from "./state-model";
-import type { FocusInView } from "./surface-focus";
+import type { FocusInView } from "../view/surface-focus";
 import {
   SurfaceFocusControls,
   type FocusPicking,
@@ -56,7 +56,7 @@ import {
 import type {
   PointsAxisProjection,
   PointsViewLayout,
-} from "./points-view-layout";
+} from "../points/points-view-layout";
 import { displayedIsNonFlat } from "./on-screen";
 import { XaosPanel } from "./xaos-panel";
 
@@ -72,12 +72,12 @@ import {
 } from "./panel-applicability";
 import type { LegendPaletteControl } from "./legend-spec";
 import { MOBILE_BREAKPOINT } from "./constants";
-import { type ExportProgressInit } from "./export-progress";
+import { type ExportProgressInit } from "../browser/export-progress";
 import {
   type FlameTilingOutcome,
   type PointTilingOutcome,
-} from "./point-tiling-outcome";
-import type { SolidTilingSessionResolution } from "../fractal/solid-tiling-session";
+} from "../chaos/point-tiling-outcome";
+import type { SolidTilingSessionResolution } from "../bounds/solid-tiling-session";
 import { installSliderScrollGuard } from "./slider-scroll-guard";
 import {
   enhanceRangeWithNumber,

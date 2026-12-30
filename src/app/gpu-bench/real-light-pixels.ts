@@ -2,15 +2,15 @@
  * Pixels of a finished picture in real light, one by one: what the camera saw
  * there and the light on it, both worked out again by the CPU reference.
  */
-import { realLightGloss } from "../../fractal/real-light";
+import { realLightGloss } from "../../surface/real-light";
 import {
   realLightFloorCoverage,
   realLightPass,
   realLightSky,
   type RealLightScene,
   type RealLightSolid,
-} from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../surface/real-light-reference";
+import type { Vec3 } from "../../shape/vec";
 import {
   BLOCK,
   FLOOR_COLOR,

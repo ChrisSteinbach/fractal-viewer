@@ -5,11 +5,11 @@ import type { AppState, RenderMode } from "./state-model";
 import type { SceneSnapshot } from "./scene-snapshot";
 import type { PendingLoadHints, HistoryStep } from "./load-hints";
 import type { OpenedLink } from "./opened-link";
-import type { CameraPose } from "./orbit";
+import type { CameraPose } from "../view/orbit";
 import type { ViewPose } from "./history";
 
 import type { EvolutionLab } from "./evolution-lab";
-import type { MorphSystem } from "../fractal/morph";
+import type { MorphSystem } from "../remix/morph";
 import { cloudIsNonFlat } from "./cloud-request";
 import {
   assertSceneCustomMeshBudget,
@@ -19,7 +19,7 @@ import {
 import {
   setPinnedCustomMeshAssets,
   type pinCustomMeshAssets,
-} from "../fractal/mesh-registry";
+} from "../shape/mesh-registry";
 import { toSnapshot, fromSnapshot } from "./scene-snapshot";
 import { decodeScene, encodeScene } from "./persist";
 export interface RestoreDeps {

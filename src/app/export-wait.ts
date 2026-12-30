@@ -23,7 +23,7 @@
  * per line.
  */
 
-import type { ExportRun } from "./export-progress";
+import type { ExportRun } from "../browser/export-progress";
 
 /** Render modes with session readiness before a PNG capture. The
  * points explorer is deliberately not one of them: it is already on

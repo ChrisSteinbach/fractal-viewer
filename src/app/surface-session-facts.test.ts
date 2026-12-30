@@ -1,7 +1,7 @@
 import {
   PRESET_SPHAIRAHEDRONS,
   PRESET_SPHERE_INVERSIONS,
-} from "../fractal/presets-tables";
+} from "../examples/presets-tables";
 import {
   drawsBlocksOf,
   newSurfaceSession,

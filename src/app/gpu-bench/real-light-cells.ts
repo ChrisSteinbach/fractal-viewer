@@ -1,6 +1,6 @@
 /**
  * Lit cells against their CPU version
- * (`fractal/real-light-cells-reference.ts`), on the copy that the check of the
+ * (`surface/real-light-cells-reference.ts`), on the copy that the check of the
  * finished picture has just made and compared.
  *
  * TWO PARTS, so a failure names where it is: the light of the cells, then a
@@ -8,11 +8,11 @@
  * from nothing, with more light added, with some of what they held before the
  * light changed, and carried over when the levels of the copy change.
  */
-import { realLightGloss, type RealLightRig } from "../../fractal/real-light";
+import { realLightGloss, type RealLightRig } from "../../surface/real-light";
 import {
   REAL_LIGHT_LIT_PATHS_STEP,
   REAL_LIGHT_LIT_WORDS,
-} from "../../fractal/real-light-cells";
+} from "../../surface/real-light-cells";
 import {
   lightCell,
   lightHolds,
@@ -21,17 +21,20 @@ import {
   type LitCell,
   type LitCells,
   type LitReading,
-} from "../../fractal/real-light-cells-reference";
+} from "../../surface/real-light-cells-reference";
 import {
   levelAt,
   realLightSky,
   type RealLightMaterial,
   type RealLightScene,
-} from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/vec";
-import type { RealLightCompute, RealLightPicture } from "../real-light-compute";
-import type { RealLightShape } from "../real-light-view";
-import type { LitPicture } from "../real-light-lit";
+} from "../../surface/real-light-reference";
+import type { Vec3 } from "../../shape/vec";
+import type {
+  RealLightCompute,
+  RealLightPicture,
+} from "../../surface/real-light-compute";
+import type { RealLightShape } from "../../surface/real-light-view";
+import type { LitPicture } from "../../surface/real-light-lit";
 import { unpackHalves } from "./glass";
 import {
   HEIGHT,

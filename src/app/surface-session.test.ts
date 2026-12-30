@@ -1,15 +1,15 @@
 import { createThumbnails } from "./thumbnail-patch";
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import { setRenderMode } from "./state-view";
 import type { RenderMode } from "./state-model";
-import { SurfaceComputeUnavailableError } from "./surface-compute-setup";
-import type { SurfaceComputeRenderer } from "./surface-compute";
-import { parseSurfaceQuery } from "./surface-query";
+import { SurfaceComputeUnavailableError } from "../surface/surface-compute-setup";
+import type { SurfaceComputeRenderer } from "../surface/surface-compute";
+import { parseSurfaceQuery } from "../surface/surface-query";
 import { SurfaceSession, type SurfaceSessionDeps } from "./surface-session";
 import { drawsBlocksOf, noSurfaceSession } from "./surface-session-facts";
-import { WebgpuAccess } from "./webgpu-access";
+import { WebgpuAccess } from "../browser/webgpu-access";
 
 const turn = () => new Promise<void>((resolve) => setTimeout(resolve));
 

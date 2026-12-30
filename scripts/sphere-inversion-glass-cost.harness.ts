@@ -53,14 +53,14 @@
  *        scripts/sphere-inversion-glass-cost.harness.ts
  */
 import { PREVIEW_HIT, renderPreview, type Vec3 } from "./de-preview";
-import { resolveSphereInversion } from "../src/fractal/sphere-inversion";
+import { resolveSphereInversion } from "../src/shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   estimateSphereInversionDistance,
   sphereInversionContains,
   sphereInversionSignedDistance,
   sphereInversionSignedNormal,
-} from "../src/fractal/sphere-inversion-de";
+} from "../src/distance/sphere-inversion-de";
 import {
   DIELECTRIC_ABSORPTION,
   DIELECTRIC_ERROR_BUDGET,
@@ -68,7 +68,7 @@ import {
   DIELECTRIC_IOR,
   DIELECTRIC_REPLAY_PASSES,
   type DielectricMaterial,
-} from "../src/fractal/surface-dielectric";
+} from "../src/look/surface-dielectric";
 import {
   transportSolidBoundaryQueryCPU,
   transportTraceCPU,
@@ -78,7 +78,7 @@ import {
 import {
   PRESET_SPHERE_INVERSIONS,
   PRESET_VIEWS,
-} from "../src/fractal/presets-tables";
+} from "../src/examples/presets-tables";
 
 const SIZE = Number(process.env.SIGC_SIZE ?? 64);
 

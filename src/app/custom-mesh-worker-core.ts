@@ -2,18 +2,18 @@
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
   prepareCustomMeshObj,
-} from "../fractal/custom-mesh";
+} from "../shape/custom-mesh";
 import {
   bakePreparedMeshSdf,
   prepareSerializedMeshSdfBake,
   serializeMeshSdfBake,
   type SerializedMeshSdfBake,
-} from "../fractal/mesh-bake";
+} from "../shape/mesh-bake";
 import {
   prepareSerializedCustomMeshAsset,
   serializePreparedCustomMeshAsset,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-registry";
+} from "../shape/mesh-registry";
 
 export interface CustomMeshImportRequest {
   readonly type: "import";

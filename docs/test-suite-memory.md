@@ -34,18 +34,18 @@ the rest measurable.
 `npx vitest run --logHeapUsage --reporter=verbose` prints the worker's
 `heapUsed` beside every test. Grouped by file, taking each file's maximum:
 
-| file                                  | peak heap   |
-| ------------------------------------- | ----------- |
-| `src/app/ui.test.ts`                  | **4044 MB** |
-| `src/app/flame-file.test.ts`          | 71 MB       |
-| `src/app/persist.test.ts`             | 70 MB       |
-| `src/app/surface-material.test.ts`    | 66 MB       |
-| `src/app/voxel-worker-core.test.ts`   | 61 MB       |
-| `src/app/surface-compute.test.ts`     | 60 MB       |
-| `src/app/interactions.test.ts`        | 58 MB       |
-| `src/app/surface-material-4d.test.ts` | 54 MB       |
-| `src/fractal/surface-de-gpu.test.ts`  | 53 MB       |
-| `src/app/slider-scroll-guard.test.ts` | 48 MB       |
+| file                                      | peak heap   |
+| ----------------------------------------- | ----------- |
+| `src/app/ui.test.ts`                      | **4044 MB** |
+| `src/app/flame-file.test.ts`              | 71 MB       |
+| `src/app/persist.test.ts`                 | 70 MB       |
+| `src/surface/surface-material.test.ts`    | 66 MB       |
+| `src/solid/voxel-worker-core.test.ts`     | 61 MB       |
+| `src/surface/surface-compute.test.ts`     | 60 MB       |
+| `src/app/interactions.test.ts`            | 58 MB       |
+| `src/surface/surface-material-4d.test.ts` | 54 MB       |
+| `src/distance/surface-de-gpu.test.ts`     | 53 MB       |
+| `src/app/slider-scroll-guard.test.ts`     | 48 MB       |
 
 One file, 57x the next. 4044 MB against a 4144 MB limit is not a file that
 is merely expensive; it is a file that never gives anything back. Its

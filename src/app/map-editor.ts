@@ -12,11 +12,11 @@ import {
 } from "./state-composition";
 import { selectTransform } from "./state-view";
 import type { AppState } from "./state-model";
-import { defaultFinalTransform } from "../fractal/presets-surface";
-import type { ShapeSpec, Transform } from "../fractal/types";
+import { defaultFinalTransform } from "../examples/presets-surface";
+import type { ShapeSpec, Transform } from "../shape/types";
 import { bundledEmitterShape } from "./bundled-shapes";
 import { defaultAuthoredShape } from "./authored-shape";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
+import { SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
 import {
   analyzeFinalSwirlRadiusControl,
   prepareFinalSwirlRadiusEdit,

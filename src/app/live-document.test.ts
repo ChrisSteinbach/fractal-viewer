@@ -1,7 +1,7 @@
 import { createLiveDocument } from "./live-document";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
-import type { FourDPose } from "./four-d-view";
+import type { FourDPose } from "../view/four-d-view";
 
 const camera = {
   target: [0, 0, 0] as [number, number, number],

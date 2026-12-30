@@ -7,31 +7,31 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-} from "../fractal/presets-tables";
-import { PRESET_NAMES, presetTransforms } from "../fractal/presets-catalog";
+} from "../examples/presets-tables";
+import { PRESET_NAMES, presetTransforms } from "../examples/presets-catalog";
 import {
   pentatope,
   sierpinskiTetrahedron,
   mengerSponge,
-} from "../fractal/presets-flakes";
-import type { Preset } from "../fractal/presets-catalog";
-import { christmasTree } from "../fractal/presets-scenes";
-import { mandelboxKifs } from "../fractal/presets-surface";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+} from "../examples/presets-flakes";
+import type { Preset } from "../examples/presets-catalog";
+import { christmasTree } from "../examples/presets-scenes";
+import { mandelboxKifs } from "../examples/presets-surface";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
 import { initialState } from "./state-initial";
-import { PEACE_SIGN_SHAPE, shapeSdfSource } from "../fractal/shapes";
-import type { ShapeSpec, SymmetryParams, Transform } from "../fractal/types";
-import type { TilingSpec } from "../fractal/tiling";
+import { PEACE_SIGN_SHAPE, shapeSdfSource } from "../shape/shapes";
+import type { ShapeSpec, SymmetryParams, Transform } from "../shape/types";
+import type { TilingSpec } from "../shape/tiling";
 import {
   SPHERE_INVERSION_ARRANGEMENTS,
   SPHERE_INVERSION_SEED_KINDS,
   resolveSphereInversion,
-} from "../fractal/sphere-inversion";
+} from "../shape/sphere-inversion";
 import {
   SPHERE_INVERSION_GLSL_MAX_GENERATORS,
   SPHERE_INVERSION_GLSL_MAX_SEED_MEMBERS,
-} from "../fractal/surface-sphere-inversion-gpu";
+} from "../distance/surface-sphere-inversion-gpu";
 import {
   SPHERE_INVERSION_DORMANT_FINISHES,
   SPHERE_INVERSION_DORMANT_KALEIDOSCOPE,
@@ -58,9 +58,9 @@ import {
   surfaceTakesMinutesOnWebgl,
 } from "./surface-eligibility-engine";
 import type { SurfaceEligibilityDocument } from "./surface-eligibility-types";
-import { SURFACE_MAX_MAPS } from "./surface-system-program";
-import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
-import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu-layout";
+import { SURFACE_MAX_MAPS } from "../surface/surface-system-program";
+import { SURFACE4_MAX_MAPS } from "../surface/surface-system-program-4d";
+import { SURFACE_COMPUTE_MAX_MAPS } from "../distance/surface-de-gpu-layout";
 
 const NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xy" };
 

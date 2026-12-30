@@ -20,15 +20,15 @@ import {
   MAX_TRANSFORMS,
   chaosRowIsNonTrivial,
   resolveChaosEntry,
-} from "../fractal/chaos-game-prepare";
-import { resolveHighlightPower } from "../fractal/flame-tonemap";
-import { CUSTOM_PALETTE_ID } from "../fractal/palette";
-import type { RampPalette, RgbStop } from "../fractal/palette";
+} from "../chaos/chaos-game-prepare";
+import { resolveHighlightPower } from "../flame/flame-tonemap";
+import { CUSTOM_PALETTE_ID } from "../look/palette";
+import type { RampPalette, RgbStop } from "../look/palette";
 import {
   rampEntriesFromHex,
   rampEntriesFromIndexed,
-} from "../fractal/palette-ramp";
-import type { Transform, Variation, VariationType } from "../fractal/types";
+} from "../look/palette-ramp";
+import type { Transform, Variation, VariationType } from "../shape/types";
 import { COLLECTION_CAP } from "./collection";
 import { decodeScene, encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";

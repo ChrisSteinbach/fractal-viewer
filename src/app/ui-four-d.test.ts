@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
 import { initialState } from "./state-initial";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import type { Transform } from "../fractal/types";
+import { defaultTransforms } from "../examples/presets-flakes";
+import type { Transform } from "../shape/types";
 import {
   usePanelMarkup,
   editorReadout,
@@ -16,7 +16,7 @@ import {
 usePanelMarkup();
 
 // The collapsed "4D" group: the single UI that can create or edit a
-// transform's optional `w` extension (see fractal/types.ts's WExtension).
+// transform's optional `w` extension (see shape/types.ts's WExtension).
 describe("Ui 4D group", () => {
   const flat: Transform = {
     id: 0,

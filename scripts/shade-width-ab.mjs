@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Shade-probe-width A/B: measures whether the new width-1 shading probe DE
- * (src/app/surface-material.ts's `SURFACE_SHADE_W` define, the WebGL twin
+ * (src/surface/surface-material.ts's `SURFACE_SHADE_W` define, the WebGL twin
  * of the compute path's probe-width verdict) actually costs less than the
  * pre-change full-width descent, on the REAL Mesa/Iris driver.
  *

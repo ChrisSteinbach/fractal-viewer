@@ -3,12 +3,12 @@
  * and tumble, continuous zoom, the saved-view scope, the 4D slice and the
  * four-view layout.
  */
-import { fourDColorNeedsAttribute } from "../fractal/color";
+import { fourDColorNeedsAttribute } from "../look/color";
 import type { AppState } from "./state-model";
 import {
   type PointsAxisProjection,
   type PointsViewLayout,
-} from "./points-view-layout";
+} from "../points/points-view-layout";
 import {
   MENGER_SLAB_REFUSAL,
   SPHERE_INVERSION_SLAB_REFUSAL,

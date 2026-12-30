@@ -8,81 +8,78 @@ import {
   BULB_STEP_SCALE,
   bulbShapeTrap,
   estimateBulbDistance,
-} from "../fractal/bulb-de";
+} from "../distance/bulb-de";
 import {
   buildEscapeDE,
   ESCAPE_STEP_SCALE,
   escapeShapeTrap,
   estimateEscapeDistance,
-} from "../fractal/escape-de";
+} from "../distance/escape-de";
 import {
   buildEscapeDE4,
   escapeShapeTrap4,
   estimateEscapeDistance4,
-} from "../fractal/escape-de-4d";
-import { type GlassPose } from "../fractal/glass";
+} from "../distance/escape-de-4d";
+import { type GlassPose } from "../glass/glass";
 import {
   glassFormulaKernels,
   type GlassFamily,
   type GlassFormula,
-} from "../fractal/glass-formula";
-import { buildMengerDE, estimateMengerDistance } from "../fractal/menger-de";
-import {
-  buildMengerDE4,
-  estimateMengerDistance4,
-} from "../fractal/menger-de-4d";
-import { resolveMengerTwist } from "../fractal/menger-twist";
-import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
-import type { ResolvedShapeTrap } from "../fractal/shape-trap";
-import { shapeMeshIds } from "../fractal/shapes";
+} from "../glass/glass-formula";
+import { buildMengerDE, estimateMengerDistance } from "../shape/menger-de";
+import { buildMengerDE4, estimateMengerDistance4 } from "../shape/menger-de-4d";
+import { resolveMengerTwist } from "../shape/menger-twist";
+import { activeMeshSdfAtlas } from "../distance/mesh-sdf-atlas-cache";
+import type { ResolvedShapeTrap } from "../shape/shape-trap";
+import { shapeMeshIds } from "../shape/shapes";
 import {
   resolveSphairahedron,
   SPHAIRAHEDRON_STEP_SCALE,
-} from "../fractal/sphairahedron";
-import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
+} from "../shape/sphairahedron";
+import type { SphairahedronConstruction } from "../shape/sphairahedron-geometry";
 import {
   buildSphairahedronDE,
   estimateSphairahedronDistance,
-} from "../fractal/sphairahedron-de";
-import { sphairahedronObjectBall } from "../fractal/sphairahedron-sample";
+} from "../distance/sphairahedron-de";
+import { sphairahedronObjectBall } from "../chaos/sphairahedron-sample";
 import {
   buildSphairahedronDE4,
   estimateSphairahedronDistance4,
-} from "../fractal/sphairahedron-de-4d";
+} from "../distance/sphairahedron-de-4d";
 import {
   resolveSphereInversion,
   SPHERE_INVERSION_STEP_SCALE,
-} from "../fractal/sphere-inversion";
+} from "../shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   estimateSphereInversionDistance,
-} from "../fractal/sphere-inversion-de";
+} from "../distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   estimateSphereInversionDistance4,
-} from "../fractal/sphere-inversion-de-4d";
+} from "../distance/sphere-inversion-de-4d";
 import {
   packBulbGpuParams,
   packEscapeGpuParams,
   packEscapeGpuMaps,
-} from "../fractal/surface-de-gpu-pack";
+} from "../distance/surface-de-gpu-pack";
 import {
   packEscape4GpuParams,
   packEscape4GpuMaps,
   packSphereInversionGpuParams,
   packSphereInversion4GpuParams,
-} from "../fractal/surface-de-gpu-pack4";
+} from "../distance/surface-de-gpu-pack4";
 import {
   packMengerGpuParams,
   packMenger4GpuParams,
   packSphairaGpuParams,
   packSphaira4GpuParams,
   packSphairaGpuTables,
-} from "../fractal/surface-de-gpu-pack-subjects";
-import type { SurfaceGpuKernelOptions } from "../fractal/surface-de-gpu-options";
-import { dielectricIntrinsicPoint } from "../fractal/surface-dielectric";
-import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
-import type { Vec3, Vec4 } from "../fractal/vec";
+} from "../distance/surface-de-gpu-pack-subjects";
+import type { SurfaceGpuKernelOptions } from "../distance/surface-de-gpu-options";
+import { dielectricIntrinsicPoint } from "../look/surface-dielectric";
+import { packSphereInversionGpuTables } from "../distance/surface-sphere-inversion-gpu";
+import type { Vec3, Vec4 } from "../shape/vec";
 import {
   glassColoringPalette,
   glassFormulaColoring,

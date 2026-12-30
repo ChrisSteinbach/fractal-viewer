@@ -16,12 +16,9 @@
  * to fetch its shapes. Everything that waits therefore holds a ticket, and
  * what comes back after a newer request is dropped.
  */
-import { pinCustomMeshAssets } from "../fractal/mesh-registry";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import {
-  MUTATION_DOMAINS,
-  type MutationDomain,
-} from "../fractal/mutate-streams";
+import { pinCustomMeshAssets } from "../shape/mesh-registry";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import { MUTATION_DOMAINS, type MutationDomain } from "../remix/mutate-streams";
 import type { SceneCollection } from "./collection";
 import {
   breedChild,

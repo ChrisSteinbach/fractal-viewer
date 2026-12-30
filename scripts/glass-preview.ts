@@ -31,7 +31,7 @@ import {
   type DielectricMaterial,
   type DielectricScene,
   type DielectricTraceStatus,
-} from "../src/fractal/surface-dielectric";
+} from "../src/look/surface-dielectric";
 import {
   transportSolidBoundaryQueryCPU,
   type TransportFixtureSystem,

@@ -1,5 +1,5 @@
-import { pentatope } from "../fractal/presets-flakes";
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { pentatope } from "../examples/presets-flakes";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
 import { SceneCollection } from "./collection";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { SceneHistory } from "./history";

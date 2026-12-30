@@ -15,7 +15,7 @@ import {
  * one makes room in the same pull request, in the part it works on or in any
  * other. Raising a limit is for the owner to decide.
  * `source-size.test.ts` holds the size of each file, and `eslint.config.mjs`
- * what the fractal core and the files without Three.js may use. The reasons are
+ * which files may use Three.js, a package or the web page. The reasons are
  * in `docs/architecture.md` ("What holds for the whole project").
  */
 
@@ -23,14 +23,14 @@ import {
  * these seven other files work on the same changeable fields of it. Moving the
  * type they share would hide that and mend nothing. */
 const SURFACE_DRAWING = [
-  "src/app/surface-scene-capture.ts",
-  "src/app/surface-scene-compute.ts",
-  "src/app/surface-scene-core.ts",
-  "src/app/surface-scene-preview.ts",
-  "src/app/surface-scene-pump.ts",
-  "src/app/surface-scene-settle.ts",
-  "src/app/surface-scene-systems.ts",
-  "src/app/surface-scene.ts",
+  "src/surface/surface-scene-capture.ts",
+  "src/surface/surface-scene-compute.ts",
+  "src/surface/surface-scene-core.ts",
+  "src/surface/surface-scene-preview.ts",
+  "src/surface/surface-scene-pump.ts",
+  "src/surface/surface-scene-settle.ts",
+  "src/surface/surface-scene-systems.ts",
+  "src/surface/surface-scene.ts",
 ];
 
 /** Per cent of the code that may be inside a long function. */

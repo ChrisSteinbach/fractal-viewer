@@ -18,8 +18,8 @@ import {
   SNOWFLAKE_PRISM_SHAPE,
   STAR_PRISM_SHAPE,
   TREFOIL_KNOT_SHAPE,
-} from "../fractal/shapes";
-import type { ShapeSpec } from "../fractal/types";
+} from "../shape/shapes";
+import type { ShapeSpec } from "../shape/types";
 
 const EXPECTED_SHAPES = [
   ["gear", GEAR_SHAPE],

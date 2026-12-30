@@ -1,7 +1,7 @@
 /**
  * Measurement harness for the "Surprise Me" quality-gate residual.
  *
- * `randomSystem` (src/fractal/random-system.ts) only returns a candidate
+ * `randomSystem` (src/remix/random-system.ts) only returns a candidate
  * once it clears a quality gate probed on the SAME rng stream that rolled
  * it. That gate is a finite-sample estimate: a FLAT system that just barely
  * cleared `MIN_OCCUPIED_CELLS` on its generation-time probe can legitimately
@@ -33,14 +33,14 @@
  * only), so `npm test` never picks it up -- it only runs via the dedicated
  * config above.
  */
-import { systemIsFlat } from "../src/fractal/affine4";
-import { runChaosGame } from "../src/fractal/chaos-game";
+import { systemIsFlat } from "../src/shape/affine4";
+import { runChaosGame } from "../src/chaos/chaos-game";
 import {
   MIN_OCCUPIED_CELLS,
   occupiedCellCount,
   randomSystem,
-} from "../src/fractal/random-system";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/remix/random-system";
+import { mulberry32 } from "../src/shape/rng";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];

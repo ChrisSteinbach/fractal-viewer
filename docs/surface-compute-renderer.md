@@ -1,7 +1,7 @@
 # `surface-compute.ts` — the WebGPU compute surface renderer, in full
 
 This is the full record behind CLAUDE.md's `surface-compute.ts` bullet
-(`src/app/surface-compute.ts`). The bullet in CLAUDE.md is the condensed
+(`src/surface/surface-compute.ts`). The bullet in CLAUDE.md is the condensed
 routing table and the rules; this document keeps every measured number,
 every measurement narrative, and every refuted premise behind it.
 
@@ -1359,7 +1359,7 @@ compute answer to the WebGL drain's frozen-uniforms approach. Each band is a
 row range of the WHOLE image's projection, traced at the FULL image's trace
 eps, with the backdrop pair left as the WHOLE image's stops and a
 `bgOffset`/`bgExtent` pair carrying the band's own place in that image
-instead — `fractal/background-shape.ts`'s shared shape reads FULL-IMAGE
+instead — `look/background-shape.ts`'s shared shape reads FULL-IMAGE
 coordinates, so a band just reports where it sits rather than re-deriving
 its own two-stop sub-range. This retired `surfaceComputeBandStops`, which
 existed only because a LINEAR ramp restricted to a sub-rectangle is still

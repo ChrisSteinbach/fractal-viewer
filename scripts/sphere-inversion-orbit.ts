@@ -46,8 +46,8 @@ import {
   identityRotorPair,
   rotateInPlane,
   rotorMatrix,
-} from "../src/app/rotor4";
-import { inversionDistanceLowerBound } from "../src/fractal/inversion";
+} from "../src/view/rotor4";
+import { inversionDistanceLowerBound } from "../src/shape/inversion";
 
 export type Dim = 3 | 4;
 

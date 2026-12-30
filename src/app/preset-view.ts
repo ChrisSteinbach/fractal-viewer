@@ -21,11 +21,15 @@
  *
  * Pure and DOM-free, so both conversions are unit-tested.
  */
-import type { PresetFourDView, PresetView } from "../fractal/presets-tables";
-import type { Bounds4 } from "../fractal/types";
-import type { Vec3, Vec4 } from "../fractal/vec";
-import { normalizedSliceCenter, type FourDPose } from "./four-d-view";
-import { MIN_RADIUS, sphericalFromCartesian, type CameraPose } from "./orbit";
+import type { PresetFourDView, PresetView } from "../examples/presets-tables";
+import type { Bounds4 } from "../shape/types";
+import type { Vec3, Vec4 } from "../shape/vec";
+import { normalizedSliceCenter, type FourDPose } from "../view/four-d-view";
+import {
+  MIN_RADIUS,
+  sphericalFromCartesian,
+  type CameraPose,
+} from "../view/orbit";
 import {
   identityRotorPair,
   rotateInPlane,
@@ -33,7 +37,7 @@ import {
   rotorMatrix,
   type RotorPair,
   wSupport,
-} from "./rotor4";
+} from "../view/rotor4";
 
 /** The orbit pose that puts the camera at the view's eye, looking at its
  * target, with the pivot pushed out along the line of sight when the eye is

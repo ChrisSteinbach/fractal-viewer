@@ -219,13 +219,16 @@ for `npm run lint`) and Stylelint + Prettier on staged `.css` files. Hooks are i
 
 ## Architecture
 
-The **pure fractal core** stands apart from the **rendering and UI**, so the
-math is unit-tested without a browser:
+Each part is a folder of `src/`, with its tests beside its files:
 
-- **`src/fractal/`** — Dependency-free core. No Three.js, no DOM.
-- **`src/app/`** — tested modules, wired to Three.js + DOM. Vite root
-  (`root: "src/app"`).
-  Three.js is confined to the drawing files that `eslint.config.mjs` lists.
+- **Shared** — `shape`, `look`, `view`, `chaos`, `bounds`, `distance`, `browser`.
+- **Renderers** — `points`, `flame`, `solid`, `glass`, `surface`.
+- **Scenes** — `examples` (ready-made) and `remix` (morphs, mutations, random).
+- **`app`** — the document, the panel, the timeline, and what ties each renderer
+  to them. Vite root (`root: "src/app"`); holds the bench (`gpu-bench/`) too.
+
+What each may use: `scripts/parts.ts`. A part is plain calculation: only the files
+that `eslint.config.mjs` names know Three.js, the graphics card or the page.
 
 Core algorithm: the chaos game on an IFS — repeatedly apply a randomly chosen
 affine map to a moving point and plot where it lands; the cloud converges on the
@@ -249,7 +252,7 @@ Each is stated in full, with its evidence, in the module entry named.
   renderer detection) live in one module and every consumer imports it.
   The 4D twin imports from the 3D twin; it never restates it.
 - **EVERY GPU MIRROR HAS A CPU ORACLE.** WGSL kernels and GLSL tracers mirror
-  a `src/fractal/` estimator term for term and are pinned to it:
+  a CPU estimator term for term and are pinned to it:
   `npm run bench:gpu` for flame, `npm run bench:surface` for Surface.
   Re-verify Surface kernel changes on `--display=:0`, not SwiftShader alone.
 - **FROZEN WIRES ARE APPEND-ONLY.** Flame slots (`SLOT_STRIDE_BYTES` 1504,
@@ -274,9 +277,9 @@ Each is stated in full, with its evidence, in the module entry named.
   something gets its own module, tested without a browser: logic that only a
   browser can check is in the wrong place. How: end of `docs/architecture.md`.
   No file may outgrow its limit (`scripts/source-size.test.ts`).
-- **NO IMPORT CIRCLES, TYPES INCLUDED.** A part never imports its family's
-  front door. This, unused exports, long functions and repeated code have
-  project-wide limits: `scripts/project-limits.test.ts`.
+- **NO IMPORT CIRCLES, TYPES INCLUDED.** An import names the file that defines
+  the name; no file passes on another's. This, unused exports, long functions and
+  repeated code have project-wide limits: `scripts/project-limits.test.ts`.
 - **WHAT TWO RENDERERS NEED BELONGS TO NEITHER.** A renderer uses no other one
   and nothing of the app; shared code is a part of its own. The parts and what
   each may use: `scripts/parts.ts`; why: "The parts" in `docs/architecture.md`.

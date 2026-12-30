@@ -17,7 +17,7 @@ import type {
 import type {
   FlameWorkerCommand,
   FlameWorkerEvent,
-} from "./flame-worker-protocol";
+} from "../flame/flame-worker-protocol";
 
 function params(
   overrides: Partial<FlameBackdropParams> = {},

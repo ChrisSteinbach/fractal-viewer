@@ -170,10 +170,10 @@ hit-info and shade bodies with independent finite-shape and material
 expectations. It is mandatory in `npm run bench:surface`.
 
 ```bash
-npx vitest run src/fractal/surface-de.test.ts src/fractal/surface-de-4d.test.ts \
-  src/fractal/condensation-de.test.ts src/fractal/surface-de-gpu.test.ts \
+npx vitest run src/distance/surface-de.test.ts src/distance/surface-de-4d.test.ts \
+  src/shape/condensation-de.test.ts src/distance/surface-de-gpu.test.ts \
   src/app/surface-eligibility.test.ts src/app/control-spec.test.ts \
-  src/app/surface-material.test.ts src/app/surface-material-4d.test.ts \
+  src/surface/surface-material.test.ts src/surface/surface-material-4d.test.ts \
   src/app/gpu-bench/condensation.test.ts
 npm run bench:surface -- --display=:0
 npm run build

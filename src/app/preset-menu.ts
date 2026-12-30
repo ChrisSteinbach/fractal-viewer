@@ -3,7 +3,7 @@
  * among them, and the marks for entries that would morph in Surface.
  */
 import type { SurfaceLightingStarterId } from "./surface-lighting-starters";
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import {
   SURFACE_LIGHTING_STARTER_PREFIX,
   SURFACE_LIGHTING_STARTERS,

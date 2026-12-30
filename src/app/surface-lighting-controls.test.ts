@@ -17,13 +17,13 @@ import { setRenderMode } from "./state-view";
 import type { AppState } from "./state-model";
 import { displayedIsNonFlat } from "./on-screen";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
-import type { GlassSettings } from "../fractal/glass-settings";
-import { pentatope } from "../fractal/presets-flakes";
-import type { Preset } from "../fractal/presets-catalog";
+import type { GlassSettings } from "../look/glass-settings";
+import { pentatope } from "../examples/presets-flakes";
+import type { Preset } from "../examples/presets-catalog";
 import {
   DEFAULT_SURFACE_LIGHTING,
   type SurfaceLighting,
-} from "../fractal/surface-lighting";
+} from "../look/surface-lighting";
 
 afterEach(async () => {
   document.body.replaceChildren();

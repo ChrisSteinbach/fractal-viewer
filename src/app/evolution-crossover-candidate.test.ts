@@ -1,13 +1,13 @@
-import { SEEDED_MUTATION_ALGORITHM_VERSION } from "../fractal/mutate-streams";
-import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
-import type { Preset } from "../fractal/presets-catalog";
+import { SEEDED_MUTATION_ALGORITHM_VERSION } from "../remix/mutate-streams";
+import { sierpinskiTetrahedron } from "../examples/presets-flakes";
+import type { Preset } from "../examples/presets-catalog";
 import { createEvolutionMutationCandidate } from "./evolution-candidate";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import { surfaceShows } from "./surface-picture-frame";
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { CROSSOVER_ALGORITHM_VERSION } from "./evolution-crossover";
-import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu-layout";
+import { SURFACE_COMPUTE_MAX_MAPS } from "../distance/surface-de-gpu-layout";
 import {
   CROSSOVER_MAX_ATTEMPTS,
   evolutionCrossoverCandidates,

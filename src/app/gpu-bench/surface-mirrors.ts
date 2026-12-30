@@ -2,27 +2,27 @@
  * The estimators once more in f32, term by term, to tell a query whose answer hangs on
  * rounding from one that the kernel gets wrong.
  */
-import { BULB_ITERATIONS } from "../../fractal/bulb-de";
-import type { BulbDE } from "../../fractal/bulb-de";
+import { BULB_ITERATIONS } from "../../distance/bulb-de";
+import type { BulbDE } from "../../distance/bulb-de";
 import {
   ESCAPE_TIME_ITERATIONS,
   ESCAPE_TIME_RADIUS,
-} from "../../fractal/escape-de";
-import type { EscapeDE } from "../../fractal/escape-de";
-import { SYM_PLANE_CODE4 } from "../../fractal/escape-de-4d";
-import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import type { MengerDE } from "../../fractal/menger-de";
-import type { MengerDE4 } from "../../fractal/menger-de-4d";
-import { shapeTrapLocalSdf } from "../../fractal/shape-trap";
-import type { ResolvedShapeTrap } from "../../fractal/shape-trap";
-import { SHAPE_MARCH_SAFETY } from "../../fractal/shapes";
-import { SPHAIRAHEDRON_FUDGE } from "../../fractal/sphairahedron";
-import { SPHAIRAHEDRON_POLE_FLOOR } from "../../fractal/sphairahedron-fold";
-import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
-import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
-import { SYM_PLANE_CODE } from "../../fractal/surface-de-state";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../distance/escape-de";
+import type { EscapeDE } from "../../distance/escape-de";
+import { SYM_PLANE_CODE4 } from "../../distance/escape-de-4d";
+import type { EscapeDE4 } from "../../distance/escape-de-4d";
+import type { MengerDE } from "../../shape/menger-de";
+import type { MengerDE4 } from "../../shape/menger-de-4d";
+import { shapeTrapLocalSdf } from "../../shape/shape-trap";
+import type { ResolvedShapeTrap } from "../../shape/shape-trap";
+import { SHAPE_MARCH_SAFETY } from "../../shape/shapes";
+import { SPHAIRAHEDRON_FUDGE } from "../../shape/sphairahedron";
+import { SPHAIRAHEDRON_POLE_FLOOR } from "../../shape/sphairahedron-fold";
+import type { SphairahedronDE } from "../../distance/sphairahedron-de";
+import type { SphairahedronDE4 } from "../../distance/sphairahedron-de-4d";
+import { SYM_PLANE_CODE } from "../../bounds/surface-de-state";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { Vec3, Vec4 } from "../../shape/vec";
 
 /**
  * The bench's f32 twin of `estimateEscapeDistance` — every

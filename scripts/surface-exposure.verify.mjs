@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Built-app gate for the camera exposure of a lit Surface picture (record:
- * docs/cinematic-surface-lighting.md; module: src/fractal/surface-exposure.ts).
+ * docs/cinematic-surface-lighting.md; module: src/surface/surface-exposure.ts).
  *
  * On both engines, in 3D (the Menger cathedral) and 4D (a lit Pentatope
  * slice), it checks that:
@@ -69,8 +69,8 @@ const log = (...line) => console.log("[surface-exposure.verify]", ...line);
 async function fixtures() {
   const result = await build({
     stdin: {
-      contents: `import { pentatope } from "./src/fractal/presets-flakes.ts";
-import { cloneSurfaceLighting, DEFAULT_SURFACE_LIGHTING } from "./src/fractal/surface-lighting.ts";
+      contents: `import { pentatope } from "./src/examples/presets-flakes.ts";
+import { cloneSurfaceLighting, DEFAULT_SURFACE_LIGHTING } from "./src/look/surface-lighting.ts";
 import { encodeScene } from "./src/app/persist.ts";
 import { toSnapshot } from "./src/app/scene-snapshot.ts";
 import { initialState } from "./src/app/state-initial.ts";

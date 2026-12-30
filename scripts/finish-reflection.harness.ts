@@ -154,25 +154,25 @@
  * minutes each on one core.
  */
 import { describe, expect, it } from "vitest";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { deHasFolds } from "../src/fractal/surface-de-query";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { deHasFolds } from "../src/distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { estimateBalloonDistance } from "../src/fractal/balloon-de";
-import { buildBalloon } from "../src/fractal/balloon-ball";
-import { invertBalloon, type Balloon } from "../src/fractal/balloon";
+} from "../src/distance/surface-de";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { estimateBalloonDistance } from "../src/distance/balloon-de";
+import { buildBalloon } from "../src/bounds/balloon-ball";
+import { invertBalloon, type Balloon } from "../src/shape/balloon";
 import {
   CLASSIC_SURFACE_FINISH,
   finishShadeTs,
   resolveSurfaceFinish,
   type ResolvedSurfaceFinish,
   type SurfaceFinishShadeEnv,
-} from "../src/fractal/surface-finish";
-import { mengerSponge } from "../src/fractal/presets-flakes";
-import { DEFAULT_BACKGROUND, resolveBackground } from "../src/app/background";
+} from "../src/look/surface-finish";
+import { mengerSponge } from "../src/examples/presets-flakes";
+import { DEFAULT_BACKGROUND, resolveBackground } from "../src/look/background";
 import {
   PREVIEW_HIT,
   renderPreview,

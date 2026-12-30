@@ -2,38 +2,38 @@
  * The points that Surface's kernels are asked about, for each family of estimators,
  * and the 4D estimates put together as the kernels put them.
  */
-import { estimateBulbDistance } from "../../fractal/bulb-de";
-import type { BulbDE } from "../../fractal/bulb-de";
-import { runChaosGame } from "../../fractal/chaos-game";
+import { estimateBulbDistance } from "../../distance/bulb-de";
+import type { BulbDE } from "../../distance/bulb-de";
+import { runChaosGame } from "../../chaos/chaos-game";
 import {
   ESCAPE_TIME_ITERATIONS,
   estimateEscapeDistance,
-} from "../../fractal/escape-de";
-import type { EscapeDE } from "../../fractal/escape-de";
-import { estimateEscapeDistance4 } from "../../fractal/escape-de-4d";
-import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import { estimateMengerDistance } from "../../fractal/menger-de";
-import type { MengerDE } from "../../fractal/menger-de";
-import { estimateMengerDistance4 } from "../../fractal/menger-de-4d";
-import type { MengerDE4 } from "../../fractal/menger-de-4d";
-import { mulberry32 } from "../../fractal/rng";
-import type { ResolvedShapeTrap } from "../../fractal/shape-trap";
-import { estimateSphairahedronDistance } from "../../fractal/sphairahedron-de";
-import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
-import { estimateSphairahedronDistance4 } from "../../fractal/sphairahedron-de-4d";
-import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
+} from "../../distance/escape-de";
+import type { EscapeDE } from "../../distance/escape-de";
+import { estimateEscapeDistance4 } from "../../distance/escape-de-4d";
+import type { EscapeDE4 } from "../../distance/escape-de-4d";
+import { estimateMengerDistance } from "../../shape/menger-de";
+import type { MengerDE } from "../../shape/menger-de";
+import { estimateMengerDistance4 } from "../../shape/menger-de-4d";
+import type { MengerDE4 } from "../../shape/menger-de-4d";
+import { mulberry32 } from "../../shape/rng";
+import type { ResolvedShapeTrap } from "../../shape/shape-trap";
+import { estimateSphairahedronDistance } from "../../distance/sphairahedron-de";
+import type { SphairahedronDE } from "../../distance/sphairahedron-de";
+import { estimateSphairahedronDistance4 } from "../../distance/sphairahedron-de-4d";
+import type { SphairahedronDE4 } from "../../distance/sphairahedron-de-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
-} from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
 import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-} from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
 
 /** Chaos-cloud size behind the agreement query set — the surface-beam
  * harness's CLOUD default is 300k; 100k keeps the page budget while the

@@ -52,7 +52,7 @@
  * pool never holds the host event loop. A fresh process re-bundles (~0.1s,
  * measured), which is what keeps the bundle honest: its transitive closure
  * is re-read every run, so an edit to the factory module, to `de-preview.ts`
- * or to `src/fractal/` can never leave a stale worker rendering old math.
+ * or to anything in `src/` can never leave a stale worker rendering old math.
  *
  * Consumers: `chain-speckle.harness.ts` (the measured A/B sheet).
  */

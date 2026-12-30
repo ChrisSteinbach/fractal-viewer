@@ -15,7 +15,7 @@ import type { createSceneAssets } from "./scene-assets";
 import { createSceneLibrary } from "./scene-library";
 import { createSceneRestore } from "./scene-restore";
 import { createSceneNavigation } from "./scene-navigation";
-import type { FourDTween } from "./four-d-view";
+import type { FourDTween } from "../view/four-d-view";
 import type { Guides } from "./guides";
 import type { PendingLoadHints } from "./load-hints";
 import type { SurfaceSession } from "./surface-session";
@@ -23,12 +23,12 @@ import type { createRendererEligibility } from "./renderer-eligibility";
 import type { createBalloonInflate } from "./balloon-inflate";
 import type { composeShows } from "./compose-shows";
 import type { EvolutionLab } from "./evolution-lab";
-import { randomSystem } from "../fractal/random-system";
-import type { OrbitCamera } from "./orbit";
+import { randomSystem } from "../remix/random-system";
+import type { OrbitCamera } from "../view/orbit";
 import type { FractalScene } from "./scene";
 import { saveIsolationHandoff } from "./isolation-handoff";
 import type { Ui } from "./ui";
-import { pinCustomMeshAssets } from "../fractal/mesh-registry";
+import { pinCustomMeshAssets } from "../shape/mesh-registry";
 import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { OpenedLink } from "./opened-link";
@@ -38,7 +38,7 @@ import { encodeScene, saveScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { updateViewerPrefs } from "./viewer-prefs";
 import type { SceneCollection } from "./collection";
-import type { CameraTween } from "./camera-tween";
+import type { CameraTween } from "../view/camera-tween";
 import type { composeRenderers } from "./compose-renderers";
 import {
   acceptDroppedFiles,
@@ -47,7 +47,7 @@ import {
 } from "./page-events";
 import type { createDocumentEdits } from "./document-edits";
 import type { createLiveDocument } from "./live-document";
-import { copyToClipboard } from "./browser-queries";
+import { copyToClipboard } from "../browser/browser-queries";
 import type { ControlEffects } from "./control-spec-core";
 import type { ViewerPrefs } from "./viewer-prefs";
 

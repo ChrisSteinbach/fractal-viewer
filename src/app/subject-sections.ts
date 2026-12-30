@@ -8,8 +8,8 @@ import {
   FINISH_CUSTOM_ID,
   finishBundleOf,
 } from "./editor-material-values";
-import { twistWIsNonTrivial } from "../fractal/twist";
-import { type SurfaceFinish } from "../fractal/types";
+import { twistWIsNonTrivial } from "../shape/twist";
+import { type SurfaceFinish } from "../shape/types";
 import type { AppState } from "./state-model";
 import {
   SPHERE_INVERSION_AUTHORED_OPTION,

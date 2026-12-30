@@ -42,7 +42,7 @@ describe("staleSources", () => {
     const stale = staleSources({
       builtMs: 1_000,
       sources: [
-        { path: "src/fractal/affine.ts", mtimeMs: 1_100 },
+        { path: "src/shape/affine.ts", mtimeMs: 1_100 },
         { path: "src/app/main.ts", mtimeMs: 9_000 },
         { path: "package.json", mtimeMs: 3_000 },
       ],
@@ -50,7 +50,7 @@ describe("staleSources", () => {
     expect(stale.map((s: { path: string }) => s.path)).toEqual([
       "src/app/main.ts",
       "package.json",
-      "src/fractal/affine.ts",
+      "src/shape/affine.ts",
     ]);
   });
 
@@ -81,7 +81,7 @@ describe("formatStaleReport", () => {
       stale: [
         { path: "src/app/main.ts", mtimeMs: builtMs + 4_000 },
         { path: "src/app/ui.ts", mtimeMs: builtMs + 3_000 },
-        { path: "src/fractal/affine.ts", mtimeMs: builtMs + 2_000 },
+        { path: "src/shape/affine.ts", mtimeMs: builtMs + 2_000 },
         { path: "package.json", mtimeMs: builtMs + 1_000 },
       ],
     });

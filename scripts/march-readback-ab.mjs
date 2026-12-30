@@ -6,7 +6,7 @@
  * channel.
  *
  * THE TWO ARMS ARE THE TRACE VOCABULARY, NOT A SCRIPT FLAG. `runFrame` in
- * src/app/surface-compute.ts used to read the ENTIRE 16 B/ray `states`
+ * src/surface/surface-compute.ts used to read the ENTIRE 16 B/ray `states`
  * buffer back to the host after every march sweep just to look at one field
  * of it (`states readback BEGIN rays=<R>` / `states readback END` in the
  * `?surfacetrace` log); it now reads a 4 B-per-ACTIVE-ray status side

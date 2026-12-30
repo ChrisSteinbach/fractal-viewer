@@ -152,7 +152,7 @@ describe("app reach", () => {
   it.each([
     "src/app/style.css",
     "src/app/index.html",
-    "src/fractal/affine.ts",
+    "src/shape/affine.ts",
     "scripts/panel-contrast.verify.mjs",
     "scripts/lib/dist-freshness.mjs",
     ".github/workflows/ci.yml",

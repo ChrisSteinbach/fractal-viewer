@@ -1,30 +1,30 @@
 /** Wire form of the scene's optional composition blocks: schedule, depth
  * band and lift, shape trap, tiling and the subject families. */
 
-import { authorDepthLift, resolveDepthLift } from "../fractal/depth-lift";
+import { authorDepthLift, resolveDepthLift } from "../shape/depth-lift";
 import {
   SHAPE_TRAP_GEOMETRY_LEVEL_MAX,
   resolveShapeTrap,
-} from "../fractal/shape-trap";
+} from "../shape/shape-trap";
 import type {
   DepthLift,
   HybridSchedule,
   ShapeTrap,
   Transform,
-} from "../fractal/types";
+} from "../shape/types";
 import {
   MAX_SCHEDULE_DEPTH,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game-prepare";
-import { TILING_GROUPS, isLatticeTilingSpec } from "../fractal/tiling";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import type { TwistAuthored } from "../fractal/twist";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { TilingGroup, TilingSpec } from "../fractal/tiling";
-import { resolveCondensationDepthBand } from "../fractal/condensation-de";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
-import { clamp } from "../fractal/vec";
+} from "../chaos/chaos-game-prepare";
+import { TILING_GROUPS, isLatticeTilingSpec } from "../shape/tiling";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import type { TwistAuthored } from "../shape/twist";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { TilingGroup, TilingSpec } from "../shape/tiling";
+import { resolveCondensationDepthBand } from "../shape/condensation-de";
+import type { CondensationDepthBand } from "../shape/condensation-de";
+import { clamp } from "../shape/vec";
 import { encodeGeometryVec3, isVec3, round4 } from "./persist-wire";
 
 import type { EncodedShapeSpec } from "./persist-emitters";
@@ -241,7 +241,7 @@ export function decodeShapeTrap(raw: unknown): ShapeTrap | undefined {
 }
 
 /**
- * Decode the scene's optional space-tiling block (`fractal/tiling.ts`'s
+ * Decode the scene's optional space-tiling block (`shape/tiling.ts`'s
  * {@link TilingSpec}). QUIET WHOLE-BLOCK fallback, {@link decodeShapeTrap}'s
  * discipline: a malformed block — an unknown group string, a non-object
  * block, a clip that fails {@link decodeEmitter}'s spec codec — drops the
@@ -296,7 +296,7 @@ export function decodeTiling(raw: unknown): TilingSpec | undefined {
 }
 
 /**
- * Decode the scene's optional sphere-inversion block (`fractal/
+ * Decode the scene's optional sphere-inversion block (`shape/
  * sphere-inversion.ts`'s authored form). NOT the whole-block-or-nothing
  * fallback the other scene blocks use, by decision: a block this version
  * cannot render — an unknown arrangement, an out-of-domain value, a field a

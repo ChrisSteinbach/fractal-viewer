@@ -2,11 +2,8 @@
  * The space tiling rows and their disclosure, with the point count whose
  * wording a tiled cloud changes.
  */
-import { shapeMeshIds } from "../fractal/shapes";
-import {
-  isLatticeTilingSpec,
-  isResolvedLatticeTiling,
-} from "../fractal/tiling";
+import { shapeMeshIds } from "../shape/shapes";
+import { isLatticeTilingSpec, isResolvedLatticeTiling } from "../shape/tiling";
 import type { AppState } from "./state-model";
 import { tilingClipSelectValue } from "./control-spec-composition";
 import {
@@ -17,8 +14,8 @@ import {
   pointCountLabel,
   type FlameTilingOutcome,
   type PointTilingOutcome,
-} from "./point-tiling-outcome";
-import { type SolidTilingSessionResolution } from "../fractal/solid-tiling-session";
+} from "../chaos/point-tiling-outcome";
+import { type SolidTilingSessionResolution } from "../bounds/solid-tiling-session";
 
 export interface TilingHost {
   setDisabled(id: string, disabled: boolean): void;

@@ -17,18 +17,18 @@
  * camera exposure (surface-exposure.ts) is the owner's pick too: 1.8 stops for
  * the dim cathedral, 1 for the brighter cavern. The strength of the mist in
  * real light is the owner's pick from three. */
-import { christmasTree, snowCrystal } from "../fractal/presets-scenes";
+import { christmasTree, snowCrystal } from "../examples/presets-scenes";
 import {
   hyperMengerSpongeTransforms,
   mengerSponge,
-} from "../fractal/presets-flakes";
-import { mandelboxKifs } from "../fractal/presets-surface";
-import { mandelbulbClassic } from "../fractal/presets-escape";
-import type { SurfaceDiskLight } from "../fractal/surface-lighting";
-import type { SurfaceFinish, Transform } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import type { BackgroundParams } from "./background";
-import { sphericalFromCartesian, type CameraPose } from "./orbit";
+} from "../examples/presets-flakes";
+import { mandelboxKifs } from "../examples/presets-surface";
+import { mandelbulbClassic } from "../examples/presets-escape";
+import type { SurfaceDiskLight } from "../look/surface-lighting";
+import type { SurfaceFinish, Transform } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import type { BackgroundParams } from "../look/background";
+import { sphericalFromCartesian, type CameraPose } from "../view/orbit";
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import { presetCameraPose, presetRotorPair } from "./preset-view";
@@ -36,7 +36,7 @@ import {
   identityRotorPair,
   normalizeRotorPair,
   type RotorPair,
-} from "./rotor4";
+} from "../view/rotor4";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
 

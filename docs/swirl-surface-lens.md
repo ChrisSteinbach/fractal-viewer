@@ -22,7 +22,7 @@ tolerance still draws some near-miss pieces that disappear as tolerance
 shrinks. The separate evidence below preserves that limitation.
 
 The CPU source of the shared constants, inverse and radius rule is
-[`src/fractal/swirl-lens.ts`](../src/fractal/swirl-lens.ts). The numerical and
+[`src/shape/swirl-lens.ts`](../src/shape/swirl-lens.ts). The numerical and
 visual record is [`scripts/swirl-lens.harness.ts`](../scripts/swirl-lens.harness.ts).
 
 ## Separate march stride and hit acceptance

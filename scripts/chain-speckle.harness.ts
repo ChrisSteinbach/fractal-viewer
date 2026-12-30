@@ -329,13 +329,13 @@ import {
   ESCAPE_STEP_SCALE,
   ESCAPE_TIME_ITERATIONS,
   foldQueryIntoSector,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import { mulberry32 } from "../src/shape/rng";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
+} from "../src/bounds/surface-de-state";
 import {
   DEFAULT_MAX_STEPS,
   PREVIEW_HIT,

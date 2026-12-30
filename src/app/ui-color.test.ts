@@ -9,18 +9,15 @@ import {
   setSurfacePaletteId,
 } from "./state-look";
 import { setSurfaceColorSource } from "./state-renderers";
-import { SURFACE_COLOR_SOURCES } from "./surface-params";
+import { SURFACE_COLOR_SOURCES } from "../surface/surface-params";
 import type { AppState } from "./state-model";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
-import type { RampPalette, RgbStop } from "../fractal/palette";
-import { adjustRamp, NO_RAMP_ADJUST, seedRamp } from "../fractal/palette-ramp";
-import {
-  buildColorModeLUT,
-  LEGACY_POSITION_AXIS_COLORS,
-} from "../fractal/color";
-import { to255 } from "../fractal/vec";
-import { FOUR_D_COLOR_MODES } from "../fractal/types";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../look/palette";
+import type { RampPalette, RgbStop } from "../look/palette";
+import { adjustRamp, NO_RAMP_ADJUST, seedRamp } from "../look/palette-ramp";
+import { buildColorModeLUT, LEGACY_POSITION_AXIS_COLORS } from "../look/color";
+import { to255 } from "../shape/vec";
+import { FOUR_D_COLOR_MODES } from "../shape/types";
 import {
   usePanelMarkup,
   nonFlatTransforms,

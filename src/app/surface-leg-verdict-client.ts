@@ -29,7 +29,7 @@
  * and all), and when a keyframe holds an imported mesh, whose assets live
  * in the page's registry only. Inline judgments run one per task.
  */
-import { LruMap } from "./lru-map";
+import { LruMap } from "../browser/lru-map";
 import type { SurfaceLegForecastCopy } from "./surface-leg-verdict";
 import type {
   SurfaceLegVerdictRequest,

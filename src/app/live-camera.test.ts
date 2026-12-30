@@ -1,6 +1,6 @@
-import { CameraTween } from "./camera-tween";
+import { CameraTween } from "../view/camera-tween";
 import { createLiveCamera } from "./live-camera";
-import { adaptiveSurfaceDetail, OrbitCamera } from "./orbit";
+import { adaptiveSurfaceDetail, OrbitCamera } from "../view/orbit";
 const bounds = {
   minX: -1,
   maxX: 3,

@@ -7,7 +7,7 @@ import {
   resolveSampledSolidResolution,
 } from "./solid-render-status";
 import { EXPORT_SCALES } from "./state-model";
-import { MORPH_DETAILS } from "./morph-budget";
+import { MORPH_DETAILS } from "../remix/morph-budget";
 import {
   usePanelMarkup,
   exactInput,

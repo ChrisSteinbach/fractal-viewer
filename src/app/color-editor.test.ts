@@ -1,5 +1,5 @@
-import { LEGACY_POSITION_AXIS_COLORS } from "../fractal/color";
-import { seedRamp } from "../fractal/palette-ramp";
+import { LEGACY_POSITION_AXIS_COLORS } from "../look/color";
+import { seedRamp } from "../look/palette-ramp";
 import { createColorEditor } from "./color-editor";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";

@@ -3,10 +3,10 @@
  * frames, and about how long they take. Other clips are drawn faster, or show
  * their pace from the start.
  */
-import { aboutTime } from "./export-progress";
+import { aboutTime } from "../browser/export-progress";
 import type { MotionClip, MotionKind } from "./motion-export";
 import { decodeScene } from "./persist";
-import type { SurfaceComputeFrame } from "./surface-compute-types";
+import type { SurfaceComputeFrame } from "../surface/surface-compute-types";
 import type { TimelineClip } from "./timeline-clip";
 import {
   motionLegKind,

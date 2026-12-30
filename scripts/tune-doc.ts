@@ -22,18 +22,18 @@
 import { initialState } from "../src/app/state-initial";
 import { encodeScene } from "../src/app/persist";
 import { toSnapshot } from "../src/app/scene-snapshot";
-import { PRESET_FINALS } from "../src/fractal/presets-tables";
+import { PRESET_FINALS } from "../src/examples/presets-tables";
 import {
   hyperMengerSpongeTransforms,
   mengerSponge,
   sierpinskiTetrahedron,
-} from "../src/fractal/presets-flakes";
-import { presetTransforms } from "../src/fractal/presets-catalog";
+} from "../src/examples/presets-flakes";
+import { presetTransforms } from "../src/examples/presets-catalog";
 import {
   twistedSponge4Lens,
   twistedSpongeLens,
-} from "../src/fractal/presets-surface";
-import type { Transform } from "../src/fractal/types";
+} from "../src/examples/presets-surface";
+import type { Transform } from "../src/shape/types";
 
 function arg(name: string): string | undefined {
   const raw = process.argv.find((a) => a.startsWith(`--${name}=`));

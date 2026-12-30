@@ -1,6 +1,6 @@
-import { SURFACE_FOLD_NONE } from "../../fractal/surface-de-state";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import { SURFACE_FOLD_NONE } from "../../bounds/surface-de-state";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 
 export const SURFACE_CHAOS_ROW_3D = "xaosFernSponge3";
 export const SURFACE_CHAOS_ROW_4D = "xaosFernSponge4Flat";

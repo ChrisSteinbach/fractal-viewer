@@ -6,7 +6,7 @@ import type { AppState } from "./state-model";
 import {
   type PointsAxisProjection,
   type PointsViewLayout,
-} from "./points-view-layout";
+} from "../points/points-view-layout";
 
 /** What the box needs beyond the document. */
 export interface HelpView {

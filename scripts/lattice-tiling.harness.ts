@@ -45,8 +45,8 @@
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";
-import { mulberry32 } from "../src/fractal/rng";
-import { mirrorLatticeCoordinate } from "../src/fractal/tiling";
+import { mulberry32 } from "../src/shape/rng";
+import { mirrorLatticeCoordinate } from "../src/shape/tiling";
 
 const HALF = 1;
 const CELL_WIDTH = 2 * HALF;

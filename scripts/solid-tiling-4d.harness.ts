@@ -210,45 +210,45 @@
  * N_B is the largest swept entry that fits both memory caps.
  */
 
-import { rotationMatrix4, toTransform4 } from "../src/fractal/affine4";
-import { WARMUP_ITERATIONS } from "../src/fractal/chaos-game-orbit";
+import { rotationMatrix4, toTransform4 } from "../src/shape/affine4";
+import { WARMUP_ITERATIONS } from "../src/chaos/chaos-game-orbit";
 import {
   prepareChaosGame4,
   type PreparedChaosGame4,
-} from "../src/fractal/chaos-game-prepare-4d";
-import { plotPoint4, stepOrbit4 } from "../src/fractal/chaos-game-orbit-4d";
+} from "../src/chaos/chaos-game-prepare-4d";
+import { plotPoint4, stepOrbit4 } from "../src/chaos/chaos-game-orbit-4d";
 import {
   chamberContentFit,
   poseTilingForContent,
-} from "../src/fractal/chamber-content";
+} from "../src/chaos/chamber-content";
 import {
   LATTICE_PRESENTATION_FADE_START_MULT,
   LATTICE_PRESENTATION_RADIUS_MULT,
   latticePresentationVisibility,
   type LatticePresentationPolicy,
-} from "../src/fractal/lattice-march";
+} from "../src/shape/lattice-march";
 import {
   createPointTilingCursorState,
   POINT_TILING_STABILIZER_REL_EPS,
   pointTilingContains,
   visitPointTilingAttemptBounded,
   visitPointTilingImagesExhaustive,
-} from "../src/fractal/point-tiling";
+} from "../src/chaos/point-tiling";
 import {
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   resolvePointTilingPlan,
   type LatticePointTilingPlan,
   type PointTilingPlan,
-} from "../src/fractal/point-tiling-plan";
-import { pentatope } from "../src/fractal/presets-flakes";
+} from "../src/chaos/point-tiling-plan";
+import { pentatope } from "../src/examples/presets-flakes";
 import {
   composeRotorProjection4,
   sliceWeight,
   type RotorProjection4,
-} from "../src/fractal/project4";
-import { mulberry32 } from "../src/fractal/rng";
-import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de-state";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+} from "../src/shape/project4";
+import { mulberry32 } from "../src/shape/rng";
+import { surfaceOriginVisibleRadius } from "../src/bounds/surface-de-state";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
 import {
   foldToChamber,
   isResolvedLatticeTiling,
@@ -258,10 +258,10 @@ import {
   type ResolvedLatticeTiling,
   type ResolvedTiling,
   type TilingSpec,
-} from "../src/fractal/tiling";
-import type { SymmetryParams } from "../src/fractal/types";
-import type { Vec4 } from "../src/fractal/vec";
-import { FOUR_D_SLICE_WIDTH } from "../src/app/points-look";
+} from "../src/shape/tiling";
+import type { SymmetryParams } from "../src/shape/types";
+import type { Vec4 } from "../src/shape/vec";
+import { FOUR_D_SLICE_WIDTH } from "../src/points/points-look";
 
 // ------------------------------------------------------- predeclared limits
 

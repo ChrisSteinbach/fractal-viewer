@@ -418,27 +418,27 @@
  * Like the other harnesses, this file lives outside the main vitest
  * include and only runs via the harness config.
  */
-import { runChaosGame } from "../src/fractal/chaos-game";
-import type { ChaosGameResult } from "../src/fractal/chaos-game";
-import { defaultTransforms, spiral } from "../src/fractal/presets-flakes";
-import { mandelboxKifs } from "../src/fractal/presets-surface";
-import { mulberry32 } from "../src/fractal/rng";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { deHasFolds } from "../src/fractal/surface-de-query";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import type { ChaosGameResult } from "../src/chaos/chaos-game";
+import { defaultTransforms, spiral } from "../src/examples/presets-flakes";
+import { mandelboxKifs } from "../src/examples/presets-surface";
+import { mulberry32 } from "../src/shape/rng";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { deHasFolds } from "../src/distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
+} from "../src/distance/surface-de";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
 import {
   buildSurfaceGrid,
   surfaceGridEstimator,
   surfaceGridSpec,
-} from "../src/fractal/surface-grid";
-import type { SurfaceGrid } from "../src/fractal/surface-grid";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/distance/surface-grid";
+import type { SurfaceGrid } from "../src/distance/surface-grid";
+import type { SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec3 } from "../src/shape/vec";
 import {
   countingDE,
   foldBoxfoldPair,

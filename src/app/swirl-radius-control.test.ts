@@ -1,8 +1,8 @@
-import { pentatope, sierpinskiTetrahedron } from "../fractal/presets-flakes";
-import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
-import { analyzeSwirlLensRadius } from "../fractal/swirl-lens-edit";
-import { pureSwirlFinal, SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
-import type { Transform } from "../fractal/types";
+import { pentatope, sierpinskiTetrahedron } from "../examples/presets-flakes";
+import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
+import { analyzeSwirlLensRadius } from "../bounds/swirl-lens-edit";
+import { pureSwirlFinal, SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
+import type { Transform } from "../shape/types";
 import {
   analyzeFinalSwirlRadiusControl,
   prepareFinalSwirlRadiusEdit,

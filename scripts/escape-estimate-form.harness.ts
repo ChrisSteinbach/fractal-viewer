@@ -186,8 +186,8 @@ import {
   escapeSetContains,
   estimateEscapeDistance,
   foldQueryIntoSector,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
 import {
   foldChain,
   foldChainBoulder,
@@ -195,19 +195,19 @@ import {
   mandelboxClassic,
   mandelboxCube,
   mandelboxRings,
-} from "../src/fractal/presets-escape";
-import { PRESET_SYMMETRIES } from "../src/fractal/presets-tables";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/examples/presets-escape";
+import { PRESET_SYMMETRIES } from "../src/examples/presets-tables";
+import { mulberry32 } from "../src/shape/rng";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
-import { transformSigmas } from "../src/fractal/surface-de-transforms";
+} from "../src/bounds/surface-de-state";
+import { transformSigmas } from "../src/bounds/surface-de-transforms";
 import type {
   SymmetryParams,
   Transform,
   VariationType,
-} from "../src/fractal/types";
+} from "../src/shape/types";
 import { PREVIEW_HIT, renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 

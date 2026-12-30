@@ -1,29 +1,29 @@
 /** Glass owns its device and arbitrates preview, final draws, focus and PNG. */
-import type { GlassCompute } from "./glass-compute";
+import type { GlassCompute } from "../glass/glass-compute";
 import {
   glassQuality,
   glassShapeKey,
   type GlassPicture,
   type GlassResult,
-} from "./glass-compute";
-import { glassGrid, type GlassPose } from "../fractal/glass";
-import { glassCamera, type GlassCamera } from "../fractal/glass-optics";
-import { glassCoreZoom, GLASS_FOCUS_LIMIT } from "../fractal/glass-core";
+} from "../glass/glass-compute";
+import { glassGrid, type GlassPose } from "../glass/glass";
+import { glassCamera, type GlassCamera } from "../glass/glass-optics";
+import { glassCoreZoom, GLASS_FOCUS_LIMIT } from "../glass/glass-core";
 import {
   GLASS_WEBGPU_REASON,
   GlassView,
   glassDocumentRefusal,
   glassRaster,
 } from "./glass-view";
-import { rotatedW } from "./rotor4";
+import { rotatedW } from "../view/rotor4";
 import type { BlockViews } from "./block-views";
-import type { FourDTween, FourDView } from "./four-d-view";
+import type { FourDTween, FourDView } from "../view/four-d-view";
 import type { SurfaceFrames } from "./surface-frames";
-import { nextGlassPicture, nextGlassRung } from "./glass-schedule";
+import { nextGlassPicture, nextGlassRung } from "../glass/glass-schedule";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 import type { SurfaceSession } from "./surface-session";
-import type { WebgpuAccess } from "./webgpu-access";
-import type { OrbitCamera } from "./orbit";
+import type { WebgpuAccess } from "../browser/webgpu-access";
+import type { OrbitCamera } from "../view/orbit";
 import type { FractalScene } from "./scene";
 import type { Ui } from "./ui";
 import { type PngExportPlan } from "./still-export";
@@ -35,8 +35,8 @@ import type { AdaptiveResolution } from "./resolution-governor";
 import { systemIsNonFlat } from "./state-view";
 import { resolveFloorPaletteAlbedo } from "./on-screen";
 import type { AppState } from "./state-model";
-import type { Vec3 } from "../fractal/vec";
-import type { CameraTween } from "./camera-tween";
+import type { Vec3 } from "../shape/vec";
+import type { CameraTween } from "../view/camera-tween";
 import { type SessionHost } from "./worker-host";
 
 export interface GlassFlight {

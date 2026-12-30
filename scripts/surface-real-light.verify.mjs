@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Built-app gate for Surface's Real light (record:
- * docs/surface-real-light.md; modules: src/fractal/real-light*.ts and
- * src/app/real-light-compute.ts).
+ * docs/surface-real-light.md; modules: src/surface/real-light*.ts and
+ * src/surface/real-light-compute.ts).
  *
  * In 3D (Menger sponge), in 4D (Hyper-Menger sponge) and on that sponge in
  * metal, chrome and matt side by side it checks that:
@@ -117,7 +117,7 @@ const log = (...line) => console.log("[surface-real-light.verify]", ...line);
 async function fixtures() {
   const result = await build({
     stdin: {
-      contents: `import { DEFAULT_SURFACE_LIGHTING } from "./src/fractal/surface-lighting.ts";
+      contents: `import { DEFAULT_SURFACE_LIGHTING } from "./src/look/surface-lighting.ts";
 import { encodeScene } from "./src/app/persist.ts";
 import { toSnapshot } from "./src/app/scene-snapshot.ts";
 import { presetLoadState } from "./src/app/preset-load.ts";

@@ -60,16 +60,16 @@
  *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts scripts/aff4-order-cpu.harness.ts
  */
-import { analyzeSurfaceSystem4 } from "../src/fractal/surface-de-prepare-4d";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { analyzeSurfaceSystem4 } from "../src/bounds/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
-} from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
-import { mulberry32 } from "../src/fractal/rng";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/distance/surface-de-4d";
+import type { SurfaceDE4 } from "../src/bounds/surface-de-state-4d";
+import { mulberry32 } from "../src/shape/rng";
+import type { SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 
 /** The bench's `surfaceAff4Kaleido` fixture, copied verbatim (gpu-bench
  * surface-systems.ts) — two contracting maps with live w blocks. */

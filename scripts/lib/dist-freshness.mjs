@@ -22,7 +22,7 @@
  * built" rather than a staleness report naming every file in the tree.
  *
  * WHAT COUNTS AS A SOURCE: everything under `src/` (which is where the Vite
- * root, its `index.html`, its `public/` assets and the whole fractal core
+ * root, its `index.html`, its `public/` assets and every part it uses
  * live), plus `vite.config.ts`, `tsconfig.json` (esbuild reads its `target`
  * and `useDefineForClassFields`), `package.json` and `package-lock.json`.
  * `*.test.ts` is EXCLUDED: no test file is reachable from the app entry, so

@@ -7,7 +7,7 @@
  * A successful caller owns `release`; a caller that later discovers its
  * request is stale must invoke it.
  */
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
 import type { ImmutableSceneSnapshot, SceneSnapshot } from "./scene-snapshot";
 import type { EvolutionExternalComparisonEndpointInput } from "./evolution-comparison";

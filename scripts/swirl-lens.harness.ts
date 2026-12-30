@@ -60,43 +60,43 @@
  * the actual maximum strictly below the existing 160-step budget.
  * Writes: scripts/out/swirl-march-*.png and per-panel .bin measurements.
  */
-import { toTransform4 } from "../src/fractal/affine4";
+import { toTransform4 } from "../src/shape/affine4";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { serialize, deserialize } from "node:v8";
 import {
   estimateBalloonDistanceSample,
   estimateBalloonDistance4Sample,
-} from "../src/fractal/balloon-de";
-import { buildBalloon, buildBalloon4 } from "../src/fractal/balloon-ball";
-import { BALLOON_FAR_CAP_RHO, invertBalloon } from "../src/fractal/balloon";
-import { runChaosGame } from "../src/fractal/chaos-game";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
+} from "../src/distance/balloon-de";
+import { buildBalloon, buildBalloon4 } from "../src/bounds/balloon-ball";
+import { BALLOON_FAR_CAP_RHO, invertBalloon } from "../src/shape/balloon";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
 import {
   mengerSponge,
   pentatope,
   sierpinskiTetrahedron,
   tesseract,
-} from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+} from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
 import {
   estimateDistanceRefined,
   estimateDistanceRefinedSample,
-} from "../src/fractal/surface-de";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+} from "../src/distance/surface-de";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
 import {
   estimateDistance4Refined,
   estimateDistance4RefinedSample,
-} from "../src/fractal/surface-de-4d";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/distance/surface-de-4d";
+import type { Transform } from "../src/shape/types";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 import {
   SWIRL_LENS_MAX_RADIUS,
   swirlGlobalInverseLipschitz,
-} from "../src/fractal/swirl-lens";
-import { composeVariations } from "../src/fractal/variations";
-import { composeVariations4 } from "../src/fractal/variations4";
+} from "../src/shape/swirl-lens";
+import { composeVariations } from "../src/shape/variations";
+import { composeVariations4 } from "../src/shape/variations4";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 

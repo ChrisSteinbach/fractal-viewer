@@ -12,18 +12,18 @@
  * back. The Glass button's exact spheres are such a session too, with rows of
  * their own in the panel.
  */
-import type { SurfaceCalls } from "./surface-scene";
-import { latticeCameraFitBounds } from "../fractal/lattice-march";
-import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import type { Bounds } from "../fractal/types";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import { latticeCameraFitBounds } from "../shape/lattice-march";
+import type { SurfaceMaterialSlots } from "../distance/surface-material-wire";
+import type { Bounds } from "../shape/types";
 import { surfaceColorLUT } from "./control-spec-color";
 import type { GlassPanel } from "./glass-panel";
-import type { SurfaceComputeBlock } from "./render-backend";
+import type { SurfaceComputeBlock } from "../browser/render-backend";
 import { RenderSession, type RenderSessionHandle } from "./render-session";
 import type { FractalScene } from "./scene";
 import type { AppState, RenderMode } from "./state-model";
-import { SurfaceComputeUnavailableError } from "./surface-compute-setup";
-import type { SurfaceComputeRenderer } from "./surface-compute";
+import { SurfaceComputeUnavailableError } from "../surface/surface-compute-setup";
+import type { SurfaceComputeRenderer } from "../surface/surface-compute";
 import {
   SurfaceDoor,
   type Opener,
@@ -32,7 +32,7 @@ import {
 } from "./surface-door";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceGridRequests } from "./surface-grid-requests";
-import { sessionLight } from "./surface-params";
+import { sessionLight } from "../surface/surface-params";
 import {
   planSurface,
   type SurfaceFraming,
@@ -44,9 +44,9 @@ import {
   noSurfaceSession,
   type SurfaceSessionFacts,
 } from "./surface-session-facts";
-import type { SurfaceQuery } from "./surface-query";
+import type { SurfaceQuery } from "../surface/surface-query";
 import type { Ui } from "./ui";
-import type { WebgpuAccess } from "./webgpu-access";
+import type { WebgpuAccess } from "../browser/webgpu-access";
 
 export interface SurfaceSessionDeps {
   readonly scene: SurfaceInstaller &

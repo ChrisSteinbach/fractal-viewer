@@ -9,7 +9,7 @@ import {
   colorModeUsesRampPalette,
   fourDColorModeUsesGamma,
   fourDColorModeUsesRampPalette,
-} from "../fractal/color";
+} from "../look/color";
 import type { AppState } from "./state-model";
 
 export interface ColorRowsHost {

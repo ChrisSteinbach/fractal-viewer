@@ -6,20 +6,20 @@
 import { createWorkerHost } from "./worker-host";
 import type { createSceneAssets } from "./scene-assets";
 import type { RenderProgress } from "./render-progress";
-import type { FourDView } from "./four-d-view";
-import { SurfaceComputeRenderer } from "./surface-compute";
+import type { FourDView } from "../view/four-d-view";
+import { SurfaceComputeRenderer } from "../surface/surface-compute";
 import { SurfaceFrames } from "./surface-frames";
 import type { Guides } from "./guides";
 import type { LightGuides } from "./light-guides";
 import { SurfaceGridRequests } from "./surface-grid-requests";
-import type { parseSurfaceQuery } from "./surface-query";
+import type { parseSurfaceQuery } from "../surface/surface-query";
 import { SurfaceSession } from "./surface-session";
 import type { createRendererModes } from "./renderer-switch";
-import type { WebgpuAccess } from "./webgpu-access";
+import type { WebgpuAccess } from "../browser/webgpu-access";
 import {
   type SurfaceGridRequest,
   type SurfaceGridResult,
-} from "./surface-grid-worker-core";
+} from "../surface/surface-grid-worker-core";
 import type { createBalloonSnapshots } from "./flame-balloon-snapshot";
 import type { composeShows } from "./compose-shows";
 import type { FractalScene } from "./scene";
@@ -27,12 +27,12 @@ import type { Ui } from "./ui";
 import {
   effectiveSurfaceSamples,
   parseSurfaceSamplesOverride,
-} from "./surface-sampling";
-import { parseSurfaceGridOverride } from "./surface-grid-pin";
+} from "../surface/surface-sampling";
+import { parseSurfaceGridOverride } from "../surface/surface-grid-pin";
 import type { createCanvasRecorder } from "./recorder";
 import type { PanelInset } from "./panel-inset";
 import type { AppState } from "./state-model";
-import type { CameraTween } from "./camera-tween";
+import type { CameraTween } from "../view/camera-tween";
 import type { composeRenderers } from "./compose-renderers";
 import type { createSoftwareRendererNote } from "./software-renderer-note";
 import { showRenderError } from "./page-notices";
@@ -129,7 +129,7 @@ export function composeSurface(deps: SurfaceDeps) {
     createWorker: (onResult, onError) => {
       if (typeof Worker === "undefined") return null;
       const worker = new Worker(
-        new URL("./surface-grid-worker.ts", import.meta.url),
+        new URL("../surface/surface-grid-worker.ts", import.meta.url),
         { type: "module" },
       );
       return createWorkerHost<SurfaceGridRequest, SurfaceGridResult>(

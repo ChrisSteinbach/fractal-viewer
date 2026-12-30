@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { PRESET_SCHEDULES } from "../../fractal/presets-tables";
-import { presetTransforms } from "../../fractal/presets-catalog";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { PRESET_SCHEDULES } from "../../examples/presets-tables";
+import { presetTransforms } from "../../examples/presets-catalog";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
 import {
   SURFACE_GPU_MAP4_VEC4,
   SURFACE_GPU_MAP_VEC4,
-} from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/surface-de-gpu-layout";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-} from "../../fractal/surface-de-gpu-maps";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+} from "../../distance/surface-de-gpu-maps";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
 import {
   surfaceScheduleFrameAcceptance,
   surfaceScheduleKernelSpec,

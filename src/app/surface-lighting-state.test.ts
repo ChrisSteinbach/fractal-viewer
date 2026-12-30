@@ -1,8 +1,8 @@
-import { pentatope } from "../fractal/presets-flakes";
+import { pentatope } from "../examples/presets-flakes";
 import {
   cloneSurfaceLighting,
   DEFAULT_SURFACE_LIGHTING,
-} from "../fractal/surface-lighting";
+} from "../look/surface-lighting";
 import { SceneCollection } from "./collection";
 import {
   CROSSOVER_ALGORITHM_VERSION,

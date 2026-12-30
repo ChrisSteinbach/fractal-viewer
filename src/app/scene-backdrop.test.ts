@@ -1,6 +1,6 @@
 import { createSceneBackdrop, type SceneBackdropDeps } from "./scene-backdrop";
 import { initialState } from "./state-initial";
-import { FourDView } from "./four-d-view";
+import { FourDView } from "../view/four-d-view";
 import { toSnapshot } from "./scene-snapshot";
 function setup() {
   const state = initialState(false);

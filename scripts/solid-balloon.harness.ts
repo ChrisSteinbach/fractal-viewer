@@ -72,50 +72,47 @@
  * jitter phase, and identical in-box sample result; it lost zero matched
  * source hits.  Only the echo half pays the horizon.
  */
-import { systemPartsAreNonFlat, toTransform4 } from "../src/fractal/affine4";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import { runChaosGame } from "../src/fractal/chaos-game";
-import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import { transformColors } from "../src/fractal/color";
-import { framingBounds, framingRadius4 } from "../src/app/framing-bounds";
-import { fitRadius } from "../src/app/orbit";
+import { systemPartsAreNonFlat, toTransform4 } from "../src/shape/affine4";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import { prepareChaosGame4 } from "../src/chaos/chaos-game-prepare-4d";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import { transformColors } from "../src/look/color";
+import { framingBounds, framingRadius4 } from "../src/view/framing-bounds";
+import { fitRadius } from "../src/view/orbit";
 import {
   PRESET_NAMES,
   presetTransforms,
   type Preset,
-} from "../src/fractal/presets-catalog";
-import { composeRotorProjection4 } from "../src/fractal/project4";
-import { iterationRng, mulberry32 } from "../src/fractal/rng";
-import type { Bounds, SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/examples/presets-catalog";
+import { composeRotorProjection4 } from "../src/shape/project4";
+import { iterationRng, mulberry32 } from "../src/shape/rng";
+import type { Bounds, SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec3 } from "../src/shape/vec";
 import {
   accumulateVoxels,
   computeVoxelBounds,
   createVoxelGrid,
   voxelTextureData,
   type VoxelBounds,
-} from "../src/fractal/voxel";
-import {
-  accumulateVoxels4,
-  computeVoxelBounds4,
-} from "../src/fractal/voxel-4d";
+} from "../src/solid/voxel";
+import { accumulateVoxels4, computeVoxelBounds4 } from "../src/solid/voxel-4d";
 import {
   BALLOON_FAR_CAP_RHO,
   buildBalloonFromBall,
   type Balloon,
-} from "../src/fractal/balloon";
+} from "../src/shape/balloon";
 import {
   cloudBalloonBall,
   surfaceBalloonBall,
-} from "../src/fractal/balloon-ball";
+} from "../src/bounds/balloon-ball";
 import {
   marchStepsForGrid,
   solidBalloonCenterIsEmpty,
-} from "../src/app/voxel-material";
-import { sampleVoxelAlpha } from "../src/fractal/voxel-raymarch";
-import { SOLID_BALLOON_ECHO_WEIGHT } from "../src/app/voxel-shader-balloon";
-import { fourDFramingBounds } from "../src/app/camera-tween";
+} from "../src/solid/voxel-material";
+import { sampleVoxelAlpha } from "../src/solid/voxel-raymarch";
+import { SOLID_BALLOON_ECHO_WEIGHT } from "../src/solid/voxel-shader-balloon";
+import { fourDFramingBounds } from "../src/view/camera-tween";
 
 const CLOUD_SEED = 0x5e17;
 const VOXEL_SEED = 0x5011d;

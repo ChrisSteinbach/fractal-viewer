@@ -1,7 +1,7 @@
 /** Flame accumulation, tone mapping and adaptive display. */
-import { resolvePalette } from "../fractal/palette";
-import type { PaletteSelection } from "../fractal/palette";
-import type { FlameWorkerCommand } from "./flame-worker-protocol";
+import { resolvePalette } from "../look/palette";
+import type { PaletteSelection } from "../look/palette";
+import type { FlameWorkerCommand } from "../flame/flame-worker-protocol";
 import {
   FLAME_ITERATION_DETENTS,
   PARAM,

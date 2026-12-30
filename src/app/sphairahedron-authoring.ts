@@ -27,19 +27,19 @@
  * fallback rule applies (some union was found); a zero-union sweep
  * refuses.
  */
-import { buildSphairahedron } from "../fractal/sphairahedron-families";
-import { defaultSphairahedronInversion } from "../fractal/sphairahedron-construction";
+import { buildSphairahedron } from "../shape/sphairahedron-families";
+import { defaultSphairahedronInversion } from "../shape/sphairahedron-construction";
 import {
   resolveSphairahedron,
   type SphairahedronAuthored,
-} from "../fractal/sphairahedron";
-import { SPHAIRAHEDRON_FOLD_CAPPED } from "../fractal/sphairahedron-fold";
-import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
+} from "../shape/sphairahedron";
+import { SPHAIRAHEDRON_FOLD_CAPPED } from "../shape/sphairahedron-fold";
+import type { SphairahedronConstruction } from "../shape/sphairahedron-geometry";
 import {
   buildSphairahedronDE,
   sphairahedronHitInfo,
-} from "../fractal/sphairahedron-de";
-import { mulberry32 } from "../fractal/rng";
+} from "../distance/sphairahedron-de";
+import { mulberry32 } from "../shape/rng";
 
 /** The bounded-blob census: the study's sample count and minimum union —
  * enough sign readings that a thin arm reads as content, few enough that

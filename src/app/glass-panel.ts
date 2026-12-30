@@ -3,7 +3,7 @@
  * accordion. What each shared control does in Glass is decided in
  * panel-applicability.ts; this reflects the answers that only Glass's own
  * parts show. See docs/panel-ia.md. */
-import { isGlassOrbitSource, resolveGlass } from "../fractal/glass-settings";
+import { isGlassOrbitSource, resolveGlass } from "../look/glass-settings";
 import { glassShapeTrap } from "./glass-color";
 import { glassSubject } from "./glass-source";
 import {

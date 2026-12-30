@@ -1,5 +1,5 @@
 import { EditSession, type EditSessionDeps } from "./edit-session";
-import type { FourDPose } from "./four-d-view";
+import type { FourDPose } from "../view/four-d-view";
 import type { ViewPose } from "./history";
 
 /**

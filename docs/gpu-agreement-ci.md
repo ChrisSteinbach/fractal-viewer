@@ -260,7 +260,7 @@ Measured on real commits:
 | `gpu-flame-bench.mjs`      | full            | full — agreement dependency      |
 | `gpu-bench-diagnostics.ts` | full            | full — agreement dependency      |
 | `gpu-ci-impact.ts`         | full            | full — selection's own machinery |
-| `src/fractal/flame-gpu.ts` | full            | full — agreement dependency      |
+| `src/chaos/flame-gpu.ts`   | full            | full — agreement dependency      |
 | `scripts/tsconfig.json`    | full            | full — unclassified (non-module) |
 
 On the stale-bundle change's own 39-file diff that collapsed 38 reasons to
@@ -340,10 +340,10 @@ hypothetical surface.
 Replayed over real commits after the fix (the first is the recorded forced
 sweep this subsection is named for):
 
-| Commit / range                       | Before                                                                                                                                            | After                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `51713a07` (only `src/app/main.ts`)  | full — the uncertainty above                                                                                                                      | independent, 0 shards                                                                           |
-| `e8f912a` (12 files incl. `main.ts`) | full — `new/deleted/renamed file` + `agreement dependency: flame-worker-core.ts`, then the throw cut the reason loop before its last changed file | full — the same two reasons plus `agreement dependency: src/fractal/flame.ts`, uncertainty GONE |
+| Commit / range                       | Before                                                                                                                                            | After                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `51713a07` (only `src/app/main.ts`)  | full — the uncertainty above                                                                                                                      | independent, 0 shards                                                                         |
+| `e8f912a` (12 files incl. `main.ts`) | full — `new/deleted/renamed file` + `agreement dependency: flame-worker-core.ts`, then the throw cut the reason loop before its last changed file | full — the same two reasons plus `agreement dependency: src/flame/flame.ts`, uncertainty GONE |
 
 The second row is the designed behavior, not a missed save: that commit
 genuinely touches the bench's runtime, so it sweeps — and the fix even

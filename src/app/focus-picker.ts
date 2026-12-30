@@ -2,9 +2,9 @@
  * wait for a click on the picture, and the look at what it shows there. Each
  * renderer answers for its own picture (`FocusView`); only one can be on screen.
  * What the panel says about it is `surface-focus-controls.ts`'s. */
-import type { Vec3 } from "../fractal/vec";
+import type { Vec3 } from "../shape/vec";
 import { waitForPick } from "./canvas-pick";
-import type { FocusInView } from "./surface-focus";
+import type { FocusInView } from "../view/surface-focus";
 import type { FocusPicking } from "./surface-focus-controls";
 
 /** The picture that Depth of Field blurs, as it is now. */

@@ -1,10 +1,10 @@
 /** Live gradient, morph hold and generated backdrop for every render mode. */
-import type { SurfaceCalls } from "./surface-scene";
-import type { FourDView } from "./four-d-view";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import type { FourDView } from "../view/four-d-view";
 import type {
   FlameWorkerCommand,
   FlameWorkerEvent,
-} from "./flame-worker-protocol";
+} from "../flame/flame-worker-protocol";
 import {
   FlameBackdropGenerator,
   FlameBackdropViewRefresh,
@@ -15,14 +15,14 @@ import type { FractalScene } from "./scene";
 import { resolveFlameBackdropPalette } from "./state-look";
 import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
 import type { AppState } from "./state-model";
-import type { MorphTween } from "./morph-tween";
-import { MORPH_TWEEN_MS } from "./morph-tween";
+import type { MorphTween } from "../remix/morph-tween";
+import { MORPH_TWEEN_MS } from "../remix/morph-tween";
 import {
   BackgroundTween,
   backgroundGradientsEqual,
   resolveBackground,
-} from "./background";
-import type { BackgroundGradient } from "./background";
+} from "../look/background";
+import type { BackgroundGradient } from "../look/background";
 import { createWorkerHost, type WorkerSnapshot } from "./worker-host";
 
 export interface SceneBackdropDeps extends WorkerSnapshot {
@@ -161,9 +161,12 @@ export function createSceneBackdrop(app: SceneBackdropDeps) {
     onError: (error: unknown) => void,
   ) {
     if (typeof Worker === "undefined") return null;
-    const worker = new Worker(new URL("./flame-worker.ts", import.meta.url), {
-      type: "module",
-    });
+    const worker = new Worker(
+      new URL("../flame/flame-worker.ts", import.meta.url),
+      {
+        type: "module",
+      },
+    );
     return createWorkerHost<FlameWorkerCommand, FlameWorkerEvent>(
       worker,
       onEvent,

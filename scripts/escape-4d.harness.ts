@@ -162,28 +162,24 @@ import {
   escapeSetContains,
   estimateEscapeDistance,
   probeEscapeFill,
-} from "../src/fractal/escape-de";
+} from "../src/distance/escape-de";
 import {
   analyzeEscapeSystem4,
   buildEscapeDE4,
   escapeSetContains4,
   estimateEscapeDistance4,
   probeEscapeFill4,
-} from "../src/fractal/escape-de-4d";
-import type { EscapeDE4 } from "../src/fractal/escape-de-4d";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/distance/escape-de-4d";
+import type { EscapeDE4 } from "../src/distance/escape-de-4d";
+import { mulberry32 } from "../src/shape/rng";
 import {
   identityRotorPair,
   rotateInPlane,
   rotorMatrix,
-} from "../src/app/rotor4";
-import type { RotorPair } from "../src/app/rotor4";
-import type {
-  Rotation4,
-  SymmetryParams,
-  Transform,
-} from "../src/fractal/types";
-import type { Vec4 } from "../src/fractal/vec";
+} from "../src/view/rotor4";
+import type { RotorPair } from "../src/view/rotor4";
+import type { Rotation4, SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec4 } from "../src/shape/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent, SET_SAMPLE_POINTS } from "./set-extent";
@@ -228,7 +224,7 @@ const CLOUD_POINTS = 2 * SET_SAMPLE_POINTS;
 type LinkKind = "mandelbox" | "boxfold" | "spherefold" | "qsquare";
 
 /** The three `w`-mixing rotation planes, i.e. the knob (`types.ts`'s
- * {@link import("../src/fractal/types").WExtension}`.rotation`). */
+ * {@link import("../src/shape/types").WExtension}`.rotation`). */
 type WRotation = Pick<Rotation4, "xw" | "yw" | "zw">;
 
 /**

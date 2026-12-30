@@ -1,9 +1,9 @@
 /** Scene color, background, fog and balloon appearance, including their 4D controls. */
-import type { ColorMode, FourDColorMode } from "../fractal/types";
-import { resolvePalette } from "../fractal/palette";
-import type { PaletteSelection } from "../fractal/palette";
-import { hexToRgb01 } from "../fractal/color";
-import { isLatticeTilingSpec } from "../fractal/tiling";
+import type { ColorMode, FourDColorMode } from "../shape/types";
+import { resolvePalette } from "../look/palette";
+import type { PaletteSelection } from "../look/palette";
+import { hexToRgb01 } from "../look/color";
+import { isLatticeTilingSpec } from "../shape/tiling";
 import {
   DEFAULT_FLAME_PALETTE,
   DEFAULT_SOLID_PALETTE,
@@ -29,9 +29,9 @@ import {
 import { systemIsNonFlat } from "./state-view";
 import { setBackgroundMode } from "./on-screen";
 import type { AppState, BalloonPaletteSelection } from "./state-model";
-import type { RenderStyle } from "./points-style";
-import type { BackgroundMode } from "./background";
-import type { BackgroundShape } from "../fractal/background-shape";
+import type { RenderStyle } from "../points/points-style";
+import type { BackgroundMode } from "../look/background";
+import type { BackgroundShape } from "../look/background-shape";
 import {
   sliderToColorGamma,
   colorGammaToSlider,

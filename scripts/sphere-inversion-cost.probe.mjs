@@ -135,7 +135,7 @@ const BASE_DOC = {
   symmetry: { order: 1, plane: "xz" },
 };
 
-// Rotor pair composition, `src/app/rotor4.ts`'s rotateInPlane verbatim
+// Rotor pair composition, `src/view/rotor4.ts`'s rotateInPlane verbatim
 // (scalar-first quaternions; delta applied after, renormalized).
 const PLANE_DELTA = {
   xw: { unit: 1, signP: -1, signQ: 1 },

@@ -21,13 +21,13 @@ import {
   MAX_CUSTOM_MESH_TRIANGLES,
   MAX_CUSTOM_MESH_VERTICES,
   type MeshDigest,
-} from "../fractal/custom-mesh";
+} from "../shape/custom-mesh";
 import {
   MAX_CUSTOM_MESHES_PER_SCENE,
   isCustomMeshAssetId,
   type CustomMeshAssetId,
-} from "../fractal/mesh-asset";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
+} from "../shape/mesh-asset";
+import type { SerializedPreparedMeshAsset } from "../shape/mesh-registry";
 
 export const PORTABLE_MESH_MANIFEST_VERSION = 1;
 export const PORTABLE_MESH_GEOMETRY_VERSION = 1;

@@ -9,7 +9,7 @@
  * Without WebGPU, which the Surface pictures need, it stays at that.
  */
 import type { SceneSnapshot } from "./scene-snapshot";
-import type { PictureView } from "./picture-view";
+import type { PictureView } from "../view/picture-view";
 import type { pointsPicture } from "./points-picture";
 import type { SurfacePictures } from "./surface-picture";
 import { surfaceShows } from "./surface-picture-frame";

@@ -1,16 +1,16 @@
 /** Wire form of one map: affine, W channels, post, finish, pattern, emitter
  * and chaos row, encoded and decoded side by side. */
 
-import { isIdentityAffine } from "../fractal/affine";
-import { wPostIsIdentity } from "../fractal/affine4";
-import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "../fractal/types";
+import { isIdentityAffine } from "../shape/affine";
+import { wPostIsIdentity } from "../shape/affine4";
+import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "../shape/types";
 import type {
   SurfaceFinish,
   SurfacePattern,
   Transform,
   WExtension,
   WPostExtension,
-} from "../fractal/types";
+} from "../shape/types";
 import {
   MAX_W_ANGLE,
   MAX_W_SCALE,
@@ -22,8 +22,8 @@ import {
   DEFAULT_COLOR_SPEED,
   MAX_TRANSFORMS,
   chaosRowIsNonTrivial,
-} from "../fractal/chaos-game-prepare";
-import { clamp } from "../fractal/vec";
+} from "../chaos/chaos-game-prepare";
+import { clamp } from "../shape/vec";
 import type { EncodedVariation } from "./persist-variations";
 import { decodeVariations, encodeVariations } from "./persist-variations";
 

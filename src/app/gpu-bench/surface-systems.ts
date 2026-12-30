@@ -1,9 +1,9 @@
 /**
  * The systems that only Surface's legs use.
  */
-import { hyperkifs } from "../../fractal/presets-surface";
-import type { Transform } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
+import { hyperkifs } from "../../examples/presets-surface";
+import type { Transform } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
 
 /** One small rigid post-affine shared by the surface agreement fixtures in
  * both dimensions. Its quarter-turn is not self-inverse and its translation

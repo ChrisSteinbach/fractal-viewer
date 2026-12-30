@@ -7,8 +7,8 @@
  *
  * The other guides are `guides.ts`.
  */
-import type { Ball, Bounds } from "../fractal/types";
-import { boundsCenter } from "./orbit";
+import type { Ball, Bounds } from "../shape/types";
+import { boundsCenter } from "../view/orbit";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state-model";
 

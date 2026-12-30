@@ -9,9 +9,9 @@ import { encodeScene } from "../persist";
 import { toSnapshot } from "../scene-snapshot";
 import { initialState } from "../state-initial";
 import { setTransforms } from "../state-composition";
-import { mandelboxCube } from "../../fractal/presets-escape";
-import { tesseract } from "../../fractal/presets-flakes";
-import { identityRotorPair, rotateInPlane } from "../rotor4";
+import { mandelboxCube } from "../../examples/presets-escape";
+import { tesseract } from "../../examples/presets-flakes";
+import { identityRotorPair, rotateInPlane } from "../../view/rotor4";
 
 describe("scratch scene: presets", () => {
   it("unknown names refuse as null", () => {

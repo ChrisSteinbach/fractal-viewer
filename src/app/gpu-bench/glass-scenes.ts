@@ -8,21 +8,21 @@ import {
   glassGrid,
   glassMeasure,
   glassOrbitFrame,
-} from "../../fractal/glass";
-import { glassTint } from "../../fractal/glass-settings";
-import type { GlassPose, GlassSystem } from "../../fractal/glass";
-import type { GlassColorSource, GlassLook } from "../../fractal/glass-settings";
+} from "../../glass/glass";
+import { glassTint } from "../../look/glass-settings";
+import type { GlassPose, GlassSystem } from "../../glass/glass";
+import type { GlassColorSource, GlassLook } from "../../look/glass-settings";
 import {
   GLASS_STUDIO,
   glassAdvance,
   glassCamera,
-} from "../../fractal/glass-optics";
-import { PRESET_VIEWS } from "../../fractal/presets-tables";
-import type { Preset } from "../../fractal/presets-catalog";
-import { ORBIT_RING_SHAPE, STAR_PRISM_SHAPE } from "../../fractal/shapes";
-import type { ShapeSpec } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
-import { lightFrom } from "../../fractal/vec";
+} from "../../glass/glass-optics";
+import { PRESET_VIEWS } from "../../examples/presets-tables";
+import type { Preset } from "../../examples/presets-catalog";
+import { ORBIT_RING_SHAPE, STAR_PRISM_SHAPE } from "../../shape/shapes";
+import type { ShapeSpec } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
+import { lightFrom } from "../../shape/vec";
 import {
   GlassCompute,
   fillGlassFormula,
@@ -30,12 +30,16 @@ import {
   glassQuality,
   type GlassPicture,
   type GlassResult,
-} from "../glass-compute";
+} from "../../glass/glass-compute";
 import { glassFamily, glassFormula } from "../glass-source";
-import { packGlassParams } from "../../fractal/glass-gpu";
+import { packGlassParams } from "../../glass/glass-gpu";
 import { createGlassStudioBackground } from "../preset-background";
 import { presetLoadState } from "../preset-load";
-import { identityRotorPair, rotateInPlane, rotorMatrix } from "../rotor4";
+import {
+  identityRotorPair,
+  rotateInPlane,
+  rotorMatrix,
+} from "../../view/rotor4";
 import { initialState } from "../state-initial";
 import { setChainTwist, setShapeTrap } from "../state-subjects";
 import { setGlass } from "../state-renderers";

@@ -1,5 +1,5 @@
-import { PRESET_NAMES } from "../fractal/presets-catalog";
-import { resolveBackground } from "./background";
+import { PRESET_NAMES } from "../examples/presets-catalog";
+import { resolveBackground } from "../look/background";
 import { SceneHistory } from "./history";
 import { decodeScene, encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";

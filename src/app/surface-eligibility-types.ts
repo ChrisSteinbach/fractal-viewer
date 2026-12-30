@@ -1,17 +1,17 @@
 /** The Surface gate's vocabulary: what it reads and what it answers. */
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { TwistAuthored } from "../fractal/twist";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
-import type { SurfaceEligibilityStatus } from "../fractal/surface-de-state";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import type { TilingSpec } from "../fractal/tiling";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { TwistAuthored } from "../shape/twist";
+import type { CondensationDepthBand } from "../shape/condensation-de";
+import type { SurfaceEligibilityStatus } from "../bounds/surface-de-state";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import type { TilingSpec } from "../shape/tiling";
 import type {
   HybridSchedule,
   ShapeTrap,
   SymmetryParams,
   Transform,
-} from "../fractal/types";
+} from "../shape/types";
 
 /**
  * The renderer family the document routes to if Surface is entered — the

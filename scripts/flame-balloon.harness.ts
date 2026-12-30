@@ -48,30 +48,30 @@ import {
   BALLOON_RHO_MARGIN,
   buildBalloonFromBall,
   invertBalloon,
-} from "../src/fractal/balloon";
+} from "../src/shape/balloon";
 import {
   WARMUP_ITERATIONS,
   plotPoint,
   stepOrbit,
-} from "../src/fractal/chaos-game-orbit";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
+} from "../src/chaos/chaos-game-orbit";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/chaos/chaos-game-prepare";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
-import { accumulateFlame } from "../src/fractal/flame";
-import type { FlameBalloonEcho } from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import type { Mat4, Vec3 } from "../src/fractal/vec";
-import { buildPaletteLUT } from "../src/fractal/palette";
-import type { FlamePaletteId } from "../src/fractal/palette";
-import { curlingFern } from "../src/fractal/presets-fern";
-import { radiolarian } from "../src/fractal/presets-flame";
-import { sierpinskiTetrahedron } from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Rng } from "../src/fractal/rng";
-import type { Transform } from "../src/fractal/types";
+} from "../src/flame/flame-tonemap";
+import { accumulateFlame } from "../src/flame/flame";
+import type { FlameBalloonEcho } from "../src/flame/flame";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import type { Mat4, Vec3 } from "../src/shape/vec";
+import { buildPaletteLUT } from "../src/look/palette";
+import type { FlamePaletteId } from "../src/look/palette";
+import { curlingFern } from "../src/examples/presets-fern";
+import { radiolarian } from "../src/examples/presets-flame";
+import { sierpinskiTetrahedron } from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import type { Rng } from "../src/shape/rng";
+import type { Transform } from "../src/shape/types";
 import { encodePng } from "./de-preview";
 
 const SIZE = 256;

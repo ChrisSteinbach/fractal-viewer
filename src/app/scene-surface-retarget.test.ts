@@ -1,33 +1,33 @@
 import { sceneWithSurface } from "./scene-surface.fixture";
 import { describe, expect, it, vi } from "vitest";
-import { buildBulbDE } from "../fractal/bulb-de";
-import { buildEscapeDE } from "../fractal/escape-de";
-import { buildMengerDE } from "../fractal/menger-de";
-import { buildMengerDE4 } from "../fractal/menger-de-4d";
-import { resolveMengerTwist } from "../fractal/menger-twist";
+import { buildBulbDE } from "../distance/bulb-de";
+import { buildEscapeDE } from "../distance/escape-de";
+import { buildMengerDE } from "../shape/menger-de";
+import { buildMengerDE4 } from "../shape/menger-de-4d";
+import { resolveMengerTwist } from "../shape/menger-twist";
 import type {
   MengerTwistAuthored,
   MengerTwistConstruction,
-} from "../fractal/menger-twist";
-import { defaultTransforms, pentatope } from "../fractal/presets-flakes";
-import { mandelboxKifs } from "../fractal/presets-surface";
-import { mandelbulbClassic } from "../fractal/presets-escape";
-import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
-import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
+} from "../shape/menger-twist";
+import { defaultTransforms, pentatope } from "../examples/presets-flakes";
+import { mandelboxKifs } from "../examples/presets-surface";
+import { mandelbulbClassic } from "../examples/presets-escape";
+import { PEACE_SIGN_SHAPE } from "../shape/shapes";
+import { resolveSphairahedron } from "../shape/sphairahedron";
+import { buildSphairahedronDE } from "../distance/sphairahedron-de";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
-} from "../fractal/sphere-inversion";
-import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
-import type { SurfaceGrid } from "../fractal/surface-grid";
-import type { ShapeTrap, Transform } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
+} from "../shape/sphere-inversion";
+import { buildSphereInversionDE } from "../distance/sphere-inversion-de";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
+import type { SurfaceGrid } from "../distance/surface-grid";
+import type { ShapeTrap, Transform } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
 import type { FractalScene } from "./scene";
-import { createSurfaceMaterial } from "./surface-material";
-import { createSurfaceMaterial4 } from "./surface-material-4d";
+import { createSurfaceMaterial } from "../surface/surface-material";
+import { createSurfaceMaterial4 } from "../surface/surface-material-4d";
 
 // A continuous-motion block retargets the installed fragment system in
 // place. These pin the scene half: the system is PLACED exactly as an
