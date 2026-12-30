@@ -11,14 +11,14 @@ const camera = {
 };
 const pose = { sliceOn: true } as unknown as FourDPose;
 
-function setup(state: AppState, cloudIs4D: boolean) {
+function setup(state: AppState, cloudIs4D: boolean, framesOnLanding = false) {
   const poseForDocument = vi.fn((shown?: FourDPose) => shown);
   const live = createLiveDocument({
     state: () => state,
     cameraPose: () => camera,
     cloudIs4D: () => cloudIs4D,
     fourDPose: () => pose,
-    poseForDocument,
+    loadHints: () => ({ framesOnLanding, poseForDocument }),
   });
   return { live, poseForDocument };
 }
@@ -35,6 +35,11 @@ function fourD(): AppState {
 it("saves the scene with the camera it is looked at with", () => {
   const { live } = setup(initialState(false), false);
   expect(live.currentDocument().camera).toBe(camera);
+});
+
+it("saves no camera with a scene that will be framed when it lands", () => {
+  const { live } = setup(initialState(false), false, true);
+  expect(live.currentDocument().camera).toBeUndefined();
 });
 
 it("saves no 4D view with a flat scene, whatever cloud is on screen", () => {

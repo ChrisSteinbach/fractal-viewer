@@ -188,6 +188,24 @@ describe("AddressScenes", () => {
     expect(go("second", "", MENGER)).toBe(link(PENTATOPE));
   });
 
+  it("is ahead of the screen until its scene is there, or somebody goes on without it", () => {
+    const { scenes } = backToOneStillLoading();
+    expect(scenes.isAheadOf(SPIRAL)).toBe(true);
+    // Whoever only looks at the old scene from elsewhere has not gone on.
+    expect(scenes.isAheadOf(scene("spiral", 1.75))).toBe(true);
+    expect(scenes.isAheadOf({ ...SPIRAL, pointSize: 2.5 })).toBe(false);
+
+    scenes.arrived();
+    expect(scenes.isAheadOf(SPIRAL)).toBe(false);
+  });
+
+  it("is not ahead of the screen in a visit whose scene has always been there", () => {
+    const scenes = new AddressScenes(() => "first");
+    expect(scenes.isAheadOf(MENGER)).toBe(false);
+    show(scenes, "#about", MENGER);
+    expect(scenes.isAheadOf(MENGER)).toBe(false);
+  });
+
   it("keeps what was made of the scene on screen where its own never came", () => {
     const { scenes, go } = backToOneStillLoading();
     const edited = { ...SPIRAL, pointSize: 2.5 };

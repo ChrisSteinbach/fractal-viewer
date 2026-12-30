@@ -539,8 +539,10 @@ distinction and surfaces both the depth-work and numeric FOV caps.
 Saved-view framing (`CameraPose` and, for a non-flat view, `FourDPose`). The
 result is serialized to a compact `v1=<base64url>` payload and written to both
 the URL hash (`history.replaceState`, so edits don't pile up in the back-button
-stack) and `localStorage`, debounced so slider drags don't thrash. On load the
-hash wins over storage — a pasted link beats the last locally saved document.
+stack) and `localStorage`, debounced so slider drags don't thrash. A view that
+comes to rest somewhere else is written as well, though it is no edit
+(`address-view.ts`). On load the hash wins over storage — a pasted link beats the
+last locally saved document.
 A hash that changes under the running page, by a link pasted into the tab or by
 Back and Forward, makes the browser load nothing: `address-scenes.ts` names the
 scene. `scene-navigation.ts` requests the same undoable load from

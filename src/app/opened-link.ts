@@ -20,7 +20,7 @@
  *
  * Both end when another scene takes the link's place. Pure and DOM-free.
  */
-import type { CameraPose } from "../view/orbit";
+import { sameCamera, type CameraPose } from "../view/orbit";
 import type { RenderMode } from "./state-model";
 
 export class OpenedLink {
@@ -76,15 +76,4 @@ export class OpenedLink {
     this.heldFrom = camera;
     if (this.holdsView !== held) this.viewChanged();
   }
-}
-
-function sameCamera(a: CameraPose, b: CameraPose): boolean {
-  return (
-    a.radius === b.radius &&
-    a.theta === b.theta &&
-    a.phi === b.phi &&
-    a.fov === b.fov &&
-    a.roll === b.roll &&
-    a.target.every((v, i) => v === b.target[i])
-  );
 }

@@ -7,9 +7,9 @@
  * come through here.
  *
  * A NEW ENTRY IS WHAT ITS LINK SAYS; AN ENTRY GONE BACK TO IS WHAT IT SHOWED
- * WHEN IT WAS LEFT, its renderer included. Its address is behind that by
- * whatever was not saved, a camera turned by hand above all, and some entries
- * have no scene in it at all: a visit before its first save, a scene with
+ * WHEN IT WAS LEFT, its renderer included. Its address is behind that by what
+ * the automatic motion has turned since, or a hand in the last moment, and some
+ * entries have no scene in it at all: a visit before its first save, a scene with
  * local meshes. The entry on screen again is its own link, opened once more,
  * and gets what that says. So do an entry from before a reload, and all of
  * them in a browser that does not tell its entries apart.
@@ -21,6 +21,7 @@
  * Pure and DOM-free; main.ts listens and loads.
  */
 import { decodeLink, encodeLink, encodeScene, type SceneLink } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 
 export class AddressScenes {
   /** What each entry showed when it was left, as a link to it. */
@@ -40,11 +41,7 @@ export class AddressScenes {
    * there is nothing to load: the scene stays. */
   follow(hash: string, shown: SceneLink): SceneLink | null {
     const from = this.entry;
-    const scene = encodeScene({
-      ...shown.scene,
-      camera: undefined,
-      fourD: undefined,
-    });
+    const scene = withoutView(shown.scene);
     if (from && scene !== this.stillShown) {
       this.left.set(from, encodeLink(shown));
     }
@@ -56,8 +53,17 @@ export class AddressScenes {
     return next;
   }
 
+  /** Whether the address is another scene's than the one on screen: its own has
+   * not arrived, and `shown` is still what was there before. */
+  isAheadOf(shown: SceneSnapshot): boolean {
+    return this.stillShown !== null && this.stillShown === withoutView(shown);
+  }
+
   /** The scene {@link follow} gave is on screen. */
   arrived(): void {
     this.stillShown = null;
   }
 }
+
+const withoutView = (scene: SceneSnapshot): string =>
+  encodeScene({ ...scene, camera: undefined, fourD: undefined });

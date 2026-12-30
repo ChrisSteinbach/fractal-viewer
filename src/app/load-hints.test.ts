@@ -409,6 +409,41 @@ describe("PendingLoadHints", () => {
     });
   });
 
+  describe("the view of a scene that is still on its way", () => {
+    const live = pose();
+
+    it("is not the one on screen: a new scene is framed, and turned, when it lands", () => {
+      const hints = new PendingLoadHints(() => 5);
+      hints.clearAll();
+      hints.willLand("load", true);
+      expect(hints.framesOnLanding).toBe(true);
+      expect(hints.poseForDocument(live)).toBeUndefined();
+
+      hints.releasePose({ id: 5, replaced: true });
+      expect(hints.framesOnLanding).toBe(false);
+      expect(hints.poseForDocument(live)).toBe(live);
+    });
+
+    it("has the camera on screen where the scene brought it", () => {
+      const hints = new PendingLoadHints(() => 5);
+      hints.clearAll();
+      hints.willLand("load", false);
+      expect(hints.framesOnLanding).toBe(false);
+    });
+
+    it("stays the one on screen after a step in place, or a plain edit", () => {
+      const hints = new PendingLoadHints(() => 5);
+      hints.clearAll();
+      hints.willLand("inPlace", false);
+      expect(hints.framesOnLanding).toBe(false);
+      expect(hints.poseForDocument(live)).toBe(live);
+
+      hints.clearAll();
+      expect(hints.framesOnLanding).toBe(false);
+      expect(hints.poseForDocument(live)).toBe(live);
+    });
+  });
+
   describe("viewWaits", () => {
     it("holds for a loaded scene on its way into its renderer, until it lands", () => {
       const hints = hintsAt({ id: 5 });

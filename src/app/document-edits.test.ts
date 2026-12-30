@@ -1,9 +1,13 @@
 import { createDocumentEdits } from "./document-edits";
+import { PendingLoadHints } from "./load-hints";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
 
 /** Every call the choreography makes, in order. */
-function setup(start: AppState = initialState(false)) {
+function setup(
+  start: AppState = initialState(false),
+  hints?: PendingLoadHints,
+) {
   let state = start;
   const calls: string[] = [];
   const said =
@@ -37,14 +41,15 @@ function setup(start: AppState = initialState(false)) {
       regenerate: said("regenerate"),
       regenerateReplaced: () => calls.push("regenerateReplaced"),
     }),
-    loadHints: () => ({
-      clearAll: said("clearHints"),
-      willLand: said("willLand"),
-    }),
+    loadHints: () =>
+      hints ?? { clearAll: said("clearHints"), willLand: said("willLand") },
     openedLink: () => ({ close: said("closeLink") }),
     clearPendingTransformEdits: said("clearEdits"),
     stopShows: () => calls.push("stopShows"),
-    beginEdit: said("beginEdit"),
+    beginEdit: (kind) => {
+      calls.push(`beginEdit:${kind}`);
+      if (hints) calls.push(`framesOnLanding:${hints.framesOnLanding}`);
+    },
     applyBackgroundNow: said("background"),
     markStale: said("markStale"),
     refreshGuides: said("guides"),
@@ -62,9 +67,9 @@ describe("an ordinary edit", () => {
     expect(calls).toEqual([
       "clearEdits",
       "stopShows",
+      "beginEdit:tweak",
       "clearHints",
       "snapMorph",
-      "beginEdit:tweak",
       "apply",
       "markStale",
       "regenerate",
@@ -98,6 +103,19 @@ describe("a replaced system", () => {
     expect(calls).toContain("closeLink");
     expect(calls).toContain("beginEdit:replace");
     expect(calls).not.toContain("snapMorph");
+  });
+
+  it("cuts the step back with the view of the scene being left", () => {
+    const hints = new PendingLoadHints(() => 0);
+    const { edits, calls } = setup(initialState(false), hints);
+
+    edits.applyEdit(() => {}, "always");
+    expect(calls).toContain("framesOnLanding:false");
+
+    // The first one has not landed when the next is chosen: it has no view yet.
+    calls.length = 0;
+    edits.applyEdit(() => {}, "always");
+    expect(calls).toContain("framesOnLanding:true");
   });
 
   it("hands the new look to the scene", () => {

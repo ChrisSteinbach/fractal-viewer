@@ -65,6 +65,9 @@ export interface FrameLoopDeps {
   timelinePlayback: Show & Ticked;
   balloonInflate: Ticked;
 
+  /** Looks at the view that the frame has shown. */
+  addressView: Ticked;
+
   // What the render phase paints, and what decides how.
   timelineClip: { drives: boolean };
   focusPicker: { waiting: boolean; stop(): void };
@@ -129,6 +132,7 @@ export function createFrameLoop(deps: FrameLoopDeps) {
     const now = deps.now();
     logic(now);
     render(now, false);
+    deps.addressView.tick(now);
   }
 
   /**

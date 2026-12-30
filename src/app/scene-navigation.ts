@@ -273,6 +273,8 @@ export function createSceneNavigation(app: NavigationDeps) {
   };
   return {
     handlers,
+    /** Whether the address is another scene's, which is still to come. */
+    addressIsAhead: () => addressScenes.isAheadOf(currentDocument()),
     roll,
     applyPresetView,
     enterLoadedRenderMode,

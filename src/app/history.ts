@@ -40,7 +40,8 @@ import type { CameraPose } from "../view/orbit";
  * string (see {@link HistoryEntry.pose}).
  */
 export interface ViewPose {
-  camera: CameraPose;
+  /** Absent while the scene was still on its way: its landing frames it. */
+  camera?: CameraPose;
   /** Absent when the checkpointed system was flat — mirroring how `live-document.ts`
    * attaches `SceneSnapshot.fourD` only while the system is non-flat. */
   fourD?: FourDPose;

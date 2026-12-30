@@ -39,6 +39,7 @@ function setup() {
     save: vi.fn(),
     showMotion: vi.fn(),
     letGo: vi.fn(),
+    viewMoved: vi.fn(),
     motionHeld: vi.fn(() => false),
     stopClip: vi.fn(),
     releaseFlame: vi.fn(),
@@ -88,6 +89,30 @@ describe("live orbit and 4D view", () => {
       expect.objectContaining({ sliceCenter: 0.5 }),
     );
     expect(app.commitSolid.mock.calls).toEqual(app.commitFlame.mock.calls);
+  });
+  it("tells of every hand on the 4D view, and of nothing else", () => {
+    const { view, app } = setup();
+    view.handlers.onAutoMotionToggle(true);
+    view.handlers.onFourDTumbleSpeedInput(2);
+    view.advanceFourDPose(1);
+    expect(app.viewMoved).not.toHaveBeenCalled();
+
+    view.handlers.onFourDSliceToggle(true);
+    view.handlers.onFourDSliceInput(0.25);
+    view.handlers.onFourDSliceThicknessInput(0.1);
+    view.handlers.onFourDSliceRelColorToggle(true);
+    view.nudge(0.1);
+    view.releaseFourDPoseControl();
+    expect(app.viewMoved).toHaveBeenCalledTimes(6);
+  });
+  it("knows how far the camera has gone round by itself", () => {
+    const { view, app } = setup();
+    const { theta } = app.orbit.spherical;
+    view.circleCamera(2);
+    view.handlers.onAutoOrbitSpeedInput(3);
+    view.circleCamera(1);
+    expect(view.circled).toBeGreaterThan(0);
+    expect(app.orbit.spherical.theta + view.circled).toBeCloseTo(theta, 12);
   });
   it("retains a world plane as support changes, until the slider moves", () => {
     const { view, app } = setup();

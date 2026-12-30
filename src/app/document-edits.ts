@@ -127,9 +127,11 @@ export function createDocumentEdits(deps: DocumentEditsDeps) {
    * that target, so the display must stop tweening somewhere the edit never
    * happened.
    *
-   * Before applying the reducer, checkpoints an undo step and, after it, every
-   * geometry edit refreshes the guide boxes and the UI, then schedules a
-   * debounced save (see `editSession.beginEdit`).
+   * The undo step is cut first of all: it is the way back to the scene being
+   * left, and its view is asked for by what the hints say of that one, not of the
+   * scene to come. After the reducer, every geometry edit refreshes the guide
+   * boxes and the UI, then schedules a debounced save (see
+   * `editSession.beginEdit`).
    *
    * Every edit through here also ends the ambient drift show — except the
    * show's own leg, which is this exact path with `morphMs` set to its
@@ -150,6 +152,7 @@ export function createDocumentEdits(deps: DocumentEditsDeps) {
     // toast — only a genuine user edit actually stops (and announces)
     // anything.
     deps.stopShows({ notify: true });
+    deps.beginEdit(effect === "always" ? "replace" : "tweak");
     // Any fresh edit supersedes a preset hint still waiting for its cloud —
     // onPreset re-arms it right after this returns — and a 4D pose still
     // waiting for its load's cloud, same staleness.
@@ -160,7 +163,6 @@ export function createDocumentEdits(deps: DocumentEditsDeps) {
       deps.openedLink().close();
     }
     const morphFrom = generation.currentMorphSystem();
-    deps.beginEdit(effect === "always" ? "replace" : "tweak");
     const previousBackground = deps.state().background;
     applyReducer();
     if (effect === "always") {

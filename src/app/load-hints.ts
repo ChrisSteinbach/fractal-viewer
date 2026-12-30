@@ -155,6 +155,13 @@ export class PendingLoadHints {
     );
   }
 
+  /** Whether the camera is still the former scene's: the awaited landing frames
+   * its own. Until then the document has none, or a link copied meanwhile would
+   * open where the scene before was seen from. */
+  get framesOnLanding(): boolean {
+    return this.waiting && this.fit;
+  }
+
   /** Everything the awaited landing still brings, for a step back or forward
    * that supersedes it to take over. Null once it has come. */
   get owed(): OwedLanding | null {
@@ -218,11 +225,13 @@ export class PendingLoadHints {
   /**
    * Resolve the FourDPose a persistence snapshot should use while a loaded
    * document is still waiting for its replacement cloud. The target's saved
-   * value outranks the outgoing live view until arrival. Once disarmed, the
+   * value outranks the outgoing live view until arrival, and a scene that brings
+   * none has none until then: it starts afresh when it lands. Once it has, the
    * current live framing wins again.
    */
   poseForDocument(live: FourDPose | undefined): FourDPose | undefined {
-    return this.poseArmed ? (this.poseHint ?? undefined) : live;
+    if (this.poseArmed) return this.poseHint ?? undefined;
+    return this.waiting && this.landing !== "inPlace" ? undefined : live;
   }
 
   /** How the load that just opened lands (see the module doc). Said after its
