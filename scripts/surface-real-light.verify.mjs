@@ -118,9 +118,10 @@ async function fixtures() {
   const result = await build({
     stdin: {
       contents: `import { DEFAULT_SURFACE_LIGHTING } from "./src/fractal/surface-lighting.ts";
-import { encodeScene, toSnapshot } from "./src/app/persist.ts";
+import { encodeScene } from "./src/app/persist.ts";
+import { toSnapshot } from "./src/app/scene-snapshot.ts";
 import { presetLoadState } from "./src/app/preset-load.ts";
-import { initialState } from "./src/app/state.ts";
+import { initialState } from "./src/app/state-initial.ts";
 const scene = (preset, surface = {}, finishes = [undefined]) => {
   const state = presetLoadState(initialState(true), preset);
   const transforms = state.transforms.map((map, i) => ({ ...map, finish: finishes[i % finishes.length] }));

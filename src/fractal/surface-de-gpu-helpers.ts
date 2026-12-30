@@ -3,7 +3,7 @@ import {
   backgroundShapeSource,
 } from "./background-shape";
 import { activeMeshSdfAtlas } from "./mesh-sdf-atlas-cache";
-import type { MeshAssetId } from "./mesh-shapes";
+import type { MeshAssetId } from "./mesh-asset";
 
 import { SURFACE_GPU_RAY_ACTIVE } from "./surface-de-gpu-layout";
 

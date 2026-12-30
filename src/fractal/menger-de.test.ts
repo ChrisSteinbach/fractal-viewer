@@ -19,7 +19,7 @@ import type {
   MengerTwistConstruction,
 } from "./menger-twist";
 import { mulberry32 } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** The default construction (the repo's own twist), built directly — the
  * resolver's `ok` path, asserted once and reused. */

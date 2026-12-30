@@ -3,16 +3,17 @@ import {
   PARAM,
   POINT_COUNT_DETENTS,
   nearestLogDetentIndex,
+} from "./state-params";
+import {
   setAdaptiveResolution,
   setAutoUpdate,
   setExportScale,
-  setGlowBrightness,
   setMorphDetail,
-  setNumPoints,
-  setPointSize,
   setShowGuides,
-} from "./state";
-import type { ExportScale } from "./state";
+} from "./state-view";
+import { setGlowBrightness } from "./state-look";
+import { setNumPoints, setPointSize } from "./state-renderers";
+import type { ExportScale } from "./state-model";
 import type { MorphDetail } from "./morph-budget";
 import {
   detentValue,
@@ -50,7 +51,7 @@ export const POINTS_CONTROLS: readonly ScalarControlSpec[] = [
   },
   {
     // Morph detail: point density for a system morph's intermediate clouds
-    // — see state.ts's MORPH_DETAILS for the vocabulary and morph-budget.ts
+    // — see morph-budget.ts's MORPH_DETAILS for the vocabulary and morph-budget.ts
     // for the semantics. Session preference like autoUpdate (never enters
     // the scene document). No effect: the next morph intermediate's request
     // reads the settled state (main.ts's cloudParams).

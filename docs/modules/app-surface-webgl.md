@@ -138,7 +138,7 @@ they say more.
   SUBTRACT the tax to price MARGINAL trace work — and a FLAT subtraction
   alone ratchets one-way into a 1px absorbing state (the doc carries the
   measured collapse), which is why the planner carries the COMPUTE arm's
-  two-term model (`surface-compute.ts`'s `ShadeHitCost`):
+  two-term model (`surface-compute-batches.ts`'s `ShadeHitCost`):
   `interceptMs` + `px * marginalMsPerPx`, each measurement's
   surprise split BY WIDTH so a narrow batch charges the INTERCEPT,
   sizing off the marginal alone, the marginal's RISE rate-limited
@@ -209,9 +209,10 @@ they say more.
   `tiling-balloon.verify.mjs` and `native-gl-trace.*.mjs` observe this without
   added GL calls. Pure, tested. Evidence and the remaining backend boundary
   are in `docs/surface-strip-pipeline.md`.
-- `surface-material.ts` — the 3D tracer's import path. It holds no code:
-  it re-exports the `surface-material-*.ts` modules listed below, whose
-  shared record follows. GLSL3 full-screen-quad sphere tracer mirroring
+- `surface-material.ts` — the 3D tracer's material: placeholder uniforms and
+  the classic variant's source. The rest of the tracer is the
+  `surface-material-*.ts` modules listed below, whose shared record follows.
+  GLSL3 full-screen-quad sphere tracer mirroring
   `surface-de.ts`'s `estimateDistanceRefined` line for line, the same
   oracle discipline as `flame-gpu.ts`; BASE maps packed into fixed-size
   (24-slot) uniform arrays, with kaleidoscope sectors swept from three
@@ -353,7 +354,7 @@ they say more.
   with the map caps (`SURFACE_MAX_MAPS`, `SURFACE_MAX_RECORDS`,
   `SURFACE4_MAX_MAPS`) and the condensation key, in
   `surface-system-program.ts` and `surface-system-program-4d.ts`, which
-  hold no GLSL; the tracers import and re-export them. Importing a tracer
+  hold no GLSL. Importing a tracer
   runs its fragment build at module load, and put about 400 KB of shader
   text into the leg verdict worker (`app-surface-compute.md`), which
   compares programs and draws none. A block's retargets are
@@ -368,8 +369,9 @@ they say more.
   Full record — the variant KB sizes and their history, the Mesa link
   cliff, the probe-width A/B and the grid-budget measurement, and the
   coverage-alpha leak — in `docs/surface-glsl-tracers.md`.
-- `surface-material-4d.ts` — the 4D tracer's import path, re-exporting the
-  `surface-material-4d-*.ts` modules listed below. 4D twin: sphere-traces the
+- `surface-material-4d.ts` — the 4D tracer's material: placeholder uniforms
+  and the std140 per-map block, beside the `surface-material-4d-*.ts` modules
+  listed below. 4D twin: sphere-traces the
   `w = w0` slice of the rotor-posed 4D attractor, mirroring
   `surface-de-4d.ts`'s `estimateDistance4Refined` line for line (refined
   certificates + width-4 beam — the 4D spike's measured ghost eliminator
@@ -474,8 +476,6 @@ its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`.
   condensation distance dispatch and the baked mesh-atlas sampler.
 - `surface-material-tiling-glsl.ts` — the finite and lattice tiling wrappers
   applied to a composed source as text, for both dimensions.
-- `surface-material-create.ts` — the 3D material: placeholder uniforms and the
-  classic variant's source.
 - `surface-material-blocks.ts` — the uniform blocks beside the uniforms: post
   inverses and the sphere-inversion tables.
 - `surface-material-textures.ts` — colour LUT, empty-space grid and mesh-atlas
@@ -515,8 +515,6 @@ The 4D tracer's modules:
   twins of the 3D modules of the same names.
 - `surface-material-4d-assembler.ts` — the 4D assembly through the 3D
   assembler.
-- `surface-material-4d-create.ts` — the 4D material: placeholder uniforms and
-  the std140 per-map block.
 - `surface-material-4d-rebuild.ts` — which installs regenerate the 4D program.
 - `surface-material-4d-system.ts` — packs a `SurfaceDE4`, installs its
   variant and retargets it in place.

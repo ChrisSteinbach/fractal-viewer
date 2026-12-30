@@ -11,7 +11,7 @@ import type {
   MengerTwistConstruction,
 } from "./menger-twist";
 import { mulberry32 } from "./rng";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 function constructionOf(
   authored: MengerTwistAuthored,

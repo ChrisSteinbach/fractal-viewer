@@ -1,6 +1,6 @@
 import { createRendererModes } from "./renderer-switch";
 import { createGlassSession, type GlassSessionDeps } from "./glass-session";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import type { GlassCompute } from "./glass-compute";
 
 function setup() {

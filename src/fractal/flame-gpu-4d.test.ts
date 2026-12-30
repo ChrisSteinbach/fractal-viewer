@@ -1,48 +1,56 @@
 import {
   CHAIN4_STRIDE_BYTES,
-  FLAME_GPU_KERNEL_4D_WGSL,
   KERNEL_COLOR_KIND,
   PARAMS4_BYTES,
   PARAMS4_ITERS_OFFSET_BYTES,
   SLOT4_STRIDE_BYTES,
-  WEIGHT_FIXED_POINT_SCALE,
-  buildFlameGpuPointTilingKernel4,
-  packGpuChains4,
-  packGpuParams4,
-  packGpuSystem4,
-} from "./flame-gpu-4d";
-
-import type { GpuFlameSystemSpec4, GpuParams4Fields } from "./flame-gpu-4d";
-import { composeAffine4, symmetryRotation4, toTransform4 } from "./affine4";
-import { prepareChaosGame4 } from "./chaos-game-4d";
-import { MAX_TRANSFORMS } from "./chaos-game";
+} from "./flame-gpu-4d-wire";
 import {
+  FLAME_GPU_KERNEL_4D_WGSL,
+  buildFlameGpuPointTilingKernel4,
+} from "./flame-gpu-4d";
+import {
+  WEIGHT_FIXED_POINT_SCALE,
   COLOR_FIXED_POINT_SCALE,
   EMITTER_OVERLAP_ATTEMPTS,
   KERNEL_VARIATION_INDEX,
   WORKGROUP_SIZE,
-  packGpuSystem,
-} from "./flame-gpu";
+} from "./flame-gpu-wire";
+import {
+  packGpuChains4,
+  packGpuParams4,
+  packGpuSystem4,
+} from "./flame-gpu-4d-pack";
 
-import type { Mat4 } from "./vec";
+import type {
+  GpuFlameSystemSpec4,
+  GpuParams4Fields,
+} from "./flame-gpu-4d-pack";
+import { composeAffine4, symmetryRotation4, toTransform4 } from "./affine4";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
+import { MAX_TRANSFORMS } from "./chaos-game-prepare";
+import { packGpuSystem } from "./flame-gpu-pack";
+
+import type { Mat4, Vec3, Vec4 } from "./vec";
 import { mulberry32 } from "./rng";
 import {
   MESH_ASSET_IDS,
-  ingestMeshAsset,
+  type CustomMeshAssetId,
+  type MeshAssetId,
+} from "./mesh-asset";
+import { ingestMeshAsset } from "./mesh-prepare";
+import {
   installCustomMeshAsset,
   meshAsset,
   meshAssetCatalogIndex,
   meshAssetIdAtCatalogIndex,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
-  type MeshAssetId,
-} from "./mesh-shapes";
+} from "./mesh-registry";
 import { VARIATION_TYPES } from "./types";
-import type { SymmetryParams, Transform4, Vec3, Vec4 } from "./types";
+import type { SymmetryParams, Transform4, ShapeSpec } from "./types";
 import type { FourDView } from "./project4";
 import type { PackedGpuPointTiling } from "./point-tiling-gpu";
 import { GEAR_SHAPE, ORBIT_RING_SHAPE, PEACE_SIGN_SHAPE } from "./shapes";
-import type { ShapeSpec } from "./shapes";
 
 function meshEmitterShape(meshId: MeshAssetId, posed = false): ShapeSpec {
   return {
@@ -151,7 +159,7 @@ const COLOR_INDEX = 79; // byte 316
 const COLOR_SPEED = 80; // byte 320
 const PLOT_HIDE = 81; // byte 324, the first trailing pad word
 // The sparse lane block, appended at byte 1296 — the 3D Slot's block in
-// shape, written by flame-gpu.ts's shared writeSlotLanes.
+// shape, written by flame-gpu-lanes.ts's shared writeSlotLanes.
 const VAR_COUNT = 324; // byte 1296, laneCount (+ preBlurWeight, +2 pad)
 const VAR_WEIGHTS = 328; // byte 1312, array<vec4f, 4>
 const VAR_TYPES = 344; // byte 1376, array<vec4u, 4> — type | paramOffset << 16
@@ -1984,7 +1992,7 @@ describe("packGpuSystem4 chaos rows (the chi lane)", () => {
   // maps to 4 slots, so the packed rows must weigh the EXPANDED slot list
   // (a kaleidoscope copy inherits its base map's chi column). Values are
   // asserted against prepareChaosGame4's OWN prepared tables — the
-  // transfer contract, through flame-gpu.ts's shared packChaosRowsTable.
+  // transfer contract, through flame-gpu-pack.ts's shared packChaosRowsTable.
   const CHI_TRANSFORMS4: Transform4[] = [
     {
       position: [0.5, 0, 0, 0],

@@ -1,4 +1,4 @@
-import { SURFACE_LENS_SWIRL } from "./surface-de";
+import { SURFACE_LENS_SWIRL } from "./swirl-lens";
 import { CHROME_COLOR } from "./surface-finish";
 import { SLAB_COVER_PIECES } from "./surface-de-4d";
 import { surfaceLightingShaderSource } from "./surface-lighting-shader";

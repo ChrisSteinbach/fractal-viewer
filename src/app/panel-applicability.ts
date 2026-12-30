@@ -1,6 +1,6 @@
 import type { GLASS_SURROUNDINGS } from "../fractal/glass-settings";
 import type { GlassSubject } from "./glass-source";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 
 /** The system axis used by panel applicability. This is deliberately not a
  * render mode: flat and non-flat documents can be inspected by every mode. */
@@ -215,7 +215,7 @@ export const PANEL_APPLICABILITY_SPECS = {
       reason: "Glass draws one copy of the attractor.",
     },
   },
-  // The scene's one floor (state.ts's SceneFloor): its section shows among
+  // The scene's one floor (state-floor.ts's SceneFloor): its section shows among
   // the settings of each view that draws it. Points and Flame draw none.
   floor: {
     consumers: [
@@ -286,7 +286,7 @@ export const PANEL_APPLICABILITY_SPECS = {
     otherwise: { kind: "hidden" },
   },
   // A trap as part of the object, on a chain of conformal folds
-  // (surface-eligibility.ts's surfaceTrapGeometryRestriction).
+  // (surface-eligibility-forward.ts's surfaceTrapGeometryRestriction).
   surfaceTrapGeometry: {
     consumers: [
       { renderModes: ["surface"], surfaceKinds: ["escape"] },

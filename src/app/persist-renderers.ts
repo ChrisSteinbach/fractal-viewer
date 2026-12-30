@@ -1,7 +1,7 @@
 /** Wire form of the Flame, Solid and Surface settings blocks, floor and
  * lighting included. */
 
-import { resolveHighlightPower } from "../fractal/flame";
+import { resolveHighlightPower } from "../fractal/flame-tonemap";
 import {
   cloneSurfaceLighting,
   SURFACE_LIGHTING_MAX_LIGHTS,
@@ -16,7 +16,7 @@ import {
 } from "../fractal/real-light";
 import { CUSTOM_PALETTE_ID } from "../fractal/palette";
 import type { PaletteSelection } from "../fractal/palette";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   DEFAULT_FLAME_PALETTE,
   DEFAULT_SOLID_ENV_LIGHT,
@@ -28,10 +28,10 @@ import {
   DEFAULT_SURFACE_DEPTH_OF_FIELD,
   PARAM,
   clampToSpec,
-} from "./state";
+} from "./state-params";
 import { SURFACE_COLOR_SOURCES } from "./surface-params";
 import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
-import type { FlameParams } from "./state";
+import type { FlameParams } from "./state-model";
 import type { SurfaceColorSource, SurfaceParams } from "./surface-params";
 import type { SolidParams } from "./solid-params";
 import type { PresentationFloorPattern } from "../fractal/presentation-floor";
@@ -484,7 +484,7 @@ function decodeSurfaceLighting(raw: unknown): SurfaceLighting | null {
  * `paletteId` mirrors `flame.paletteId`/`solid.paletteId` exactly:
  * an unknown or missing id decodes to {@link DEFAULT_SOLID_PALETTE} — the
  * surface render's own default, reused from the solid render rather than
- * redeclared, see `state.ts`'s `SurfaceParams` — rather than rejecting the
+ * redeclared, see `surface-params.ts`'s `SurfaceParams` — rather than rejecting the
  * scene. `hasCustomPalette` extends that mirror exactly like the
  * other two blocks' own parameter: a `"custom"` id is accepted only when a
  * valid `customPalette` payload actually decoded alongside it (see

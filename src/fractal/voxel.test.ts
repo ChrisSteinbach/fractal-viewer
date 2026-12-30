@@ -7,14 +7,16 @@ import {
 import type { VoxelBounds } from "./voxel";
 import {
   CHAOS_SUB_ORBIT_POINTS,
-  DEFAULT_COLOR_SPEED,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  derivedColorIndex,
   plotPoint,
-  prepareChaosGame,
   stepOrbit,
-} from "./chaos-game";
+} from "./chaos-game-orbit";
+import {
+  DEFAULT_COLOR_SPEED,
+  derivedColorIndex,
+  prepareChaosGame,
+} from "./chaos-game-prepare";
 import {
   UNIFORM_POINT_COLOR,
   buildColorModeLUT,
@@ -24,10 +26,11 @@ import type { PositionAxisColors } from "./color";
 import { buildPaletteLUT } from "./palette";
 import type { CustomPalette } from "./palette";
 import { mulberry32 } from "./rng";
-import { fernSpongeIsolated, sierpinskiTetrahedron } from "./presets";
+import { fernSpongeIsolated } from "./presets-compositions";
+import { sierpinskiTetrahedron } from "./presets-flakes";
 import { GEAR_SHAPE } from "./shapes";
-import type { ShapeSpec } from "./shapes";
-import type { Transform, Vec3 } from "./types";
+import type { ShapeSpec, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * A single map that ignores its input and always lands exactly on `point`:
@@ -669,7 +672,7 @@ describe("accumulateVoxels vs. stepOrbit/plotPoint (correctness oracle)", () => 
       const d = expected.density[bucket] + 1;
       expected.density[bucket] = d;
       if (d > expected.maxDensity) expected.maxDensity = d;
-      // s.index is already the BASE map (see chaos-game.ts's stepOrbit), so
+      // s.index is already the BASE map (see chaos-game-orbit.ts's stepOrbit), so
       // this indexes `palette` (sized to transforms.length) exactly like the
       // no-symmetry oracle above.
       const rgb = palette[s.index];

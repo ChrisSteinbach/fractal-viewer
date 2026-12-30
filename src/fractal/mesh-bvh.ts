@@ -3,7 +3,7 @@
  * prepared-asset identity. Queries, validation and baking all read these.
  */
 import type { PreparedMeshAsset } from "./mesh-asset";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 export function triangleCross(a: Vec3, b: Vec3, c: Vec3): Vec3 {
   const abx = b[0] - a[0];

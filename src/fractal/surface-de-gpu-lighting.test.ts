@@ -5,10 +5,10 @@ import {
 } from "./surface-lighting";
 import {
   packSurfaceGpuShade,
-  surfaceDeKernelWgsl,
-  SURFACE_GPU_SHADE_LIGHTING_BYTES,
   type SurfaceGpuShadeParams,
-} from "./surface-de-gpu";
+} from "./surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import { SURFACE_GPU_SHADE_LIGHTING_BYTES } from "./surface-de-gpu-layout";
 
 const shade: SurfaceGpuShadeParams = {
   invProjView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],

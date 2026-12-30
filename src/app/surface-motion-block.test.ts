@@ -1,14 +1,12 @@
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import { BlockView, type SavedBlockView } from "./block-view";
 import { FourDView } from "./four-d-view";
 import { OrbitCamera } from "./orbit";
 import { presetLoadState } from "./preset-load";
-import {
-  initialState,
-  morphSystemOf,
-  setRenderMode,
-  type AppState,
-} from "./state";
+import { initialState } from "./state-initial";
+import { morphSystemOf } from "./state-composition";
+import { setRenderMode } from "./state-view";
+import type { AppState } from "./state-model";
 import {
   buildSurfaceBlockFrame,
   surfaceBlockEntryBall,

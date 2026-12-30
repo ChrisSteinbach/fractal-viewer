@@ -24,9 +24,9 @@
  * the face involutions, rendered through the IIS fold + the accumulated-
  * Jacobian estimate (the estimator twins' module docs).
  *
- * WHERE IT LIVES. This module is the family's ONE import path: the authored
- * form, its resolver and the analyzer are here, and it passes on the rest —
- * `sphairahedron-geometry.ts` (what a construction is, the inversion, the tile),
+ * WHERE IT LIVES. The authored form, its resolver and the analyzer are here.
+ * The rest is in `sphairahedron-geometry.ts` (what a construction is, the
+ * inversion, the tile),
  * `sphairahedron-fold.ts` (the fold and membership),
  * `sphairahedron-construction.ts` (the infinite and finite geometry) and
  * `sphairahedron-families.ts` (the family table, the open region and the
@@ -150,31 +150,6 @@ import {
   type SphairahedronConstruction,
 } from "./sphairahedron-geometry";
 import type { SurfaceFinish } from "./types";
-
-export { defaultSphairahedronInversion } from "./sphairahedron-construction";
-export {
-  buildSphairahedron,
-  sphairahedronAuthoredDimension,
-} from "./sphairahedron-families";
-export {
-  foldSphairahedron,
-  makeSphairahedronScratch,
-  SPHAIRAHEDRON_FOLD_CAP,
-  SPHAIRAHEDRON_FOLD_CAPPED,
-  SPHAIRAHEDRON_FOLD_DOMAIN,
-  SPHAIRAHEDRON_FOLD_POLE,
-  SPHAIRAHEDRON_POLE_FLOOR,
-  sphairahedronContains,
-  type SphairahedronFoldStatus,
-  type SphairahedronScratch,
-} from "./sphairahedron-fold";
-export {
-  invertPoint,
-  SPHAIRAHEDRON_FAMILIES,
-  sphairahedronTileSDF,
-  type SphairahedronConstruction,
-  type SphairahedronFamilyId,
-} from "./sphairahedron-geometry";
 
 // ------------------------------------------------------------- constants
 

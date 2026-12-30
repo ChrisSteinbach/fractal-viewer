@@ -12,9 +12,10 @@ import type {
   RealLightCopy,
   RealLightSolid,
 } from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import type { RealLightBlurs } from "../real-light-blur";
-import type { RealLightCopies, RealLightShape } from "../real-light-copy";
+import type { RealLightCopies } from "../real-light-copy";
+import type { RealLightShape } from "../real-light-view";
 import type { RealLightJobs } from "../real-light-jobs";
 import type { RealLightLit } from "../real-light-lit";
 import { unpackHalves } from "./glass";

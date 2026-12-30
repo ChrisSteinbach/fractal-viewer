@@ -11,6 +11,8 @@ import {
   BALLOON_PALETTE_IDS,
   BALLOON_PALETTE_INHERIT,
   DEFAULT_BALLOON_PALETTE,
+} from "./state-model";
+import {
   DEFAULT_BALLOON_RADIUS,
   DEFAULT_BALLOON_TINT,
   DEFAULT_BALLOON_TINT_STRENGTH,
@@ -21,12 +23,15 @@ import {
   DEFAULT_RAMP_PALETTE,
   PARAM,
   clampToSpec,
-} from "./state";
+} from "./state-params";
 import { RENDER_STYLES } from "./points-style";
-import type { BalloonPaletteSelection, RenderMode } from "./state";
+import type { BalloonPaletteSelection, RenderMode } from "./state-model";
 import type { RenderStyle } from "./points-style";
 import { sanitizedMode } from "./collection";
-import { MAX_TRANSFORMS, resolveFinalColor } from "../fractal/chaos-game";
+import {
+  MAX_TRANSFORMS,
+  resolveFinalColor,
+} from "../fractal/chaos-game-prepare";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import { compactGlass, type GlassSettings } from "../fractal/glass-settings";
 import type { TwistAuthored } from "../fractal/twist";
@@ -82,10 +87,6 @@ import {
   encodeCameraPose,
   encodeFourDPose,
 } from "./persist-view";
-
-export { type SceneSnapshot, fromSnapshot, toSnapshot } from "./scene-snapshot";
-export { MAX_VARIATION_WEIGHT } from "./persist-variations";
-export { CAMERA_TARGET_LIMIT } from "./persist-view";
 
 /**
  * A scene and the renderer to open it in, as a link carries them. The renderer
@@ -390,7 +391,7 @@ export function decodeLink(raw: string): SceneLink | null {
  * each with valid Vec3 fields; an optional finalTransform validated the same
  * way; exact colorMode / renderStyle matches. Clamps numPoints to
  * [0, {@link MAX_NUM_POINTS}] (the 0 floor is the deliberate data floor,
- * wider than the UI slider — see PARAM.numPoints in state.ts), pointSize to
+ * wider than the UI slider — see PARAM.numPoints in state-params.ts), pointSize to
  * [{@link MIN_POINT_SIZE}, {@link MAX_POINT_SIZE}], flame.exposure to
  * [{@link MIN_FLAME_EXPOSURE},
  * {@link MAX_FLAME_EXPOSURE}], flame.iterations to
@@ -590,7 +591,7 @@ export function decodeScene(raw: string): SceneSnapshot | null {
     // whose floor is 0 (a shared link may carry an empty-to-huge cloud),
     // deliberately BELOW the UI slider's own MIN_NUM_POINTS (1000) floor, so a
     // crafted sub-1000 count survives decode the way an off-detent iteration
-    // count does. See PARAM.numPoints's doc in state.ts. -----------------------
+    // count does. See PARAM.numPoints's doc in state-params.ts. -----------------------
     const rawNumPoints = Number(o.numPoints);
     if (!Number.isFinite(rawNumPoints)) return null;
     const numPoints = clampToSpec(PARAM.numPoints, rawNumPoints);

@@ -22,7 +22,7 @@
  * the refuted ideas are in `docs/surface-real-light.md`.
  */
 import type { SurfaceDiskLight, SurfaceLighting } from "./surface-lighting";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** The document's switch: present means on. */
 export interface SurfaceRealLight {

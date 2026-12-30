@@ -2,7 +2,7 @@
  * history, generation and the tickets that invalidate stale previews. */
 import type { DialogFocus } from "./dialog-focus";
 
-import type { MutationDomain } from "../fractal/mutate-system";
+import type { MutationDomain } from "../fractal/mutate-streams";
 import type { EvolutionComparisonSlot } from "./evolution-comparison";
 import type { EvolutionPicture } from "./evolution-pictures";
 

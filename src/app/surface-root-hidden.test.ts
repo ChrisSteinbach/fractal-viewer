@@ -1,26 +1,28 @@
 import { buildEscapeDE } from "../fractal/escape-de";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
-import type { ShapeSpec } from "../fractal/shapes";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import type { ShapeSpec, SymmetryParams, Transform } from "../fractal/types";
 import { resolveTiling } from "../fractal/tiling";
-import type { SymmetryParams, Transform, Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
+import { createSurfaceMaterial } from "./surface-material";
 import {
-  createSurfaceMaterial,
   retargetSurfaceSystem,
-  setEscapeSystem,
-  setSurfaceBalloon,
   setSurfaceSystem,
-  setSurfaceRootHidden,
-  surfaceFragmentFor,
-  surfaceOpacityStatesOf,
-} from "./surface-material";
+} from "./surface-material-ifs-system";
+import { setEscapeSystem } from "./surface-material-escape-system";
+import { setSurfaceBalloon } from "./surface-material-scene";
 import {
-  createSurfaceMaterial4,
+  setSurfaceRootHidden,
+  surfaceOpacityStatesOf,
+} from "./surface-material-present";
+import { surfaceFragmentFor } from "./surface-material-assembler";
+import { createSurfaceMaterial4 } from "./surface-material-4d";
+import {
   retargetSurfaceSystem4,
   setSurfaceRootHidden4,
   setSurfaceSystem4,
-  surface4FragmentFor,
-} from "./surface-material-4d";
+} from "./surface-material-4d-system";
+import { surface4FragmentFor } from "./surface-material-4d-assembler";
 
 // The GLSL half of root visibility: the SURFACE_HIDDEN arm, its flags on the
 // per-slot wire, and which edits regenerate the program. The CPU oracle is

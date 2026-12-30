@@ -2,8 +2,8 @@ import {
   createCanvasGestures,
   type CanvasGesturesDeps,
 } from "./canvas-gestures";
-import { initialState } from "./state";
-import type { RenderMode } from "./state";
+import { initialState } from "./state-initial";
+import type { RenderMode } from "./state-model";
 
 function setup(
   over: {

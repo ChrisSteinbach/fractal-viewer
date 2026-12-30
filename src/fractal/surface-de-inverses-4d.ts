@@ -1,5 +1,6 @@
 import { composeAffine4, symmetryRotation4, toTransform4 } from "./affine4";
-import { prepareSchedule, transformHasEmitter } from "./chaos-game";
+import { prepareSchedule } from "./chaos-game-prepare";
+import { transformHasEmitter } from "./chaos-game-emitters";
 import { resolveCondensationDepthBand } from "./condensation-de";
 import type {
   CondensationDE4,
@@ -43,8 +44,8 @@ import type {
   SymmetryParams,
   Transform,
   Transform4,
-  Vec4,
 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The inverse records a 4D Surface build prepares from the document: the

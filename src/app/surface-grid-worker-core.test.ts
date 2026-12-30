@@ -4,20 +4,22 @@ import {
 } from "./surface-grid-worker-core";
 import type { SurfaceGridRequest } from "./surface-grid-worker-core";
 import { buildSurfaceGrid, surfaceGridSpec } from "../fractal/surface-grid";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { sierpinskiTetrahedron } from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
 import {
   bakeMeshSdf,
   bakePreparedMeshSdf,
+  serializeMeshSdfBake,
+  type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
   hasMeshAsset,
   installCustomMeshAsset,
   prepareSerializedCustomMeshAsset,
-  serializeMeshSdfBake,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
-  type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import type { Transform } from "../fractal/types";
 
 const SURFACE_MESH_ID: CustomMeshAssetId = `mesh-sha256-${"3".repeat(64)}`;

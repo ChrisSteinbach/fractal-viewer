@@ -1,8 +1,7 @@
 /**
  * What a 4D chaos-game run works out once: `prepareChaosGame4` and the lifted
  * schedule. `chaos-game-prepare.ts`'s 4D twin; selection, weights, emitters and
- * the schedule table come from the 3D modules. `chaos-game-4d.ts` re-exports
- * the public names.
+ * the schedule table come from the 3D modules.
  */
 
 import {
@@ -38,23 +37,23 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform4,
-  Vec3,
   Affine4,
 } from "./types";
+import type { Vec3 } from "./vec";
 import {
   composeVariations4,
   preAffineCoupling4,
   type VariationBlend4,
 } from "./variations4";
 
-/** {@link prepareChaosGame4}'s default `symmetry`, mirroring `chaos-game.ts`'s
+/** {@link prepareChaosGame4}'s default `symmetry`, mirroring `chaos-game-prepare.ts`'s
  * `NO_SYMMETRY`: order 1 is the identity (today's unreplicated system) for any
  * plane and any twist, so every existing caller that omits the parameter gets
  * byte-identical behavior. */
 export const NO_SYMMETRY4: SymmetryParams = { order: 1, plane: "xz" };
 
 /**
- * The prepared post-word stage one dimension up — `chaos-game.ts`'s
+ * The prepared post-word stage one dimension up — `chaos-game-prepare.ts`'s
  * `PreparedSchedule` with 4D affines. The weight table fields are
  * STRUCTURALLY the 3D shape on purpose: `pickScheduleIndex` (the one shared
  * pick — selection has no dimension) reads them directly, so a system and
@@ -79,7 +78,7 @@ export interface PreparedSchedule4 {
 
 /**
  * Compose the DOCUMENT's schedule block into a 4D prepared stage, or `null`
- * for an absent/empty block — `chaos-game.ts`'s `prepareSchedule` one
+ * for an absent/empty block — `chaos-game-prepare.ts`'s `prepareSchedule` one
  * dimension up. The wire stays one shape for both paths (the cloud
  * request's own rule): B is authored as flat 3D `Transform`s, and this lift
  * runs `toTransform4` ONCE at prepare — a flat B embeds with `w` riding
@@ -121,7 +120,7 @@ export function emptyBounds4(): Bounds4 {
 
 /**
  * The per-run setup shared by every 4D chaos-game consumer — the 4D twin of
- * `chaos-game.ts`'s {@link import("./chaos-game").PreparedChaosGame}: composed
+ * `chaos-game-prepare.ts`'s {@link import("./chaos-game-prepare").PreparedChaosGame}: composed
  * affines and variation blends (one pair per transform), the optional
  * final-transform lens, and the weighted-selection table. Building this once
  * per run — rather than recomputing it every iteration — is what lets both the
@@ -140,13 +139,13 @@ export interface PreparedChaosGame4 {
   finalWarp: VariationBlend4 | null;
   /**
    * The final transform's own post-affine ({@link Transform4.post4}), or
-   * `null` — `chaos-game.ts`'s `PreparedChaosGame.finalPost` one dimension
+   * `null` — `chaos-game-prepare.ts`'s `PreparedChaosGame.finalPost` one dimension
    * up, applied by {@link plotPoint4} after `finalWarp` and un-applied first
    * by Surface's 4D lens inverse.
    */
   finalPost: Affine4 | null;
   /**
-   * The final lens's resolved color pair — `chaos-game.ts`'s
+   * The final lens's resolved color pair — `chaos-game-prepare.ts`'s
    * `resolveFinalColor`, imported, so the lens recolors identically in both
    * dimensions: plot-time only, never fed back, speed 0 (absent) is no
    * recolor, and the depth lift keys on the orbit coordinate.
@@ -179,7 +178,7 @@ export interface PreparedChaosGame4 {
   totalWeight: number;
   /**
    * Graph-directed selection rows, or `null` for a system with no
-   * non-trivial chi — `chaos-game.ts`'s `PreparedChaosGame.chaosRows`
+   * non-trivial chi — `chaos-game-prepare.ts`'s `PreparedChaosGame.chaosRows`
    * verbatim (selection is dimension-agnostic; both prepares build these
    * through the ONE shared `buildChaosSelection`).
    */
@@ -200,7 +199,7 @@ export interface PreparedChaosGame4 {
   postRotations: (number[] | null)[];
   /**
    * The per-slot POST-AFFINE stage ({@link Transform4.post4}) —
-   * `chaos-game.ts`'s `PreparedChaosGame.posts` one dimension up: the base
+   * `chaos-game-prepare.ts`'s `PreparedChaosGame.posts` one dimension up: the base
    * map's composed post, identical across its kaleidoscope copies (it
    * applies BEFORE the copy rotation), or `null` for a map that authors
    * none. Read by {@link stepOrbit4} between the variation sum and the
@@ -212,13 +211,13 @@ export interface PreparedChaosGame4 {
   posts: (Affine4 | null)[];
   /**
    * The scheduled-hybrid post-word stage ({@link prepareSchedule4}), or
-   * `null` for a document with no schedule block — `chaos-game.ts`'s
+   * `null` for a document with no schedule block — `chaos-game-prepare.ts`'s
    * `PreparedChaosGame.schedule` one dimension up, consumed at PLOT time
    * only by {@link plotPoint4} and the hand-inlined 4D mirrors.
    */
   schedule: PreparedSchedule4 | null;
   /**
-   * Per-BASE-map shape-emitter samplers — `chaos-game.ts`'s
+   * Per-BASE-map shape-emitter samplers — `chaos-game-prepare.ts`'s
    * `PreparedChaosGame.emitters` VERBATIM, built by the one shared
    * `prepareEmitters` (a `Transform4`'s emitter rides the 3D → 4D lift like
    * its chi row, and the shape vocabulary is deliberately 3D — `shapes.ts`'s
@@ -231,7 +230,7 @@ export interface PreparedChaosGame4 {
    * Resolved flame palette slot per BASE map — length
    * {@link baseTransformCount}, indexed by `idx % baseTransformCount`, never
    * by the expanded slot: every kaleidoscope copy of a map colors as that
-   * map. Each entry is the transform's own `colorIndex` or `chaos-game.ts`'s
+   * map. Each entry is the transform's own `colorIndex` or `chaos-game-prepare.ts`'s
    * `derivedColorIndex` spread; read by the two structural-coloring hot loops
    * this prepared object drives — `flame-4d.ts`'s `accumulateFlame4` and
    * `voxel-4d.ts`'s `accumulateVoxels4`.
@@ -239,7 +238,7 @@ export interface PreparedChaosGame4 {
   colorIndex: Float64Array;
   /**
    * Resolved flame color speed per BASE map, the companion to
-   * {@link colorIndex}: the transform's own `colorSpeed` or `chaos-game.ts`'s
+   * {@link colorIndex}: the transform's own `colorSpeed` or `chaos-game-prepare.ts`'s
    * `DEFAULT_COLOR_SPEED`. Same indexing, same two readers.
    */
   colorSpeed: Float64Array;
@@ -266,7 +265,7 @@ export interface PreparedChaosGame4 {
  * {@link PreparedChaosGame4}: everything about a run that does not change
  * per-iteration. Call once per run and reuse the result for every
  * {@link stepOrbit4} / {@link plotPoint4} call in that run. Mirrors
- * `chaos-game.ts`'s `prepareChaosGame` one dimension up.
+ * `chaos-game-prepare.ts`'s `prepareChaosGame` one dimension up.
  *
  * `symmetry` (defaults to order 1, the identity) replicates every
  * base map `effectiveSymmetryOrder(symmetry.order, transforms.length)` times,
@@ -377,7 +376,7 @@ export function prepareChaosGame4(
   }
   const transformCount = affines.length;
 
-  // Weighted-selection table (see `chaos-game.ts`'s `pickIndex` for the same
+  // Weighted-selection table (see `chaos-game-orbit.ts`'s `pickIndex` for the same
   // discipline): each slot inherits its BASE map's weight, so `pickIndex4`'s
   // draw over the full expanded list gives every copy an equal share of its
   // base map's total probability mass. When every weight is 1 we keep the
@@ -391,7 +390,7 @@ export function prepareChaosGame4(
   // untouched, and at 0 the copies' zero-width cumulative segments can never
   // win a draw, rendering bit-identically to order 1 (the lower-bound search
   // over uniform base weights lands exactly where the uniform draw does).
-  // The table is chaos-game.ts's shared expandedSlotWeights.
+  // The table is chaos-game-prepare.ts's shared expandedSlotWeights.
   const weights = expandedSlotWeights(transforms, transformCount, symmetry);
   let totalWeight = 0;
   const cumulative = new Float64Array(transformCount);

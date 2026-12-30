@@ -4,7 +4,8 @@ import {
   systemPartsAreNonFlat,
   toTransform4,
 } from "./affine4";
-import { ESCAPE_LIMIT, runChaosGame } from "./chaos-game";
+import { ESCAPE_LIMIT } from "./chaos-game-orbit";
+import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { uniform, type Rng } from "./rng";
 import { SYMMETRY_PLANES, VARIATION_TYPES } from "./types";
@@ -15,10 +16,10 @@ import type {
   SymmetryParams,
   Transform,
   Variation,
-  Vec3,
   VariationType,
   WExtension,
 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** A freshly rolled system: the base maps, plus an optional final-transform
  * lens (see {@link Transform} and `AppState.finalTransform`). Rare spice:
@@ -481,12 +482,12 @@ function randomVariationType(rng: Rng, exclude?: VariationType): VariationType {
  * NEVER rolls `minRadius`/`fixedRadius`/`boxLimit`, even when the rolled
  * type lands on `boxfold`/`spherefold`/`mandelbox`: a rolled fold
  * variation always comes out at the canonical Mandelbox lengths (absent, per
- * `variations.ts`'s `resolveFoldRadii`). This generator is quality-gated by
+ * `variation-folds.ts`'s `resolveFoldRadii`). This generator is quality-gated by
  * chaos-game probes against a measured-good acceptance rate
  * ({@link MAX_ATTEMPTS} rerolls, {@link STABILITY_PROBES} consecutive
  * passes), and the fold's two dimensionless ratios are exactly the kind of
  * axis that can empty a set or push a map out of the surface-render gate —
- * `variations.ts`'s `sphereFoldLipschitz` is `fixedRadius²/minRadius²` and
+ * `variation-folds.ts`'s `sphereFoldLipschitz` is `fixedRadius²/minRadius²` and
  * multiplies straight into `analyzeSurfaceSystem`'s contraction test — so
  * rolling them here would trade a measured-good generator for an unmeasured
  * one. `mutate-system.ts` is where a document that already carries
@@ -765,7 +766,7 @@ function randomSymmetry(rng: Rng): SymmetryParams | null {
  *   (`types.ts`: values at or past `order` just restate lower ones; `1` and
  *   `order - 1` are the two isoclinic cases). A rolled twist is never
  *   `0` by construction, and even so the field is never STORED as `0`:
- *   absent means simple rotation, matching `state.ts`'s `setSymmetryTwist`
+ *   absent means simple rotation, matching `state-composition.ts`'s `setSymmetryTwist`
  *   and `persist-look.ts`'s `decodeSymmetry`, which both normalize a `0` twist to
  *   an absent field rather than storing it.
  *
@@ -1007,7 +1008,7 @@ const NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xz" };
  *   positions.
  *
  * This is the exact routing formula every other flat/4D call site shares
- * (`state.ts`'s `systemIsNonFlat`, `morph.ts`'s `lerpSystem`), so it can never
+ * (`state-view.ts`'s `systemIsNonFlat`, `morph.ts`'s `lerpSystem`), so it can never
  * drift from what the app itself would render for the same parts. It also
  * means the FLAT branch never needs a `symmetry3D`-style narrowing guard the
  * way the flame/voxel worker cores do for their unconditionally-built 3D

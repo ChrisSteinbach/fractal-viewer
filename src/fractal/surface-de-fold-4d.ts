@@ -31,7 +31,7 @@ import {
   SURFACE_FOLD_SPHEREFOLD,
 } from "./surface-de-state";
 import type { SurfaceDE4 } from "./surface-de-state-4d";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The 4D fold descent, the twin of `surface-de-fold.ts`, with the slab

@@ -6,7 +6,7 @@ import {
   surfaceLightFloats,
   type SurfaceExposure,
 } from "./surface-exposure";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const at = (stops: number): SurfaceExposure => resolveSurfaceExposure(stops)!;
 const show = (light: Vec3, exposure: SurfaceExposure): Vec3 =>

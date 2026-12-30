@@ -46,10 +46,12 @@
  */
 import {
   SPHAIRAHEDRON_FAMILIES,
+  type SphairahedronFamilyId,
+} from "../fractal/sphairahedron-geometry";
+import {
   SPHAIRAHEDRON_MAX_FACE_SLOTS,
   resolveSphairahedron,
   type SphairahedronAuthored,
-  type SphairahedronFamilyId,
 } from "../fractal/sphairahedron";
 import {
   CLASSIC_SURFACE_FINISH,

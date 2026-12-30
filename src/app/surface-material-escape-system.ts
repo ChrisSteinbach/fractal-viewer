@@ -15,9 +15,9 @@ import {
 } from "../fractal/escape-de";
 import type { ResolvedTiling } from "../fractal/tiling";
 import { SURFACE_MAX_MAPS } from "./surface-system-program";
-import { SYM_PLANE_CODE } from "../fractal/surface-de";
-import type { ShapeSpec } from "../fractal/shapes";
-import type { ShapeTrap, Vec3 } from "../fractal/types";
+import { SYM_PLANE_CODE } from "../fractal/surface-de-state";
+import type { ShapeSpec, ShapeTrap } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type * as THREE from "three";
 import {
   applyShapeTrapInstall,

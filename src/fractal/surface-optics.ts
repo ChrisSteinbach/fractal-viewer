@@ -1,6 +1,6 @@
 import { DIELECTRIC_ABSORPTION, DIELECTRIC_IOR } from "./surface-dielectric";
 import { SURFACE_OPTICS_MODELS, type SurfaceOptics } from "./types";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The optical-model document vocabulary — `surface-pattern.ts`'s role one

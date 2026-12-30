@@ -19,8 +19,8 @@
  */
 
 import type { Variation, VariationType } from "./types";
-import { NO_PRE_AFFINE_COUPLING } from "./variations";
-import type { PreAffineCoupling } from "./variations";
+import { NO_PRE_AFFINE_COUPLING } from "./variation-params";
+import type { PreAffineCoupling } from "./variation-params";
 import { PREVIEW_FRAME_QUANTILE } from "./variation-preview";
 import type { PreviewPlane } from "./variation-preview";
 

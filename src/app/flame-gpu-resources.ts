@@ -6,19 +6,22 @@
  * `flame-gpu-backend.ts` owns the device, and destroying that reclaims
  * whatever a failed build left behind.
  */
-import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../fractal/flame-gpu";
+import {
+  BYTES_PER_GPU_BUCKET,
+  WORKGROUP_SIZE,
+} from "../fractal/flame-gpu-wire";
 import { FLAME_GPU_ADAPTIVE_WGSL } from "../fractal/flame-gpu-adaptive";
 import {
   DOWNSAMPLE_PARAMS_BYTES,
   FLAME_GPU_DOWNSAMPLE_WGSL,
   packGpuDownsample,
 } from "../fractal/flame-gpu-downsample";
-import { FlameGpuSizeError } from "./flame-worker-core";
+import { FlameGpuSizeError } from "./flame-accum-backend";
 import { NUM_CHAINS } from "./flame-gpu-program";
 import type { GpuProgramSpec } from "./flame-gpu-program";
 
 /** Bytes per display-resolution downsample bucket: interleaved f32 [hits, r,
- * g, b] — see flame-gpu.ts's FLAME_GPU_DOWNSAMPLE_WGSL doc. */
+ * g, b] — see flame-gpu-downsample.ts's FLAME_GPU_DOWNSAMPLE_WGSL doc. */
 export const DISPLAY_BUCKET_BYTES = 16;
 
 /** Smallest workgroup count covering `total` invocations at `size` per
@@ -408,7 +411,7 @@ async function createDownsampleStage(
   // downsampleFlame. Shared verbatim by the 3D and 4D programs (the filter
   // is linear, so the 4D buckets' extra fixed-point weight factor divides
   // out in the program's convertDisplay instead — see
-  // flame-gpu-4d.ts's convertGpuDisplayHistogram4).
+  // flame-gpu-histogram.ts's convertGpuDisplayHistogram4).
   const packedDownsample = packGpuDownsample(
     program.width,
     program.height,

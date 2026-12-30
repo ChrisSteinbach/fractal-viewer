@@ -1,16 +1,18 @@
 import { createHash } from "node:crypto";
 import {
   bakePreparedMeshSdf,
+  installSerializedMeshSdfBake,
+  serializeMeshSdfBake,
+  type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
   installCustomMeshAsset,
   installSerializedCustomMeshAsset,
-  installSerializedMeshSdfBake,
   serializeCustomMeshAsset,
-  serializeMeshSdfBake,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
-  type SerializedMeshSdfBake,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import { prepareCustomMeshObj } from "../fractal/custom-mesh";
 import {
   CUSTOM_MESH_BAKE_STORE,

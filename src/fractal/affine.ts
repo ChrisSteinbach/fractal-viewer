@@ -1,4 +1,5 @@
-import type { Affine, SymmetryPlane, Transform, Vec3 } from "./types";
+import type { Affine, SymmetryPlane, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * # One affine vocabulary, and where the post-affine does NOT live

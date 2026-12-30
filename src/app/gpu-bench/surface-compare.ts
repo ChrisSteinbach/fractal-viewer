@@ -3,13 +3,11 @@
  * family, and the canary that tells a device gone wrong from a kernel gone wrong.
  */
 import { mulberry32 } from "../../fractal/rng";
-import {
-  SURFACE_FOLD_BEAM_WIDTH,
-  buildSurfaceDE,
-} from "../../fractal/surface-de";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
 import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
-import type { Vec3 } from "../../fractal/types";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { Vec3 } from "../../fractal/vec";
 import { describeError } from "./page";
 import {
   SURFACE_AFFINE_LADDER_WIDTH,

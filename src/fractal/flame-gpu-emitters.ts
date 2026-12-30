@@ -5,10 +5,10 @@
  * these directly and write only their own slot header around them.
  */
 import { rotationMatrixXYZ } from "./affine";
-import { meshAsset } from "./mesh-shapes";
+import { meshAsset } from "./mesh-registry";
 import { primitiveVolume, resolvePoseScale } from "./shapes";
-import type { ShapePart, ShapePose, ShapePrimitive } from "./shapes";
-import type { Vec3 } from "./types";
+import type { ShapePart, ShapePose, ShapePrimitive } from "./types";
+import type { Vec3 } from "./vec";
 
 /** One `EmitterPart`'s element offsets within its own 24-element block
  * (see {@link EMITTER_PART_STRIDE_BYTES}'s WGSL `EmitterPart` doc): two
@@ -25,7 +25,7 @@ const EP_ROT2 = 20;
 // ------------------------------------------------------- shape emitters
 //
 // Everything below is DIMENSION-FREE (the shape vocabulary is 3D always —
-// shapes.ts's own parity statement): flame-gpu-4d.ts's writeSlot4Emitter
+// shapes.ts's own parity statement): flame-gpu-4d-pack.ts's writeSlot4Emitter
 // calls these directly rather than restating them, exactly like
 // packChaosRowsTable/packVariations/writeColorEntry above.
 

@@ -9,7 +9,7 @@ import { balloonBall } from "./balloon-ball";
 import { buildBalloonFromBall, invertBalloon } from "./balloon";
 import { mulberry32 } from "./rng";
 import { shapeSdf } from "./shapes";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec, Transform } from "./types";
 import {
   estimateBulbDistanceTiled,
   estimateDistance4RefinedTiled,
@@ -34,27 +34,18 @@ import {
   tilingSlabPieces,
 } from "./tiling";
 import type { TilingGroup, TilingGroupInfo } from "./tiling";
-import {
-  estimateDistance,
-  estimateDistanceRefined,
-  surfaceOriginVisibleRadius,
-} from "./surface-de";
+import { estimateDistance, estimateDistanceRefined } from "./surface-de";
+import { surfaceOriginVisibleRadius } from "./surface-de-state";
 import { estimateDistance4, estimateDistance4Refined } from "./surface-de-4d";
-import { estimateEscapeDistance } from "./escape-de";
-import { estimateBulbDistance } from "./bulb-de";
-import { estimateEscapeDistance4 } from "./escape-de-4d";
-import { buildBulbDE } from "./bulb-de";
-import { buildEscapeDE } from "./escape-de";
-import { buildEscapeDE4 } from "./escape-de-4d";
-import { buildSurfaceDE } from "./surface-de";
-import { buildSurfaceDE4 } from "./surface-de-4d";
-import {
-  mandelbulbClassic,
-  mandelboxKifs,
-  pentatope,
-  sierpinskiTetrahedron,
-} from "./presets";
-import type { Transform, Vec3, Vec4 } from "./types";
+import { estimateEscapeDistance, buildEscapeDE } from "./escape-de";
+import { estimateBulbDistance, buildBulbDE } from "./bulb-de";
+import { estimateEscapeDistance4, buildEscapeDE4 } from "./escape-de-4d";
+import { buildSurfaceDE } from "./surface-de-build";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { mandelbulbClassic } from "./presets-escape";
+import { mandelboxKifs } from "./presets-surface";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
+import type { Vec3, Vec4 } from "./vec";
 
 /** The 3D groups — the fold's dimension must match the query's. */
 const GROUPS3: TilingGroup[] = ["a3", "b3", "h3"];

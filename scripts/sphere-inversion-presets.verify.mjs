@@ -54,7 +54,7 @@ import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-/** The menu group, in table order, read from `presets.ts`. */
+/** The menu group, in table order, read from `presets-tables.ts`. */
 const PRESETS = await loadSiPresets();
 
 /** A settled showcase must cover at least this share of the pane. A frame

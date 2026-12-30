@@ -14,7 +14,7 @@ import {
 import { expandPreBandStamps } from "./surface-de-stamps";
 import { ESCAPE_FACTOR } from "./surface-de-state";
 import type { SurfaceDE } from "./surface-de-state";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The 3D affine descent: one beam ladder for the ordinary and the

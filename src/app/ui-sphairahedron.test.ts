@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { Ui, type UiHandlers } from "./ui";
-import { initialState, setSphairahedron } from "./state";
-import type { AppState } from "./state";
-import { applyScalarControl } from "./control-spec";
+import { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
+import { initialState } from "./state-initial";
+import { setSphairahedron } from "./state-subjects";
+import type { AppState } from "./state-model";
+import { applyScalarControl } from "./control-spec-core";
 import { defaultSphairahedronBlock } from "./sphairahedron-controls";
 import indexHtml from "./index.html?raw";
 

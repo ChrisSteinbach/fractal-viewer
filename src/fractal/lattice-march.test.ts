@@ -16,7 +16,7 @@ import {
 } from "./lattice-march";
 import { rotationMatrix4 } from "./affine4";
 import { mirrorLatticeCoordinate } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const IDENTITY4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 

@@ -1,11 +1,11 @@
 import { createThumbnails } from "./thumbnail-patch";
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import { presetLoadState } from "./preset-load";
-import { initialState, setRenderMode, type RenderMode } from "./state";
-import {
-  SurfaceComputeUnavailableError,
-  type SurfaceComputeRenderer,
-} from "./surface-compute";
+import { initialState } from "./state-initial";
+import { setRenderMode } from "./state-view";
+import type { RenderMode } from "./state-model";
+import { SurfaceComputeUnavailableError } from "./surface-compute-setup";
+import type { SurfaceComputeRenderer } from "./surface-compute";
 import { parseSurfaceQuery } from "./surface-query";
 import { SurfaceSession, type SurfaceSessionDeps } from "./surface-session";
 import { drawsBlocksOf, noSurfaceSession } from "./surface-session-facts";

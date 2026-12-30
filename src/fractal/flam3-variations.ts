@@ -58,8 +58,8 @@ import { clamp } from "./vec";
 /**
  * flam3's parameterized, coupled and weight-bound maps, spelled as flam3 spells
  * them: the builders `composeVariations` binds once per blend, and the classic
- * instances the `VARIATIONS` catalog lists. `variations.ts` re-exports this
- * module; `flam3-variations4.ts` is its 4D twin.
+ * instances the `VARIATIONS` catalog lists. `flam3-variations4.ts` is its 4D
+ * twin.
  */
 
 /** C's `(int)` truncation of a double as x86-64 executes it (`cvttsd2si`):

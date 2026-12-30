@@ -55,7 +55,7 @@ import type {
   SphereInversionAuthored,
   SphereInversionSeedKind,
 } from "../fractal/sphere-inversion";
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets";
+import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets-tables";
 
 /** The numeric fields the panel exposes. The cut DIRECTION stays
  * document-only: no public range was measured for it. */

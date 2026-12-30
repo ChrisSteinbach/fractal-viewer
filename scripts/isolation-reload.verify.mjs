@@ -13,11 +13,11 @@
  * reload window is real, current-session interaction — but it used to vanish
  * with nothing to blame: the scene document survives the trip (it lives in
  * the `#v1=` hash, which the reloaded page restores verbatim), yet
- * `AppState.renderMode` is session-only by design (`state.ts`) and was never
+ * `AppState.renderMode` is session-only by design (`state-model.ts`) and was never
  * carried across, so picking a Flame-group preset — or switching render mode
  * by hand — inside the window came back in Points mode after reload, with no
  * trace of the choice. `swirl` is exactly such a preset
- * (`PRESET_RENDER_HINTS.swirl === "flame"`, see `src/fractal/presets.ts`): a
+ * (`PRESET_RENDER_HINTS.swirl === "flame"`, see `src/fractal/presets-tables.ts`): a
  * correct app that has just loaded `swirl` and then isolation-reloads must
  * still show Flame mode afterward. The fix (`src/app/isolation-handoff.ts` +
  * the `onBeforeIsolationReload`/`consumeIsolationHandoff` wiring in
@@ -116,7 +116,7 @@ const BOOT_TIMEOUT_MS = 30_000;
  * worker round trip, but a cheap one on SwiftShader. */
 const PRESET_TIMEOUT_MS = 20_000;
 
-/** `PRESET_RENDER_HINTS.swirl === "flame"` — see src/fractal/presets.ts. */
+/** `PRESET_RENDER_HINTS.swirl === "flame"` — see src/fractal/presets-tables.ts. */
 const PRESET_VALUE = "swirl";
 
 /** What step 6 picks. The ready-made scenes bring a camera and a 4D turn of

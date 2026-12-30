@@ -34,8 +34,8 @@ import type {
   ShapeTrap,
   SymmetryParams,
   Transform,
-  Vec3,
 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The render mode a preset was authored to showcase, for presets
@@ -283,7 +283,7 @@ export const PRESET_PALETTES: Partial<Record<Preset, FlamePaletteId>> = {
  * preset declare a symmetry it does not have. Keyed by {@link Preset} so
  * `main.ts` looks one up by the name `presetTransforms` just used, and held
  * as a plain value like {@link PRESET_PALETTES} rather than a factory —
- * main.ts reads the fields into `state.ts`'s clamping setters and never
+ * main.ts reads the fields into the state's clamping setters and never
  * stores the object, so there is nothing here to mutate.
  *
  * ABSENT MEANS OFF, not "leave whatever was there" — {@link PRESET_FINALS}'s

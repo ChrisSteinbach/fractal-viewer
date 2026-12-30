@@ -1,41 +1,40 @@
+import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
+import { buildSurfaceDE } from "./surface-de-build";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
   estimateDistance,
   estimateDistanceRefined,
-  evaluateSurfaceNativeCarriers,
-  MAX_DESCENT_DEPTH,
-  setFoldFrontierTap,
-  SURFACE_FOLD_BEAM_WIDTH,
-  SURFACE_FOLD_BOXFOLD,
-  SURFACE_FOLD_SPHEREFOLD,
   surfaceDescentCostWeight,
   surfaceShadeDeWidth,
   SURFACE_SHADE_DE_FAN_LIMIT_WEBGL,
+} from "./surface-de";
+import { evaluateSurfaceNativeCarriers } from "./surface-de-carriers";
+import {
+  MAX_DESCENT_DEPTH,
+  SURFACE_FOLD_BEAM_WIDTH,
+  SURFACE_FOLD_BOXFOLD,
+  SURFACE_FOLD_SPHEREFOLD,
   surfaceOriginVisibleRadius,
+} from "./surface-de-state";
+import { setFoldFrontierTap } from "./surface-de-fold";
+import {
   transformSeparatedSigmas,
   transformSigmas,
-} from "./surface-de";
-import type {
-  FoldFrontierCandidate,
-  SurfaceDE,
-  SurfaceDEMap,
-} from "./surface-de";
-import { prepareSurface } from "./surface-de-prepare";
+} from "./surface-de-transforms";
+import type { FoldFrontierCandidate } from "./surface-de-fold";
+import type { SurfaceDE, SurfaceDEMap } from "./surface-de-state";
 import { calibrateSurfaceNativeCarriers } from "./surface-pattern";
-import { applyAffine, composeAffine } from "./affine";
+import { applyAffine, composeAffine, symmetryRotation } from "./affine";
 import { runChaosGame } from "./chaos-game";
-import { symmetryRotation } from "./affine";
 import type { ChaosGameResult } from "./chaos-game";
 import {
   defaultTransforms,
-  gearworks,
-  mandelboxKifs,
   mengerSponge,
-  PRESET_SCHEDULES,
-  presetTransforms,
   sierpinskiTetrahedron,
-} from "./presets";
+} from "./presets-flakes";
+import { gearworks } from "./presets-compositions";
+import { mandelboxKifs } from "./presets-surface";
+import { PRESET_SCHEDULES } from "./presets-tables";
+import { presetTransforms } from "./presets-catalog";
 import { mulberry32 } from "./rng";
 import { SHAPE_MARCH_SAFETY } from "./shapes";
 import {
@@ -44,9 +43,10 @@ import {
   resolveFoldRadii,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
-} from "./variations";
+} from "./variation-folds";
 import { condensationTerm3 } from "./condensation-de";
-import type { SymmetryParams, SymmetryPlane, Transform, Vec3 } from "./types";
+import type { SymmetryParams, SymmetryPlane, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Sample points on the band union, in the condensation placement order the
  * descent inverts: the emitter's affine places the C0 shape (level 0), and

@@ -811,7 +811,7 @@ they say more.
   (w-support, colour bounds) stays the entry keyframe's for the whole block,
   and a kaleidoscope change crossfades through `lerpSymmetry`'s `blend` exactly
   as the Points morph does (`setSystem` carries it; both GPU packers thin
-  rotated copies through `chaos-game.ts`'s shared `expandedSlotWeights`, the
+  rotated copies through `chaos-game-prepare.ts`'s shared `expandedSlotWeights`, the
   CPU oracle's table).
   A SURFACE block runs the same clock inside the live session:
   `surface-motion-block.ts` (`docs/modules/app-surface-compute.md`). The

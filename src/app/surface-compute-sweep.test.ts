@@ -4,7 +4,7 @@ import {
   SURFACE_GPU_RAY_PLANE as PLANE,
   SURFACE_GPU_RAY_EXHAUSTED as EXHAUSTED,
   SURFACE_GPU_RAY_HIT as HIT,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-layout";
 import {
   SurfaceDispatchSchedule,
   type SurfaceScheduleOptions,

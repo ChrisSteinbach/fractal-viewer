@@ -1,14 +1,15 @@
-import { pentatope } from "../fractal/presets";
-import type { Vec3 } from "../fractal/types";
+import { pentatope } from "../fractal/presets-flakes";
+import type { Vec3 } from "../fractal/vec";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import {
   cloneSurfaceParams,
-  initialState,
   setSurfaceDepthOfField,
   setSurfaceFocus,
-  type AppState,
-} from "./state";
+} from "./state-renderers";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 
 const surfaceOnTheWire = (state: AppState): Record<string, unknown> => {
   const encoded = encodeScene(toSnapshot(state)).slice(3);

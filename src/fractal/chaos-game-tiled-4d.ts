@@ -1,7 +1,6 @@
 /**
  * Raw-4D twin of `chaos-game-tiled.ts`: the ordinary 4D orbit, schedule and
  * lens, with a sink that emits each accepted source point's xyzw tiling images.
- * `chaos-game-4d.ts` re-exports it.
  */
 
 import type { ChaosGame4Result } from "./chaos-game-4d";
@@ -25,9 +24,9 @@ import {
   createPointTilingPointsState,
   pointTilingPointsAttemptLimit,
   visitPointTilingPointsAttemptBounded,
-  type PointTilingPlan,
   type PointTilingPointsState,
 } from "./point-tiling";
+import type { PointTilingPlan } from "./point-tiling-plan";
 import type { IterationRng, Rng } from "./rng";
 import type {
   Bounds4,
@@ -35,8 +34,8 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform4,
-  Vec4,
 } from "./types";
+import type { Vec4 } from "./vec";
 
 /** Raw-4D tiled Points result. Image and canonical-source arrays remain
  * parallel so source-attached color survives replication while image xyzw

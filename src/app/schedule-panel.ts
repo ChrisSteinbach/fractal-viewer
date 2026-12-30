@@ -1,5 +1,5 @@
 /** System B and depth-lift inputs, including their exact numeric companions. */
-import { MAX_SCHEDULE_DEPTH } from "../fractal/chaos-game";
+import { MAX_SCHEDULE_DEPTH } from "../fractal/chaos-game-prepare";
 import {
   NO_DEPTH_LIFT,
   resolveDepthLift,
@@ -14,7 +14,7 @@ import {
   type PanelContext,
 } from "./panel-applicability";
 import type { ScheduleHandlers } from "./schedule-editor";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 
 export class SchedulePanel {
   private handlers: ScheduleHandlers | null = null;

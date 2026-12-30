@@ -1,9 +1,9 @@
 import { systemPartsAreNonFlat } from "../fractal/affine4";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
-import { sierpinskiTetrahedron } from "../fractal/presets";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import { sierpinskiTetrahedron } from "../fractal/presets-flakes";
 import type { Transform } from "../fractal/types";
-import { initialState } from "./state";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import {
   CROSSOVER_ALGORITHM_VERSION,
   createEvolutionCrossoverAttempt,

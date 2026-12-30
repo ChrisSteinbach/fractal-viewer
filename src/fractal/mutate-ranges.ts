@@ -56,7 +56,7 @@ export const ROTATION_JITTER = 0.12;
  * `POSITION_RANGE`) so a mutant's maps stay near where the original put them. */
 export const POSITION_JITTER = 0.08;
 
-/** Position clamp, mirroring the editor's position slider range (`ui.ts`'s
+/** Position clamp, mirroring the editor's position slider range (`editor-affine.ts`'s
  * `CHANNELS.position`, `±3`): repeated mutation never drifts a position past
  * it. */
 export const POSITION_CLAMP = 3;
@@ -95,7 +95,7 @@ export const SHEAR_JITTER = 0.05;
  * that authors none. */
 export const POST_JITTER = 0.05;
 
-/** Shear clamp, mirroring the editor's Shear slider range (`ui.ts`'s
+/** Shear clamp, mirroring the editor's Shear slider range (`editor-affine.ts`'s
  * `CHANNELS.shear`, `±2`). */
 export const SHEAR_CLAMP = 2;
 
@@ -106,7 +106,7 @@ export const SHEAR_CLAMP = 2;
 export const VARIATION_WEIGHT_JITTER_HALF_RANGE = 0.2;
 
 /** Variation weight MAGNITUDE clamp, mirroring the editor's variation-weight
- * slider span (`ui.ts`'s `VARIATION_WEIGHT_MIN`/`MAX` is `[-2, 2]`).
+ * slider span (`variation-rows.ts`'s `VARIATION_WEIGHT_MIN`/`MAX` is `[-2, 2]`).
  * The clamp acts on `|weight|` with the sign restored afterwards: the `0.05`
  * floor (not `0`) keeps a mutation from silently deleting a variation the
  * base system deliberately carried, and restoring the sign keeps it from
@@ -123,7 +123,7 @@ export const VARIATION_WEIGHT_CLAMP_MAX = 2;
  * order as the 3D position jitter. */
 export const W_POSITION_JITTER = 0.08;
 
-/** `w.position` clamp, mirroring `state.ts`'s `MIN`/`MAX_W_POSITION` (the
+/** `w.position` clamp, mirroring `state-params.ts`'s `MIN`/`MAX_W_POSITION` (the
  * Position W slider's own range). */
 export const W_POSITION_CLAMP = 1.5;
 
@@ -136,7 +136,7 @@ export const W_ROTATION_JITTER = 0.12;
 export const W_SCALE_JITTER_HALF_RANGE = 0.08;
 
 /**
- * `w.scale` magnitude clamp, mirroring `state.ts`'s `MIN`/`MAX_W_SCALE` — the
+ * `w.scale` magnitude clamp, mirroring `state-params.ts`'s `MIN`/`MAX_W_SCALE` — the
  * Scale W slider's own `[0.05, 1.5]` span. Deliberately NOT the plain 3D
  * scale's `2` ceiling: the two sliders are independently ranged in the
  * editor (`ui.ts`), and this module mirrors each field's own control rather
@@ -150,7 +150,7 @@ export const W_SCALE_CLAMP_MAX = 1.5;
  * `U(-0.05, 0.05)`, matching the 3D shear jitter. */
 export const W_SHEAR_JITTER = 0.05;
 
-/** `w.shear` clamp, mirroring `state.ts`'s `MIN`/`MAX_W_SHEAR` (`±2`). */
+/** `w.shear` clamp, mirroring `state-params.ts`'s `MIN`/`MAX_W_SHEAR` (`±2`). */
 export const W_SHEAR_CLAMP = 2;
 
 /** Additive jitter half-range for `colorIndex`: `U(-0.05, 0.05)` —
@@ -210,7 +210,7 @@ export const FOLD_RADIUS_JITTER_HALF_RANGE = 0.08;
  * length field here — there is no editor slider for either yet to
  * mirror instead. `minRadius` is additionally capped at the resolved
  * `fixedRadius` by {@link jitterVariationEntry} itself, mirroring
- * `variations.ts`'s `resolveFoldRadii` domain rule that the mid shell can
+ * `variation-folds.ts`'s `resolveFoldRadii` domain rule that the mid shell can
  * never invert backwards.
  */
 export const FOLD_RADIUS_CLAMP_MIN = 0.05;

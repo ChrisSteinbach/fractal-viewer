@@ -17,7 +17,8 @@ import {
   DriftShow,
 } from "./drift";
 import { DriftPolicy } from "./drift-policy";
-import { decodeScene, type SceneSnapshot } from "./persist";
+import { decodeScene } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 
 export type DriftSource = "random" | "collection";
 

@@ -20,7 +20,7 @@ import {
 import { expandPreBandStamps4 } from "./surface-de-stamps-4d";
 import { ESCAPE_FACTOR } from "./surface-de-state";
 import type { SurfaceDE4 } from "./surface-de-state-4d";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The refined 4D affine descent: a self-contained beam ladder with its
@@ -356,7 +356,7 @@ export function descend4Refined(
       de,
       depth + 1,
     );
-    // The finite band's last level (surface-de.ts's condensationLastLevel,
+    // The finite band's last level (surface-de-query.ts's condensationLastLevel,
     // the one rule): no certificate folds, and the descent ends here.
     const lastLevel = condensationLastLevel(de, futureCondensation);
     // The two smallest-key candidates this level, key-ascending. The

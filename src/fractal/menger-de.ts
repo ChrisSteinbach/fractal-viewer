@@ -51,7 +51,7 @@
  */
 import { rotationMatrixXYZ } from "./affine";
 import type { MengerTwistConstruction } from "./menger-twist";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * March step scale. 1.0 — the estimate is exact per level (module doc),

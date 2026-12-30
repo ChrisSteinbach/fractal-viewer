@@ -36,7 +36,7 @@
  * and for a refusal the change that lets the leg morph in place.
  */
 
-import { canonicalJson } from "../fractal/morph";
+import { canonicalJson } from "../fractal/morph-blocks";
 import type { MorphSystem } from "../fractal/morph";
 import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
@@ -68,10 +68,10 @@ import {
   surfaceComputeSessionPlan,
   surfaceComputeSessionShape,
   surfaceComputeSessionShapeMismatch,
-} from "./surface-compute";
-import type { SurfaceComputeSessionSettings } from "./surface-compute";
-import { surfaceComputePreferred } from "./surface-eligibility";
-import type { SurfaceRouteKind } from "./surface-eligibility";
+} from "./surface-compute-plan";
+import type { SurfaceComputeSessionSettings } from "./surface-compute-plan";
+import { surfaceComputePreferred } from "./surface-eligibility-engine";
+import type { SurfaceRouteKind } from "./surface-eligibility-types";
 import {
   escapeSystemWantPost,
   surfaceSystemProgramMismatch,
@@ -81,8 +81,8 @@ import {
   surface4SystemProgramMismatch,
   surface4SystemWants,
 } from "./surface-system-program-4d";
-import { morphSystemOf } from "./state";
-import type { AppState } from "./state";
+import { morphSystemOf } from "./state-composition";
+import type { AppState } from "./state-model";
 
 /** The document fields a leg reads. */
 export type SurfaceLegDocument = Pick<

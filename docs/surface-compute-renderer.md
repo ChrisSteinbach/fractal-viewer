@@ -1849,7 +1849,7 @@ outright with no way back. That rate logic is exactly why the cap's rise,
 once the seed removed the volume, was MEASURED in the app rather than
 assumed (below). **THE FRAME PREFILL IS NOW SEEDED ON THE DEVICE.** `runFrame` no longer
 stages `color`, `layer` or `states` through the queue: one `seedFrame`
-dispatch (`surface-de-gpu.ts`'s `surfaceComputeSeedWgsl`) writes all three
+dispatch (`surface-de-gpu-helpers.ts`'s `surfaceComputeSeedWgsl`) writes all three
 per ray — state `(-1, ACTIVE, 0, 0)`, the uncovered layer, the pixel's own
 backdrop — reading the shade uniform the frame already uploads, so the
 megabytes this ceiling is about stop being queued at all. What a frame

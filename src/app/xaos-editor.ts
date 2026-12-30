@@ -1,12 +1,11 @@
 /** Compose isolated systems and drive the document's transition weights.
  * History and renderer timing belong to the shared transform edit path. */
 import type { Transform } from "../fractal/types";
-import type {
-  CustomMeshAssetId,
-  pinCustomMeshAssets,
-} from "../fractal/mesh-shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { pinCustomMeshAssets } from "../fractal/mesh-registry";
 import type { CompositionSources } from "./composition-source";
-import { encodeScene, toSnapshot } from "./persist";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,
@@ -16,9 +15,9 @@ import {
   computeXaosBlockOffset,
   setChaosCell,
   setChaosLeak,
-  setTransforms,
-  type AppState,
-} from "./state";
+} from "./state-xaos";
+import { setTransforms } from "./state-composition";
+import type { AppState } from "./state-model";
 
 export interface XaosHandlers {
   onXaosAddBlock(source: string, balanceWeights: boolean): void;

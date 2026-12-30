@@ -1,6 +1,7 @@
-import { encodeScene, toSnapshot } from "./persist";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { SurfaceLegFrames } from "./surface-leg-verdict";
 import { judgeSurfaceLegVerdict } from "./surface-leg-verdict-worker-core";
 

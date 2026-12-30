@@ -15,13 +15,13 @@
  * it happens, and the reloaded page's boot sequence reads both back, so a
  * transform edit or a preset's authored system round-trips intact.
  *
- * `AppState.renderMode` does not, and deliberately so (see `state.ts`'s
- * `AppState.renderMode` doc and `persist.ts`'s `SceneSnapshot`, which omits
+ * `AppState.renderMode` does not, and deliberately so (see `state-model.ts`'s
+ * `AppState.renderMode` doc and `scene-snapshot.ts`'s `SceneSnapshot`, which omits
  * it): the app boots into the `"points"` explorer unless a link asks for
  * another renderer, which only its sender can make it do — a shared link must
  * never silently drop its opener into a flame/solid/surface render nobody
  * chose. That rule is exactly right for every load EXCEPT this one: a
- * preset's render-mode hint (`PRESET_RENDER_HINTS`, see `presets.ts` /
+ * preset's render-mode hint (`PRESET_RENDER_HINTS`, see `presets-tables.ts` /
  * `main.ts`) or a manual mode switch chosen inside the reload window is a
  * real, current-session user action, not scene content — yet the reload
  * throws it away with nothing to blame, because the restore that follows is a
@@ -55,7 +55,7 @@
  * itself, which is session-only for the same reason. A localStorage handoff
  * would leak "boot into flame" into every FUTURE visit from this browser,
  * not just the one reloaded page it was written for — silently reintroducing
- * exactly the boot behavior `persist.ts`'s `SceneSnapshot` was designed to
+ * exactly the boot behavior `scene-snapshot.ts`'s `SceneSnapshot` was designed to
  * guarantee never happens.
  *
  * Why consumption CLEARS the entry (read-and-clear, exactly like
@@ -70,8 +70,8 @@
  * `history` — this is a volatile session bridge, not part of the shareable
  * scene document.
  */
-import { RENDER_MODES } from "./state";
-import type { RenderMode } from "./state";
+import { RENDER_MODES } from "./state-model";
+import type { RenderMode } from "./state-model";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -83,7 +83,7 @@ import type { RenderMode } from "./state";
  * one-shot, read-and-clear contract without changing the storage key.
  */
 export interface IsolationHandoff {
-  /** The render mode in effect just before the reload — see `state.ts`'s
+  /** The render mode in effect just before the reload — see `state-model.ts`'s
    * `AppState.renderMode` and `RENDER_MODES` for the vocabulary. Points leaves
    * it to the address, where a link may still ask for another. */
   renderMode: RenderMode;

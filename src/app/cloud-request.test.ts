@@ -2,11 +2,13 @@ import {
   canonicalColorSourceByteCeiling,
   MAX_CANONICAL_COLOR_SOURCE_BYTES,
 } from "./cloud-worker-core";
-import { MAX_NUM_POINTS } from "./state";
-import { pentatope, sierpinskiTetrahedron } from "../fractal/presets";
+import { MAX_NUM_POINTS } from "./state-params";
+import { pentatope, sierpinskiTetrahedron } from "../fractal/presets-flakes";
 import { cloudIsNonFlat, documentCloudParams } from "./cloud-request";
 import { presetLoadState } from "./preset-load";
-import { initialState, morphSystemOf, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import { morphSystemOf } from "./state-composition";
+import type { AppState } from "./state-model";
 
 const flat: AppState = {
   ...initialState(false),

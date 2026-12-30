@@ -19,7 +19,7 @@
  * left-to-right over the list: `d = min(d, part)` for `"union"`,
  * `max(d, part)` for `"intersect"` — so `[A, B∩, C]` reads `((A ∩ B) ∪ C)`.
  * Part 0 must be `"union"` (there is nothing yet for it to intersect), and
- * both structural rules throw `RangeError` (`chaos-game.ts`'s
+ * both structural rules throw `RangeError` (`chaos-game-prepare.ts`'s
  * `MAX_TRANSFORMS` precedent).
  *
  * THE SDF CONTRACT. Every analytic primitive body is the exact Euclidean
@@ -157,28 +157,16 @@
  *
  * Pure: no Three.js, no DOM, no imports outside `src/fractal/`.
  */
-import type {
-  ShapePart,
-  ShapePose,
-  ShapePrimitive,
-  ShapeSpec,
-  Vec3,
-} from "./types";
+import type { ShapePart, ShapePose, ShapePrimitive, ShapeSpec } from "./types";
+import type { Vec3 } from "./vec";
 import { rotationMatrixXYZ } from "./affine";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
-import {
-  bakeMeshSdf,
-  isCatalogMeshAssetId,
-  isMeshAssetId,
-  meshAsset,
-  meshAssetCatalogIndex,
-  sampleMeshSdf,
-  sampleMeshSurface,
-} from "./mesh-shapes";
-import type { MeshAssetId } from "./mesh-shapes";
-
-export type { ShapePart, ShapePose, ShapePrimitive, ShapeSpec } from "./types";
+import { bakeMeshSdf, sampleMeshSdf } from "./mesh-bake";
+import { isCatalogMeshAssetId, isMeshAssetId } from "./mesh-asset";
+import { meshAsset, meshAssetCatalogIndex } from "./mesh-registry";
+import { sampleMeshSurface } from "./mesh-query";
+import type { MeshAssetId } from "./mesh-asset";
 
 /** Most parts one spec may hold — the future GPU packers' fixed block size,
  * `MAX_TRANSFORMS`'s role one vocabulary over. */

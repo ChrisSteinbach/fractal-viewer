@@ -1,13 +1,14 @@
-import { symmetryRotation } from "./affine";
-import { rotationMatrix4 } from "./affine4";
 import {
+  symmetryRotation,
   applyAffine,
   composeAffine,
   decomposeAffine,
   rotationMatrixXYZ,
   shearMatrix,
 } from "./affine";
-import type { Transform, Vec3 } from "./types";
+import { rotationMatrix4 } from "./affine4";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 const HALF_PI = Math.PI / 2;
 

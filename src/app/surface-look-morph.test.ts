@@ -6,9 +6,9 @@ import {
   DEFAULT_SURFACE_LIGHTING,
 } from "../fractal/surface-lighting";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/types";
-import { initialState } from "./state";
-import type { AppState } from "./state";
+import type { Vec3 } from "../fractal/vec";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 import type { SurfaceParams } from "./surface-params";
 import { surfaceLookMorph, surfaceLookOf } from "./surface-look-morph";
 

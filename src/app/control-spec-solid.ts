@@ -4,16 +4,18 @@ import type { PaletteSelection } from "../fractal/palette";
 import {
   PARAM,
   nearestLogDetentIndex,
+  SOLID_ITERATION_DETENTS,
+} from "./state-params";
+import {
   setSolidAmbient,
   setSolidEnvLight,
   setSolidIterations,
   setSolidLightAzimuth,
   setSolidLightElevation,
-  setSolidPaletteId,
   setSolidResolution,
   setSolidThreshold,
-  SOLID_ITERATION_DETENTS,
-} from "./state";
+} from "./state-renderers";
+import { setSolidPaletteId } from "./state-look";
 import {
   detentValue,
   type ControlEffect,

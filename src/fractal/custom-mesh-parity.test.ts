@@ -2,17 +2,13 @@ import { prepareCustomMeshObj } from "./custom-mesh";
 import {
   installCustomMeshAsset,
   meshAsset,
-  meshSdfAtlas,
   uninstallCustomMeshAsset,
-} from "./mesh-shapes";
+} from "./mesh-registry";
+import { meshSdfAtlas } from "./mesh-bake";
 import { mulberry32 } from "./rng";
-import { surfaceMeshSdfWgslSource } from "./surface-de-gpu";
-import {
-  prepareShapeSampler,
-  shapeSdf,
-  shapeSdfSource,
-  type ShapeSpec,
-} from "./shapes";
+import { surfaceMeshSdfWgslSource } from "./surface-de-gpu-helpers";
+import { prepareShapeSampler, shapeSdf, shapeSdfSource } from "./shapes";
+import type { ShapeSpec } from "./types";
 
 const TETRA_OBJ = `
 v 1 1 1

@@ -18,17 +18,16 @@ import {
   realLightGrid,
   type RealLightGrid,
 } from "../fractal/real-light";
-import {
-  REAL_LIGHT_COPY_JOBS,
-  type CopyPlan,
-  type RealLightCopies,
-  type RealLightCopyPipelines,
-  type RealLightShape,
-  type RealLightView,
-  type ShapeCopy,
-} from "./real-light-copy";
+import { REAL_LIGHT_COPY_JOBS, type RealLightCopies } from "./real-light-copy";
+import type {
+  CopyPlan,
+  RealLightCopyPipelines,
+  RealLightShape,
+  RealLightView,
+  ShapeCopy,
+} from "./real-light-view";
 import { floorUnder } from "./real-light-floor";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { RealLightJobs } from "./real-light-jobs";
 import {
   growGrid,

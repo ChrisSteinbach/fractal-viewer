@@ -191,7 +191,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const HALF = 0.5;
 
-/** src/fractal/presets.ts's sierpinskiTetrahedron(), transcribed (plain Node,
+/** src/fractal/presets-flakes.ts's sierpinskiTetrahedron(), transcribed (plain Node,
  * no TS loader for src/). */
 function tetra() {
   return [

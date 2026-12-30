@@ -1,7 +1,7 @@
 import { createPanelRefresh } from "./panel-refresh";
-import { initialState } from "./state";
-import { toSnapshot } from "./persist";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import { toSnapshot } from "./scene-snapshot";
+import type { AppState } from "./state-model";
 
 function setup(
   over: {

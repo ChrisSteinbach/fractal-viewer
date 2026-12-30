@@ -3,7 +3,6 @@ import type { Transform, Variation, VariationType } from "../fractal/types";
 import {
   CLASSIC_BIPOLAR_SHIFT,
   CLASSIC_CURL_PARAMS,
-  CLASSIC_FOLD_RADII,
   CLASSIC_JULIA_PARAMS,
   CLASSIC_PDJ_PARAMS,
   CLASSIC_PERSPECTIVE_ANGLE,
@@ -42,8 +41,11 @@ import {
   CLASSIC_WEDGE_JULIA_PARAMS,
   CLASSIC_AUGER_PARAMS,
   CLASSIC_MOBIUS_PARAMS,
+} from "../fractal/variation-params";
+import {
+  CLASSIC_FOLD_RADII,
   isFoldVariationType,
-} from "../fractal/variations";
+} from "../fractal/variation-folds";
 
 /** The fold family's three authored lengths. */
 type FoldRadiusKey = "minRadius" | "fixedRadius" | "boxLimit";

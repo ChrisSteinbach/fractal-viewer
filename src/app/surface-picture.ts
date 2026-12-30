@@ -14,14 +14,13 @@ import {
   SURFACE_OUTPUT_GAMMA,
   surfaceLightFloats,
 } from "../fractal/surface-exposure";
-import { fromSnapshot, type SceneSnapshot } from "./persist";
+import { fromSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import type { PictureView } from "./picture-view";
-import { initialState, type AppState } from "./state";
-import {
-  SurfaceComputeRenderer,
-  type SurfaceComputeFrame,
-  type SurfaceComputeSessionSystem,
-} from "./surface-compute";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
+import { SurfaceComputeRenderer } from "./surface-compute";
+import type { SurfaceComputeFrame } from "./surface-compute-types";
+import type { SurfaceComputeSessionSystem } from "./surface-compute-plan";
 import { surfacePictureFrame } from "./surface-picture-frame";
 
 /** The picture is traced so many times larger than it comes out. Fine dust needs

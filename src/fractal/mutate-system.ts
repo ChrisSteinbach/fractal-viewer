@@ -11,8 +11,8 @@
  *
  * Every jitter range is deliberately narrow (a few percent of the field's own
  * scale, or a few percent of radians) so the family resemblance survives the
- * nudge; every clamp mirrors the editor's own slider span (`ui.ts`'s
- * `CHANNELS`, `constants.ts`'s `MIN`/`MAX_GUIDE_SCALE`, `state.ts`'s
+ * nudge; every clamp mirrors the editor's own slider span (`editor-affine.ts`'s
+ * `CHANNELS`, `constants.ts`'s `MIN`/`MAX_GUIDE_SCALE`, `state-params.ts`'s
  * `MIN`/`MAX_W_*`), so repeated mutation cannot walk a value out of it. A
  * span is not a domain: presets, typed values and `.flame` imports sit
  * outside it, and `clampFromSource` (`mutate-ranges.ts`) nudges those from
@@ -24,8 +24,8 @@
  * "renders as a real shape" bar ({@link MIN_OCCUPIED_CELLS}), on a few
  * independent probes, before it's handed back.
  *
- * This file is the seeded child (its attempt gate) and the public surface. The
- * rules it draws with are the `mutate-*.ts` modules: ranges, variation entries
+ * This file is the seeded child (its attempt gate). The rules it draws with are
+ * the `mutate-*.ts` modules: ranges, variation entries
  * and their parameters, map fields, structural selection, domains, streams (with
  * the algorithm's version and the lockable domains) and subject blocks.
  */
@@ -62,14 +62,6 @@ import { jitterVariationEntry } from "./mutate-variations";
 import { limitGrowth, mutationNeeds } from "./mutation-needs";
 import { scoreSystem, MIN_OCCUPIED_CELLS } from "./random-system";
 import { subjectOf } from "./subject-variation";
-
-export { mutateSphereInversionBlock } from "./mutate-subject";
-export {
-  MUTATION_DOMAINS,
-  SEEDED_MUTATION_ALGORITHM_VERSION,
-  type MutationDomain,
-  type SeededMutationAlgorithmVersion,
-} from "./mutate-streams";
 
 /** Serializable controls stored with a deterministic mutation node. */
 export interface SeededMutationProfile {

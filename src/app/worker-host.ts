@@ -2,11 +2,11 @@ import type { RenderSessionHandle } from "./render-session";
 import type { createSceneAssets } from "./scene-assets";
 import type { RenderProgress } from "./render-progress";
 import type { Guides } from "./guides";
-import type { FlameWorkerCommand } from "./flame-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-protocol";
 
 import type { SessionMode } from "./renderer-switch";
-import type { AppState } from "./state";
-import type { SceneSnapshot } from "./persist";
+import type { AppState } from "./state-model";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { type SavedSceneMode } from "./collection";
 import type { createThumbnails } from "./thumbnail-patch";
 

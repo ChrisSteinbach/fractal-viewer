@@ -9,7 +9,7 @@
  */
 import { toTransform4 } from "./affine4";
 import { analyzeBulbSystem } from "./bulb-system";
-import { transformHasEmitter } from "./chaos-game";
+import { transformHasEmitter } from "./chaos-game-emitters";
 import type { MorphSystem } from "./morph";
 import {
   CONTRACTION_LIMIT,
@@ -25,7 +25,8 @@ import {
   transformSeparatedSigmas4,
   transformSigmas4,
 } from "./surface-de-transforms-4d";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 export interface MutationNeeds {
   /** A Mandelbulb is drawn at strength 1 only (`bulb-de.ts`): any other

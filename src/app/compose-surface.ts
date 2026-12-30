@@ -31,12 +31,12 @@ import {
 import { parseSurfaceGridOverride } from "./surface-grid-pin";
 import type { createCanvasRecorder } from "./recorder";
 import type { PanelInset } from "./panel-inset";
-import { type AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { CameraTween } from "./camera-tween";
 import type { composeRenderers } from "./compose-renderers";
 import type { createSoftwareRendererNote } from "./software-renderer-note";
 import { showRenderError } from "./page-notices";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 
 export interface SurfaceDeps {
   /** The page's query, read for the diagnostics levers. */

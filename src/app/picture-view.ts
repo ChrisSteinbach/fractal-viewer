@@ -2,7 +2,8 @@
  * What a small square picture of a scene shows: the middle of the canvas that
  * the scene would open on, seen by the camera it was saved with.
  */
-import type { Bounds, Vec3 } from "../fractal/types";
+import type { Bounds } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   BOOT_CAMERA_POSITION,
   boundsCenter,

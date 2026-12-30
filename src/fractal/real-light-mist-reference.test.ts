@@ -34,7 +34,7 @@ import {
   type RealLightSolid,
 } from "./real-light-reference";
 import { mulberry32 } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const EVEN_SKY: RealLightRig = {
   sunDir: [0, 1, 0],

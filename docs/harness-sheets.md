@@ -536,9 +536,8 @@ zero exhausted rays. Five decks received independent hidden permutations; the
 key, unblinded sheet, manifest, and class counts stayed unavailable to those
 reviewers until their choices and confidence scores were frozen.
 
-Exact accepted V3 constants live in `src/fractal/surface-pattern.ts` (re-exported
-by `finish-pattern-model.ts` for the harness) and the manifest:
-Wood/Marble/Strata scales remain 3/1.35/2.6; all families crossfade fully to
+Exact accepted V3 constants live in `src/fractal/surface-pattern.ts` and the
+manifest: Wood/Marble/Strata scales remain 3/1.35/2.6; all families crossfade fully to
 structured detail; detail scale multipliers are 1/1.25/1; maximum dyadic octave
 is 8; footprint full/off thresholds are 0.009/0.012; and native sheet warp caps
 remain 0.08/0.10/0.08 cycles. Marble's detail uses one primary warped vein, a
@@ -779,10 +778,9 @@ above.
 
 ### finish-pattern-model
 
-The accepted V3 pattern arithmetic's own executable pin, run through the
-compatibility re-export (`scripts/finish-pattern-model.ts` ->
-`src/fractal/surface-pattern.ts`) so the prototype evidence and the document
-domain cannot acquire separate definitions. It asserts the model's behavior
+The accepted V3 pattern arithmetic's own executable pin, run on
+`src/fractal/surface-pattern.ts` itself, so the prototype evidence and the
+document domain cannot acquire separate definitions. It asserts the model's behavior
 rather than rendering new panels: deterministic p03/p97 carrier calibration
 with clamps and the degenerate-span disable bit, the footprint detail gate's
 off/full endpoints, wood's cylindrical axis response and

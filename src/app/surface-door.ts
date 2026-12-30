@@ -8,7 +8,7 @@
  * Whatever happens in that moment comes first: with another entry, or another
  * renderer that is chosen, the entry that waited never happens.
  */
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import type { WebgpuAccess } from "./webgpu-access";
 
 /** What opens a renderer when nobody pressed its button: the link that asks for

@@ -11,12 +11,14 @@ import { buildBalloon } from "./balloon-ball";
 import { BALLOON_RHO_MARGIN } from "./balloon";
 import type { Balloon } from "./balloon";
 import type { SurfaceGrid, SurfaceGridSpec } from "./surface-grid";
-import { buildSurfaceDE } from "./surface-de";
+import { buildSurfaceDE } from "./surface-de-build";
 import { runChaosGame } from "./chaos-game";
 import type { ChaosGameResult } from "./chaos-game";
-import { gearworks, sierpinskiTetrahedron } from "./presets";
+import { gearworks } from "./presets-compositions";
+import { sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Sierpinski tetrahedron with an anisotropic y-scale (0.25 instead of the
  * uniform 0.5) — mirrors `surface-de.test.ts`'s own `anisotropicSierpinski`,

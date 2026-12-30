@@ -58,7 +58,7 @@
  *   DISCLOSED RESIDUALS — the parts the numbers cannot remove, stated
  *   plainly: (1) FRAMING. flam3 renders the genome's own center/scale; our
  *   side re-fits a chaos-game probe's trimmed bounds to ~80% of the frame's
- *   short side (flame-file.ts does not import center/scale — the app re-fits
+ *   short side (flame-file-import.ts does not import center/scale — the app re-fits
  *   every imported flame — so the probe fit IS our production framing, and
  *   the framing difference is INSIDE the MAD by construction). (2) TONE
  *   PIPELINE — flam3's spatial filter and density estimation are its own;
@@ -145,26 +145,26 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   WARMUP_ITERATIONS,
   plotPoint,
-  prepareChaosGame,
   stepOrbit,
-} from "../src/fractal/chaos-game";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game";
+} from "../src/fractal/chaos-game-orbit";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
 import { transformColors } from "../src/fractal/color";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  accumulateFlame,
-  adaptiveDownsampleFlame,
   tonemapFlame,
-} from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/vec";
+} from "../src/fractal/flame-tonemap";
+import { accumulateFlame } from "../src/fractal/flame";
+import { adaptiveDownsampleFlame } from "../src/fractal/flame-adaptive";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
+import type { Mat4, Vec3 } from "../src/fractal/vec";
 import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";
 import { mulberry32 } from "../src/fractal/rng";
 import { VARIATION_TYPES } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/types";
-import { KNOWN_XFORM_ATTRS, decodeFlameFile } from "../src/app/flame-file";
+import { KNOWN_XFORM_ATTRS } from "../src/app/flame-file-vocabulary";
+import { decodeFlameFile } from "../src/app/flame-file-import";
 import { decodeScene } from "../src/app/persist";
-import type { SceneSnapshot } from "../src/app/persist";
+import type { SceneSnapshot } from "../src/app/scene-snapshot";
 import { encodePng } from "./de-preview";
 import {
   decodeFlam3Png,

@@ -2,7 +2,7 @@
  * The bounded tiled Points recorder: the ordinary orbit, schedule and lens,
  * with a sink that copies each accepted source point into its tiling images. It
  * stops at the output capacity or the shared attempt cap and returns the tiling
- * state. Images never feed back into the orbit. `chaos-game.ts` re-exports it.
+ * state. Images never feed back into the orbit.
  */
 
 import type { ChaosGameResult } from "./chaos-game";
@@ -27,9 +27,9 @@ import {
   createPointTilingPointsState,
   pointTilingPointsAttemptLimit,
   visitPointTilingPointsAttemptBounded,
-  type PointTilingPlan,
   type PointTilingPointsState,
 } from "./point-tiling";
+import type { PointTilingPlan } from "./point-tiling-plan";
 import type { IterationRng, Rng } from "./rng";
 import type {
   Bounds,

@@ -1,11 +1,11 @@
-import type { Preset } from "../fractal/presets";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import type { Preset } from "../fractal/presets-catalog";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "./surface-compute";
+} from "./surface-compute-types";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import { SurfacePictures } from "./surface-picture";
 

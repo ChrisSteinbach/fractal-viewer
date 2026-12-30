@@ -11,20 +11,16 @@ import type { EscapeDE4 } from "../fractal/escape-de-4d";
 import type { MengerDE } from "../fractal/menger-de";
 import type { MengerDE4 } from "../fractal/menger-de-4d";
 import type { ResolvedShapeTrap } from "../fractal/shape-trap";
-import {
-  shapeMeshIds,
-  shapeSpecsMeshIds,
-  type ShapeSpec,
-} from "../fractal/shapes";
-import type { MeshAssetId } from "../fractal/mesh-shapes";
+import { shapeMeshIds, shapeSpecsMeshIds } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
+import type { MeshAssetId } from "../fractal/mesh-asset";
 import type { SphairahedronDE } from "../fractal/sphairahedron-de";
 import type { SphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
 import type { SphereInversionDE } from "../fractal/sphere-inversion";
-import { surfaceShadeDeWidth, type SurfaceDE } from "../fractal/surface-de";
-import {
-  surfaceShadeDeWidth4,
-  type SurfaceDE4,
-} from "../fractal/surface-de-4d";
+import { surfaceShadeDeWidth } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de-state";
+import { surfaceShadeDeWidth4 } from "../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
 import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
 import type { SphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
 import type { ResolvedTiling } from "../fractal/tiling";

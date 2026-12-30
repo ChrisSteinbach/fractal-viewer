@@ -18,7 +18,7 @@ they say more.
   distance estimate, the GPU packer and the flame file all take it from here, and
   `affine4.ts`'s `symmetryRotation4` reproduces it on the planes without w.
   `decomposeAffine` is its exact inverse (QR: `T·R·diag(s)·U`, reflection
-  on `scale[1]`, so a lifted flam3 2D post reads as `flame-file.ts`'s
+  on `scale[1]`, so a lifted flam3 2D post reads as `flame-file-coefs.ts`'s
   `decomposeCoefs` does): the panel's Post group edits a matrix-stored
   post through the pre-affine's channels with it.
 - `affine4.ts` — 4D affine group (4×4 + translation), the
@@ -88,14 +88,14 @@ they say more.
   the THIRD point-consumer layer: after the variation sum and before the
   symmetry rotation, skipped by emitter steps. All eight CPU steppers and
   both Flame WGSL kernels carry it, forced by oracle tests.
-  WHERE IT LIVES: `chaos-game.ts` records the ordinary cloud and is the one
-  import path. `chaos-game-prepare.ts` holds what a run works out once (plot
+  WHERE IT LIVES: `chaos-game.ts` records the ordinary cloud.
+  `chaos-game-prepare.ts` holds what a run works out once (plot
   policy, chi rows, the schedule table, symmetry, `prepareChaosGame`),
   `chaos-game-orbit.ts` the per-iteration reference (picks, `stepOrbit`,
   `plotPoint`, the warm-up, escape and re-fuse numbers),
   `chaos-game-emitters.ts` the emitters of both dimensions, and
   `chaos-game-tiled.ts` the bounded tiled Points recorder, which builds on
-  `chaos-game.ts` and is imported by its own name. The tiled loop is its own
+  `chaos-game.ts`. The tiled loop is its own
   hand-inlined copy on purpose: it counts source attempts apart from
   output points, stops at capacity or the `8N` cap and returns the tiling
   state, and the ordinary loop keeps none of that branch.
@@ -192,7 +192,7 @@ they say more.
   A variation list active on one side only fades against the other side's
   implicit `[linear 1]` (an affine map), never from nothing. Fading from
   nothing shrank a lens fade-in to 2% of the attractor's radius at t = 0.02;
-  `variations.ts`'s `isActiveVariation` is the shared test. Whether two
+  `variation-families.ts`'s `isActiveVariation` is the shared test. Whether two
   blocks are the SAME (a trap that glides rather than pops) is
   `canonicalJson`'s key-order-insensitive text, exported as the one such
   test (`surface-block-leg.ts` compares a leg's fixed fields through it).
@@ -220,7 +220,7 @@ they say more.
   a duplicate is not nothing. Mirror flips and every other warp stay
   classic. Tests: `morph-set-path.test.ts`.
 - `morph-variations.ts` / `morph-variation-params.ts` — the rules above are
-  the whole morph's; `morph.ts` keeps the symmetry crossfade and re-exports.
+  the whole morph's; `morph.ts` keeps the symmetry crossfade.
   These two decide which entries of two lists correspond (pooled by type,
   the implicit linear of a one-sided list) and lerp every parameter through
   its classic value. A new variation parameter is added to both.
@@ -247,8 +247,7 @@ they say more.
   Quality-gated by `scoreSystem`. Drift and breeding never call it. Of a scene
   that is a Menger carve or a sphairahedron it varies the block, not the maps
   behind it (`subject-variation.ts`). The file is the seeded child (attempt
-  gate) and the one import path: it passes on the version, the lockable domains
-  and `mutateSphereInversionBlock`. The modules below hold the rules; a change to
+  gate). The modules below hold the rules; a change to
   any of them is a jitter-rule change.
 - `mutate-ranges.ts` — the jitter ranges and clamps that more than one rule
   reads, `clampFromSource` and `jitterWithinSpan`.
@@ -303,10 +302,10 @@ they say more.
   which has six of the 16-cell's eight, would count. Of the menu's presets the five
   are recognized and the five others that start from the same maps; every other
   one is not (all pinned).
-- `presets.ts` — default + named systems (`fourFinishes` is the FINISH
+- `presets-*.ts` — default + named systems (`fourFinishes` is the FINISH
   showcase: four corner maps under a boxfold lens, three finishes and
   one deliberately UNAUTHORED control, since a showcase that authors
-  every map cannot show what absence renders) + add-transform, plus
+  every map cannot show what absence renders), plus
   `christmasTree` and `snowCrystal`, which are no `Preset` keys: they are the
   shapes of two ready-made scenes (`surface-lighting-starters.ts`), plus
   `Partial<Record<Preset, …>>` SIDE TABLES main.ts's preset handler
@@ -328,9 +327,8 @@ they say more.
   `PRESET_VIEWS` (saved camera + 4D rotor/slice landed with the cloud;
   absent means AUTO-FIT). Side tables rather than a wider `PRESETS` signature
   keep every preset from declaring what it does not carry.
-  WHERE IT LIVES: `presets.ts` is the one import path, holding add-transform
-  and re-exporting the rest. The ordered `PRESETS` catalog and the `Preset` type
-  it defines: `presets-catalog.ts`. Constructors:
+  WHERE IT LIVES: the ordered `PRESETS` catalog and the `Preset` type it defines
+  are `presets-catalog.ts`. Constructors:
   `presets-flakes.ts` (gaskets, 3D and 4D), `-fern.ts`, `-compositions.ts`
   (xaos, schedule, condensation), `-flame.ts`, `-escape.ts`, `-surface.ts`
   (lenses, finishes, pattern, fold systems) and `-scenes.ts` (the two
@@ -345,8 +343,8 @@ they say more.
   whose absence stays identity. PDJ is excluded from type rolls: this
   generator authors no parameters, and PDJ's zero defaults are constant.
 - `rng.ts` — seedable mulberry32 PRNG, and `uniform`.
-- `mesh-*` — the indexed meshes behind `ShapeSpec`'s mesh kind. Consumers
-  import `mesh-shapes.ts`, which only names the public surface. `mesh-asset`
+- `mesh-*` — the indexed meshes behind `ShapeSpec`'s mesh kind. A document
+  carries only a stable id. `mesh-asset`
   (ids, input budgets, the prepared type), `mesh-catalog` (bundled geometry),
   `mesh-prepare` (ingestion and area CDF), `mesh-topology` and
   `mesh-intersections` (manifold, orientation and bounded self-intersection
@@ -427,10 +425,9 @@ they say more.
   to flam3's 1, super_shape to flam3's initializer (rnd 0, m 0, n1 = n2 =
   n3 = 1, holes 0). Uniform fold size remains the transform affine's job.
 - `variations.ts` — the `VARIATIONS` catalog (a total record, one warp per
-  type, in catalog order) and `composeVariations`; re-exports
+  type, in catalog order) and `composeVariations`. What it composes is in
   `variation-params`, `variation-families`, `variation-folds` and
-  `flam3-variations`, so consumers keep one import. The vocabulary it
-  composes, wherever each piece lives:
+  `flam3-variations`. The vocabulary, wherever each piece lives:
   104 append-only types: 99 flam3 names (all of flam3
   3.1.1's) with its formulas,
   plus project-only `boxfold`/`spherefold`/`mandelbox`/`qsquare`/`bulb`.

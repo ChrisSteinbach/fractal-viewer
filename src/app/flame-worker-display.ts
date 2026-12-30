@@ -5,19 +5,19 @@
  * `progress`/`sharedFrame` events. It reads the run it publishes through
  * {@link FlameRunState} and never changes it.
  */
+import { createAdaptiveDownsampleJob } from "../fractal/flame-adaptive";
 import {
-  createAdaptiveDownsampleJob,
   createFlameHistogram,
-  downsampleFlame,
-  tonemapFlame,
   viewFlameHistogram,
+} from "../fractal/flame-histogram";
+import { downsampleFlame } from "../fractal/flame-downsample";
+import {
+  tonemapFlame,
   DEFAULT_GAMMA_THRESHOLD,
-} from "../fractal/flame";
-import type {
-  DensityEstimatorParams,
-  FlameHistogram,
-  TonemapParams,
-} from "../fractal/flame";
+} from "../fractal/flame-tonemap";
+import type { DensityEstimatorParams } from "../fractal/flame-adaptive";
+import type { FlameHistogram } from "../fractal/flame-histogram";
+import type { TonemapParams } from "../fractal/flame-tonemap";
 import type { FlameLook } from "../fractal/flame-look-morph";
 import {
   FLAME_FILTER_RADIUS,

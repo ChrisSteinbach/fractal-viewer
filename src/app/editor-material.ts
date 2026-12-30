@@ -20,14 +20,14 @@ import type {
   SurfacePattern,
   SurfacePatternAxis,
   SurfacePatternKind,
+  SurfaceFinish,
 } from "../fractal/types";
-import type { SurfaceFinish } from "../fractal/types";
 import { REAL_LIGHT_SMOOTHEST, realLightGloss } from "../fractal/real-light";
 
-import {
-  type SurfaceEligibilityResult,
-  type SurfaceRouteKind,
-} from "./surface-eligibility";
+import type {
+  SurfaceEligibilityResult,
+  SurfaceRouteKind,
+} from "./surface-eligibility-types";
 import {
   type FinishKey,
   FINISH_FIELDS,

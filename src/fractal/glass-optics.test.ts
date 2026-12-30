@@ -12,7 +12,7 @@ import {
   glassShadowMap,
   type GlassRoom,
 } from "./glass-optics";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import { lightFrom } from "./vec";
 
 const studio: GlassRoom = {

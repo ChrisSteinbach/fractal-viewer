@@ -8,7 +8,7 @@ import {
 } from "./balloon";
 import type { Balloon } from "./balloon";
 import { mulberry32 } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Uniform-random unit vector (RNG-to-sphere recipe ported from the spike
  * harness). */

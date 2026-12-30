@@ -6,7 +6,7 @@ import {
 import {
   SURFACE_GPU_TRANSPORT_COMPLETE as COMPLETE,
   SURFACE_GPU_TRANSPORT_PENDING as PENDING,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-layout";
 
 it("resumes a paused chunk in place and replays only the pending ray at the next threshold", async () => {
   const tally = newTransportTally();

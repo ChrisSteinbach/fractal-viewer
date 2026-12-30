@@ -211,13 +211,12 @@
  */
 
 import { rotationMatrix4, toTransform4 } from "../src/fractal/affine4";
-import { WARMUP_ITERATIONS } from "../src/fractal/chaos-game";
+import { WARMUP_ITERATIONS } from "../src/fractal/chaos-game-orbit";
 import {
   prepareChaosGame4,
-  plotPoint4,
-  stepOrbit4,
   type PreparedChaosGame4,
-} from "../src/fractal/chaos-game-4d";
+} from "../src/fractal/chaos-game-prepare-4d";
+import { plotPoint4, stepOrbit4 } from "../src/fractal/chaos-game-orbit-4d";
 import {
   chamberContentFit,
   poseTilingForContent,
@@ -230,24 +229,26 @@ import {
 } from "../src/fractal/lattice-march";
 import {
   createPointTilingCursorState,
-  POINT_TILING_ACCUMULATION_FANOUT_CAP,
   POINT_TILING_STABILIZER_REL_EPS,
   pointTilingContains,
-  resolvePointTilingPlan,
   visitPointTilingAttemptBounded,
   visitPointTilingImagesExhaustive,
+} from "../src/fractal/point-tiling";
+import {
+  POINT_TILING_ACCUMULATION_FANOUT_CAP,
+  resolvePointTilingPlan,
   type LatticePointTilingPlan,
   type PointTilingPlan,
-} from "../src/fractal/point-tiling";
-import { pentatope } from "../src/fractal/presets";
+} from "../src/fractal/point-tiling-plan";
+import { pentatope } from "../src/fractal/presets-flakes";
 import {
   composeRotorProjection4,
   sliceWeight,
   type RotorProjection4,
 } from "../src/fractal/project4";
 import { mulberry32 } from "../src/fractal/rng";
-import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
+import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
 import {
   foldToChamber,
   isResolvedLatticeTiling,
@@ -258,7 +259,8 @@ import {
   type ResolvedTiling,
   type TilingSpec,
 } from "../src/fractal/tiling";
-import type { SymmetryParams, Vec4 } from "../src/fractal/types";
+import type { SymmetryParams } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import { FOUR_D_SLICE_WIDTH } from "../src/app/points-look";
 
 // ------------------------------------------------------- predeclared limits
@@ -409,7 +411,7 @@ function buildArm(
 const LATTICE_SPEC: LatticeTilingSpec = { kind: "lattice", cellScale: 1.6 };
 
 /**
- * A LOCAL mirror of `point-tiling.ts`'s private `buildLatticePlan`, for the
+ * A LOCAL mirror of `point-tiling-plan.ts`'s private `buildLatticePlan`, for the
  * carrier sweep alone.
  *
  * `resolvePointTilingPlan` REFUSES any presentation but the frozen 8R -> 10R

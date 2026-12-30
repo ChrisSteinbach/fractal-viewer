@@ -13,13 +13,9 @@
  * this function, so they cannot accidentally turn `meshSdfAtlas([])`'s inert
  * one-slab representation into a real 3D texture upload.
  */
-import {
-  isCatalogMeshAssetId,
-  meshAssetCatalogIndex,
-  meshSdfAtlas,
-  type MeshAssetId,
-  type MeshSdfAtlas,
-} from "./mesh-shapes";
+import { isCatalogMeshAssetId, type MeshAssetId } from "./mesh-asset";
+import { meshAssetCatalogIndex } from "./mesh-registry";
+import { meshSdfAtlas, type MeshSdfAtlas } from "./mesh-bake";
 
 const atlasCache = new Map<string, MeshSdfAtlas>();
 export const MAX_MESH_SDF_ATLAS_CACHE_ENTRIES = 8;

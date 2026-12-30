@@ -10,7 +10,7 @@
  * expressible at all because a linear shape restricted to a sub-rectangle is
  * still linear. This module is the ONE definition every mirror consumes.
  * The TS prefill mirror has since been retired as well: the compute frame's
- * backdrop seed is written ON THE DEVICE by `surface-de-gpu.ts`'s
+ * backdrop seed is written ON THE DEVICE by `surface-de-gpu-helpers.ts`'s
  * `surfaceComputeSeedWgsl`, from the same emitted lines as the shade entry's
  * miss write, so no host copy is left to keep byte-exact.
  *

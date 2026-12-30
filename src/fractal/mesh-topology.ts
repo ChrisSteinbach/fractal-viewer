@@ -2,7 +2,7 @@
  * Closed-2-manifold checks past edge counting: one face fan per vertex, and
  * outward orientation for every shell.
  */
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 export interface MeshTopologyEdge {
   count: number;

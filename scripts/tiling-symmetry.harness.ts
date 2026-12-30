@@ -56,17 +56,16 @@ import { runChaosGameTiledPoints } from "../src/fractal/chaos-game-tiled";
 import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
 import { runChaosGame4TiledPoints } from "../src/fractal/chaos-game-tiled-4d";
 import { symmetryRotation4, toTransform4 } from "../src/fractal/affine4";
-import { pentatope, sierpinskiTetrahedron } from "../src/fractal/presets";
+import {
+  pentatope,
+  sierpinskiTetrahedron,
+} from "../src/fractal/presets-flakes";
 import { mulberry32 } from "../src/fractal/rng";
-import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
-  surfaceOriginVisibleRadius,
-} from "../src/fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "../src/fractal/surface-de-4d";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
 import {
   estimateDistance4RefinedTiled,
   estimateDistanceRefinedTiled,
@@ -81,13 +80,9 @@ import {
   resolveTiling,
 } from "../src/fractal/tiling";
 import type { ResolvedTiling, TilingSpec } from "../src/fractal/tiling";
-import { resolvePointTilingPlan } from "../src/fractal/point-tiling";
-import type {
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "../src/fractal/types";
+import { resolvePointTilingPlan } from "../src/fractal/point-tiling-plan";
+import type { SymmetryParams, Transform } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 

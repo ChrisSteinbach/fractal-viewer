@@ -1,6 +1,7 @@
 import { composeAffine4, toTransform4 } from "./affine4";
-import { resolveChaosEntry, transformHasEmitter } from "./chaos-game";
-import type { prepareSchedule } from "./chaos-game";
+import { resolveChaosEntry } from "./chaos-game-prepare";
+import { transformHasEmitter } from "./chaos-game-emitters";
+import type { prepareSchedule } from "./chaos-game-prepare";
 import { runChaosGame4 } from "./chaos-game-4d";
 import type { ChaosGame4Result } from "./chaos-game-4d";
 import { condensationBoundingRadius4 } from "./condensation-de";
@@ -38,8 +39,8 @@ import type {
   SymmetryPlane,
   Transform,
   Transform4,
-  Vec4,
 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The origin-anchored balls a 4D Surface build certifies, and the radius

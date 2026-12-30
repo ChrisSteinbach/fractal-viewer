@@ -16,7 +16,7 @@ import {
   SURFACE_FOLD_SPHEREFOLD,
 } from "./surface-de-state";
 import type { SurfaceDE4, SurfaceNativeCarriers4 } from "./surface-de-state-4d";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The 4D native-trap carriers, `surface-de-carriers.ts` one dimension up:

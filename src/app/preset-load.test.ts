@@ -1,21 +1,22 @@
-import { PRESET_RENDER_HINTS, presetTransforms } from "../fractal/presets";
+import { PRESET_RENDER_HINTS } from "../fractal/presets-tables";
+import { presetTransforms } from "../fractal/presets-catalog";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import { fromSnapshot, toSnapshot } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import {
   clearCompositionBlocks,
   presetLoadState,
   rolledSystemState,
 } from "./preset-load";
+import { initialState } from "./state-initial";
+import { setChainTwist } from "./state-subjects";
+import { setDepthLift } from "./state-composition";
 import {
-  initialState,
-  setChainTwist,
-  setDepthLift,
   setNumPoints,
   setSurfaceDepthOfField,
   setSurfaceFocus,
   setSurfaceRealLight,
-  systemIsNonFlat,
-} from "./state";
+} from "./state-renderers";
+import { systemIsNonFlat } from "./state-view";
 import {
   createSurfaceLightingStarter,
   SURFACE_LIGHTING_STARTERS,

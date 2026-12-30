@@ -17,17 +17,21 @@ import type {
   SymmetryParams,
   Transform,
 } from "../fractal/types";
+import { DEFAULT_BALLOON_PALETTE } from "./state-model";
 import {
-  DEFAULT_BALLOON_PALETTE,
   DEFAULT_BALLOON_RADIUS,
   DEFAULT_BALLOON_TINT,
   DEFAULT_BALLOON_TINT_STRENGTH,
   DEFAULT_FOG_DENSITY,
   DEFAULT_FOG_TINT,
   DEFAULT_FOG_TINT_STRENGTH,
-  cloneSurfaceParams,
-} from "./state";
-import type { AppState, BalloonPaletteSelection, FlameParams } from "./state";
+} from "./state-params";
+import { cloneSurfaceParams } from "./state-renderers";
+import type {
+  AppState,
+  BalloonPaletteSelection,
+  FlameParams,
+} from "./state-model";
 import type { SurfaceParams } from "./surface-params";
 import type { SolidParams } from "./solid-params";
 import type { RenderStyle } from "./points-style";
@@ -245,7 +249,7 @@ export interface SceneSnapshot {
   fourD?: FourDPose;
   /**
    * Whether the balloon echo/surface-balloon toggle is on (see
-   * `state.ts`'s `AppState.balloonEcho`): scene content, by the balloon's
+   * `state-model.ts`'s `AppState.balloonEcho`): scene content, by the balloon's
    * own "mode persists" rule, unlike `camera`/`fourD` above (which have
    * no `AppState` counterpart at all — this field DOES, and `fromSnapshot`
    * merges it in with a real default rather than just excluding it).
@@ -261,7 +265,7 @@ export interface SceneSnapshot {
   balloonEcho?: boolean;
   /**
    * The balloon's normalized radius (see
-   * `state.ts`'s `AppState.balloonRadius`) — persisted alongside
+   * `state-model.ts`'s `AppState.balloonRadius`) — persisted alongside
    * `balloonEcho` exactly the same way, right down to the optionality
    * rationale. Decoded values are clamped through `PARAM.balloonRadius`,
    * like every other PARAM-backed numeric field; absent or malformed
@@ -283,7 +287,7 @@ export interface SceneSnapshot {
    */
   balloonCustomPalette?: CustomPalette | RampPalette;
   /**
-   * The balloon shell's tint color (see `state.ts`'s
+   * The balloon shell's tint color (see `state-model.ts`'s
    * {@link AppState.balloonTint}) — persisted alongside `balloonRadius` the
    * identical way: optional here even though `toSnapshot`/`encodeScene`
    * always WRITE a defined value once `AppState` carries one. Decoded
@@ -296,7 +300,7 @@ export interface SceneSnapshot {
    */
   balloonTint?: string;
   /**
-   * The balloon tint's blend strength (see `state.ts`'s
+   * The balloon tint's blend strength (see `state-model.ts`'s
    * {@link AppState.balloonTintStrength}) — persisted alongside
    * `balloonTint`, clamping through `PARAM`.balloonTintStrength
    * exactly like `fogTintStrength` clamps through `PARAM.fogTintStrength`.
@@ -307,7 +311,7 @@ export interface SceneSnapshot {
    */
   balloonTintStrength?: number;
   /**
-   * Depth-fog density multiplier (see `state.ts`'s
+   * Depth-fog density multiplier (see `state-model.ts`'s
    * {@link AppState.fogDensity}) — persisted alongside `balloonRadius`
    * exactly the same way: optional here (so a hand-built `SceneSnapshot`,
    * or one predating the fog controls, need not supply it) even though
@@ -324,7 +328,7 @@ export interface SceneSnapshot {
    */
   fogDensity?: number;
   /**
-   * Fog tint color (see `state.ts`'s {@link AppState.fogTint}) —
+   * Fog tint color (see `state-model.ts`'s {@link AppState.fogTint}) —
    * persisted alongside `fogDensity` the identical way: optional here even
    * though `toSnapshot`/`encodeScene` always WRITE a defined value once
    * `AppState` carries one. Decoded values must match the `#rrggbb` hex
@@ -336,7 +340,7 @@ export interface SceneSnapshot {
    */
   fogTint?: string;
   /**
-   * Fog tint blend strength (see `state.ts`'s
+   * Fog tint blend strength (see `state-model.ts`'s
    * {@link AppState.fogTintStrength}) — persisted alongside `fogTint`,
    * clamping through `PARAM`.fogTintStrength exactly like
    * `fogDensity` clamps through `PARAM.fogDensity`. Absent or malformed
@@ -346,7 +350,7 @@ export interface SceneSnapshot {
    */
   fogTintStrength?: number;
   /**
-   * Whether the surface ground plane is on (see `state.ts`'s
+   * Whether the surface ground plane is on (see `state-model.ts`'s
    * {@link AppState.groundPlane}): scene content, the same treatment as
    * `balloonEcho` above — optional here (so a hand-built `SceneSnapshot`,
    * or one predating the ground plane, need not supply it) even though
@@ -357,7 +361,7 @@ export interface SceneSnapshot {
    * `balloonEcho`'s own no-coercion stance.
    */
   groundPlane?: boolean;
-  /** The look belongs to this fractal and leaves with it — see `state.ts`'s
+  /** The look belongs to this fractal and leaves with it — see `state-model.ts`'s
    * {@link AppState.composedLook}. Written only while true. */
   composedLook?: true;
 }

@@ -1,4 +1,4 @@
-import { encodeSurfaceComputeHdr } from "./surface-compute";
+import { encodeSurfaceComputeHdr } from "./surface-compute-samples";
 import * as THREE from "three";
 import {
   boundSurfaceLight,

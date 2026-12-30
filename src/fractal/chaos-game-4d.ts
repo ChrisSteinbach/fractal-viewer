@@ -33,7 +33,7 @@
  * For the 4D flame/solid renders, the per-run setup and per-iteration
  * stepping are hoisted into their own exported seams —
  * {@link prepareChaosGame4}, {@link pickIndex4},
- * {@link stepOrbit4}, {@link plotPoint4} — the 4D twins of `chaos-game.ts`'s
+ * {@link stepOrbit4}, {@link plotPoint4} — the 4D twins of `chaos-game-prepare.ts`'s
  * `prepareChaosGame`/`pickIndex`/`stepOrbit`/`plotPoint`. This is what lets a
  * future 4D histogram accumulator (a `flame-gpu.ts`-style hand-inlined hot loop)
  * drive the exact same tested stepping logic {@link runChaosGame4} does, rather
@@ -41,8 +41,8 @@
  * these seams, but its RNG consumption order is unchanged bit-for-bit — see the
  * golden-pin regression test in `chaos-game-4d.test.ts`.
  *
- * WHERE IT LIVES: this module records the ordinary cloud and is the one import
- * path for the 4D game. `chaos-game-prepare-4d.ts` (what a run works out once),
+ * WHERE IT LIVES: this module records the ordinary cloud.
+ * `chaos-game-prepare-4d.ts` (what a run works out once),
  * `chaos-game-orbit-4d.ts` (the reference step and plot seam) and
  * `chaos-game-tiled-4d.ts` (the bounded tiled Points recorder) are its siblings.
  * Selection, weights, color policy and emitters are imported from the 3D twin's
@@ -72,13 +72,8 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform4,
-  Vec4,
 } from "./types";
-export {
-  prepareChaosGame4,
-  type PreparedChaosGame4,
-} from "./chaos-game-prepare-4d";
-export { pickIndex4, stepOrbit4, plotPoint4 } from "./chaos-game-orbit-4d";
+import type { Vec4 } from "./vec";
 
 /**
  * Result of running the 4D chaos game: the cloud split into a shader-ready
@@ -266,7 +261,7 @@ export function runChaosGame4(
   } = prepared;
   const { baseTransformCount, schedule: preparedSchedule, emitters } = prepared;
   // Emitter-sample stream — runChaosGame's per-run reseedable object, one
-  // primary seed draw per emitter step (see chaos-game.ts's emitterSeed).
+  // primary seed draw per emitter step (see chaos-game-emitters.ts's emitterSeed).
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
   // Depth lift (depth-lift.ts) — runChaosGame's walk and z offset, plus
@@ -279,7 +274,7 @@ export function runChaosGame4(
 
   for (let i = 0; i < numPoints; i++) {
     // Sub-orbit re-fuse — runChaosGame's chi block, four coordinates (see
-    // chaos-game.ts's CHAOS_SUB_ORBIT_POINTS): reseed from the aux stream,
+    // chaos-game-orbit.ts's CHAOS_SUB_ORBIT_POINTS): reseed from the aux stream,
     // reset to the entry pick, warm up unrecorded, iteration numbers a pure
     // function of the plotted-point index.
     if (chaosOn && i > 0 && i % CHAOS_SUB_ORBIT_POINTS === 0) {

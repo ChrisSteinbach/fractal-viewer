@@ -1,6 +1,6 @@
-import { defaultTransforms } from "../fractal/presets";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import type { Transform } from "../fractal/types";
 import {
   SURFACE_COMPUTE_COVER_HIT_CEILING_MS,

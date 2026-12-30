@@ -1,15 +1,13 @@
-import { pentatope } from "../fractal/presets";
+import { pentatope } from "../fractal/presets-flakes";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { SceneCollection } from "./collection";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { SceneHistory } from "./history";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
-import {
-  initialState,
-  setSurfaceLighting,
-  setSurfaceRealLight,
-  type AppState,
-} from "./state";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
+import { setSurfaceLighting, setSurfaceRealLight } from "./state-renderers";
+import type { AppState } from "./state-model";
 import { TimelineStore } from "./timeline";
 
 function payload(encoded: string): Record<string, unknown> {

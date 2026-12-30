@@ -33,37 +33,40 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-  presetTransforms,
-} from "../fractal/presets";
+} from "../fractal/presets-tables";
+import { presetTransforms } from "../fractal/presets-catalog";
 import type { RandomSystem } from "../fractal/random-system";
-import type { Preset } from "../fractal/presets";
-import { fromSnapshot, toSnapshot } from "./persist";
+import type { Preset } from "../fractal/presets-catalog";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { applyPresetBackground } from "./preset-background";
 import {
   DEFAULT_SYMMETRY_ORDER,
   DEFAULT_SYMMETRY_TWIST,
   DEFAULT_SYMMETRY_PLANE,
-  initialState,
+} from "./state-params";
+import { initialState } from "./state-initial";
+import {
   setChainTwist,
-  setCondensationDepthBand,
-  setDepthLift,
-  setFinalTransform,
-  setGlass,
-  setSceneFloor,
-  setFlamePaletteId,
   setMengerTwist,
-  setSchedule,
   setShapeTrap,
   setSphairahedron,
   setSphereInversion,
-  setSurfaceFocus,
+  setTiling,
+} from "./state-subjects";
+import {
+  setCondensationDepthBand,
+  setDepthLift,
+  setFinalTransform,
+  setSchedule,
   setSymmetryOrder,
   setSymmetryPlane,
   setSymmetryTwist,
-  setTiling,
   setTransforms,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-composition";
+import { setGlass, setSurfaceFocus } from "./state-renderers";
+import { setSceneFloor } from "./state-floor";
+import { setFlamePaletteId } from "./state-look";
+import type { AppState } from "./state-model";
 
 /**
  * `state` with every composition block back at classic: what a whole-system
@@ -188,7 +191,7 @@ export function presetLoadState(state: AppState, preset: Preset): AppState {
   const palette = PRESET_PALETTES[preset];
   if (palette) next = setFlamePaletteId(next, palette);
   // A composed room authors the scene's one floor, so Solid, Surface and
-  // Glass's scene surroundings all show it (state.ts's SceneFloor).
+  // Glass's scene surroundings all show it (state-floor.ts's SceneFloor).
   const room = PRESET_SURFACE_ROOMS[preset];
   if (room) {
     next = setSceneFloor(next, {

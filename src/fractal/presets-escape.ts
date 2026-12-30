@@ -3,7 +3,8 @@
  * chains, the Mandelbulb, the cross-family hybrid chains and their 4D turns.
  */
 
-import type { Rotation4, Transform, Vec3 } from "./types";
+import type { Rotation4, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The escape-time Mandelbox family's shared recipe: ONE fold map

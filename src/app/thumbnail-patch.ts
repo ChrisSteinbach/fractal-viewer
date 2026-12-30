@@ -1,7 +1,6 @@
-import type { RenderMode } from "./state";
-import type { SceneCollection } from "./collection";
+import type { RenderMode } from "./state-model";
+import type { SceneCollection, SavedSceneMode } from "./collection";
 import type { TimelineStore } from "./timeline";
-import type { SavedSceneMode } from "./collection";
 
 /**
  * The bookkeeping behind the LATE thumbnail correction.

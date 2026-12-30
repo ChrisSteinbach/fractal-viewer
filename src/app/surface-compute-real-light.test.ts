@@ -1,5 +1,5 @@
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { defaultTransforms } from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import {
   realLightCopyDepth,
   realLightPasses,

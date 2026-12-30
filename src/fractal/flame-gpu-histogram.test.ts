@@ -1,17 +1,15 @@
 import {
   convertGpuDisplayHistogram4,
   convertGpuHistogram4,
+  convertGpuDisplayHistogram,
+  convertGpuHistogram,
 } from "./flame-gpu-histogram";
 import {
   COLOR_FIXED_POINT_SCALE,
   HIST_U32_PER_BUCKET,
   WEIGHT_FIXED_POINT_SCALE,
-} from "./flame-gpu";
-import {
-  convertGpuDisplayHistogram,
-  convertGpuHistogram,
-} from "./flame-gpu-histogram";
-import { createFlameHistogram } from "./flame";
+} from "./flame-gpu-wire";
+import { createFlameHistogram } from "./flame-histogram";
 
 describe("convertGpuHistogram", () => {
   function makeWords(

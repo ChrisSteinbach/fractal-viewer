@@ -1,24 +1,26 @@
 /** Lazy access to the local asset store and bounded caches of the source and
  * distance grid wires used for the scene's rendering workers. */
 import { CustomMeshStore } from "./custom-mesh-store";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { LruMap } from "./lru-map";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
 import { CUSTOM_MESH_SDF_RESOLUTION } from "../fractal/custom-mesh";
 import {
   bakeMeshSdf,
-  hasMeshAsset,
   hasMeshSdfBake,
-  installCustomMeshAsset,
   installSerializedMeshSdfBake,
-  MAX_CUSTOM_MESH_RUNTIME_ASSETS,
-  prepareWorkerValidatedCustomMeshAsset,
-  serializeCustomMeshAsset,
   serializeMeshSdfBake,
   type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
+  hasMeshAsset,
+  installCustomMeshAsset,
+  prepareWorkerValidatedCustomMeshAsset,
+  serializeCustomMeshAsset,
   type SerializedPreparedMeshAsset,
   touchInstalledCustomMeshAssets,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../fractal/mesh-asset";
 
 export function createSceneAssets(open = () => new CustomMeshStore()) {
   let customMeshStore: CustomMeshStore | null = null;

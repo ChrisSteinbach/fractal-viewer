@@ -17,7 +17,7 @@ import {
   dielectricFresnel,
   dielectricRefract,
 } from "./surface-dielectric";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import { clamp } from "./vec";
 
 export interface GlassCamera {

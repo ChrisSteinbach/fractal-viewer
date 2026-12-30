@@ -7,34 +7,37 @@ import {
 import { buildBalloon, buildBalloon4 } from "./balloon-ball";
 import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
-import { pentatope, sierpinskiTetrahedron } from "./presets";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
 import { resolvePointTilingSession } from "./point-tiling-session";
 import { mulberry32 } from "./rng";
 import { resolveSolidTilingSession } from "./solid-tiling-session";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
+import { buildSurfaceDE } from "./surface-de-build";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
   estimateDistance,
   estimateDistanceRefined,
   surfaceDescentCostWeight,
-  transformSeparatedSigmas,
 } from "./surface-de";
+import { transformSeparatedSigmas } from "./surface-de-transforms";
+import { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
 import {
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
   estimateDistance4,
   estimateDistance4Refined,
   slabExact4,
+} from "./surface-de-4d";
+import {
   systemFoldShaped4,
   transformSeparatedSigmas4,
-} from "./surface-de-4d";
+} from "./surface-de-transforms-4d";
 import {
   SURFACE_LENS_SWIRL,
   SWIRL_LENS_MAX_RADIUS,
   swirlGlobalInverseLipschitz,
   surfaceSwirlAcceptanceScale,
 } from "./swirl-lens";
-import type { HybridSchedule, Transform, Vec3, Vec4 } from "./types";
+import type { HybridSchedule, Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import type { TilingSpec } from "./tiling";
 import { composeVariations } from "./variations";
 import { composeVariations4 } from "./variations4";

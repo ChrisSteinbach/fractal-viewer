@@ -1,10 +1,11 @@
-import { decodeFlameFile } from "./flame-file";
+import { decodeFlameFile } from "./flame-file-import";
 /** Scene, collection and timeline files share one asset boundary. Validate
  * the complete bundle before opening anything and keep an import tied to
  * the document it started on across each asynchronous step. */
-import type { Ui, UiHandlers } from "./ui";
-import type { AppState } from "./state";
-import type { SceneSnapshot } from "./persist";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
+import type { AppState } from "./state-model";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { PendingLoadHints } from "./load-hints";
 import type { SceneCollection } from "./collection";
 import type { TimelineStore } from "./timeline";
@@ -36,14 +37,15 @@ import {
 import type { createThumbnails } from "./thumbnail-patch";
 import type { SampledSolidStatus } from "./solid-render-status";
 import type { downloadBlob } from "./download";
-import { setTransformEmitter } from "./state";
-import { encodeScene, toSnapshot, decodeScene } from "./persist";
+import { setTransformEmitter } from "./state-composition";
+import { encodeScene, decodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { MAX_CUSTOM_MESH_OBJ_BYTES } from "../fractal/custom-mesh";
 import {
   pinCustomMeshAssets,
   installSerializedCustomMeshAsset,
-  installSerializedMeshSdfBake,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import { installSerializedMeshSdfBake } from "../fractal/mesh-bake";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

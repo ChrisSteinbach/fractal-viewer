@@ -1,4 +1,4 @@
-import { packGpuSystem, type GpuFlameSystemSpec } from "./flame-gpu";
+import { packGpuSystem, type GpuFlameSystemSpec } from "./flame-gpu-pack";
 import { lerpSystem, type MorphSystem } from "./morph";
 import { VARIATION_TYPES, type Transform, type VariationType } from "./types";
 

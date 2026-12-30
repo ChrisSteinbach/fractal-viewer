@@ -1,4 +1,5 @@
-import type { Bounds, Vec3 } from "../fractal/types";
+import type { Bounds } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 export const MIN_RADIUS = 1;
 export const MAX_RADIUS = 100;

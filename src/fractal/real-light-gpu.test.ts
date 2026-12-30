@@ -1,9 +1,7 @@
-import {
-  surfaceDeKernelWgsl,
-  type SurfaceGpuKernelOptions,
-} from "./surface-de-gpu";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
 import { resolveTiling } from "./tiling";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 
 /** The distance library real light compiles behind its own passes. */
 function library(options: Partial<SurfaceGpuKernelOptions>): string {

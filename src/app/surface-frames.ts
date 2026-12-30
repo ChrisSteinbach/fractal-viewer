@@ -11,11 +11,12 @@
  */
 import type { SurfaceCalls } from "./surface-scene";
 import type { SceneVeil } from "./picture-scene-veil";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { ExportRun } from "./export-progress";
 import type { GlassPanel } from "./glass-panel";
 import { createRenderTierScheduler } from "./render-tier";
-import type { ExportImage, FractalScene } from "./scene";
+import type { ExportImage } from "./scene-image";
+import type { FractalScene } from "./scene";
 import type { SurfaceParams } from "./surface-params";
 import {
   SurfaceComputeFrames,

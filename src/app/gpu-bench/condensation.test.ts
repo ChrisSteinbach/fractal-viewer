@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { gearworks } from "../../fractal/presets";
-import { buildSurfaceDE } from "../../fractal/surface-de";
+import { gearworks } from "../../fractal/presets-compositions";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
 import {
-  packSurface4GpuParams,
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
-  surfaceDeKernelWgsl,
+} from "../../fractal/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import {
   SURFACE_GPU_MAP_VEC4,
   SURFACE_GPU_MAP4_VEC4,
   SURFACE_COMPUTE_MAX_MAPS,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-layout";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import { surfaceEmitterOnlyFixtures } from "./condensation-emitter-only";
 import { surfaceScheduleKernelSpec } from "./schedule";

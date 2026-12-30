@@ -3,12 +3,15 @@ import type { FlameMotionBlock } from "./flame-motion-block";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-  viewFlameHistogram,
-} from "../fractal/flame";
+} from "../fractal/flame-tonemap";
+import { viewFlameHistogram } from "../fractal/flame-histogram";
 import type { FlameBalloonEcho } from "../fractal/flame";
-import { flameAccumBudgetBuckets } from "./flame-worker-core";
-import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
-import type { SharedFrameBuffers } from "./flame-worker-core";
+import { flameAccumBudgetBuckets } from "./flame-accum-budget";
+import type {
+  FlameWorkerCommand,
+  FlameWorkerEvent,
+  SharedFrameBuffers,
+} from "./flame-worker-protocol";
 import type { RenderSessionHandle } from "./render-session";
 import type { FlameTilingOutcome } from "./point-tiling-outcome";
 import { resolvePalette } from "../fractal/palette";
@@ -16,7 +19,7 @@ import type { FractalScene } from "./scene";
 import type { Ui } from "./ui";
 import { RenderSession } from "./render-session";
 
-import type { resolveBalloonPalette } from "./state";
+import type { resolveBalloonPalette } from "./state-look";
 import {
   leaveSampledSession,
   createWorkerHost,

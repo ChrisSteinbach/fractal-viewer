@@ -1,6 +1,6 @@
 /**
  * A preset's authored VIEW turned into the app's live framing: the orbit
- * camera pose and, for a 4D scene, the rotor/slice pose. `presets.ts`
+ * camera pose and, for a 4D scene, the rotor/slice pose. `presets-tables.ts`
  * authors the view as plain data in the terms a reader can check against
  * a render — an eye, a look-at point, a vertical field of view, an ordered
  * list of plane rotations and a WORLD `w0` — because the app's own pose
@@ -12,7 +12,7 @@
  *   pushed out ALONG the line of sight until the offset reaches the minimum:
  *   the eye and the view direction are exactly the authored ones, and only
  *   the point the orbit gesture pivots around moves.
- * - `FourDPose.sliceCenter` is NORMALIZED rotated-w: `scene.ts`'s
+ * - `FourDPose.sliceCenter` is NORMALIZED rotated-w: `surface-scene-systems.ts`'s
  *   `setSurface4View` multiplies it by `wSupport(rotor, cloud half-extents)`
  *   and measures it from the cloud's slice middle. Both are the landed
  *   Points cloud's, known only when the preset's cloud arrives, so the
@@ -21,8 +21,9 @@
  *
  * Pure and DOM-free, so both conversions are unit-tested.
  */
-import type { PresetFourDView, PresetView } from "../fractal/presets";
-import type { Bounds4, Vec3, Vec4 } from "../fractal/types";
+import type { PresetFourDView, PresetView } from "../fractal/presets-tables";
+import type { Bounds4 } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import { normalizedSliceCenter, type FourDPose } from "./four-d-view";
 import { MIN_RADIUS, sphericalFromCartesian, type CameraPose } from "./orbit";
 import {

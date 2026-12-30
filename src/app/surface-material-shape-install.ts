@@ -8,8 +8,7 @@ import {
   SHAPE_TRAP_GEOMETRY_LEVEL_MAX,
   resolveShapeTrap,
 } from "../fractal/shape-trap";
-import type { ShapeSpec } from "../fractal/shapes";
-import type { ShapeTrap } from "../fractal/types";
+import type { ShapeSpec, ShapeTrap } from "../fractal/types";
 import type * as THREE from "three";
 
 /**

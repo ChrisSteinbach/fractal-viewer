@@ -1,7 +1,7 @@
 import { createRendererModes } from "./renderer-switch";
 import { createSolidSession, type SolidSessionDeps } from "./solid-session";
-import { initialState } from "./state";
-import { toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { toSnapshot } from "./scene-snapshot";
 import { FourDView } from "./four-d-view";
 function setup(nonFlat = true) {
   let state = initialState(false);

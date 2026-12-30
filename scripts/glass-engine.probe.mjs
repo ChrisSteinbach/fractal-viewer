@@ -59,7 +59,7 @@ try {
   await page.goto(`${vite.resolvedUrls.local[0]}gpu-bench/index.html`);
   const boot = await page.evaluate(async () => {
     const scenes = await import("/gpu-bench/glass-scenes.ts");
-    window.glass = { ...scenes, engine: await scenes.GlassCompute.create() };
+    window.glass = { ...scenes, engine: await scenes.createGlassEngine() };
     const { label, software } = window.glass.engine.gpu;
     return {
       label,

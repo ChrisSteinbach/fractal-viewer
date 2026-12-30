@@ -1,10 +1,12 @@
 import { LegForecasts } from "./leg-forecasts";
 import { encodeScene } from "./persist";
 import { presetMenuArrival } from "./preset-morph-marks";
-import { initialState, setRenderMode, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import { setRenderMode } from "./state-view";
+import type { AppState } from "./state-model";
 import type { SurfaceLegVerdictAsk } from "./surface-leg-verdict-client";
 import type { TimelineStep } from "./timeline";
-import type { TimelineLegVerdict } from "./ui";
+import type { TimelineLegVerdict } from "./timeline-view";
 
 const MORPHS: TimelineLegVerdict = { tone: "ok", text: "Morphs in Surface." };
 const DIPS: TimelineLegVerdict = { tone: "warn", text: "Dips to black." };

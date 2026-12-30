@@ -307,7 +307,7 @@ A maps and an active root band, including qualified finite B prefixes. Their min
 traversal budget completes the prefix and zero-child exit; future-subtree
 certificates require real A children once B ends. No wire offsets change.
 A FINITE band's affine descents stop at the band's last level
-(`surface-de.ts`'s `condensationLastLevel`): there each child's own C0 term is
+(`surface-de-query.ts`'s `condensationLastLevel`): there each child's own C0 term is
 already folded and nothing below it is enabled, so its ball certificate is
 +Infinity, the loop breaks after the level, and the A/B chains' ball
 terminals are skipped. Before, those certificates bounded the plain
@@ -994,7 +994,7 @@ THE f32 ZOOM FLOOR. The kernel subtracts an absolute `1e-6` from every positive
 bound, so the params packers clamp the hit acceptance `hitFloorEps` to at least
 `1e-6` world units. Below it, a ray could never accept where the slack zeroes
 the bound, and it would stall. The other cores' full-tier floor is
-`R · max(1e-7, 1e-5 / magnification)` (`scene.ts`'s `surfaceFullHitFloor`),
+`R · max(1e-7, 1e-5 / magnification)` (`surface-scene-core.ts`'s `surfaceFullHitFloor`),
 which follows the lens down to 100× magnification. A sphere-inversion session's
 floor stops shrinking once magnification passes `10·R`: about 13× for the
 600-cell (`R` 1.306) and 17× for the oct6 pearls (`R` 1.70). Past that, detail

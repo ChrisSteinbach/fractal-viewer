@@ -2,7 +2,7 @@ import { lerp } from "./vec";
 import { lerpVariationParams } from "./morph-variation-params";
 import type { VariationInfo } from "./morph-variation-params";
 import type { Variation, VariationType } from "./types";
-import { isActiveVariation } from "./variations";
+import { isActiveVariation } from "./variation-families";
 
 /**
  * Which variation entries of a morph's two ends correspond, and what a
@@ -293,7 +293,7 @@ function variationInfo(
  * the union is empty.
  *
  * A side with NO active entry (absent, empty, or every weight zero or
- * non-finite — `variations.ts`'s `isActiveVariation`) is an AFFINE map,
+ * non-finite — `variation-families.ts`'s `isActiveVariation`) is an AFFINE map,
  * which renders as an implicit `[linear 1]`. When the other side IS active,
  * that implicit linear joins the union at weight 1, so a one-sided list
  * crossfades from the shape actually shown, `(1-t)·p + t·V(p)`. Without it
@@ -307,7 +307,7 @@ function variationInfo(
  * Keying the union by TYPE (rather than concatenating the two lists) is also
  * what bounds a sample's blend LENGTH at the two sides' combined size (plus
  * the one implicit linear lane). The
- * GPU flame Slot's sparse lanes (`flame-gpu.ts`'s `MAX_SLOT_LANES`) are
+ * GPU flame Slot's sparse lanes (`flame-gpu-wire.ts`'s `MAX_SLOT_LANES`) are
  * sized to hold a morph between two corpus-maximum transforms; a wider
  * sample routes that render to the CPU accumulator with a disclosed reason
  * (`findSlotCapacityOverflow`), never a silently dropped term. */

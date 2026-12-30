@@ -3,8 +3,10 @@
  * LUTs, the empty-space grid and the baked mesh atlas. The 4D material
  * shares the LUT and mesh setters.
  */
-import type { MeshAssetId, MeshSdfAtlas } from "../fractal/mesh-shapes";
-import { type ShapeSpec, shapeSpecsMeshIds } from "../fractal/shapes";
+import type { MeshAssetId } from "../fractal/mesh-asset";
+import type { MeshSdfAtlas } from "../fractal/mesh-bake";
+import type { ShapeSpec } from "../fractal/types";
+import { shapeSpecsMeshIds } from "../fractal/shapes";
 import * as THREE from "three";
 import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
 

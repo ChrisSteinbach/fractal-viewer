@@ -1,4 +1,4 @@
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import {
   GEAR_SHAPE,
   ORBIT_RING_SHAPE,
@@ -8,12 +8,9 @@ import type { TwistAuthored } from "../fractal/twist";
 import { glassDocumentRefusal } from "./glass-view";
 import { glassFamily, glassFormula } from "./glass-source";
 import { presetLoadState } from "./preset-load";
-import {
-  initialState,
-  setChainTwist,
-  setShapeTrap,
-  type AppState,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setChainTwist, setShapeTrap } from "./state-subjects";
+import type { AppState } from "./state-model";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 
 const scene = (preset: Preset): AppState =>

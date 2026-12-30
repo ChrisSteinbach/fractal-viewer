@@ -1,11 +1,7 @@
 import { createBalloonInflate } from "./balloon-inflate";
 import { BALLOON_SWEEP_MS } from "./constants";
-import {
-  DEFAULT_BALLOON_RADIUS,
-  MIN_BALLOON_RADIUS,
-  type AppState,
-  type RenderMode,
-} from "./state";
+import { DEFAULT_BALLOON_RADIUS, MIN_BALLOON_RADIUS } from "./state-params";
+import type { AppState, RenderMode } from "./state-model";
 import { initialState } from "./state-initial";
 
 /** A sweep on a clock the test moves. */

@@ -77,19 +77,20 @@ import {
   pentatope,
   sierpinskiTetrahedron,
   tesseract,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-flakes";
 import { mulberry32 } from "../src/fractal/rng";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
 import {
-  buildSurfaceDE,
   estimateDistanceRefined,
   estimateDistanceRefinedSample,
 } from "../src/fractal/surface-de";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
 import {
-  buildSurfaceDE4,
   estimateDistance4Refined,
   estimateDistance4RefinedSample,
 } from "../src/fractal/surface-de-4d";
-import type { Transform, Vec3, Vec4 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 import {
   SWIRL_LENS_MAX_RADIUS,
   swirlGlobalInverseLipschitz,

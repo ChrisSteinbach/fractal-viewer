@@ -4,7 +4,7 @@
 import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
 import type { FractalScene } from "./scene";
-import { createSurfaceBlitMaterial } from "./surface-material";
+import { createSurfaceBlitMaterial } from "./surface-material-present";
 
 const WIDTH = 1000;
 const HEIGHT = 600;

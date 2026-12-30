@@ -4,17 +4,15 @@
  * surface-eligibility.ts; this shows both. */
 import { resolveGlass } from "../fractal/glass-settings";
 import { twistWIsNonTrivial } from "../fractal/twist";
-import { shapeTrapGeometryBandMode } from "./control-spec";
+import { shapeTrapGeometryBandMode } from "./control-spec-trap";
 import {
   resolvePanelApplicability,
   type PanelApplicabilityId,
   type PanelContext,
 } from "./panel-applicability";
-import type { AppState } from "./state";
-import {
-  chainTwistGate,
-  surfaceTrapGeometryRestriction,
-} from "./surface-eligibility";
+import type { AppState } from "./state-model";
+import { chainTwistGate } from "./surface-eligibility-twist";
+import { surfaceTrapGeometryRestriction } from "./surface-eligibility-forward";
 
 const TWIST_BESIDE_TRAP =
   "A scene has either a chain twist or a shape trap. Choose None as the trap shape to use the twist.";

@@ -1,4 +1,5 @@
-import { runChaosGame, prepareChaosGame } from "./chaos-game";
+import { runChaosGame } from "./chaos-game";
+import { prepareChaosGame } from "./chaos-game-prepare";
 import { runChaosGame4 } from "./chaos-game-4d";
 import { toTransform4 } from "./affine4";
 import { mulberry32 } from "./rng";

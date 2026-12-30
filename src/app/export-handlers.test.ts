@@ -1,5 +1,5 @@
 import { createExportHandlers } from "./export-handlers";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { toSnapshot } from "./scene-snapshot";
 import { initialState } from "./state-initial";
 

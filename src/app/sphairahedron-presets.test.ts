@@ -1,5 +1,5 @@
 /**
- * The sphairahedron preset batch's paste-honesty pins (`presets.ts`'s
+ * The sphairahedron preset batch's paste-honesty pins (`presets-tables.ts`'s
  * PRESET_SPHAIRAHEDRONS). Each preset's inversion sphere was authored ONCE
  * by running the DE-sampling picker (`sphairahedron-authoring.ts`) and
  * pasting the numbers — a preset factory must be pure and instant, never
@@ -17,8 +17,8 @@ import {
   PRESET_SPHAIRAHEDRONS,
   PRESET_RENDER_HINTS,
   PRESET_VIEWS,
-  PRESET_NAMES,
-} from "../fractal/presets";
+} from "../fractal/presets-tables";
+import { PRESET_NAMES } from "../fractal/presets-catalog";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 

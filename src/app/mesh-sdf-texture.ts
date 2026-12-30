@@ -1,4 +1,4 @@
-import type { MeshSdfAtlas } from "../fractal/mesh-shapes";
+import type { MeshSdfAtlas } from "../fractal/mesh-bake";
 
 /** The baked distances of mesh shapes, as every kernel of
  * `surfaceMeshSdfWgslSource` reads them. */

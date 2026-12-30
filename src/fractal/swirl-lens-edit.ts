@@ -10,7 +10,7 @@ import {
   systemPartsAreNonFlat,
   toTransform4,
 } from "./affine4";
-import { transformHasEmitter } from "./chaos-game";
+import { transformHasEmitter } from "./chaos-game-emitters";
 import { analyzeSurfaceSystem, prepareSurface } from "./surface-de-prepare";
 import {
   analyzeSurfaceSystem4,
@@ -23,7 +23,8 @@ import {
   SWIRL_LENS_MAX_RADIUS,
   swirlPreRadius,
 } from "./swirl-lens";
-import type { HybridSchedule, SymmetryParams, Transform, Vec3 } from "./types";
+import type { HybridSchedule, SymmetryParams, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 export type SwirlLensRadiusAnalysis =
   { available: true; radius: number } | { available: false; reason: string };

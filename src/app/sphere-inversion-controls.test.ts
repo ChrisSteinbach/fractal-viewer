@@ -1,6 +1,6 @@
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets";
+import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets-tables";
 import {
   SPHERE_INVERSION_AUTHORED_OPTION,
   defaultSphereInversionBlock,

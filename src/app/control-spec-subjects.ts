@@ -23,8 +23,9 @@ import {
   withSphereInversionSeedKind,
   type SphereInversionNumericField,
 } from "./sphere-inversion-controls";
-import { setSphereInversion, setSphairahedron, systemIsNonFlat } from "./state";
-import type { AppState } from "./state";
+import { setSphereInversion, setSphairahedron } from "./state-subjects";
+import { systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 import {
   type ControlEffect,
   type RangeControlSpec,

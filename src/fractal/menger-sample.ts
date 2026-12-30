@@ -38,7 +38,7 @@ import {
   mengerTrap4,
   type MengerDE4,
 } from "./menger-de-4d";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import type { Rng } from "./rng";
 
 /** The boundary shell's half-width in box units: wider than a level-8

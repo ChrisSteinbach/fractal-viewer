@@ -313,7 +313,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `surface-leg-verdict` (+ `-client`, `-worker`, `-worker-core`),
   `surface-picture` (+ `-frame`), `render-backend`, `webgpu-*`, `mesh-sdf-texture`,
   `real-light-*`, `job-pacer`, `gpu-wait`.
-- `docs/modules/app-document-ui.md` — `background`, `state*`, `points-style`, `*-params`, `on-screen`,
+- `docs/modules/app-document-ui.md` — `background`, `state*`, `append-transform`, `points-style`, `*-params`, `on-screen`,
   `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist*`, `opened-link`, `address-scenes`,
   `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
   `ramp-editor`, `toast`, `legend-view`, `output-panel`, `progress-view`, `help-box`, `scalar-controls`, `mode-switch`, `preset-menu`, `panel-dialogs`, `*-section*`, `*-rows`, `variation-*`, `editor-*`, `transform-*`,

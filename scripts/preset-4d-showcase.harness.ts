@@ -46,10 +46,12 @@ import {
   composeRotorProjection4,
   type FourDView,
 } from "../src/fractal/project4";
-import { prepareChaosGame4, runChaosGame4 } from "../src/fractal/chaos-game-4d";
+import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
+import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
 import { accumulateFlame4 } from "../src/fractal/flame-4d";
-import { createFlameHistogram, tonemapFlame } from "../src/fractal/flame";
-import type { Mat4 } from "../src/fractal/vec";
+import { createFlameHistogram } from "../src/fractal/flame-histogram";
+import { tonemapFlame } from "../src/fractal/flame-tonemap";
+import type { Mat4, Vec3 as FractalVec3, Vec4 } from "../src/fractal/vec";
 import { encodePng, renderPreview } from "./de-preview";
 import type { Vec3 } from "./de-preview";
 import { buildPaletteLUT, type FlamePaletteId } from "../src/fractal/palette";
@@ -60,23 +62,21 @@ import {
   escapeSetContains4,
   probeEscapeFill4,
 } from "../src/fractal/escape-de-4d";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-4d";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
 import { toTransform4 } from "../src/fractal/affine4";
-import type {
-  Transform,
-  Vec3 as FractalVec3,
-  Vec4,
-} from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
 import {
   brickRosette,
-  hopfBloom,
-  hyperkifs,
-  juliaStrata,
   mandelboxBrick,
-  pentatope,
-  pentatopePinwheel,
   turnedShells,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-escape";
+import {
+  hopfBloom,
+  juliaStrata,
+  pentatopePinwheel,
+} from "../src/fractal/presets-flame";
+import { hyperkifs } from "../src/fractal/presets-surface";
+import { pentatope } from "../src/fractal/presets-flakes";
 
 const OUT = join(import.meta.dirname, "out", "preset-4d-showcase");
 mkdirSync(OUT, { recursive: true });
@@ -428,7 +428,7 @@ it("renders the flame trio", () => {
   );
 });
 
-/** The pinwheel's lens, restated from `presets.ts` (the preset test pins the
+/** The pinwheel's lens, restated from `presets-flame.ts` (the preset test pins the
  * document's copy; this local copy only has to match it for the render). */
 function pentatopePinwheelLensLocal(): Transform {
   return {

@@ -2,13 +2,14 @@
  * Shape emitters as the chaos game samples them: which transforms carry one,
  * the typed capability answer for a spec, the prepared per-map samplers and the
  * one-draw seed derivation. The shape vocabulary is 3D, so the 4D game uses
- * these as they are. `chaos-game.ts` re-exports the public names.
+ * these as they are.
  */
 
-import { MissingMeshAssetError } from "./mesh-shapes";
+import { MissingMeshAssetError } from "./mesh-asset";
 import type { Rng } from "./rng";
-import { prepareShapeSampler, type ShapeSpec } from "./shapes";
-import type { Vec3 } from "./types";
+import { prepareShapeSampler } from "./shapes";
+import type { ShapeSpec } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * Whether a transform is a shape EMITTER (see
@@ -193,7 +194,7 @@ export function emitterSamplerCapability(
  * a gear spec's volume measure runs a seeded Monte-Carlo integration.
  *
  * Selection-side twin of {@link buildChaosSelection}: shared by
- * `prepareChaosGame` and `chaos-game-4d.ts`'s `prepareChaosGame4` (the
+ * `prepareChaosGame` and `chaos-game-prepare-4d.ts`'s `prepareChaosGame4` (the
  * shape vocabulary is 3D — the 4D step embeds the sample at `w = 0`), so
  * the two dimensions cannot drift on what an emitter samples.
  */

@@ -6,7 +6,7 @@
 import {
   setSurfaceComputeSchedulePins,
   setSurfaceComputeTrace,
-} from "./surface-compute";
+} from "./surface-compute-pins";
 
 declare global {
   interface Window {

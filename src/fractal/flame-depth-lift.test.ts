@@ -1,5 +1,5 @@
-import { prepareChaosGame } from "./chaos-game";
-import { prepareChaosGame4 } from "./chaos-game-4d";
+import { prepareChaosGame } from "./chaos-game-prepare";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
 import { toTransform4 } from "./affine4";
 import { accumulateFlame } from "./flame";
 import { accumulateFlame4 } from "./flame-4d";

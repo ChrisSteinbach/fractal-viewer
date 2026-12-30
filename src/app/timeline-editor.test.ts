@@ -2,7 +2,7 @@ import { createTimelineEditor } from "./timeline-editor";
 import { TimelineStore } from "./timeline";
 import { createThumbnails } from "./thumbnail-patch";
 import { beginSampledSolidStatus } from "./solid-render-status";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 
 function setup() {
   const timeline = new TimelineStore({

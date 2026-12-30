@@ -2,12 +2,12 @@
  * The render-mode segmented control: which segment is active, which are
  * refused and why, and the one-press recovery from a Surface refusal.
  */
-import { type RenderMode, RENDER_MODES } from "./state";
-import {
-  type SurfaceEligibilityRecovery,
-  type SurfaceEligibilityResult,
-  type SurfaceRouteKind,
-} from "./surface-eligibility";
+import { type RenderMode, RENDER_MODES } from "./state-model";
+import type {
+  SurfaceEligibilityRecovery,
+  SurfaceEligibilityResult,
+  SurfaceRouteKind,
+} from "./surface-eligibility-types";
 
 export interface ModeSwitchHandlers {
   /**
@@ -118,7 +118,7 @@ export class ModeSwitch {
 
   /**
    * Reflect a subject families' composite Flame/Solid refusal —
-   * `surface-eligibility.ts`'s `subjectRenderModeRefusal`, the first
+   * `surface-eligibility-subjects.ts`'s `subjectRenderModeRefusal`, the first
    * subject family in the derivation's order that refuses the mode: a
    * non-null note disables both mode buttons and rides their `title`
    * tooltips; `null` restores the default affordance. ONE writer for the

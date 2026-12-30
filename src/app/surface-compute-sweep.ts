@@ -7,7 +7,7 @@ import {
   SURFACE_GPU_RAY_PLANE,
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_RAY_EXHAUSTED,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-layout";
 import type {
   SurfaceDispatchSchedule,
   PendingDispatchBase,

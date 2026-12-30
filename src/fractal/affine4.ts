@@ -9,10 +9,9 @@ import type {
   SymmetryPlane,
   Transform,
   Transform4,
-  Vec3,
-  Vec4,
   WPostExtension,
 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * # 4D rotation convention (documented verbatim so callers can rely on it)
@@ -171,7 +170,7 @@ const PLANE_SIGN: Readonly<Record<SymmetryPlane, number>> = {
  * {@link SymmetryParams}: `angle` in the chosen `plane`, plus `angle · twist`
  * in the plane orthogonal to it — the second angle of a 4D DOUBLE rotation,
  * which has no 3D counterpart. The 4D twin of `affine.ts`'s
- * `symmetryRotation`, and what `chaos-game-4d.ts`'s `prepareChaosGame4`
+ * `symmetryRotation`, and what `chaos-game-prepare-4d.ts`'s `prepareChaosGame4`
  * rotates its expanded copies by.
  *
  * Both angles go through {@link PLANE_SIGN}, so on the three `w`-free planes
@@ -635,7 +634,7 @@ export function systemIsFlat(transforms: readonly Transform[]): boolean {
  * an otherwise-flat system read as non-flat.
  *
  * The one formula every caller shares, so the routing decision, the panel's
- * gating, and the legend can never drift apart: `state.ts`'s
+ * gating, and the legend can never drift apart: `state-view.ts`'s
  * `systemIsNonFlat` is its `AppState` front door; `main.ts`'s `cloudParams`
  * stamps the result onto every generation request; `ui.ts`'s `updateLabels`
  * gates the panel on it (then hands the one result on to `updateLegend`);

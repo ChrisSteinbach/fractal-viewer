@@ -1,5 +1,5 @@
 import { createBalloonSnapshots } from "./flame-balloon-snapshot";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import { initialState } from "./state-initial";
 
 const BALL = { center: [0, 0, 0], radius: 2 } as never;

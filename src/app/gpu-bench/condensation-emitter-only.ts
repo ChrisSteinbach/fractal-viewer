@@ -1,37 +1,35 @@
 import { rotationMatrix4 } from "../../fractal/affine4";
 import { mulberry32 } from "../../fractal/rng";
 import { SHAPE_MARCH_SAFETY, shapeSdf } from "../../fractal/shapes";
-import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
-  type SurfaceDE,
-} from "../../fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-  type SurfaceDE4,
-} from "../../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { estimateDistanceRefined } from "../../fractal/surface-de";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import {
   packSurface4GpuParams,
+  type SurfaceGpu4View,
+} from "../../fractal/surface-de-gpu-pack4";
+import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
+} from "../../fractal/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
+import {
   packSurfaceGpuShadeMaps,
   packSurfaceGpuShade,
-  surfaceDeKernelWgsl,
-  SURFACE_GPU_RAY_HIT,
-  type SurfaceGpu4View,
-  type SurfaceGpuKernelOptions,
-  type SurfaceGpuRunParams,
   type SurfaceGpuShadeParams,
-} from "../../fractal/surface-de-gpu";
-import { resolveSurfaceMaterial } from "../../fractal/surface-material-wire";
+} from "../../fractal/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import { SURFACE_GPU_RAY_HIT } from "../../fractal/surface-de-gpu-layout";
 import type {
-  HybridSchedule,
-  Transform,
-  Vec3,
-  Vec4,
-} from "../../fractal/types";
+  SurfaceGpuKernelOptions,
+  SurfaceGpuRunParams,
+} from "../../fractal/surface-de-gpu-options";
+import { resolveSurfaceMaterial } from "../../fractal/surface-material-wire";
+import type { HybridSchedule, Transform } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 import { surfaceChaosKernelSpec } from "./chaos";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import { surfaceScheduleKernelSpec } from "./schedule";

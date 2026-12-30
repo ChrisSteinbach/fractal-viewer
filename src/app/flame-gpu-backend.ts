@@ -38,14 +38,15 @@
  */
 import {
   BYTES_PER_GPU_BUCKET,
-  WARMUP_ITERATIONS,
   WORKGROUP_SIZE,
-  planGpuDispatches,
-} from "../fractal/flame-gpu";
+} from "../fractal/flame-gpu-wire";
+import { WARMUP_ITERATIONS } from "../fractal/chaos-game-orbit";
+import { planGpuDispatches } from "../fractal/flame-gpu-pack";
 import { DOWNSAMPLE_WORKGROUP_SIZE } from "../fractal/flame-gpu-downsample";
-import { createFlameHistogram } from "../fractal/flame";
-import type { DensityEstimatorParams, FlameHistogram } from "../fractal/flame";
-import { FlameGpuUnavailableError } from "./flame-worker-core";
+import { createFlameHistogram } from "../fractal/flame-histogram";
+import type { DensityEstimatorParams } from "../fractal/flame-adaptive";
+import type { FlameHistogram } from "../fractal/flame-histogram";
+import { FlameGpuUnavailableError } from "./flame-accum-backend";
 import { webgpuAdapterStatus } from "./render-backend";
 import { FlameGpuAdaptivePass } from "./flame-gpu-adaptive-pass";
 import {
@@ -69,7 +70,7 @@ import type {
   FlameAccumBackend,
   GpuBackendRequest,
   GpuBackendRequest4,
-} from "./flame-worker-core";
+} from "./flame-accum-backend";
 
 /**
  * Ceiling on iterations-per-chain a single dispatch runs (see

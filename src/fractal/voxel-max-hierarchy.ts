@@ -23,7 +23,7 @@
  * complete rendering path.
  */
 
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Coarse level shared by the CPU oracle, GPU upload, and shader traversal. */
 export const VOXEL_MAX_HIERARCHY_TRAVERSAL_CELL_SPAN = 16;

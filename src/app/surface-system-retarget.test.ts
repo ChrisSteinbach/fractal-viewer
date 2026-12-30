@@ -5,41 +5,43 @@ import type { MengerDE } from "../fractal/menger-de";
 import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import { buildEscapeDE } from "../fractal/escape-de";
-import { twentyFourCellFlake } from "../fractal/presets";
-import { PEACE_SIGN_SHAPE, type ShapeSpec } from "../fractal/shapes";
+import { twentyFourCellFlake } from "../fractal/presets-flakes";
+import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
+import type { ShapeSpec, ShapeTrap, Transform } from "../fractal/types";
 import {
   CLASSIC_SURFACE_FOLD_RADII,
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
   type SurfaceDE,
   type SurfaceDEMap,
-} from "../fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  type SurfaceDE4,
-  type SurfaceDE4Map,
-} from "../fractal/surface-de-4d";
+} from "../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import type { SurfaceDE4, SurfaceDE4Map } from "../fractal/surface-de-state-4d";
 
 import { resolveTiling, type ResolvedTiling } from "../fractal/tiling";
-import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
+import { createSurfaceMaterial } from "./surface-material";
 import {
-  createSurfaceMaterial,
   retargetBulbSystem,
-  retargetMengerSystem,
   retargetEscapeSystem,
-  retargetSurfaceSystem,
   setBulbSystem,
-  setMengerSystem,
   setEscapeSystem,
-  setSurfaceSystem,
-  surfaceSystemVariant,
-} from "./surface-material";
+} from "./surface-material-escape-system";
 import {
-  createSurfaceMaterial4,
+  retargetMengerSystem,
+  setMengerSystem,
+} from "./surface-material-subject-system";
+import {
+  retargetSurfaceSystem,
+  setSurfaceSystem,
+} from "./surface-material-ifs-system";
+import { surfaceSystemVariant } from "./surface-material-rebuild";
+import { createSurfaceMaterial4 } from "./surface-material-4d";
+import {
   retargetSurfaceSystem4,
   setSurfaceSystem4,
-  surface4SystemVariant,
-} from "./surface-material-4d";
+} from "./surface-material-4d-system";
+import { surface4SystemVariant } from "./surface-material-4d-rebuild";
 
 // A continuous-motion block retargets the installed GLSL system in place,
 // and refuses whatever would regenerate the program. Two properties carry

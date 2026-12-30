@@ -10,7 +10,7 @@ import {
   fourDColorModeUsesGamma,
   fourDColorModeUsesRampPalette,
 } from "../fractal/color";
-import { type AppState } from "./state";
+import type { AppState } from "./state-model";
 
 export interface ColorRowsHost {
   scalars(): ScalarControls;

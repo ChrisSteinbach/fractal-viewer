@@ -1,11 +1,7 @@
-import {
-  MAX_SHAPE_PARTS,
-  shapeSdfSource,
-  type ShapePrimitive,
-  type ShapeSpec,
-} from "../fractal/shapes";
-import { emitterSamplerCapability } from "../fractal/chaos-game";
-import type { Vec3 } from "../fractal/types";
+import { MAX_SHAPE_PARTS, shapeSdfSource } from "../fractal/shapes";
+import type { ShapePrimitive, ShapeSpec } from "../fractal/types";
+import { emitterSamplerCapability } from "../fractal/chaos-game-emitters";
+import type { Vec3 } from "../fractal/vec";
 
 /** Analytic primitive kinds exposed by each part of the shape composer. */
 export const AUTHORED_SHAPE_KINDS = [

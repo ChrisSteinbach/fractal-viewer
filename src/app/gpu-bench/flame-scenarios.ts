@@ -12,20 +12,21 @@ import type { Balloon } from "../../fractal/balloon";
 import type { PositionAxisColors } from "../../fractal/color";
 import type { FlameBalloonEcho } from "../../fractal/flame";
 import type { FlamePaletteId } from "../../fractal/palette";
-import { resolvePointTilingPlan } from "../../fractal/point-tiling";
-import type { PointTilingPlan } from "../../fractal/point-tiling";
+import { resolvePointTilingPlan } from "../../fractal/point-tiling-plan";
+import type { PointTilingPlan } from "../../fractal/point-tiling-plan";
+import { barnsleyFern, hyperfern } from "../../fractal/presets-fern";
 import {
-  barnsleyFern,
   doubleRotation,
-  fernSpongeIsolated,
-  fernSpongeLeak,
-  gearworks,
-  hyperfern,
   mengerSponge,
   pentatope,
   sierpinskiTetrahedron,
-  swirlFlame,
-} from "../../fractal/presets";
+} from "../../fractal/presets-flakes";
+import {
+  fernSpongeIsolated,
+  fernSpongeLeak,
+  gearworks,
+} from "../../fractal/presets-compositions";
+import { swirlFlame } from "../../fractal/presets-flame";
 import { prepareSurface } from "../../fractal/surface-de-prepare";
 import { prepareSurface4 } from "../../fractal/surface-de-prepare-4d";
 import { surfaceOriginVisibleRadius } from "../../fractal/surface-de-state";
@@ -37,9 +38,8 @@ import type {
   Rotation4,
   SymmetryParams,
   Transform,
-  Vec3,
-  Vec4,
 } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 
 export interface ScenarioDef3D {
   kind: "3d";
@@ -171,7 +171,7 @@ const SIERPINSKI_CAMERA: Pick<ScenarioDef3D, "cameraPos" | "lookAt"> = {
 };
 
 /** The preset re-centers Barnsley's coordinates (FERN_SCALE 0.3 around
- * FERN_CENTER — see presets.ts), so the fern spans roughly ±0.75 x ±1.5
+ * FERN_CENTER — see presets-fern.ts), so the fern spans roughly ±0.75 x ±1.5
  * around the origin; a straight-on close camera frames it fully. Shared by
  * the two fern scenarios (`fern` and `xform-color`), which differ
  * only in their color authoring — the same framing keeps them visually
@@ -1487,7 +1487,7 @@ function foldZooParameterized4(): Transform[] {
 /**
  * The authored flam3 color pairs, one per Barnsley map, in
  * `FERN_MAPS` order (stem, frond, left leaflet, right leaflet — see
- * presets.ts). NONE of them is what the absent fields resolve to:
+ * presets-fern.ts). NONE of them is what the absent fields resolve to:
  * `derivedColorIndex` would spread four maps 0, 1/3, 2/3, 1 and
  * `DEFAULT_COLOR_SPEED` would put every speed at 0.5, so all eight numbers
  * here are off the fallback, and the speeds deliberately span the range the
@@ -2193,7 +2193,7 @@ export const SCENARIOS: ScenarioDef[] = [
     finalTransform: null,
     symmetry: { order: 1, plane: "xz" },
     paletteId: "ember",
-    // The xaos reachability preset itself (presets.ts): Barnsley's fern
+    // The xaos reachability preset itself (presets-compositions.ts): Barnsley's fern
     // and the Menger sponge conjugated apart into ONE 24-map system whose
     // BLOCK-DIAGONAL chi rows keep them two separate objects — a kernel
     // that ignored the rows would apply every map to everything (sponges
@@ -2271,7 +2271,7 @@ export const SCENARIOS: ScenarioDef[] = [
     symmetry: { order: 1, plane: "xz" },
     paletteId: "legacy",
     // The shape-emitter (condensation) reachability preset itself
-    // (presets.ts): four Sierpinski-tetrahedron corners plus a fifth
+    // (presets-compositions.ts): four Sierpinski-tetrahedron corners plus a fifth
     // transform whose slot is a GEAR_SHAPE emitter (weight 1.4 against the
     // four unit corners), so this leg's picked slots hit applySlot's
     // emitter branch on every engine — the derived-stream draw, the

@@ -7,10 +7,9 @@ import type {
   FourDAttributeColorMode,
   FourDColorMode,
   Transform,
-  Vec3,
-  Vec4,
   WDepthColorMode,
 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /** Parse a "#rrggbb" hex color to RGB components in [0, 1]. */
 export function hexToRgb01(hex: string): [number, number, number] {
@@ -349,7 +348,7 @@ export function sameFourDRenderColorInputs(
  * The axis colors that reproduce the legacy XYZ→RGB position mapping (each
  * axis feeds exactly its own channel): {@link writePositionColor} over these
  * is numerically identical to the hardcoded legacy loop. The UI's axis
- * pickers default to these, and `state.ts`'s reducer normalizes an
+ * pickers default to these, and `state-look.ts`'s reducer normalizes an
  * exact match back to `undefined` so "absent = legacy" stays the one
  * discriminator (and default scenes keep their short URLs).
  */
@@ -678,7 +677,7 @@ export function colorModeUsesRampPalette(mode: ColorMode): boolean {
  * The diverging side-color pairs for the 4D projection's "w depth" color
  * modes: `neg` tints the −w side of our 3-space, `pos` the +w side, and the
  * shader mixes either toward a dim gray notch as |rotated w| → 0
- * (scene.ts's `FOUR_D_VERTEX`). Every pair keeps the original blue/orange
+ * (points-scene-materials.ts's `FOUR_D_VERTEX`). Every pair keeps the original blue/orange
  * ramp's conventions: the cool color sits on −w, and the pair's additive sum
  * pushes toward white, so genuine 4D self-overlap still flags itself in a
  * color no single point can have. Plain data rather than GLSL constants, so
@@ -699,7 +698,7 @@ export const W_SIDE_PALETTES: Record<
 /**
  * The diverging w-ramp's SHAPE constants — the single source of truth
  * for the ramp math that {@link wRampColor} runs on the CPU and that the GLSL
- * point shader (`scene.ts`'s `FOUR_D_VERTEX`) and WGSL flame kernel
+ * point shader (`points-scene-materials.ts`'s `FOUR_D_VERTEX`) and WGSL flame kernel
  * (`flame-gpu-4d.ts`) each interpolate into their shader strings, so the four
  * copies can no longer drift the way the hand-mirrored constants once did:
  *
@@ -723,7 +722,7 @@ export const W_RAMP_BRIGHTNESS_FLOOR = 0.3;
  * {@link W_RAMP_BRIGHTNESS_FLOOR} — component-wise `(gray · (1 − m) + side_i ·
  * m) · brightness`. For wherever a rotated-w color needs computing off the
  * GPU — the solid (voxel) render has no shader to color in, unlike the flame
- * and point-cloud paths; `ui.ts`'s `wRampGradient` legend also samples it.
+ * and point-cloud paths; `legend-spec.ts`'s `wRampGradient` legend also samples it.
  *
  * Reads the shared SHAPE constants above and the side PALETTE from
  * {@link W_SIDE_PALETTES}, so it cannot drift from the shaders that interpolate
@@ -800,7 +799,7 @@ export function fourDColorModeUsesRampPalette(mode: FourDColorMode): boolean {
  *   colors stay honest at every tumble angle.
  *
  * The shader treats the baked color exactly like a w-depth side color — it
- * still mixes toward the dim gray notch as |rotated w| → 0 (scene.ts's
+ * still mixes toward the dim gray notch as |rotated w| → 0 (points-scene-materials.ts's
  * `FOUR_D_VERTEX`) — so the fourth dimension stays legible in brightness
  * while hue carries the structural information. The w-depth modes never call
  * this; their color is a pure function of the rotated w and lives entirely in

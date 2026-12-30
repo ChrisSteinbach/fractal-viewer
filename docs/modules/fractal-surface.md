@@ -222,7 +222,7 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   `SurfaceFoldRadii` (these sit inside a per-candidate, per-branch loop)
   and carried on `SurfaceDEMap.foldRadii` and the lens.
   `SPHEREFOLD_LIPSCHITZ` survives only as the CLASSIC value the docs and
-  tests quote — the live bound is `variations.ts`'s
+  tests quote — the live bound is `variation-folds.ts`'s
   `sphereFoldLipschitz`, which the contraction gate and the depth cap
   read, so the knob moves the Surface/escape-time seam (exactly one
   shipped system, `mandelboxKifs`, is close enough to cross it).
@@ -323,8 +323,7 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   `docs/surface-slice-thickness.md`.
 - `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
   `surface-de-inverses.ts`, `surface-de-prepare.ts`, `surface-de-build.ts`,
-  `surface-de-query.ts` — the parts of `surface-de.ts`, which stays the import path and re-exports
-  the names imported through it. State: the prepared descriptor, the fold radii and the
+  `surface-de-query.ts` — the parts of `surface-de.ts`. State: the prepared descriptor, the fold radii and the
   constants the 4D twin imports. Transforms: singular values, fold and
   variation classification and the whole-system refusals. Bounds: probe
   windows, fitted and origin balls, the analytic closure, component frames,

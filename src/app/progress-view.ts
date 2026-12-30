@@ -2,7 +2,7 @@
  * The render progress rows for Flame, Solid and Surface, and the hidden live
  * region that announces their quartiles.
  */
-import { formatIterationCount } from "./control-spec";
+import { formatIterationCount } from "./control-spec-core";
 import {
   beginSampledSolidStatus,
   progressSampledSolidStatus,

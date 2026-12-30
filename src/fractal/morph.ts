@@ -61,7 +61,7 @@
  * - The fold's three lengths (`Variation.minRadius`/`fixedRadius`/
  *   `boxLimit`) lerp like any other absent-means-default optional number
  *   ({@link lerpOptional}), but the default they resolve an absent side
- *   through is the CLASSIC length (`variations.ts`'s `SPHERE_FOLD_MIN_RADIUS`/
+ *   through is the CLASSIC length (`variation-folds.ts`'s `SPHERE_FOLD_MIN_RADIUS`/
  *   `SPHERE_FOLD_FIXED_RADIUS`/`BOX_FOLD_LIMIT`), never a synthesized 0 — so
  *   `minRadius: 0.3` against an absent side morphs 0.3 -> 0.5, not 0.3 -> 0.
  *   Both sides absent stays absent, keeping an unparameterized morph
@@ -128,9 +128,6 @@ import type { SphairahedronAuthored } from "./sphairahedron";
 import type { TilingSpec } from "./tiling";
 import type { TwistAuthored } from "./twist";
 import type { Transform, SymmetryParams, ShapeTrap } from "./types";
-
-export { nearestAngle } from "./morph-lerp";
-export * from "./morph-blocks";
 
 /**
  * The attractor-shaping subset of a generation request that a morph

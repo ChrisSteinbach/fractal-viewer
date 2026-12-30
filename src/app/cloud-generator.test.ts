@@ -5,7 +5,7 @@ import type {
   CloudResult,
   CloudResult3D,
 } from "./cloud-worker-core";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-shapes";
+import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
 
 function meshSource(hex: string): SerializedPreparedMeshAsset {
   return {

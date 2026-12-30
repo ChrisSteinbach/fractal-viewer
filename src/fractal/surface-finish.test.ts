@@ -14,7 +14,7 @@ import {
   pentagridFloorTone,
   resolveFloorPentagrid,
 } from "./pentagrid-floor";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 describe("resolveSurfaceFinish absent input", () => {
   it("resolves an absent finish to the classic values", () => {

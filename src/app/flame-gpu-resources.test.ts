@@ -5,7 +5,7 @@
  * not. What a real driver accepts is `npm run bench:gpu`'s.
  */
 import { buildFlameGpuResources } from "./flame-gpu-resources";
-import { FlameGpuSizeError } from "./flame-worker-core";
+import { FlameGpuSizeError } from "./flame-accum-backend";
 import { fakeFlameDevice, installWebGpuFlags } from "./flame-gpu-fake.fixture";
 import type { GpuProgramSpec } from "./flame-gpu-program";
 

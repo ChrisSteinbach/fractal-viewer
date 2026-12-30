@@ -6,14 +6,14 @@ import type { EscapeDE4 } from "./escape-de-4d";
 import { estimateEscapeDistance4 } from "./escape-de-4d";
 import { shapeSdf } from "./shapes";
 import type { ResolvedShapeTrap } from "./shape-trap";
-import type { SurfaceDE, SurfaceDistanceSample } from "./surface-de";
+import type { SurfaceDE, SurfaceDistanceSample } from "./surface-de-state";
 import {
   estimateDistance,
   estimateDistanceRefined,
   estimateDistanceSample,
   estimateDistanceRefinedSample,
 } from "./surface-de";
-import type { SurfaceDE4 } from "./surface-de-4d";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
@@ -30,7 +30,7 @@ import {
   tilingSlabPieces,
 } from "./tiling";
 import type { ResolvedFiniteTiling, ResolvedTiling } from "./tiling";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * The dependency-free CPU estimator authority for both space-tiling arms

@@ -19,9 +19,10 @@
  * holds since the leg began, and the motion starts again there.
  */
 import type { SurfaceCalls } from "./surface-scene";
-import { canonicalJson, type MorphSystem } from "../fractal/morph";
+import { canonicalJson } from "../fractal/morph-blocks";
+import type { MorphSystem } from "../fractal/morph";
 import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
-import type { SurfaceDE } from "../fractal/surface-de";
+import type { SurfaceDE } from "../fractal/surface-de-state";
 import type { Ball } from "../fractal/types";
 import {
   blockSegments,
@@ -33,7 +34,8 @@ import type { BlockView, SavedBlockView } from "./block-view";
 import type { BlockViews } from "./block-views";
 import { smoothstep } from "../fractal/vec";
 import type { FractalScene } from "./scene";
-import { morphSystemOf, type AppState } from "./state";
+import { morphSystemOf } from "./state-composition";
+import type { AppState } from "./state-model";
 import {
   buildSurfaceBlockFrame,
   surfaceBlockComputeSystem,

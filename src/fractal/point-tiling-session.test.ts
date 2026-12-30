@@ -1,9 +1,5 @@
-import {
-  mandelboxCube,
-  mandelbulbClassic,
-  pentatope,
-  sierpinskiTetrahedron,
-} from "./presets";
+import { mandelboxCube, mandelbulbClassic } from "./presets-escape";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
 import { resolvePointTilingSession } from "./point-tiling-session";
 import type { TilingSpec } from "./tiling";
 import type { SymmetryParams, Transform } from "./types";

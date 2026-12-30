@@ -76,6 +76,79 @@ describe("circles", () => {
   });
 });
 
+describe("names that a file passes on", () => {
+  it("finds them in a list from another file, and whole files", () => {
+    const { passedOn } = measure({
+      "src/app/a.ts": "export const a = 1;\nexport type A = number;",
+      "src/app/b.ts": 'export { a as b, type A } from "./a";',
+      "src/app/c.ts": 'export * from "./a";',
+    });
+    expect(passedOn).toEqual([
+      "src/app/b.ts: b of src/app/a.ts",
+      "src/app/b.ts: A of src/app/a.ts",
+      "src/app/c.ts: all of src/app/a.ts",
+    ]);
+  });
+
+  it("finds one that is imported first, and not the file's own", () => {
+    const { passedOn } = measure({
+      "src/app/a.ts": "export const a = 1;",
+      "src/app/b.ts":
+        'import { a } from "./a";\nconst own = a;\nexport { a, own };',
+    });
+    expect(passedOn).toEqual(["src/app/b.ts: a of src/app/a.ts"]);
+  });
+});
+
+describe("what is not there", () => {
+  const home = { "src/app/a.ts": "export const a = 1;" };
+
+  it("finds a file and a name that a script asks for", () => {
+    const { notThere } = measure({
+      ...home,
+      "scripts/x.mjs":
+        'import { a, b } from "../src/app/a.ts";\n' +
+        'import { c } from "../src/app/c.ts";\na(b, c);',
+    });
+    expect(notThere).toEqual([
+      "scripts/x.mjs: src/app/c.ts",
+      "scripts/x.mjs: b of src/app/a.ts",
+    ]);
+  });
+
+  it("finds them in the text of a page that a script makes", () => {
+    const { notThere, unused } = measure({
+      ...home,
+      "scripts/x.mjs":
+        'const page = `import { a, b } from "./src/app/a.ts";\n' +
+        'import { c } from "./src/app/c";\na(b, c, ${1});`;',
+    });
+    expect(notThere).toEqual([
+      "scripts/x.mjs: src/app/c",
+      "scripts/x.mjs: b of src/app/a.ts",
+    ]);
+    expect(unused).toEqual([]);
+  });
+
+  it("finds a file that a test replaces", () => {
+    const { notThere } = measure({
+      ...home,
+      "src/app/x.test.ts":
+        'vi.mock("./a", () => ({}));\nvi.mock("./gone", () => ({}));',
+    });
+    expect(notThere).toEqual(["src/app/x.test.ts: src/app/gone"]);
+  });
+
+  it("passes over packages, pages, styles and the examples in a test", () => {
+    const { notThere } = measure({
+      "src/app/x.test.ts":
+        'import "three";\nimport "./index.html?raw";\n' +
+        'const text = `import { a } from "./src/app/a.ts";`;',
+    });
+    expect(notThere).toEqual([]);
+  });
+});
+
 describe("unused exports", () => {
   it("reports what nobody takes, and does not count a comment", () => {
     const { unused } = measure({

@@ -16,10 +16,11 @@ import {
   mandelbulbClassic,
   mandelbulbOffset,
   mandelbulbRotated,
-} from "./presets";
-import { analyzeSurfaceSystem } from "./surface-de";
+} from "./presets-escape";
+import { analyzeSurfaceSystem } from "./surface-de-prepare";
 import { triplexPow8 } from "./variations";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /** A single pure triplex-power map — the shape `analyzeBulbSystem` admits. */
 function bulbSystem(overrides: Partial<Transform> = {}): Transform {

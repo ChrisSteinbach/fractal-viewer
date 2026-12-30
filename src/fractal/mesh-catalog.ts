@@ -1,6 +1,6 @@
 /** The bundled meshes' raw indexed geometry, before preparation. */
 import type { CatalogMeshAssetId } from "./mesh-asset";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 export interface RawMesh {
   vertices: Vec3[];

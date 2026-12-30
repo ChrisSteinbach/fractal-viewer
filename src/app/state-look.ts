@@ -23,7 +23,8 @@ import {
   isLegacyPositionAxisColors,
 } from "../fractal/color";
 import { clamp } from "../fractal/vec";
-import { type BackgroundGradient, type BackgroundShape } from "./background";
+import type { BackgroundGradient } from "./background";
+import type { BackgroundShape } from "../fractal/background-shape";
 
 export function setColorMode(state: AppState, colorMode: ColorMode): AppState {
   return { ...state, colorMode };

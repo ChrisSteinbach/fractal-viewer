@@ -57,8 +57,7 @@ describe("the project as a whole", () => {
       others,
       "These files import each other in a circle, so none of them can be " +
         "changed, moved or tested without the others. A type counts too. Put " +
-        "what both sides need into the lower file, or into one below both. A " +
-        "part of a module family never imports the file that passes its parts on.",
+        "what both sides need into the lower file, or into one below both.",
     ).toEqual([]);
     expect(
       project.circles,
@@ -75,12 +74,28 @@ describe("the project as a whole", () => {
     ).toEqual([]);
   });
 
-  it("exports nothing that nobody uses", () => {
+  it("takes each name from the file that defines it", () => {
     expect(
-      project.unused,
-      "Nobody uses these exports. Delete them. Where a file only passes the " +
-        "name on, take it out of that list.",
+      project.passedOn,
+      "These files pass on what another file defines, and whoever takes it from " +
+        "them depends on all they load. Let each user import it from the file " +
+        "that defines it.",
     ).toEqual([]);
+  });
+
+  it("takes nothing that is not there", () => {
+    expect(
+      project.notThere,
+      "These files take, or replace in a test, a file or a name that is not " +
+        "there. The type checker does not look at plain scripts, at the text of " +
+        "a page that a script makes, or at what a test replaces.",
+    ).toEqual([]);
+  });
+
+  it("exports nothing that nobody uses", () => {
+    expect(project.unused, "Nobody uses these exports. Delete them.").toEqual(
+      [],
+    );
   });
 
   it("keeps the share of its code in long functions", () => {

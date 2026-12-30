@@ -19,17 +19,20 @@
  *   --pmR=r --pfR=r --pw=w --pwall=w --ptype=t (per-map fold)
  *   --levels=n --crot=a,b,c --coff=x,y,z (carve block)
  */
-import { initialState } from "../src/app/state";
-import { encodeScene, toSnapshot } from "../src/app/persist";
+import { initialState } from "../src/app/state-initial";
+import { encodeScene } from "../src/app/persist";
+import { toSnapshot } from "../src/app/scene-snapshot";
+import { PRESET_FINALS } from "../src/fractal/presets-tables";
 import {
-  PRESET_FINALS,
   hyperMengerSpongeTransforms,
   mengerSponge,
-  presetTransforms,
   sierpinskiTetrahedron,
+} from "../src/fractal/presets-flakes";
+import { presetTransforms } from "../src/fractal/presets-catalog";
+import {
   twistedSponge4Lens,
   twistedSpongeLens,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-surface";
 import type { Transform } from "../src/fractal/types";
 
 function arg(name: string): string | undefined {

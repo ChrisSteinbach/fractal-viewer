@@ -26,19 +26,15 @@ import { buildMengerDE4 } from "../../fractal/menger-de-4d";
 import type { MengerDE4 } from "../../fractal/menger-de-4d";
 import { resolveMengerTwist } from "../../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../../fractal/menger-twist";
-import {
-  PRESET_SCHEDULES,
-  gearworks,
-  mandelboxKifs,
-  pentatope,
-  presetTransforms,
-} from "../../fractal/presets";
+import { PRESET_SCHEDULES } from "../../fractal/presets-tables";
+import { gearworks } from "../../fractal/presets-compositions";
+import { mandelboxKifs } from "../../fractal/presets-surface";
+import { pentatope } from "../../fractal/presets-flakes";
+import { presetTransforms } from "../../fractal/presets-catalog";
 import { resolveShapeTrap } from "../../fractal/shape-trap";
 import { PEACE_SIGN_SHAPE } from "../../fractal/shapes";
-import {
-  defaultSphairahedronInversion,
-  resolveSphairahedron,
-} from "../../fractal/sphairahedron";
+import { defaultSphairahedronInversion } from "../../fractal/sphairahedron-construction";
+import { resolveSphairahedron } from "../../fractal/sphairahedron";
 import type { SphairahedronAuthored } from "../../fractal/sphairahedron";
 import {
   buildSphairahedronDE,
@@ -47,43 +43,48 @@ import {
 import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
 import { buildSphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
 import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { deHasFolds } from "../../fractal/surface-de-query";
 import {
-  SURFACE_FOLD_BEAM_WIDTH,
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
 } from "../../fractal/surface-de";
-import {
-  analyzeSurfaceSystem4,
-  buildSurfaceDE4,
-  deHasFolds4,
-  slabExact4,
-  slabSupported4,
-} from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import { analyzeSurfaceSystem4 } from "../../fractal/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+import { slabExact4, slabSupported4 } from "../../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import {
   SURFACE_GPU_MAP_VEC4,
   SURFACE_GPU_PARAMS_BYTES,
   SURFACE_GPU_RAY_HIT,
+} from "../../fractal/surface-de-gpu-layout";
+import {
   packBulbGpuParams,
-  packEscape4GpuMaps,
-  packEscape4GpuParams,
   packEscapeGpuMaps,
   packEscapeGpuParams,
+  packSurfaceGpuParams,
+} from "../../fractal/surface-de-gpu-pack";
+import {
+  packEscape4GpuMaps,
+  packEscape4GpuParams,
+  packSurface4GpuParams,
+} from "../../fractal/surface-de-gpu-pack4";
+import {
   packMenger4GpuParams,
   packMengerGpuParams,
   packSphaira4GpuParams,
   packSphairaGpuParams,
   packSphairaGpuTables,
-  packSurface4GpuParams,
+} from "../../fractal/surface-de-gpu-pack-subjects";
+import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
-  surfaceDeKernelWgsl,
-  surfaceGpuWorkgroupBytes,
-} from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-maps";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import { surfaceGpuWorkgroupBytes } from "../../fractal/surface-de-gpu-options";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import { resolveTiling } from "../../fractal/tiling";
 import type {
   ResolvedFiniteTiling,
@@ -99,13 +100,9 @@ import {
   estimateEscapeDistanceTiled,
 } from "../../fractal/tiling-de";
 import type { TwistAuthored } from "../../fractal/twist";
-import type {
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "../../fractal/types";
-import { setSurfaceComputeSchedulePins } from "../surface-compute";
+import type { SymmetryParams, Transform } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
+import { setSurfaceComputeSchedulePins } from "../surface-compute-pins";
 import {
   SURFACE_CHAOS_ROW_3D,
   SURFACE_CHAOS_ROW_4D,

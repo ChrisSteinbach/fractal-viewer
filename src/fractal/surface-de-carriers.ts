@@ -13,7 +13,7 @@ import {
 } from "./surface-de-state";
 import type { SurfaceDE } from "./surface-de-state";
 import type { SurfaceNativeCarrierSample } from "./surface-pattern";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The 3D native-trap carriers, the CPU oracle of the surface shaders'

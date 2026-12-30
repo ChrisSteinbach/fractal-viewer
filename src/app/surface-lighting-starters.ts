@@ -17,19 +17,19 @@
  * camera exposure (surface-exposure.ts) is the owner's pick too: 1.8 stops for
  * the dim cathedral, 1 for the brighter cavern. The strength of the mist in
  * real light is the owner's pick from three. */
+import { christmasTree, snowCrystal } from "../fractal/presets-scenes";
 import {
-  christmasTree,
   hyperMengerSpongeTransforms,
-  mandelboxKifs,
-  mandelbulbClassic,
   mengerSponge,
-  snowCrystal,
-} from "../fractal/presets";
+} from "../fractal/presets-flakes";
+import { mandelboxKifs } from "../fractal/presets-surface";
+import { mandelbulbClassic } from "../fractal/presets-escape";
 import type { SurfaceDiskLight } from "../fractal/surface-lighting";
-import type { SurfaceFinish, Transform, Vec3 } from "../fractal/types";
+import type { SurfaceFinish, Transform } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { BackgroundParams } from "./background";
 import { sphericalFromCartesian, type CameraPose } from "./orbit";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import { presetCameraPose, presetRotorPair } from "./preset-view";
 import {
@@ -37,7 +37,8 @@ import {
   normalizeRotorPair,
   type RotorPair,
 } from "./rotor4";
-import { initialState, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 
 export const SURFACE_LIGHTING_STARTERS = [
   { id: "porcelain-lace", label: "Porcelain Lace" },

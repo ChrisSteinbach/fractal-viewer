@@ -8,7 +8,7 @@
  * `src/fractal/flame-look-morph.ts`, on that module's rules:
  *
  * - NUMBERS LERP. Periodic ones turn the nearest way round through
- *   morph.ts's `nearestAngle`: the light's azimuth (period 360°, wrapped back
+ *   morph-lerp.ts's `nearestAngle`: the light's azimuth (period 360°, wrapped back
  *   into the panel's [-180, 180)), the pentagrid floor's phason shifts
  *   (period 1) and its rotation (period 72°, the grid's own symmetry; the
  *   floor's resolver wraps both back into their domains, as it does any
@@ -66,8 +66,7 @@
  * restate. Every field here is live on both engines: uniforms on WebGL,
  * frame-spec fields (the LUTs versioned) on compute.
  */
-import { nearestAngle } from "../fractal/morph";
-import { lerpVec3 } from "../fractal/morph-lerp";
+import { nearestAngle, lerpVec3 } from "../fractal/morph-lerp";
 import { lerp } from "../fractal/vec";
 import { buildPaletteLUT } from "../fractal/palette";
 import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
@@ -83,11 +82,11 @@ import type {
   SurfaceDiskLight,
   SurfaceLighting,
 } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { hexToRgb01 } from "../fractal/color";
-import { surfaceColorLUT } from "./control-spec";
-import { resolveBalloonPalette } from "./state";
-import type { AppState } from "./state";
+import { surfaceColorLUT } from "./control-spec-color";
+import { resolveBalloonPalette } from "./state-look";
+import type { AppState } from "./state-model";
 import type { SurfaceParams } from "./surface-params";
 
 /** The non-geometry half of a Surface render that a block leg blends, in the

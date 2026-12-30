@@ -29,12 +29,10 @@
  */
 import { SURFACE_GRID_RESOLUTION } from "../fractal/surface-grid";
 import type { SurfaceGrid } from "../fractal/surface-grid";
-import type { SurfaceDE } from "../fractal/surface-de";
-import type {
-  SerializedMeshSdfBake,
-  SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
-import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../fractal/mesh-shapes";
+import type { SurfaceDE } from "../fractal/surface-de-state";
+import type { SerializedMeshSdfBake } from "../fractal/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
+import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../fractal/mesh-asset";
 import { LruMap } from "./lru-map";
 import type {
   SurfaceGridRequest,

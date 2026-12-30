@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { projectedOrigin4, sliceColorRemap } from "../fractal/project4";
 import { clamp } from "../fractal/vec";
-import type { Ball, Vec3, Vec4 } from "../fractal/types";
+import type { Ball } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 
 import { wSupport } from "./rotor4";
 import { sliceMiddle } from "./four-d-view";
@@ -102,7 +103,7 @@ export class PointsScene {
    * the user's intent. */
   private landedSphereInversionCloud = false;
   // Normalized multiple of the cloud's enclosing-ball radius (see
-  // fractal/balloon-ball.ts's buildBalloon). Mirrors state.ts's
+  // fractal/balloon-ball.ts's buildBalloon). Mirrors state-params.ts's
   // DEFAULT_BALLOON_RADIUS as a plain literal rather than an import — the
   // balloon echo is off by default (this value is inert until
   // setBalloonEchoEnabled(true)), and control-spec.ts's checkbox effect
@@ -111,7 +112,7 @@ export class PointsScene {
   // Depth-fog density multiplier: scales the fog distance unit
   // for this.fog (updateFog), the balloon echo's radial fade
   // (syncBalloonEchoUniforms), and both surface tracers' uFogDensity — see
-  // setFogDensity. Mirrors state.ts's DEFAULT_FOG_DENSITY as a plain
+  // setFogDensity. Mirrors state-params.ts's DEFAULT_FOG_DENSITY as a plain
   // literal rather than an import, exactly like balloonEchoRadius above;
   // main.ts pushes the real (possibly-restored) value at boot and on
   // every snapshot load regardless, so this default only matters for the
@@ -120,7 +121,7 @@ export class PointsScene {
   // Fog tint: rgb01 color + 0..1 strength shifting what depth
   // fog blends toward, applied AFTER the backdrop-derived midpoint
   // (applyFogColor) and pushed to the three fog-bearing materials — see
-  // setFogTint. Mirrors state.ts's defaults as plain literals exactly
+  // setFogTint. Mirrors state-params.ts's defaults as plain literals exactly
   // like fogDensity above; strength 0 is the untinted identity.
   private _fogTint: [number, number, number] = [1, 1, 1];
   private _fogTintStrength = 0;
@@ -128,7 +129,7 @@ export class PointsScene {
   // shell's BASE ALBEDO — the explorer echo (BALLOON_ECHO_VERTEX's
   // uEchoTint/uEchoTintStrength) AND both surface tracers
   // (packSurfaceBalloonTint on surfaceMaterial/surfaceMaterial4) — ONE
-  // setting across all three, see setBalloonTint. Mirrors state.ts's
+  // setting across all three, see setBalloonTint. Mirrors state-params.ts's
   // defaults as plain literals exactly like fogTint above; strength 0 is
   // the untinted identity in every arm and both dimensions.
   private _balloonTint: [number, number, number] = [0, 0, 0];
@@ -866,7 +867,7 @@ export class PointsScene {
   }
 
   /**
-   * Set the depth-fog density multiplier — see state.ts's
+   * Set the depth-fog density multiplier — see state-model.ts's
    * `AppState.fogDensity` for what `0`/`1` mean. Pushes `uFogDensity` to
    * both surface tracers and the solid render's voxel raymarcher (the
    * {@link setSurfaceParams} push-to-both pattern: whichever the next
@@ -886,7 +887,7 @@ export class PointsScene {
 
   /**
    * Set the fog tint — `tint` an rgb01 tuple, `strength` its
-   * 0..1 blend weight; see state.ts's `AppState` fields for what they
+   * 0..1 blend weight; see state-model.ts's `AppState` fields for what they
    * mean. Pushes `uFogTint`/`uFogTintStrength` to both surface tracers
    * and the solid render's voxel raymarcher (the {@link setSurfaceParams}
    * push-to-both pattern, exactly like {@link setFogDensity}), then
@@ -928,7 +929,7 @@ export class PointsScene {
 
   /**
    * Set the balloon tint — `tint` an rgb01 tuple, `strength` its
-   * 0..1 blend weight; see state.ts's `AppState` fields for what they mean.
+   * 0..1 blend weight; see state-model.ts's `AppState` fields for what they mean.
    * ONE setter feeds every balloon renderer: the explorer echo
    * (balloonEchoMaterial's uEchoTint/uEchoTintStrength) and the surface
    * balloon (packSurfaceBalloonTint on BOTH surfaceMaterial and

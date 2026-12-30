@@ -113,11 +113,8 @@
 import { composeAffine4, toTransform4 } from "./affine4";
 /** The row-major 4x4 identity the post4 identity test compares against. */
 const IDENTITY_POST4_M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-import {
-  effectiveSymmetryOrder,
-  systemHasChaos,
-  systemHasEmitters,
-} from "./chaos-game";
+import { effectiveSymmetryOrder, systemHasChaos } from "./chaos-game-prepare";
+import { systemHasEmitters } from "./chaos-game-emitters";
 import {
   ESCAPE_LINK_BOXFOLD,
   ESCAPE_LINK_MANDELBOX,
@@ -150,16 +147,18 @@ import type {
   SurfaceNativeCalibration,
   SurfaceNativeCarrierSample,
 } from "./surface-pattern";
-import { CONTRACTION_LIMIT, foldLipschitz } from "./surface-de";
-import { transformSeparatedSigmas4 } from "./surface-de-4d";
-import { activeExactFlam3VariationTypes, resolveFoldRadii } from "./variations";
+import { CONTRACTION_LIMIT } from "./surface-de-state";
+import { foldLipschitz } from "./surface-de-transforms";
+import { transformSeparatedSigmas4 } from "./surface-de-transforms-4d";
+import { activeExactFlam3VariationTypes } from "./variation-families";
+import { resolveFoldRadii } from "./variation-folds";
 import type {
   SymmetryParams,
   SymmetryPlane,
   Transform,
   Variation,
-  Vec4,
 } from "./types";
+import type { Vec4 } from "./vec";
 
 /** One link of the 4D orbit's formula chain — `escape-de.ts`'s
  * {@link import("./escape-de").EscapeLink} with a 4x4 affine part. Every
@@ -447,7 +446,7 @@ export function buildEscapeDE4(
   };
 }
 
-/** One axis of the box fold — `variations.ts`'s `foldAxis`, duplicated for
+/** One axis of the box fold — `variation-folds.ts`'s `foldAxis`, duplicated for
  * the reason `escape-de.ts` and `variations4.ts` both duplicate it. */
 function foldAxis(t: number, wall: number): number {
   return 2 * Math.max(-wall, Math.min(wall, t)) - t;
@@ -470,7 +469,7 @@ const PLANE_AXES: Readonly<Record<SymmetryPlane, [number, number]>> = {
  * `types.ts`'s `SYMMETRY_PLANES`, so the kernel can recover
  * {@link PLANE_AXES}' pair.
  *
- * It is NOT `surface-de.ts`'s `SYM_PLANE_CODE`, and the difference is
+ * It is NOT `surface-de-state.ts`'s `SYM_PLANE_CODE`, and the difference is
  * load-bearing rather than cosmetic: that one deliberately COLLAPSES
  * `xw`/`yw`/`zw` onto `0`/`1`/`2`, which is sound for the descents (their
  * kaleidoscope is a swept MATRIX, and the code is dead at the only order

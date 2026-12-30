@@ -28,18 +28,18 @@ import {
   REAL_LIGHT_EXACT_MIST_WGSL,
   REAL_LIGHT_MIST_PLACES_STILL,
 } from "../fractal/real-light-mist";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { JobPacer } from "./job-pacer";
 import { REAL_LIGHT_BLUR_JOBS, RealLightBlurs } from "./real-light-blur";
 import {
   blurOf,
   floorHeight,
-  RealLightCopies,
   type RealLightCopyPipelines,
   type RealLightShape,
   type RealLightView,
   type ShapeCopy,
-} from "./real-light-copy";
+} from "./real-light-view";
+import { RealLightCopies } from "./real-light-copy";
 import { RealLightJobs, type RealLightTimings } from "./real-light-jobs";
 import { viewDirection } from "./orbit";
 import { RealLightLit, type LitPipelines } from "./real-light-lit";

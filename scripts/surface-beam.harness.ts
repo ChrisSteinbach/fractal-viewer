@@ -147,39 +147,38 @@ import {
   doubleRotation,
   icosahedronFlake,
   jerusalemCube,
-  mandelboxKifs,
   mengerSponge,
   octahedronFlake,
   pentatope,
-  radiolarian,
   sierpinskiPyramid,
   sierpinskiTetrahedron,
   sixteenCellFlake,
   spiral,
   tesseract,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-flakes";
+import { mandelboxKifs } from "../src/fractal/presets-surface";
+import { radiolarian } from "../src/fractal/presets-flame";
 import { mulberry32 } from "../src/fractal/rng";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { deHasFolds } from "../src/fractal/surface-de-query";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
-  SURFACE_FOLD_BEAM_WIDTH,
 } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../src/fractal/surface-de-state";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
 import {
-  buildSurfaceDE4,
   estimateDistance4,
   estimateDistance4Refined,
 } from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4, SurfaceDE4Map } from "../src/fractal/surface-de-4d";
 import type {
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-} from "../src/fractal/types";
+  SurfaceDE4,
+  SurfaceDE4Map,
+} from "../src/fractal/surface-de-state-4d";
+import type { SymmetryParams, Transform } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 import {
   countingDE,
   foldBoxfoldNegPlusAffine,

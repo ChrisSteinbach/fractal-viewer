@@ -24,7 +24,7 @@ import {
   prepareSphereInversionSampler,
   sampleSphereInversionCloud,
 } from "../src/fractal/sphere-inversion-sample";
-import { initialState } from "../src/app/state";
+import { initialState } from "../src/app/state-initial";
 
 const POINTS = 200_000;
 

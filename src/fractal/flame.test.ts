@@ -1,33 +1,37 @@
 import {
   DEFAULT_GAMMA_THRESHOLD,
   FLAME_DENSITY_SATURATION,
-  accumulateFlame,
-  adaptiveClassMap,
-  adaptiveDownsampleFlame,
-  clampSupersampleToBudget,
-  createAdaptiveDownsampleJob,
-  createFlameHistogram,
-  downsampleFlame,
   resolveHighlightPower,
   tonemapFlame,
+} from "./flame-tonemap";
+import { accumulateFlame } from "./flame";
+import {
+  adaptiveClassMap,
+  adaptiveDownsampleFlame,
+  createAdaptiveDownsampleJob,
+} from "./flame-adaptive";
+import {
+  clampSupersampleToBudget,
+  createFlameHistogram,
   viewFlameHistogram,
-} from "./flame";
-import type {
-  DensityEstimatorParams,
-  FlameHistogram,
-  TonemapParams,
-} from "./flame";
-import type { Mat4 } from "./vec";
+} from "./flame-histogram";
+import { downsampleFlame } from "./flame-downsample";
+import type { DensityEstimatorParams } from "./flame-adaptive";
+import type { FlameHistogram } from "./flame-histogram";
+import type { TonemapParams } from "./flame-tonemap";
+import type { Mat4, Vec3 } from "./vec";
 import {
   CHAOS_SUB_ORBIT_POINTS,
-  DEFAULT_COLOR_SPEED,
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
-  derivedColorIndex,
   plotPoint,
-  prepareChaosGame,
   stepOrbit,
-} from "./chaos-game";
+} from "./chaos-game-orbit";
+import {
+  DEFAULT_COLOR_SPEED,
+  derivedColorIndex,
+  prepareChaosGame,
+} from "./chaos-game-prepare";
 import { transformColors } from "./color";
 import { buildPaletteLUT } from "./palette";
 import {
@@ -36,11 +40,11 @@ import {
   invertBalloon,
 } from "./balloon";
 import { mulberry32 } from "./rng";
-import { sierpinskiTetrahedron } from "./presets";
-import { resolvePointTilingPlan } from "./point-tiling";
+import { sierpinskiTetrahedron } from "./presets-flakes";
+import { resolvePointTilingPlan } from "./point-tiling-plan";
 import { GEAR_SHAPE } from "./shapes";
 import { enumerateOrbit, resolveTiling, TILING_GROUP_INFO } from "./tiling";
-import type { Transform, Vec3 } from "./types";
+import type { Transform } from "./types";
 
 function makeTransforms(count: number): Transform[] {
   return Array.from({ length: count }, (_, id) => ({
@@ -1959,7 +1963,7 @@ describe("accumulateFlame with symmetry", () => {
       const bucket = row * width + col;
       expected.hits[bucket] += 1;
       expected.maxHits = Math.max(expected.maxHits, expected.hits[bucket]);
-      // s.index is already the BASE map (see chaos-game.ts's stepOrbit), so
+      // s.index is already the BASE map (see chaos-game-orbit.ts's stepOrbit), so
       // this indexes `palette` (sized to transforms.length) exactly like the
       // no-symmetry oracle above.
       const rgb = palette[s.index] ?? [1, 1, 1];

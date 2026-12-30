@@ -5,7 +5,7 @@ import {
 } from "./cloud-worker-core";
 import { createPointsGeneration } from "./points-generation";
 import { createPointsCloud } from "./points-cloud";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { presetLoadState } from "./preset-load";
 
 function setup() {

@@ -14,7 +14,7 @@ import {
 } from "../fractal/surface-lighting";
 import type { SurfaceRealLight } from "../fractal/real-light";
 import { nearestSurfaceAntialiasSamples } from "./surface-sampling";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 export function setNumPoints(state: AppState, numPoints: number): AppState {
   return { ...state, numPoints: clampToSpec(PARAM.numPoints, numPoints) };

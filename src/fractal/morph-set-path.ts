@@ -4,11 +4,8 @@ import type { MorphSystem } from "./morph";
 import { phantomTransform, identityTransform } from "./morph-maps";
 import { transformFadesAtRoot } from "./surface-opacity";
 import type { Transform, Variation } from "./types";
-import {
-  isActiveVariation,
-  isFoldVariationType,
-  resolveFoldRadii,
-} from "./variations";
+import { isActiveVariation } from "./variation-families";
+import { isFoldVariationType, resolveFoldRadii } from "./variation-folds";
 
 /**
  * The set path: the second morph policy, for a renderer that draws every

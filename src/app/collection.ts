@@ -22,7 +22,7 @@ import {
   type SampledSolidStatus,
 } from "./solid-render-status";
 
-import { RENDER_MODES, type RenderMode } from "./state";
+import { RENDER_MODES, type RenderMode } from "./state-model";
 
 /**
  * The render mode a scene was SAVED from, when it wasn't the points explorer.
@@ -74,7 +74,7 @@ export const COLLECTION_CAP = 60;
 /**
  * Ceiling on one thumbnail's data-URL length, in characters, enforced on
  * EVERY path a thumbnail can enter the app from — the import file
- * (`scene-file.ts` re-exports this constant) and the collection's and
+ * (`scene-file.ts`) and the collection's and
  * timeline's own localStorage loads, where a corrupt write, a manual edit,
  * or a hostile hand-edit could otherwise park an arbitrarily large string
  * in memory and under the gallery's `img.src`. The IMPORT in the name is
@@ -132,8 +132,8 @@ export function sanitizedMode(v: unknown): SavedSceneMode | undefined {
 
 /**
  * The ONE thumbnail validator, shared by every untrusted-input path a
- * thumbnail arrives on: `scene-file.ts`'s import files (which re-export
- * this helper and feed it every imported entry) and the collection's and
+ * thumbnail arrives on: `scene-file.ts`'s import files (which feed it every
+ * imported entry) and the collection's and
  * timeline's own localStorage loads (`loadScenes` here, `loadTimeline` in
  * `timeline.ts` — the same reuse pattern {@link sanitizedMode} established
  * for the persisted mode). Returns the value unchanged when it is a string

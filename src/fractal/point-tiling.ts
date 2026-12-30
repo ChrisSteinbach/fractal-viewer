@@ -11,9 +11,8 @@
  * dispatches. Image callbacks receive scalars, so neither exhaustive nor
  * bounded hot iteration allocates per image.
  *
- * This module is the one import path: it holds canonical membership, the
- * explicit cursors and the image visits, and re-exports the plans and resource
- * limits of `point-tiling-plan.ts`.
+ * This module holds canonical membership, the explicit cursors and the image
+ * visits. The plans and the resource limits are `point-tiling-plan.ts`.
  */
 
 import { latticePresentationVisibility } from "./lattice-march";
@@ -29,22 +28,9 @@ import {
   type PointTilingDimension,
   type PointTilingPlan,
 } from "./point-tiling-plan";
-import { shapeSdf, type ShapeSpec } from "./shapes";
+import { shapeSdf } from "./shapes";
+import type { ShapeSpec } from "./types";
 import { FOLD_EPS, type TilingGroupInfo } from "./tiling";
-export {
-  POINT_TILING_POINTS_FANOUT_CAP,
-  POINT_TILING_ACCUMULATION_FANOUT_CAP,
-  POINT_TILING_POINTS_ATTEMPT_FACTOR,
-  POINT_TILING_PLAN_MEMORY_CAP_BYTES,
-  POINT_TILING_MAX_LATTICE_CELLS,
-  POINT_TILING_MAX_LATTICE_CURSOR_MASS_ERROR,
-  createLatticePointTilingProposal,
-  resolvePointTilingPlan,
-  type LatticePointTilingCdf,
-  type LatticePointTilingPlan,
-  type LatticePointTilingProposal,
-  type PointTilingPlan,
-} from "./point-tiling-plan";
 
 /** Coordinate equality for coincident boundary images. This is deliberately
  * much tighter than FOLD_EPS: that constant admits f32 chamber jitter and is

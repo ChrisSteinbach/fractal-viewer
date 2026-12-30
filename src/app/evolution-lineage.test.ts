@@ -5,8 +5,8 @@ import {
   type ReleasedLineageNode,
 } from "./evolution-lineage";
 import { evolutionSceneContentDigest } from "./evolution-identity";
-import { initialState } from "./state";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 
 function input(
   label: string,

@@ -51,14 +51,12 @@ import {
   SPHAIRAHEDRON_FOLD_CAPPED,
   SPHAIRAHEDRON_FOLD_DOMAIN,
   SPHAIRAHEDRON_FOLD_POLE,
-  SPHAIRAHEDRON_FUDGE,
   SPHAIRAHEDRON_POLE_FLOOR,
-} from "./sphairahedron";
-import type {
-  SphairahedronConstruction,
-  SphairahedronFoldStatus,
-} from "./sphairahedron";
-import type { Vec3 } from "./types";
+} from "./sphairahedron-fold";
+import { SPHAIRAHEDRON_FUDGE } from "./sphairahedron";
+import type { SphairahedronConstruction } from "./sphairahedron-geometry";
+import type { SphairahedronFoldStatus } from "./sphairahedron-fold";
+import type { Vec3 } from "./vec";
 
 /** The flattened construction both estimator twins read. Face stride 5:
  * sphere `[c0, c1, c2, r, solidInside]`, plane `[n0, n1, n2, h, 0]`. Term

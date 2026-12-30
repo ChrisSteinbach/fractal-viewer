@@ -3,8 +3,9 @@
  * numeric companion, its listeners, its sync from state and its availability.
  */
 import type { UiHandlers } from "./ui-handlers";
-import { type AppState } from "./state";
-import { SCALAR_CONTROLS, type ScalarControlSpec } from "./control-spec";
+import type { AppState } from "./state-model";
+import { SCALAR_CONTROLS } from "./control-spec";
+import type { ScalarControlSpec } from "./control-spec-core";
 import {
   enhanceRangeWithNumber,
   type RangeNumberControl,

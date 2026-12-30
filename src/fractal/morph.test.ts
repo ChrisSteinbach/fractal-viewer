@@ -1,36 +1,35 @@
 import { systemPartsAreNonFlat, toTransform4 } from "./affine4";
-import { derivedColorIndex, runChaosGame } from "./chaos-game";
+import { derivedColorIndex } from "./chaos-game-prepare";
+import { runChaosGame } from "./chaos-game";
 import { runChaosGame4 } from "./chaos-game-4d";
-import { sierpinskiTetrahedron } from "./presets";
+import { sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
 
-import type { MeshAssetId } from "./mesh-shapes";
+import type { MeshAssetId } from "./mesh-asset";
 import {
   lerpShapeTrap,
   lerpMengerTwist,
   lerpSphairahedron,
-  lerpSystem,
   lerpTiling,
   lerpTwist,
-  nearestAngle,
-} from "./morph";
+} from "./morph-blocks";
+import { lerpSystem } from "./morph";
+import { nearestAngle } from "./morph-lerp";
 import type { MorphSystem } from "./morph";
 import { CLASSIC_SURFACE_FINISH } from "./surface-finish";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec, ShapeTrap, Transform, VariationType } from "./types";
 import { PEACE_SIGN_SHAPE, GEAR_SHAPE } from "./shapes";
 import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "./shape-trap";
 import type { TilingSpec } from "./tiling";
-import type { ShapeTrap } from "./types";
 import { MENGER_TWIST_DEFAULTS } from "./menger-twist";
 import type { MengerTwistAuthored } from "./menger-twist";
 import type { TwistAuthored } from "./twist";
 import { VARIATION_TYPES } from "./types";
-import type { Transform, VariationType } from "./types";
 import {
   BOX_FOLD_LIMIT,
   SPHERE_FOLD_FIXED_RADIUS,
   SPHERE_FOLD_MIN_RADIUS,
-} from "./variations";
+} from "./variation-folds";
 
 function transform(overrides: Partial<Transform> = {}): Transform {
   return {

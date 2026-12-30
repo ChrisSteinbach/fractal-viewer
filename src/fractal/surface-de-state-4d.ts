@@ -8,7 +8,8 @@ import type {
 } from "./surface-de-state";
 import type { MapSigmas } from "./surface-de-transforms";
 import type { SurfaceNativeCalibration } from "./surface-pattern";
-import type { HybridSchedule, SymmetryParams, Vec4 } from "./types";
+import type { HybridSchedule, SymmetryParams } from "./types";
+import type { Vec4 } from "./vec";
 
 /**
  * The 4D Surface estimator's prepared state: the descriptor
@@ -19,7 +20,7 @@ import type { HybridSchedule, SymmetryParams, Vec4 } from "./types";
  */
 
 /** `prepareChaosGame4`'s no-symmetry default, duplicated here because it is
- * private there (exactly `surface-de.ts`'s `NO_SYMMETRY` situation); order 1
+ * private there (exactly `surface-de-state.ts`'s `NO_SYMMETRY` situation); order 1
  * is the identity expansion for any plane and any twist. */
 export const NO_SYMMETRY4: SymmetryParams = { order: 1, plane: "xz" };
 

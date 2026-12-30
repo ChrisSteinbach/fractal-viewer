@@ -2,14 +2,14 @@
  * What the renderer in front shows of the document: which palette, which
  * backdrop, and whether it is a 4D scene.
  *
- * This stands above the settings (`state.ts`), because the answer depends on what
+ * This stands above the settings (`state-*.ts`), because the answer depends on what
  * a renderer can draw: Glass takes Surface's palette and dimension for a scene
  * that it draws from its formula. The settings themselves know no renderer.
  */
 import { resolvePalette } from "../fractal/palette";
 import type { PaletteSpec } from "../fractal/palette";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   autoFloorAlbedo,
   DARK_GRADIENT,
@@ -18,12 +18,9 @@ import {
   stopFloorAlbedo,
 } from "./background";
 import type { BackgroundGradient, BackgroundMode } from "./background";
-import {
-  resolveFlameBackdropPalette,
-  sceneIsNonFlat,
-  systemIsNonFlat,
-} from "./state";
-import type { AppState } from "./state";
+import { resolveFlameBackdropPalette } from "./state-look";
+import { sceneIsNonFlat, systemIsNonFlat } from "./state-view";
+import type { AppState } from "./state-model";
 import { glassForwardCore } from "./surface-eligibility";
 
 /** The active renderer's dimensionality for View controls and the legend.

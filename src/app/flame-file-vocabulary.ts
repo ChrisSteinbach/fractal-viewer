@@ -48,7 +48,6 @@ import {
   CLASSIC_MOBIUS_PARAMS,
   isClassicCurlParams,
   isClassicJuliaParams,
-  isParametricVariationType,
   resolveCurlParams,
   resolveBipolarShift,
   resolveJuliaParams,
@@ -87,25 +86,28 @@ import {
   resolveWedgeJuliaParams,
   resolveAugerParams,
   resolveMobiusParams,
+} from "../fractal/variation-params";
+import {
+  isParametricVariationType,
   isActiveVariation,
-} from "../fractal/variations";
-import type { ParametricVariationType } from "../fractal/variations";
+} from "../fractal/variation-families";
+import type { ParametricVariationType } from "../fractal/variation-families";
 import { attrNumber, fmt } from "./flame-file-xml";
 
 /** Our variation names — flam3's attribute names for the classic and exact
  * measured families, plus our own fold family (see
- * `flame-file.ts`'s header + docs/flame-interop.md). */
+ * docs/flame-interop.md). */
 export const VARIATION_NAMES = new Set<string>(VARIATION_TYPES);
 
 /**
- * The parameter-bearing flam3 families, as the wire attribute each
- * value rides beside its variation's own weight
- * attribute — `julian="0.5" julian_power="3" julian_dist="1"` is ONE
- * variation whose weight attribute names the type and whose params are
- * separate attributes (see `flame-file.ts`'s header). Only the weight attribute is
- * matched by {@link VARIATION_NAMES}; the params are read here by explicit
- * name at the weight's match site, so attribute ORDER never matters (a
- * `julian_power` listed before its `julian` still lands on the entry).
+ * The parameter-bearing flam3 families, as the wire attribute each value rides
+ * beside its variation's own weight attribute —
+ * `julian="0.5" julian_power="3" julian_dist="1"` is ONE variation whose weight
+ * attribute names the type and whose params are separate attributes. Only the
+ * weight attribute is matched by {@link VARIATION_NAMES}; the params are read
+ * here by explicit name at the weight's match site, so attribute ORDER never
+ * matters (a `julian_power` listed before its `julian` still lands on the
+ * entry).
  */
 type ParametricParamKey =
   | "julianPower"

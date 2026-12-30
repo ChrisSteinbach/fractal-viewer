@@ -3,7 +3,7 @@ import {
   REAL_LIGHT_MAX_LEVELS,
   type RealLightGrid,
 } from "../fractal/real-light";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   growGrid,
   holdsBox,

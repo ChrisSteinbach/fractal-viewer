@@ -5,13 +5,15 @@ import {
 } from "../fractal/custom-mesh";
 import {
   bakePreparedMeshSdf,
-  prepareSerializedCustomMeshAsset,
   prepareSerializedMeshSdfBake,
   serializeMeshSdfBake,
-  serializePreparedCustomMeshAsset,
   type SerializedMeshSdfBake,
+} from "../fractal/mesh-bake";
+import {
+  prepareSerializedCustomMeshAsset,
+  serializePreparedCustomMeshAsset,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
 
 export interface CustomMeshImportRequest {
   readonly type: "import";

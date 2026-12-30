@@ -2,7 +2,7 @@
  * Packing a SurfaceDE4 into a 4D material, installing its variant, and the
  * in-place retarget that never relinks.
  */
-import { IDENTITY4, mapBuffers } from "./surface-material-4d-create";
+import { IDENTITY4, mapBuffers } from "./surface-material-4d";
 import type { ResolvedTiling } from "../fractal/tiling";
 import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 import { SURFACE_CONDENSATION_GLSL_DEPTH_MAX } from "./surface-material-limits";
@@ -11,10 +11,11 @@ import {
   validatedSwirlLensLipschitz,
   validatedSwirlLensRadius,
 } from "../fractal/swirl-lens";
-import type { ShapeSpec } from "../fractal/shapes";
-import { type SurfaceDE4, radiusBandInvRange } from "../fractal/surface-de-4d";
+import type { ShapeSpec } from "../fractal/types";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
+import { radiusBandInvRange } from "../fractal/surface-de-4d";
 import type * as THREE from "three";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { condensationTraversalDepth } from "../fractal/condensation-de";
 import { installSurfaceOpacityStates } from "./surface-material-present";
 import { installSurfaceTiling } from "./surface-material-tiling-install";

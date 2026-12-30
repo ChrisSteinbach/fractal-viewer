@@ -1,8 +1,6 @@
-import { presetTransforms } from "../fractal/presets";
-import {
-  deriveSurfaceDocumentEligibility,
-  type SurfaceEligibilityDocument,
-} from "./surface-eligibility";
+import { presetTransforms } from "../fractal/presets-catalog";
+import { deriveSurfaceDocumentEligibility } from "./surface-eligibility";
+import type { SurfaceEligibilityDocument } from "./surface-eligibility-types";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
 
 const NO_SYMMETRY = { order: 1, plane: "xy" } as const;

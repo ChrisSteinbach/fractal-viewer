@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import type { UiHandlers } from "./ui";
-import { initialState, updateTransform } from "./state";
-import type { AppState } from "./state";
-import { decodeScene, encodeScene, toSnapshot } from "./persist";
+import type { UiHandlers } from "./ui-handlers";
+import { initialState } from "./state-initial";
+import { updateTransform } from "./state-composition";
+import type { AppState } from "./state-model";
+import { decodeScene, encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import { barnsleyFern } from "../fractal/presets-fern";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { fernSpongeIsolated } from "../fractal/presets-compositions";
+import { juliaSet } from "../fractal/presets-flame";
+import { mandelboxRings } from "../fractal/presets-escape";
 import {
-  barnsleyFern,
-  defaultTransforms,
-  fernSpongeIsolated,
-  juliaSet,
-  mandelboxRings,
   swirlPentatopeLens,
   swirlTetrahedronLens,
   woodGrain,
-} from "../fractal/presets";
-import type { Transform, Vec3 } from "../fractal/types";
+} from "../fractal/presets-surface";
+import type { Transform } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { bundledEmitterShape, BUNDLED_EMITTER_SHAPES } from "./bundled-shapes";
 import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
 import {
@@ -101,7 +104,7 @@ describe("Ui.renderTransformList", () => {
         id: 0,
         position: [0, 0, 0],
         rotation: [0, 0, 0],
-        // chiralLace's actual (mirrored, anisotropic) scale (presets.ts).
+        // chiralLace's actual (mirrored, anisotropic) scale (presets-flakes.ts).
         scale: [0.54, -0.5, 0.46],
       },
       {
@@ -1230,7 +1233,7 @@ describe("Ui.renderTransformEditor", () => {
         id: 0,
         position: [0, 0, 0],
         rotation: [0, 0, 0],
-        // chiralLace's actual scale (presets.ts): a mirrored Y with unequal
+        // chiralLace's actual scale (presets-flakes.ts): a mirrored Y with unequal
         // magnitudes on the other two axes.
         scale: [0.54, -0.5, 0.46],
       },
@@ -1645,7 +1648,7 @@ describe("Ui final transform", () => {
 describe("Ui transform editor — Post group", () => {
   // electricsheep.247.26977's dominant waves2 xform carries this post=
   // ("1.01425 0.0222738 -0.0222738 1.01425 -0.235982 -0.00124673"), lifted
-  // into our row-major 3x3 as flame-file.ts imports it.
+  // into our row-major 3x3 as flame-file-import.ts lifts it.
   const waves2Post = {
     m: [1.01425, -0.0222738, 0, 0.0222738, 1.01425, 0, 0, 0, 1],
     t: [-0.235982, -0.00124673, 0] as Vec3,

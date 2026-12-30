@@ -10,7 +10,7 @@ import {
 import type { TwistAuthored } from "./twist";
 import { rotationMatrixXYZ } from "./affine";
 import { multiply4x4, rotationMatrix4 } from "./affine4";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 describe("the shared twist vocabulary", () => {
   it("fills absent fields with the neutral twist and refuses unknown keys at both levels", () => {

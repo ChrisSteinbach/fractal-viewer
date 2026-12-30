@@ -1,5 +1,6 @@
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { defaultTransforms, starFoundry } from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { starFoundry } from "../fractal/presets-compositions";
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { resolveTiling } from "../fractal/tiling";

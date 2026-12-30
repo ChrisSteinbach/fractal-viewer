@@ -15,22 +15,7 @@ import type {
 } from "./surface-de-state";
 import type { SurfaceDE4 } from "./surface-de-state-4d";
 import { SURFACE_LENS_SWIRL } from "./swirl-lens";
-import type { Vec4 } from "./types";
-
-export { buildSurfaceDE4 } from "./surface-de-build-4d";
-export { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
-export type { SurfaceDE4Map, SurfaceDE4 } from "./surface-de-state-4d";
-export {
-  singularValues4,
-  transformSigmas4,
-  transformStageSigmas4,
-  transformSeparatedSigmas4,
-  systemFoldShaped4,
-} from "./surface-de-transforms-4d";
-export { surfaceNativeCarriers4 } from "./surface-de-carriers-4d";
-export { deHasFolds4, foldBranchCount4 } from "./surface-de-query-4d";
-export { setFoldFrontierTap4 } from "./surface-de-fold-4d";
-export type { FoldFrontierCandidate4 } from "./surface-de-fold-4d";
+import type { Vec4 } from "./vec";
 
 /**
  * 4D surface distance estimation for an affine IFS — the feasibility

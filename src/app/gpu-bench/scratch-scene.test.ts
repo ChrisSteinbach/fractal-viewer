@@ -5,9 +5,12 @@ import {
   scratchDocScene,
   scratchPresetScene,
 } from "./scratch-scene";
-import { encodeScene, toSnapshot } from "../persist";
-import { initialState, setTransforms } from "../state";
-import { mandelboxCube, tesseract } from "../../fractal/presets";
+import { encodeScene } from "../persist";
+import { toSnapshot } from "../scene-snapshot";
+import { initialState } from "../state-initial";
+import { setTransforms } from "../state-composition";
+import { mandelboxCube } from "../../fractal/presets-escape";
+import { tesseract } from "../../fractal/presets-flakes";
 import { identityRotorPair, rotateInPlane } from "../rotor4";
 
 describe("scratch scene: presets", () => {

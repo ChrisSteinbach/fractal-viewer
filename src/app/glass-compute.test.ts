@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { glassQuality, glassShapeKey, glassStripRows } from "./glass-compute";
 import { GlassDevice } from "./glass-device";
 import type { GlassPicture } from "./glass-compute";
-import { presetTransforms } from "../fractal/presets";
+import { presetTransforms } from "../fractal/presets-catalog";
 import { rotationMatrix4 } from "../fractal/affine4";
 
 function fixture(fourD = false): GlassPicture {

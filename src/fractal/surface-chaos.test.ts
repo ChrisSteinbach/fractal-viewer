@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildSurfaceChaosDE,
-  buildSurfaceDE,
-  estimateDistance,
-  estimateDistanceRefined,
-  evaluateSurfaceNativeCarriers,
-} from "./surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4,
-  estimateDistance4Refined,
-  surfaceNativeCarriers4,
-} from "./surface-de-4d";
+import { buildSurfaceChaosDE } from "./surface-de-inverses";
+import { buildSurfaceDE } from "./surface-de-build";
+import { estimateDistance, estimateDistanceRefined } from "./surface-de";
+import { evaluateSurfaceNativeCarriers } from "./surface-de-carriers";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { estimateDistance4, estimateDistance4Refined } from "./surface-de-4d";
+import { surfaceNativeCarriers4 } from "./surface-de-carriers-4d";
 import type { HybridSchedule, Transform } from "./types";
 
 function map(id: number, x: number, chaos?: number[], weight = 1): Transform {

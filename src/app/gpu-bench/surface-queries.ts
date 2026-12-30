@@ -26,22 +26,21 @@ import {
   estimateDistance4,
   estimateDistance4Refined,
 } from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec3,
-  Vec4,
 } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 
 /** Chaos-cloud size behind the agreement query set — the surface-beam
  * harness's CLOUD default is 300k; 100k keeps the page budget while the
  * query MECHANICS stay the harness's verbatim. */
 const SURFACE_CLOUD_POINTS = 100_000;
 
-/** `surface-de.ts`'s `NO_SYMMETRY`, duplicated (it isn't exported) like
+/** `surface-de-state.ts`'s `NO_SYMMETRY`, duplicated (it isn't exported) like
  * this file's other cross-module mirrors. */
 export const SURFACE_NO_SYMMETRY: SymmetryParams = { order: 1, plane: "xz" };
 

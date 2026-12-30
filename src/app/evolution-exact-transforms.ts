@@ -1,6 +1,6 @@
 /** Exact crossover checks for one map: a transform, the final transform or a
  * schedule's B map, with its 4D extension. */
-import { MAX_TRANSFORMS } from "../fractal/chaos-game";
+import { MAX_TRANSFORMS } from "../fractal/chaos-game-prepare";
 import {
   VARIATION_TYPES,
   type Affine,
@@ -8,8 +8,6 @@ import {
   type Transform,
   type WExtension,
   type WPostExtension,
-} from "../fractal/types";
-import {
   SURFACE_PATTERN_AXES,
   SURFACE_PATTERN_KINDS,
   type SurfacePattern,
@@ -20,7 +18,7 @@ import {
   MAX_W_SHEAR,
   MIN_W_ANGLE,
   MIN_W_SHEAR,
-} from "./state";
+} from "./state-params";
 import { shape } from "./evolution-exact-shapes";
 import { variation } from "./evolution-exact-variations";
 import {

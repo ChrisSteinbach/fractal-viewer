@@ -9,7 +9,8 @@ import {
 } from "./rotor4";
 import type { RotorPair } from "./rotor4";
 import { rotationMatrix4 } from "../fractal/affine4";
-import type { Rotation4, Vec4 } from "../fractal/types";
+import type { Rotation4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 
 const PLANES: (keyof Rotation4)[] = ["xy", "xz", "yz", "xw", "yw", "zw"];
 

@@ -1,26 +1,30 @@
 import type * as THREE from "three";
 import { Data3DTexture, DataTexture, NearestFilter } from "three";
+import { createSurfaceMaterial4 } from "./surface-material-4d";
 import {
-  createSurfaceMaterial4,
   setSurface4Balloon,
   setSurface4Materials,
   setSurface4GroundPlane,
-  setSurfaceSystem4,
   setSurfaceView4,
+} from "./surface-material-4d-scene";
+import { setSurfaceSystem4 } from "./surface-material-4d-system";
+import {
   surface4FragmentFor,
   surface4FragmentResolvedFor,
-  SURFACE4_MAX_MAPS,
-} from "./surface-material-4d";
+} from "./surface-material-4d-assembler";
+import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
+import { createSurfaceMaterial } from "./surface-material";
+import { materialSurfaceTiling } from "./surface-material-tiling-install";
 import {
-  createSurfaceMaterial,
-  materialSurfaceTiling,
   packSurfaceBalloonPalette,
   packSurfaceBalloonTint,
-  SURFACE_CONDENSATION_GLSL_DEPTH_MAX,
-  SURFACE_GLSL_STRIP_BYTES,
+} from "./surface-material-scene";
+import { SURFACE_CONDENSATION_GLSL_DEPTH_MAX } from "./surface-material-limits";
+import { SURFACE_GLSL_STRIP_BYTES } from "./surface-material-preprocess";
+import {
   surfaceFragmentFor,
   surfaceFragmentResolvedFor,
-} from "./surface-material";
+} from "./surface-material-assembler";
 import { resolveSurfaceFinish } from "../fractal/surface-finish";
 import {
   CLASSIC_SURFACE_MATERIAL,
@@ -29,9 +33,10 @@ import {
   type SurfaceMaterialSlots,
 } from "../fractal/surface-material-wire";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
-import type { SurfaceDE4, SurfaceDE4Map } from "../fractal/surface-de-4d";
-import { buildSurfaceDE4, radiusBandInvRange } from "../fractal/surface-de-4d";
-import { CLASSIC_SURFACE_FOLD_RADII } from "../fractal/surface-de";
+import type { SurfaceDE4, SurfaceDE4Map } from "../fractal/surface-de-state-4d";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import { radiusBandInvRange } from "../fractal/surface-de-4d";
+import { CLASSIC_SURFACE_FOLD_RADII } from "../fractal/surface-de-state";
 import {
   PENTAGRID_FLOOR_GLSL,
   packFloorPentagridUniforms,
@@ -46,13 +51,12 @@ import {
   type ResolvedFiniteTiling,
   type ResolvedLatticeTiling,
 } from "../fractal/tiling";
-import type { ShapeSpec } from "../fractal/shapes";
-import { twentyFourCellFlake } from "../fractal/presets";
+import type { ShapeSpec, Transform } from "../fractal/types";
+import { twentyFourCellFlake } from "../fractal/presets-flakes";
 import { createHash } from "node:crypto";
 
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import { swirlLensShaderSource } from "../fractal/swirl-lens-shader";
-import type { Transform } from "../fractal/types";
 
 /** Pattern-off sources after removing the unused optical UBO tail.
  * Every retained member stays at its original std140 offset. */

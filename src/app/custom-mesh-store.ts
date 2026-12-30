@@ -11,9 +11,9 @@
 import {
   isCustomMeshAssetId,
   type CustomMeshAssetId,
-  type SerializedMeshSdfBake,
-  type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-asset";
+import type { SerializedMeshSdfBake } from "../fractal/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
 import {
   canonicalCustomMeshSourceBytes,
   customMeshContentIdFromBytes,

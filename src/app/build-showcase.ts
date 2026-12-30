@@ -3,7 +3,7 @@
 import { BuildReplay, SPOTLIGHT_DIM } from "./build-replay";
 import type { FractalScene } from "./scene";
 import type { Ui } from "./ui";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   cloudColorSlots,
   type CloudResult3D,

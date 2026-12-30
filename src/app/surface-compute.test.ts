@@ -1,7 +1,9 @@
 import {
   encodeSurfaceComputeHdr,
-  setSurfaceComputeSchedulePins,
   surfaceComputeLightingVisibility,
+} from "./surface-compute-samples";
+import { setSurfaceComputeSchedulePins } from "./surface-compute-pins";
+import {
   initialShadeHitCost,
   marchChunkFor,
   nextLightingRayCap,
@@ -12,10 +14,6 @@ import {
   shadeHitBatchSize,
   shadeBandHitCap,
   SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS,
-  transportBatchSize,
-  nextTransportQuantum,
-  transportQuantumCap,
-  SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS,
   shadeHitAllowanceUs,
   shadeHitBudgetUs,
   SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
@@ -23,8 +21,6 @@ import {
   SURFACE_COMPUTE_SHADE_BAND_EVALS_BOUND,
   SURFACE_COMPUTE_MAX_STEPS_PER_PASS,
   SURFACE_COMPUTE_PASS_TARGET_MS,
-  SURFACE_COMPUTE_RAY_BYTES,
-  SURFACE_COMPUTE_LIGHTING_RAY_BYTES,
   SURFACE_COMPUTE_SHADE_COST_PIVOT,
   SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
   SURFACE_COMPUTE_SHADE_MARGINAL_DECAY,
@@ -50,22 +46,32 @@ import {
   surfaceComputeLightingRayBatch,
   SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
   SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
-  SURFACE_COMPUTE_TS_QUERY_CAPACITY,
-  SurfaceComputeRenderer,
-  surfaceComputeTargetMeshIds,
   surfaceComputeMaxDispatchRays,
   surfaceComputeProgressDone,
-} from "./surface-compute";
+} from "./surface-compute-batches";
+import {
+  transportBatchSize,
+  nextTransportQuantum,
+  transportQuantumCap,
+  SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS,
+} from "./surface-compute-transport";
+import {
+  SURFACE_COMPUTE_RAY_BYTES,
+  SURFACE_COMPUTE_LIGHTING_RAY_BYTES,
+} from "./surface-compute-raster";
+import { SURFACE_COMPUTE_TS_QUERY_CAPACITY } from "./surface-compute-timing";
+import { SurfaceComputeRenderer } from "./surface-compute";
+import { surfaceComputeTargetMeshIds } from "./surface-compute-target";
 import type { SurfaceComputeFrameResources } from "./surface-compute-frame-buffers";
 import { buildSurfaceComputeSession } from "./surface-compute-setup";
 import type { SurfaceComputeReadback } from "./surface-compute-readback";
 import type { SurfaceComputeSystem } from "./surface-compute-system";
 import type { SurfaceComputeTables } from "./surface-compute-tables";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
 import type {
-  SurfaceComputeFrameSpec,
   SurfaceComputeAnyTarget,
   SurfaceComputeTarget,
-} from "./surface-compute";
+} from "./surface-compute-target";
 import {
   SURFACE_GPU_CHAOS_BYTES,
   SURFACE_GPU_RAY_ACTIVE,
@@ -87,14 +93,14 @@ import {
   SURFACE_GPU_PARAMS4_SCHEDULE_BYTES,
   SURFACE_GPU_PARAMS_SCHEDULE_BYTES,
   SURFACE_GPU_PARAMS_SCHEDULE_CONDENSATION_BYTES,
-  surfaceDeKernelWgsl,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-layout";
+import { surfaceDeKernelWgsl } from "../fractal/surface-de-gpu";
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
-import { SURFACE_FULL_HIT_FLOOR } from "./surface-material";
-import { surface4FragmentFor } from "./surface-material-4d";
+import { SURFACE_FULL_HIT_FLOOR } from "./surface-material-limits";
+import { surface4FragmentFor } from "./surface-material-4d-assembler";
 import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import { buildEscapeDE } from "../fractal/escape-de";
 import { buildEscapeDE4 } from "../fractal/escape-de-4d";
 import { buildBulbDE } from "../fractal/bulb-de";
@@ -108,15 +114,14 @@ import type {
 import { resolveTiling } from "../fractal/tiling";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import { activeMeshSdfAtlas } from "../fractal/mesh-sdf-atlas-cache";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import {
-  defaultTransforms,
   foldChain,
-  gearworks,
   mandelbulbClassic,
   mandelboxBrick,
-  PRESET_TRAPS,
-  starFoundry,
-} from "../fractal/presets";
+} from "../fractal/presets-escape";
+import { gearworks, starFoundry } from "../fractal/presets-compositions";
+import { PRESET_TRAPS } from "../fractal/presets-tables";
 import type { Transform } from "../fractal/types";
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
@@ -126,7 +131,7 @@ import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
 import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
-import { packSphairaGpuTables } from "../fractal/surface-de-gpu";
+import { packSphairaGpuTables } from "../fractal/surface-de-gpu-pack-subjects";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
 import { packSphereInversionGpuTables } from "../fractal/surface-sphere-inversion-gpu";
 import {
@@ -152,7 +157,7 @@ import { sphereInversionShadeSlots } from "./surface-slots";
 describe("the two engines' full-tier hit floor (mirror pin)", () => {
   it("is ONE number: surface-de-gpu.ts's SURFACE_GPU_HIT_FLOOR is surface-material.ts's SURFACE_FULL_HIT_FLOOR", () => {
     // `SURFACE_GPU_HIT_FLOOR`'s own doc calls itself a "Mirror of
-    // surface-material.ts's SURFACE_FULL_HIT_FLOOR", and this renderer's
+    // surface-material-limits.ts's SURFACE_FULL_HIT_FLOOR", and this renderer's
     // `hitFloor` spec field names both — but until this test the two were
     // only ever pinned to their own literals in their own files, so
     // retuning the GLSL side left the suite green and the two engines

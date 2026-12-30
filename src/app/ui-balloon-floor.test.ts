@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import {
-  BALLOON_PALETTE_IDS,
-  initialState,
-  setBalloonCustomPalette,
-  setBalloonPaletteId,
-} from "./state";
-import type { AppState } from "./state";
+import { BALLOON_PALETTE_IDS } from "./state-model";
+import { initialState } from "./state-initial";
+import { setBalloonCustomPalette, setBalloonPaletteId } from "./state-look";
+import type { AppState } from "./state-model";
 import { SCALAR_CONTROLS } from "./control-spec";
-import type { RangeControlSpec } from "./control-spec";
+import type { RangeControlSpec } from "./control-spec-core";
 import {
   PENTAGRID_COLOR_RULES,
   PENTAGRID_PALETTES,

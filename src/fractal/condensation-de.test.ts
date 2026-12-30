@@ -10,7 +10,7 @@ import {
   resolveCondensationDepthBand,
 } from "./condensation-de";
 import type { CondensationDE3, CondensationDE4 } from "./condensation-de";
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 
 const SPHERE: ShapeSpec = {
   parts: [

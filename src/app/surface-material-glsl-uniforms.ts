@@ -2,7 +2,7 @@
  * What every 3D variant declares first: the march budgets and per-map
  * tables, the scene-wide uniforms and the per-frame sampling inputs.
  */
-import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de-state";
 import {
   SURFACE_GRID_SKIP_CAP,
   SURFACE_MAX_SCHEDULE_DEPTH,

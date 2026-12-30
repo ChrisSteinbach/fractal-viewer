@@ -1,15 +1,17 @@
-import { buildSurfaceDE } from "./surface-de";
+import { buildSurfaceDE } from "./surface-de-build";
 import { surfaceHasRootOpacity } from "./surface-opacity";
-import { buildSurfaceDE4 } from "./surface-de-4d";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
+  writeSurfaceGpuRootHidden,
+} from "./surface-de-gpu-maps";
+import {
   SURFACE_GPU_MAP4_VEC4,
   SURFACE_GPU_MAP_VEC4,
-  surfaceDeKernelWgsl,
-  writeSurfaceGpuRootHidden,
-} from "./surface-de-gpu";
-import type { SurfaceGpuKernelOptions } from "./surface-de-gpu";
+} from "./surface-de-gpu-layout";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
 import type { SymmetryParams, Transform } from "./types";
 
 // The GPU half of root visibility (surface-root-hidden.test.ts pins the CPU

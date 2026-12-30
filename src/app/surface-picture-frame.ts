@@ -23,8 +23,8 @@ import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
 import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
-import { surfaceOriginVisibleRadius } from "../fractal/surface-de";
-import { type Ball } from "../fractal/types";
+import { surfaceOriginVisibleRadius } from "../fractal/surface-de-state";
+import type { Ball, ShapeTrap } from "../fractal/types";
 import { slabSupported4 } from "../fractal/surface-de-4d";
 import {
   surfaceLightingAmbientLevel,
@@ -40,15 +40,15 @@ import {
   resolveTiling,
   type ResolvedTiling,
 } from "../fractal/tiling";
-import type { ShapeTrap, Vec3 } from "../fractal/types";
-import { clamp } from "../fractal/vec";
+import type { Vec3 } from "../fractal/vec";
+import { clamp, lightDirection } from "../fractal/vec";
 import { documentCloudParams } from "./cloud-request";
 import { cloudHalfExtents4, generateCloud } from "./cloud-worker-core";
 import { hexToRgb01 } from "../fractal/color";
-import { surfaceColorLUT } from "./control-spec";
+import { surfaceColorLUT } from "./control-spec-color";
 import { FourDView } from "./four-d-view";
 import { adaptiveSurfaceDetail } from "./orbit";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import {
   openingPose,
   pictureCamera,
@@ -57,7 +57,9 @@ import {
   type PictureView,
 } from "./picture-view";
 import { rotatedW, wSupport } from "./rotor4";
-import { morphSystemOf, resolveBalloonPalette, type AppState } from "./state";
+import { morphSystemOf } from "./state-composition";
+import { resolveBalloonPalette } from "./state-look";
+import type { AppState } from "./state-model";
 import { SURFACE_COLOR_SOURCES } from "./surface-params";
 import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
 import {
@@ -67,23 +69,20 @@ import {
   surfaceComputeSwapTarget,
   type SurfaceBlockBuiltDE,
 } from "./surface-block-frame";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
+import type { SurfaceComputeSessionSystem } from "./surface-compute-plan";
+import { surfaceEligibilityOf } from "./surface-eligibility";
 import type {
-  SurfaceComputeFrameSpec,
-  SurfaceComputeSessionSystem,
-} from "./surface-compute";
-import {
-  surfaceEligibilityOf,
-  type SurfaceEligibilityDocument,
-  type SurfaceRouteKind,
-} from "./surface-eligibility";
+  SurfaceEligibilityDocument,
+  SurfaceRouteKind,
+} from "./surface-eligibility-types";
 import {
   SURFACE_FULL_AO_TAPS,
   SURFACE_FULL_HIT_FLOOR,
   SURFACE_FULL_MARCH_STEPS,
   SURFACE_FULL_SHADOW_STEPS,
-} from "./surface-material";
+} from "./surface-material-limits";
 import { sphairahedronShadeSlots } from "./surface-slots";
-import { lightDirection } from "../fractal/vec";
 
 /** Points that tell how far a 4D cloud reaches. */
 const REACH_POINTS = 20_000;

@@ -10,9 +10,9 @@
 import {
   SURFACE_GPU_SEED_PARAMS_BYTES,
   surfaceComputeSeedWgsl,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-helpers";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { webgpuAdapterStatus } from "./render-backend";
 import {
   type SurfaceComputeLayoutGates,

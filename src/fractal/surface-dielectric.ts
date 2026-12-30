@@ -1,4 +1,4 @@
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * Exact dielectric transport for sphere inversion in the displayed 3D

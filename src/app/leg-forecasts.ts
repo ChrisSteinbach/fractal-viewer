@@ -17,14 +17,15 @@ import { motionLegKind, surfaceMotionKeyframe } from "./timeline";
 import type { TimelineStep } from "./timeline";
 import { encodeScene } from "./persist";
 import { presetMenuArrival, presetMorphHintCopy } from "./preset-morph-marks";
-import type { AppState, RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state-model";
 import {
   SURFACE_LEG_VERDICT_PRIORITY,
   type SurfaceLegVerdictAsk,
   type SurfaceLegVerdictClient,
   type SurfaceLegVerdictPriority,
 } from "./surface-leg-verdict-client";
-import type { TimelineLegVerdict, Ui } from "./ui";
+import type { TimelineLegVerdict } from "./timeline-view";
+import type { Ui } from "./ui";
 import type { WebgpuAccess } from "./webgpu-access";
 
 /** After a change, so that a few at once are judged once. */

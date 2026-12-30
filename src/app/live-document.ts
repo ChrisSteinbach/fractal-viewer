@@ -6,9 +6,9 @@ import { cloudIsNonFlat } from "./cloud-request";
 import type { FourDPose } from "./four-d-view";
 import type { ViewPose } from "./history";
 import type { PendingLoadHints } from "./load-hints";
-import { toSnapshot } from "./persist";
-import type { SceneSnapshot } from "./persist";
-import type { AppState } from "./state";
+import { toSnapshot } from "./scene-snapshot";
+import type { SceneSnapshot } from "./scene-snapshot";
+import type { AppState } from "./state-model";
 
 export interface LiveDocumentDeps {
   state: () => AppState;

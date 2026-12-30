@@ -62,13 +62,12 @@ import {
   SURFACE_GPU_RAY_EXHAUSTED,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
-} from "../../fractal/surface-de-gpu";
-import type {
-  SurfaceGpu4View,
-  SurfaceGpuPose,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-layout";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
 import { SPHERE_INVERSION_GPU_SLACK } from "../../fractal/surface-sphere-inversion-gpu";
-import type { Rotation4, Vec3, Vec4 } from "../../fractal/types";
+import type { Rotation4 } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 
 /** Queries per eval row, by class (module doc). */
 export const SI_BENCH_UNIFORM_QUERIES = 300;

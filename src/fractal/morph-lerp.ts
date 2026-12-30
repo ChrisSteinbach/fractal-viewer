@@ -1,10 +1,10 @@
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import { lerp } from "./vec";
 
 /**
  * The interpolation primitives every part of a morph uses: the endpoint-exact
  * scalar and vector lerps, the nearest-turn rule and the absent-means-fallback
- * lerps. `morph.ts` re-exports `nearestAngle`.
+ * lerps.
  */
 
 /** The three w-mixing planes shared by {@link WExtension}'s `rotation` and

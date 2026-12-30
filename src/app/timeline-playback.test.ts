@@ -1,8 +1,11 @@
 import type { SavedSceneMode } from "./collection";
 import type { LegDipVeil } from "./leg-dip";
-import { encodeScene, toSnapshot, type SceneSnapshot } from "./persist";
+import { encodeScene } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState, setRenderMode, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import { setRenderMode } from "./state-view";
+import type { AppState } from "./state-model";
 import type { TimelineStep } from "./timeline";
 import { TimelinePlayback } from "./timeline-playback";
 import { TimelinePlayer } from "./timeline-player";

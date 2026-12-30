@@ -1,7 +1,7 @@
 /** Surface quality, camera, light and color. */
 import type { PaletteSelection } from "../fractal/palette";
+import { PARAM } from "./state-params";
 import {
-  PARAM,
   setSurfaceAmbient,
   setSurfaceAntialiasSamples,
   setSurfaceColorSource,
@@ -11,10 +11,10 @@ import {
   setSurfaceEnvLight,
   setSurfaceLightAzimuth,
   setSurfaceLightElevation,
-  setSurfacePaletteId,
-  SURFACE_ANTIALIAS_DETENTS,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-renderers";
+import { setSurfacePaletteId } from "./state-look";
+import { SURFACE_ANTIALIAS_DETENTS } from "./surface-sampling";
+import type { AppState } from "./state-model";
 import type { SurfaceColorSource } from "./surface-params";
 import {
   detentValue,

@@ -169,7 +169,8 @@ import {
   rotorMatrix,
 } from "../src/app/rotor4";
 import type { RotorPair } from "../src/app/rotor4";
-import type { Rotation4, Transform, Vec3, Vec4 } from "../src/fractal/types";
+import type { Rotation4, Transform } from "../src/fractal/types";
+import type { Vec3, Vec4 } from "../src/fractal/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats } from "./de-preview";
 import { sampleSetFill, SET_SAMPLE_POINTS } from "./set-extent";

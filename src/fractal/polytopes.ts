@@ -10,8 +10,9 @@
  * motion of a solid thing in three dimensions could.
  */
 import { applyAffine4, composeAffine4, toTransform4 } from "./affine4";
-import type { Transform, Vec4 } from "./types";
-import { isActiveVariation } from "./variations";
+import type { Transform } from "./types";
+import type { Vec4 } from "./vec";
+import { isActiveVariation } from "./variation-families";
 
 export interface Polytope {
   readonly corners: Vec4[];

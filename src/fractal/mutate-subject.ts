@@ -15,7 +15,7 @@ import type { SubjectDice } from "./subject-variation";
 
 /**
  * Mutation of a scene's subject block: the Menger carve and the sphairahedron
- * (seeded), and the sphere-inversion block (`mutate-system.ts` re-exports it).
+ * (seeded), and the sphere-inversion block.
  */
 
 /** How often a sphairahedron is drawn again when its shape was lost. */

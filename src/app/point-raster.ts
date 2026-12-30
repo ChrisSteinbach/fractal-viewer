@@ -3,7 +3,7 @@
  * modes and the two screen effects `scene.ts` draws a point cloud with. It is
  * drawn {@link SUPERSAMPLE} times larger than the picture that comes out.
  */
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { BLOOM, EDL } from "./points-look";
 
 /** A picture tile is about a quarter of a screen high, so that a pixel of the

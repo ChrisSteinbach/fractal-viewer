@@ -41,7 +41,6 @@
 import { decodeScene } from "./persist";
 import {
   COLLECTION_CAP,
-  MAX_IMPORT_THUMBNAIL_CHARS,
   sanitizeThumbnailDataUrl,
   sanitizedMode,
 } from "./collection";
@@ -58,17 +57,7 @@ import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,
 } from "./scene-mesh-assets";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
-
-/**
- * The ONE thumbnail validator and its length cap, re-exported from
- * `collection.ts`, where they live (the storage layer cannot import this
- * module — see the helper's doc there) so the import path and the
- * collection/timeline localStorage loads share a single definition. The
- * gallery-facing names are unchanged; the sanitizers below consume the
- * imported bindings directly.
- */
-export { MAX_IMPORT_THUMBNAIL_CHARS, sanitizeThumbnailDataUrl };
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 
 /**
  * Original asset-free format version. Asset-free export remains byte-compatible

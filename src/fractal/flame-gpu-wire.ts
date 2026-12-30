@@ -5,9 +5,6 @@
  * dimension-free half of it from here too (workgroup size, fixed-point scales,
  * lane bounds, the histogram bucket, the case indices); its own layouts are
  * `flame-gpu-4d-wire.ts`.
- *
- * Import through `flame-gpu.ts`, the public door, from outside the Flame GPU
- * modules.
  */
 import type { VariationType } from "./types";
 
@@ -228,7 +225,7 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
  * slot count = transformCount + 1 + scheduleCount — the expanded transform
  * slots, then the final-transform lens slot (read only when hasFinal = 1,
  * never drawn by the transform pick), then the scheduled-hybrid post-word's
- * B slots (`chaos-game.ts`'s `PreparedSchedule`, affine-only: only
+ * B slots (`chaos-game-prepare.ts`'s `PreparedSchedule`, affine-only: only
  * rowX/rowY/rowZ and cumWeight are meaningful, everything else stays at the
  * ArrayBuffer's zero default — `applySlot` on one is exactly the plain
  * affine, no variations, no post-rotation, no RNG). B slots start at index

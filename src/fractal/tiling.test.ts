@@ -1,4 +1,4 @@
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 import { mulberry32 } from "./rng";
 import {
   FOLD_EPS,
@@ -30,7 +30,7 @@ import type {
   TilingGroupInfo,
   TilingSpec,
 } from "./tiling";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /** The frozen contract's tables, written out here independently of the
  * module so the tests pin the module against the contract rather than

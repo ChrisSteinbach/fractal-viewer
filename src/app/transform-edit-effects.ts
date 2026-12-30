@@ -1,5 +1,8 @@
 import { systemPartsAreNonFlat } from "../fractal/affine4";
-import { resolveFinalColor, resolvePlotWeight } from "../fractal/chaos-game";
+import {
+  resolveFinalColor,
+  resolvePlotWeight,
+} from "../fractal/chaos-game-prepare";
 import { resolveSurfaceOpacity } from "../fractal/surface-opacity";
 import type { PaletteSelection } from "../fractal/palette";
 import type {
@@ -10,12 +13,12 @@ import type {
   SymmetryParams,
   Transform,
 } from "../fractal/types";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import type { SurfaceColorSource } from "./surface-params";
 import type {
   SurfaceEligibilityResult,
   SurfaceRouteKind,
-} from "./surface-eligibility";
+} from "./surface-eligibility-types";
 import { surfaceForwardSlot } from "./surface-slots";
 
 /** The scene-document subset whose composition editors can change or reroute. */

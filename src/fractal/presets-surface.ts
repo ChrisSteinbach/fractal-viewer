@@ -5,7 +5,8 @@
  */
 
 import { hyperMengerSpongeTransforms, mengerSponge } from "./presets-flakes";
-import type { SurfaceFinish, Transform, Vec3, Vec4 } from "./types";
+import type { SurfaceFinish, Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * The identity map the final-transform lens starts as when first enabled: a
@@ -88,7 +89,7 @@ export function fourFinishes(): Transform[] {
     [-0.35, 0.35, -0.35],
   ];
   // Glass, gemstone, satin — then the classic control. Every value is a
-  // named bundle from the panel's own Finish select (`ui.ts`'s
+  // named bundle from the panel's own Finish select (`editor-material-values.ts`'s
   // FINISH_BUNDLES), spelled out here as the numbers the document stores:
   // a bundle is UI vocabulary and never rides a scene, so a preset carries
   // params exactly as a hand-authored scene does. Fields equal to their

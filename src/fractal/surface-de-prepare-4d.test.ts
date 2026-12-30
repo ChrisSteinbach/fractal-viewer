@@ -1,4 +1,7 @@
-import { analyzeSurfaceSystem4 } from "./surface-de-prepare-4d";
+import {
+  analyzeSurfaceSystem4,
+  prepareSurface4,
+} from "./surface-de-prepare-4d";
 import { transformSigmas4 } from "./surface-de-transforms-4d";
 import type { SurfaceDE4Map } from "./surface-de-state-4d";
 import {
@@ -19,10 +22,14 @@ import {
 } from "./affine4";
 import { symmetryRotation } from "./affine";
 import { runChaosGame4 } from "./chaos-game-4d";
-import { doubleRotation, pentatope, twentyFourCellFlake } from "./presets";
+import {
+  doubleRotation,
+  pentatope,
+  twentyFourCellFlake,
+} from "./presets-flakes";
 import { mulberry32 } from "./rng";
-import type { SymmetryParams, Transform, Vec4 } from "./types";
-import { prepareSurface4 } from "./surface-de-prepare-4d";
+import type { SymmetryParams, Transform } from "./types";
+import type { Vec4 } from "./vec";
 
 /** Minimal contracting 4D-analysis map for the eligibility-table tests
  * below, merged with each test's own overrides — mirrors `surface-de.test.ts`'s

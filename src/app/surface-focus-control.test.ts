@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createSurfaceFocusControl } from "./surface-focus-control";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import { initialState } from "./state-initial";
 
 /** Depth of Field over a live Surface session, or none. */

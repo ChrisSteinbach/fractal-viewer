@@ -14,12 +14,12 @@
  * one. This module owns that mapping and the marks' words;
  * `leg-forecasts.ts` has them judged and `ui.ts` shows them.
  */
-import { PRESET_NAMES } from "../fractal/presets";
-import type { Preset } from "../fractal/presets";
-import { fromSnapshot, toSnapshot } from "./persist";
-import type { SceneSnapshot } from "./persist";
+import { PRESET_NAMES } from "../fractal/presets-catalog";
+import type { Preset } from "../fractal/presets-catalog";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import {
   createSurfaceLightingStarter,
   surfaceLightingStarterFromValue,

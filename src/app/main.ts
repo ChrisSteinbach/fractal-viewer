@@ -47,8 +47,8 @@ import { ClipMaker } from "./offline-export";
 import { PanelInset } from "./panel-inset";
 import { createOfflineEncoder } from "./video-encode";
 import { AdaptiveResolution } from "./resolution-governor";
-import { setPanelOpen } from "./state";
-import type { AppState } from "./state";
+import { setPanelOpen } from "./state-view";
+import type { AppState } from "./state-model";
 import { loadScene } from "./persist";
 import { loadViewerPrefs, updateViewerPrefs } from "./viewer-prefs";
 import { SceneCollection } from "./collection";
@@ -1040,7 +1040,7 @@ async function main(): Promise<void> {
     // visit necessarily loads non-isolated, and register-sw.ts reloads it once
     // as soon as the service worker takes control. Whatever the user authored
     // inside that window comes back through the document — but `renderMode` is
-    // session-only (state.ts) and would not, so a preset's render-mode hint or
+    // session-only (state-model.ts) and would not, so a preset's render-mode hint or
     // a manual mode switch chosen in there used to vanish with nothing to
     // blame: the restore is a plain scene load, so the hint never re-fires. The
     // page wrote its mode out on the way into the reload, whether its camera

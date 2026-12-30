@@ -46,16 +46,13 @@ import {
 } from "../src/fractal/escape-de";
 import { estimateBalloonDistance } from "../src/fractal/balloon-de";
 import { buildBalloon } from "../src/fractal/balloon-ball";
-import {
-  mandelboxCube,
-  mengerSponge,
-  octahedronFlake,
-} from "../src/fractal/presets";
+import { mandelboxCube } from "../src/fractal/presets-escape";
+import { mengerSponge, octahedronFlake } from "../src/fractal/presets-flakes";
 import { mulberry32 } from "../src/fractal/rng";
+import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { deHasFolds } from "../src/fractal/surface-de-query";
 import {
-  analyzeSurfaceSystem,
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
 } from "../src/fractal/surface-de";

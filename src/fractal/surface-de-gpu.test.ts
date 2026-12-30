@@ -1,18 +1,25 @@
 import {
   packBulbGpuParams,
-  packEscape4GpuMaps,
-  packEscape4GpuParams,
   packEscapeGpuMaps,
   packEscapeGpuParams,
+  packSurfaceGpuParams,
+} from "./surface-de-gpu-pack";
+import {
+  packEscape4GpuMaps,
+  packEscape4GpuParams,
+  packSurface4GpuParams,
+} from "./surface-de-gpu-pack4";
+import {
   packMenger4GpuParams,
   packMengerGpuParams,
-  packSurface4GpuParams,
-  packSurfaceGpuMaps,
-  packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
+} from "./surface-de-gpu-pack-subjects";
+import { packSurfaceGpuMaps, packSurfaceGpuMaps4 } from "./surface-de-gpu-maps";
+import {
   packSurfaceGpuShade,
   packSurfaceGpuOpticsMaps,
   packSurfaceGpuShadeMaps,
+} from "./surface-de-gpu-shade";
+import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_LENS4_POST_BYTES,
   SURFACE_GPU_LENS_POST_BYTES,
@@ -63,14 +70,16 @@ import {
   SURFACE_GPU_SHADE_PATTERN_BYTES,
   SURFACE_GPU_TILING_BYTES,
   SURFACE_GPU_UNIFORM_MAP_SLOTS,
+} from "./surface-de-gpu-layout";
+import {
   SURFACE_GPU_SEED_PARAMS_BYTES,
   SURFACE_GPU_SEED_WORKGROUP_SIZE,
   packSurfaceGpuSeed,
   surfaceComputeSeedWgsl,
-  surfaceDeKernelWgsl,
   surfaceMeshSdfWgslSource,
-  surfaceGpuWorkgroupBytes,
-} from "./surface-de-gpu";
+} from "./surface-de-gpu-helpers";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import { surfaceGpuWorkgroupBytes } from "./surface-de-gpu-options";
 import { DEFAULT_SURFACE_LIGHTING } from "./surface-lighting";
 import {
   packFloorPentagridUniforms,
@@ -89,13 +98,13 @@ import {
   buildBalloon4,
 } from "./balloon-ball";
 import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "./balloon";
+import type { SurfaceGpu4View } from "./surface-de-gpu-pack4";
+import type { SurfaceGpuGroundPlane } from "./surface-de-gpu-pack";
 import type {
-  SurfaceGpu4View,
-  SurfaceGpuGroundPlane,
   SurfaceGpuKernelOptions,
   SurfaceGpuPose,
-  SurfaceGpuShadeParams,
-} from "./surface-de-gpu";
+} from "./surface-de-gpu-options";
+import type { SurfaceGpuShadeParams } from "./surface-de-gpu-shade";
 import { buildBulbDE, BULB_ITERATIONS, BULB_STEP_SCALE } from "./bulb-de";
 import { buildMengerDE, MENGER_STEP_SCALE } from "./menger-de";
 import { buildMengerDE4 } from "./menger-de-4d";
@@ -114,22 +123,21 @@ import {
   ESCAPE_TIME_ITERATIONS,
 } from "./escape-de";
 import { resolveShapeTrap } from "./shape-trap";
-import { GEAR_SHAPE, PEACE_SIGN_SHAPE, type ShapeSpec } from "./shapes";
-import { MESH_ASSET_IDS, meshAssetCatalogIndex } from "./mesh-shapes";
+import { GEAR_SHAPE, PEACE_SIGN_SHAPE } from "./shapes";
+import type { ShapeSpec, Transform } from "./types";
+import { MESH_ASSET_IDS } from "./mesh-asset";
+import { meshAssetCatalogIndex } from "./mesh-registry";
 import { buildEscapeDE4, SYM_PLANE_CODE4 } from "./escape-de-4d";
+import { buildSurfaceDE } from "./surface-de-build";
 import {
-  buildSurfaceDE,
   CLASSIC_SURFACE_FOLD_RADII,
   SURFACE_FOLD_BOXFOLD,
-  SURFACE_LENS_SWIRL,
-} from "./surface-de";
-import type { SurfaceDE } from "./surface-de";
-import {
-  buildSurfaceDE4,
-  radiusBandInvRange,
-  SLAB_COVER_PIECES,
-} from "./surface-de-4d";
-import type { SurfaceDE4 } from "./surface-de-4d";
+} from "./surface-de-state";
+import { SURFACE_LENS_SWIRL } from "./swirl-lens";
+import type { SurfaceDE } from "./surface-de-state";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { radiusBandInvRange, SLAB_COVER_PIECES } from "./surface-de-4d";
+import type { SurfaceDE4 } from "./surface-de-state-4d";
 import {
   CLASSIC_SURFACE_FINISH,
   type ResolvedSurfaceFinish,
@@ -140,7 +148,7 @@ import {
   resolveSurfaceMaterial,
   type ResolvedSurfaceMaterial,
 } from "./surface-material-wire";
-import type { Transform, Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import { swirlLensShaderSource } from "./swirl-lens-shader";
 import {
   LATTICE_TILING_CODE,
@@ -619,7 +627,7 @@ describe("packSurfaceGpuParams field round-trip (doc offsets)", () => {
 
   it("packs hitFloorEps at offset 80 as fround(boundingRadius * SURFACE_GPU_HIT_FLOOR)", () => {
     // The literal alone is NOT the mirror claim this constant's doc makes
-    // ("Mirror of surface-material.ts's SURFACE_FULL_HIT_FLOOR"): the two
+    // ("Mirror of surface-material-limits.ts's SURFACE_FULL_HIT_FLOOR"): the two
     // are asserted EQUAL in surface-compute.test.ts, which is app-side and
     // may therefore import the Three.js-bound GLSL module this
     // dependency-free core must not.

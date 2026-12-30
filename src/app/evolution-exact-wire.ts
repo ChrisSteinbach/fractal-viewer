@@ -3,7 +3,7 @@
  * Each one rejects and returns what it was given: it never repairs, clamps,
  * rounds or copies.
  */
-import type { PARAM } from "./state";
+import type { PARAM } from "./state-params";
 
 export type Fields<T> = Readonly<Record<keyof T, true>>;
 

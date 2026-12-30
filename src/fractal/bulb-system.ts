@@ -5,17 +5,14 @@
  */
 import { isIdentityAffine } from "./affine";
 import { isFlatTransform } from "./affine4";
-import {
-  effectiveSymmetryOrder,
-  systemHasChaos,
-  systemHasEmitters,
-} from "./chaos-game";
+import { effectiveSymmetryOrder, systemHasChaos } from "./chaos-game-prepare";
+import { systemHasEmitters } from "./chaos-game-emitters";
 import { transformSigmas } from "./surface-de-transforms";
 import type { SymmetryParams, Transform, Variation } from "./types";
 import {
   activeExactFlam3VariationTypes,
   isActiveVariation,
-} from "./variations";
+} from "./variation-families";
 
 export type BulbEligibilityStatus = "eligible" | "ineligible";
 
@@ -26,7 +23,7 @@ export interface BulbEligibility {
   reasons: string[];
 }
 
-/** `composeVariations`' active filter again (the twin of `escape-de.ts`'s
+/** `composeVariations`' active filter again (the twin of `surface-de-transforms.ts`'s
  * `pureFoldVariation`): the single active `bulb` entry, or null. The
  * exact flam3 warps are not triplex powers and are refused by name through
  * {@link exactFlam3BulbRefusal}. */

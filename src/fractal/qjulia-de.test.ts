@@ -5,7 +5,8 @@ import {
   QJULIA_STEP_SCALE,
   systemHasActiveQSquare,
 } from "./qjulia-de";
-import type { Transform, Vec4 } from "./types";
+import type { Transform } from "./types";
+import type { Vec4 } from "./vec";
 
 /** A single pure quaternion square whose translation is the Julia constant. */
 function qjuliaSystem(c: Vec4, extra: Partial<Transform> = {}): Transform {

@@ -16,7 +16,7 @@
  */
 
 import type { Transform, VariationType } from "../fractal/types";
-import type { SurfaceEligibilityResult } from "./surface-eligibility";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import { surfaceEligibilityHasRoute } from "./surface-eligibility";
 
 /** The two document inputs a candidate changes; everything else is bound. */

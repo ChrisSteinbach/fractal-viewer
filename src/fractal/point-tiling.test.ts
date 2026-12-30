@@ -1,4 +1,4 @@
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 import {
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   POINT_TILING_MAX_LATTICE_CURSOR_MASS_ERROR,
@@ -6,23 +6,27 @@ import {
   POINT_TILING_PLAN_MEMORY_CAP_BYTES,
   POINT_TILING_POINTS_ATTEMPT_FACTOR,
   POINT_TILING_POINTS_FANOUT_CAP,
-  POINT_TILING_STABILIZER_REL_EPS,
   createLatticePointTilingProposal,
+  resolvePointTilingPlan,
+} from "./point-tiling-plan";
+import {
+  POINT_TILING_STABILIZER_REL_EPS,
   createPointTilingCursorState,
   createPointTilingPointsState,
   pointTilingContains,
   pointTilingLatticeVisibility,
   pointTilingPointsAttemptLimit,
   pointTilingStatus,
-  resolvePointTilingPlan,
   visitPointTilingAttemptBounded,
   visitPointTilingImagesExhaustive,
   visitPointTilingPointsAttemptBounded,
 } from "./point-tiling";
 import type {
   LatticePointTilingPlan,
-  PointTilingCursorState,
   PointTilingPlan,
+} from "./point-tiling-plan";
+import type {
+  PointTilingCursorState,
   PointTilingPointsState,
 } from "./point-tiling";
 import {
@@ -35,7 +39,7 @@ import {
   resolveTiling,
 } from "./tiling";
 import type { TilingGroup, TilingGroupInfo } from "./tiling";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 type Point = number[];
 

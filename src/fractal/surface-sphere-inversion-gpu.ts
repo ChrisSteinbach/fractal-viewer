@@ -120,7 +120,7 @@ export function sphereInversionTableEntries(n: number, s: number): number {
  * at 12 — `ico12`, the largest 3D arrangement — which made "3D always has a
  * fragment arm" true by COINCIDENCE rather than by construction, and that
  * coincidence is what let a per-dimension routing predicate look correct
- * (`surface-eligibility.ts`'s `sphereInversionComputeOnlySubject` records
+ * (`surface-eligibility-subjects.ts`'s `sphereInversionComputeOnlySubject` records
  * the defect). It is now what {@link sphereInversionGlslGeneratorCeiling}
  * admits at the three-member seed: 931 table vec4 plus 35 colour vec4 =
  * 15,456 B against WebGL2's guaranteed 16,384, where 30 generators would

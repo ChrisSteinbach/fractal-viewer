@@ -11,7 +11,7 @@ import {
   SPHAIRAHEDRON_SWEEP_BISECT_STEPS,
   SPHAIRAHEDRON_SWEEP_SCAN_STEPS,
 } from "./sphairahedron-sample";
-import { PRESET_SPHAIRAHEDRONS } from "./presets";
+import { PRESET_SPHAIRAHEDRONS } from "./presets-tables";
 import { mulberry32 } from "./rng";
 
 function constructionOf(block: SphairahedronAuthored) {

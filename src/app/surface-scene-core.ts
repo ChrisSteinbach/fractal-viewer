@@ -6,7 +6,7 @@ import {
 } from "../fractal/background-shape";
 
 import { adaptiveSurfaceDetail, type AdaptiveSurfaceDetail } from "./orbit";
-import { SURFACE_FULL_HIT_FLOOR } from "./surface-material";
+import { SURFACE_FULL_HIT_FLOOR } from "./surface-material-limits";
 import {
   snapshotTraceBackground,
   traceBackgroundsEqual,

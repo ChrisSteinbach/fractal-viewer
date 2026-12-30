@@ -7,8 +7,8 @@ import {
   setChainTwistField,
   setMengerTwist,
   setMengerTwistField,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-subjects";
+import type { AppState } from "./state-model";
 import {
   type ControlEffects,
   type RangeControlSpec,

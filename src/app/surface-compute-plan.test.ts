@@ -1,9 +1,10 @@
 import { buildEscapeDE } from "../fractal/escape-de";
 import { resolveSphereInversion } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
-import { defaultTransforms, foldChain } from "../fractal/presets";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { foldChain } from "../fractal/presets-escape";
 import {
   planSurfaceComputeSwap,
   surfaceComputeSessionPlan,

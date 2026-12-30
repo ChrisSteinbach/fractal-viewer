@@ -2,7 +2,7 @@
 import {
   MUTATION_DOMAINS,
   type MutationDomain,
-} from "../fractal/mutate-system";
+} from "../fractal/mutate-streams";
 import { breedingObstacle } from "./evolution-breeding";
 import type { EvolutionChildRefusal } from "./evolution-candidate";
 import type {
@@ -12,11 +12,9 @@ import type {
   EvolutionComparisonSlot,
 } from "./evolution-comparison";
 import type { EvolutionLineage, LineageNode } from "./evolution-lineage";
-import {
-  surfaceEligibilityHasRoute,
-  type SurfaceEligibilityResult,
-} from "./surface-eligibility";
-import type { EvolutionWorkspaceView } from "./ui";
+import { surfaceEligibilityHasRoute } from "./surface-eligibility";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
+import type { EvolutionWorkspaceView } from "./evolution-panel";
 
 export const EVOLUTION_SLOTS = ["A", "B"] as const;
 

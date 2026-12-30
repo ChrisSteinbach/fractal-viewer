@@ -1,18 +1,19 @@
-import { PRESET_SCHEDULES } from "../../fractal/presets";
+import { PRESET_SCHEDULES } from "../../fractal/presets-tables";
 import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
 import type {
   SurfaceDE,
   SurfaceDEBuildOptions,
-} from "../../fractal/surface-de";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
-import type { SurfaceGpuKernelOptions } from "../../fractal/surface-de-gpu";
-import type { SymmetryParams, Transform, Vec3 } from "../../fractal/types";
+} from "../../fractal/surface-de-state";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import type { SurfaceGpuKernelOptions } from "../../fractal/surface-de-gpu-options";
+import type { SymmetryParams, Transform } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import { surfaceChaosKernelSpec, surfaceChaosStateBounds } from "./chaos";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import { surfaceScheduleKernelSpec } from "./schedule";
 
 /**
- * ROOT VISIBILITY's agreement fixtures (`surface-de.ts`'s
+ * ROOT VISIBILITY's agreement fixtures (`surface-de-query.ts`'s
  * `surfaceRootHides`): opacity 0 on a map or an emitter, through every WGSL
  * descent site that gates on it. Each runs in both dimensions, the 4D one
  * lifted by {@link surfaceRootHiddenLift}. Under a B prefix the one-level

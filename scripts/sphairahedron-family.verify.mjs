@@ -1051,7 +1051,7 @@ async function main() {
     }
     // --- the Flame/Solid doors' refusal AFFORDANCE: the mode buttons are
     // SHARED across the subject families, and the composite refusal
-    // (surface-eligibility.ts's subjectRenderModeRefusal — the same chain
+    // (surface-eligibility-subjects.ts's subjectRenderModeRefusal — the same chain
     // switchRenderMode's door reads) is what disables them, written by ONE
     // setter per refresh. This phase is what was MISSING when the sphaira
     // family's own refusal setter fought the sphere-inversion one over the

@@ -7,7 +7,7 @@ import {
   throughLens,
   type LensPicture,
 } from "./real-light-lens-reference";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const EYE: Vec3 = [0.4, -0.2, 3];
 const AHEAD: Vec3 = [0, 0, -1];

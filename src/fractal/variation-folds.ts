@@ -5,7 +5,7 @@ import { clamp } from "./vec";
  * The project's three fold warps (`boxfold`, `spherefold`, `mandelbox`): their
  * three lengths, what an absent length means, the classic maps and the
  * parameterized builder. `variation-folds4.ts` lifts the arithmetic and imports
- * the rest; `variations.ts` re-exports this module.
+ * the rest.
  */
 
 /**

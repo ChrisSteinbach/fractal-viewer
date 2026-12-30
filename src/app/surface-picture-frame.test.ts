@@ -1,9 +1,9 @@
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import type { FourDPose } from "./four-d-view";
-import { fromSnapshot, toSnapshot, type SceneSnapshot } from "./persist";
+import { fromSnapshot, toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import { identityRotorPair } from "./rotor4";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { surfacePictureFrame, surfaceShows } from "./surface-picture-frame";
 
 const VIEW = { width: 1600, height: 800 };

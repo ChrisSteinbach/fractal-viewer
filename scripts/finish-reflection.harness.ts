@@ -154,13 +154,13 @@
  * minutes each on one core.
  */
 import { describe, expect, it } from "vitest";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { deHasFolds } from "../src/fractal/surface-de-query";
 import {
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
-  type SurfaceDE,
 } from "../src/fractal/surface-de";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
 import { estimateBalloonDistance } from "../src/fractal/balloon-de";
 import { buildBalloon } from "../src/fractal/balloon-ball";
 import { invertBalloon, type Balloon } from "../src/fractal/balloon";
@@ -171,7 +171,7 @@ import {
   type ResolvedSurfaceFinish,
   type SurfaceFinishShadeEnv,
 } from "../src/fractal/surface-finish";
-import { mengerSponge } from "../src/fractal/presets";
+import { mengerSponge } from "../src/fractal/presets-flakes";
 import { DEFAULT_BACKGROUND, resolveBackground } from "../src/app/background";
 import {
   PREVIEW_HIT,

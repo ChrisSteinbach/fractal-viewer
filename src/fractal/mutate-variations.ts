@@ -12,11 +12,8 @@ import {
 import { uniform } from "./rng";
 import type { Rng } from "./rng";
 import type { Variation } from "./types";
-import {
-  isParametricVariationType,
-  isFoldVariationType,
-  CLASSIC_FOLD_RADII,
-} from "./variations";
+import { isParametricVariationType } from "./variation-families";
+import { isFoldVariationType, CLASSIC_FOLD_RADII } from "./variation-folds";
 
 /**
  * One variation entry's mutation: which types have parameters of their own
@@ -57,7 +54,7 @@ function jitterBoxLimit(rng: Rng, value: number, spread: number): number {
 /**
  * Jitter one variation entry: `weight` always moves (unchanged
  * rule), and — for the fold family (`boxfold`/`spherefold`/
- * `mandelbox`, see `variations.ts`'s `isFoldVariationType`) — each of
+ * `mandelbox`, see `variation-folds.ts`'s `isFoldVariationType`) — each of
  * `minRadius`/`fixedRadius`/`boxLimit` that is already PRESENT on `v` is
  * nudged and clamped (see {@link jitterFoldRadius}/{@link jitterBoxLimit}).
  * For parameterized variations the same rule applies to their own fields

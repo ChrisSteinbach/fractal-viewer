@@ -1,11 +1,13 @@
 import { toTransform4 } from "./affine4";
 import { transformColors } from "./color";
-import { plotPoint, prepareChaosGame, stepOrbit } from "./chaos-game";
-import { plotPoint4, prepareChaosGame4, stepOrbit4 } from "./chaos-game-4d";
+import { plotPoint, stepOrbit } from "./chaos-game-orbit";
+import { prepareChaosGame } from "./chaos-game-prepare";
+import { plotPoint4, stepOrbit4 } from "./chaos-game-orbit-4d";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
 import { composeRotorProjection4 } from "./project4";
 import type { FourDView } from "./project4";
 import { mulberry32 } from "./rng";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import {
   NONLINEAR_SOLID_FIXTURE_SEED,
   canonicalTwoMapSolidSystem,

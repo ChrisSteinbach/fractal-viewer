@@ -1,6 +1,7 @@
-import { PRESET_NAMES, type Preset } from "../fractal/presets";
+import { PRESET_NAMES, type Preset } from "../fractal/presets-catalog";
 import { presetLoadState } from "./preset-load";
-import { initialState, type AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 import {
   planSurface,
   type SurfaceInstaller,

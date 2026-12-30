@@ -1,4 +1,4 @@
-import { prepareChaosGame } from "./chaos-game";
+import { prepareChaosGame } from "./chaos-game-prepare";
 import { mulberry32 } from "./rng";
 import type { Transform } from "./types";
 import { computeVoxelBounds } from "./voxel";

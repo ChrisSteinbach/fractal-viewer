@@ -9,7 +9,7 @@ import {
   applyRenderColorInputEffects,
   applyBalloonPaletteEffects,
   type ColorEffects,
-} from "./control-spec";
+} from "./control-spec-color";
 import {
   setBalloonTint,
   setBackgroundCustom,
@@ -17,8 +17,8 @@ import {
   setCustomPalette,
   setPositionAxisColors,
   setFogTint,
-  type AppState,
-} from "./state";
+} from "./state-look";
+import type { AppState } from "./state-model";
 
 export interface ColorHandlers {
   /** The ramp editor changed the shared custom palette — `ramp` is the

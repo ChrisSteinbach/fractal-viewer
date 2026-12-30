@@ -1,19 +1,19 @@
 /** Selected map and final lens commands. A slider updates its guide,
  * a guide drag updates the slider. Rebuilding the active input loses capture. */
-import type { Ui, UiHandlers } from "./ui";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 import type { TransformEdits } from "./transform-edits";
 import {
   addTransform,
   removeTransform,
-  selectTransform,
   updateTransform,
   setTransformEmitter,
   setFinalTransform,
-  type AppState,
-} from "./state";
-import { defaultFinalTransform } from "../fractal/presets";
-import type { ShapeSpec } from "../fractal/shapes";
-import type { Transform } from "../fractal/types";
+} from "./state-composition";
+import { selectTransform } from "./state-view";
+import type { AppState } from "./state-model";
+import { defaultFinalTransform } from "../fractal/presets-surface";
+import type { ShapeSpec, Transform } from "../fractal/types";
 import { bundledEmitterShape } from "./bundled-shapes";
 import { defaultAuthoredShape } from "./authored-shape";
 import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
@@ -22,7 +22,7 @@ import {
   prepareFinalSwirlRadiusEdit,
 } from "./swirl-radius-control";
 import { probeVariationSurface } from "./variation-surface-probe";
-import type { SurfaceEligibilityResult } from "./surface-eligibility";
+import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import type { TransformGeometry } from "./interactions";
 
 type MapHandlers = Pick<

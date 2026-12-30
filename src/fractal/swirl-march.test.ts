@@ -8,31 +8,32 @@ import {
 } from "./balloon-de";
 import { buildBalloon, buildBalloon4 } from "./balloon-ball";
 import { invertBalloon } from "./balloon";
-import { pentatope, sierpinskiTetrahedron } from "./presets";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
+import { buildSurfaceDE } from "./surface-de-build";
 import {
-  buildSurfaceDE,
   estimateDistance,
   estimateDistanceSample,
   estimateDistanceRefined,
   estimateDistanceRefinedSample,
-  transformSeparatedSigmas,
 } from "./surface-de";
-import type { SurfaceDistanceSample } from "./surface-de";
+import { transformSeparatedSigmas } from "./surface-de-transforms";
+import type { SurfaceDistanceSample } from "./surface-de-state";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
 import {
-  buildSurfaceDE4,
   estimateDistance4,
   estimateDistance4Sample,
   estimateDistance4Refined,
   estimateDistance4RefinedSample,
-  transformSeparatedSigmas4,
 } from "./surface-de-4d";
+import { transformSeparatedSigmas4 } from "./surface-de-transforms-4d";
 import {
   inverseSwirlInto,
   swirlGlobalInverseLipschitz,
   swirlMarchInverseLipschitz,
 } from "./swirl-lens";
-import type { Transform, Vec3, Vec4 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { composeVariations } from "./variations";
 import { composeVariations4 } from "./variations4";
 

@@ -2,42 +2,48 @@ import {
   CHAIN_STRIDE_BYTES,
   COLOR_FIXED_POINT_SCALE,
   EMITTER_OVERLAP_ATTEMPTS,
-  FLAME_GPU_KERNEL_WGSL,
   KERNEL_VARIATION_INDEX,
-  MAX_EMITTER_TRIANGLE_TABLE_BYTES,
-  MAX_EMITTER_TRIANGLE_TABLE_FLOATS,
-  FlameGpuSlotCapacityError,
   MAX_SLOT_LANES,
   MAX_SLOT_PARAM_FLOATS,
   PARAMS_BYTES,
   SLOT_STRIDE_BYTES,
   WEIGHT_FIXED_POINT_SCALE,
+} from "./flame-gpu-wire";
+import { FLAME_GPU_KERNEL_WGSL } from "./flame-gpu";
+import {
+  MAX_EMITTER_TRIANGLE_TABLE_BYTES,
+  MAX_EMITTER_TRIANGLE_TABLE_FLOATS,
   buildGearTriangleTable,
   buildMeshTriangleTable,
   createGearTableBuilder,
+} from "./flame-gpu-emitters";
+import {
+  FlameGpuSlotCapacityError,
+  findSlotCapacityOverflow,
+  slotLaneDemand,
+  variationLaneParams,
+  writeSlotLanes,
+} from "./flame-gpu-lanes";
+import {
   packChaosRowsTable,
   packGpuChains,
   packGpuColorLUT,
   packGpuParams,
   packGpuSystem,
   planGpuDispatches,
-  findSlotCapacityOverflow,
-  slotLaneDemand,
-  variationLaneParams,
-  writeSlotLanes,
-} from "./flame-gpu";
+} from "./flame-gpu-pack";
 
-import type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu";
-import { FLAME_GPU_KERNEL_4D_WGSL, packGpuSystem4 } from "./flame-gpu-4d";
+import type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu-pack";
+import { FLAME_GPU_KERNEL_4D_WGSL } from "./flame-gpu-4d";
+import { packGpuSystem4 } from "./flame-gpu-4d-pack";
 
 import { composeAffine, rotationMatrixXYZ } from "./affine";
+import { CHAOS_SUB_ORBIT_POINTS, WARMUP_ITERATIONS } from "./chaos-game-orbit";
 import {
-  CHAOS_SUB_ORBIT_POINTS,
   MAX_TRANSFORMS,
-  WARMUP_ITERATIONS,
   buildChaosSelection,
   prepareChaosGame,
-} from "./chaos-game";
+} from "./chaos-game-prepare";
 import { transformColors } from "./color";
 
 import type { Mat4 } from "./vec";
@@ -46,21 +52,25 @@ import { buildPaletteLUT } from "./palette";
 import { mulberry32 } from "./rng";
 import {
   MESH_ASSET_IDS,
-  ingestMeshAsset,
+  type CustomMeshAssetId,
+  type MeshAssetId,
+} from "./mesh-asset";
+import { ingestMeshAsset } from "./mesh-prepare";
+import {
   installCustomMeshAsset,
   meshAsset,
   meshAssetCatalogIndex,
   meshAssetIdAtCatalogIndex,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
-  type MeshAssetId,
-} from "./mesh-shapes";
+} from "./mesh-registry";
 import { VARIATION_TYPES } from "./types";
 import type {
   SymmetryParams,
   Transform,
   Transform4,
   VariationType,
+  ShapePrimitive,
+  ShapeSpec,
 } from "./types";
 import {
   GEAR_SHAPE,
@@ -69,7 +79,6 @@ import {
   prepareShapeSampler,
   shapeSdf,
 } from "./shapes";
-import type { ShapePrimitive, ShapeSpec } from "./shapes";
 
 type GearPrimitive = Extract<ShapePrimitive, { kind: "gear" }>;
 

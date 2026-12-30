@@ -17,11 +17,11 @@ import type { EvolutionHandlers } from "./evolution-panel";
 import type { TransformHandlers } from "./transform-editor";
 import type { ColorHandlers } from "./color-editor";
 import type { ScheduleHandlers } from "./schedule-editor";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { ShapeSpec } from "../fractal/types";
 import type { SurfaceRealLight } from "../fractal/real-light";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
 import type { XaosHandlers } from "./xaos-editor";
-import type { ScalarControlSpec } from "./control-spec";
+import type { ScalarControlSpec } from "./control-spec-core";
 import type { BundledEmitterKind } from "./bundled-shapes";
 
 export interface UiHandlers

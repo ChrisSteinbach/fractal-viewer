@@ -12,7 +12,10 @@ import type {
   ShapeTrap,
   Transform,
 } from "../fractal/types";
-import { MAX_SCHEDULE_DEPTH, MAX_TRANSFORMS } from "../fractal/chaos-game";
+import {
+  MAX_SCHEDULE_DEPTH,
+  MAX_TRANSFORMS,
+} from "../fractal/chaos-game-prepare";
 import { TILING_GROUPS, isLatticeTilingSpec } from "../fractal/tiling";
 import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
 import type { TwistAuthored } from "../fractal/twist";
@@ -48,7 +51,7 @@ import {
  * own [0.0001, 10000] band), so variations/`w`/chaos/finish fields on a
  * hand-crafted payload simply never reach the decoded document. `depth`
  * floors to an integer and clamps into 1..{@link MAX_SCHEDULE_DEPTH} — the
- * `symmetry.order` treatment, since the reducer (`state.ts`'s
+ * `symmetry.order` treatment, since the reducer (`state-composition.ts`'s
  * `setSchedule`) holds "a present block has depth in 1..max" as an
  * invariant the decode must not be the one door around; a depth below 1
  * (the classic-removal value) drops the block whole, absent-means-absent.
@@ -403,7 +406,7 @@ export function encodeDepthLift(
 }
 
 // The scheduled-hybrid block: written only when LIVE (depth >= 1, B
-// non-empty — state.ts's setSchedule invariant, re-checked here so a
+// non-empty — state-composition.ts's setSchedule invariant, re-checked here so a
 // hand-built snapshot cannot smuggle a dead block onto the wire), through
 // a dedicated AFFINE-ONLY leg rather than encodeTransform: the document
 // rule says B carries nothing else, and a leg that cannot express a

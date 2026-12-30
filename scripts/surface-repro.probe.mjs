@@ -41,7 +41,7 @@
  *     `#surfaceProgress` row an answer: it is hidden both BEFORE a job arms
  *     and after one finishes. This script waits on the app's own latch
  *     instead — `window.__surfaceState()`, published by `?surfacestate`
- *     (main.ts's SurfaceStateProbe): a read-only view of
+ *     (state-probes.ts's SurfaceStateProbe): a read-only view of
  *     surface-settle.ts's `done` (a COMPLETED full-quality frame is on
  *     screen for the CURRENT, uninvalidated view) plus the in-flight
  *     preview/settle flags of whichever engine owns the session. The
@@ -261,17 +261,17 @@ const LENS_BASE_HASH =
   "#v1=eyJ0cmFuc2Zvcm1zIjpbeyJwb3NpdGlvbiI6WzAuMzUsMC4zNSwwLjM1XSwicm90YXRpb24iOlswLDAsMF0sInNjYWxlIjpbMC41LDAuNSwwLjVdfSx7InBvc2l0aW9uIjpbLTAuMzUsLTAuMzUsMC4zNV0sInJvdGF0aW9uIjpbMCwwLDBdLCJzY2FsZSI6WzAuNSwwLjUsMC41XX0seyJwb3NpdGlvbiI6WzAuMzUsLTAuMzUsLTAuMzVdLCJyb3RhdGlvbiI6WzAsMCwwXSwic2NhbGUiOlswLjUsMC41LDAuNV19LHsicG9zaXRpb24iOlstMC4zNSwwLjM1LC0wLjM1XSwicm90YXRpb24iOlswLDAsMF0sInNjYWxlIjpbMC41LDAuNSwwLjVdfV0sIm51bVBvaW50cyI6MTAwMDAwLCJwb2ludFNpemUiOjEsImNvbG9yTW9kZSI6InRyYW5zZm9ybSIsImNvbG9yR2FtbWEiOjEsInJhbXBQYWxldHRlSWQiOiJsZWdhY3kiLCJmb3VyRENvbG9yIjoid0JsdWVPcmFuZ2UiLCJmb3VyRERlcHRoRmFkZSI6ZmFsc2UsInJlbmRlclN0eWxlIjoiZGVwdGhGYWRlIiwic2hvd0d1aWRlcyI6dHJ1ZSwiZmxhbWUiOnsiZXhwb3N1cmUiOjEsIml0ZXJhdGlvbnMiOjIwMDAwMDAwLCJnYW1tYSI6Mi40LCJ2aWJyYW5jeSI6MSwic3VwZXJzYW1wbGUiOjIsImVzdGltYXRvclJhZGl1cyI6NiwiZXN0aW1hdG9yTWluaW11bVJhZGl1cyI6MCwiZXN0aW1hdG9yQ3VydmUiOjAuNCwicGFsZXR0ZUlkIjoic3BlY3RydW0ifSwic29saWQiOnsicmVzb2x1dGlvbiI6MTkyLCJpdGVyYXRpb25zIjoyMDAwMDAwMCwidGhyZXNob2xkIjowLjMsImxpZ2h0QXppbXV0aCI6MTM1LCJsaWdodEVsZXZhdGlvbiI6NTAsImFtYmllbnQiOjAuMjUsInBhbGV0dGVJZCI6InNwZWN0cnVtIn0sInN1cmZhY2UiOnsibGlnaHRBemltdXRoIjoxMzUsImxpZ2h0RWxldmF0aW9uIjo1MCwiYW1iaWVudCI6MC4yNSwiY29sb3JTb3VyY2UiOiJ0cmFuc2Zvcm0iLCJwYWxldHRlSWQiOiJzcGVjdHJ1bSIsImNvbG9yU3BlZWQiOjAuNX0sInN5bW1ldHJ5Ijp7Im9yZGVyIjoxLCJheGlzIjoieSJ9LCJnbG93QnJpZ2h0bmVzcyI6MSwiZmluYWxUcmFuc2Zvcm0iOnsicG9zaXRpb24iOlswLjE1LC0wLjEsMC4wNV0sInJvdGF0aW9uIjpbMC4yLDAuMywwLjFdLCJzY2FsZSI6WzAuOSwwLjksMC45XSwidmFyaWF0aW9ucyI6W3sidHlwZSI6ImJveGZvbGQiLCJ3ZWlnaHQiOjAuNTV9XX19";
 
 /** The Pentatope Gasket preset's transforms (`pentatope()` in
- * `src/fractal/presets.ts`), encoded pose-less — no `camera`, no `fourD`
+ * `src/fractal/presets-flakes.ts`), encoded pose-less — no `camera`, no `fourD`
  * block — via the app's own `toSnapshot`/`encodeScene` (src/app/persist.ts)
  * over `{ ...initialState(false), transforms: pentatope() }`, which is
  * exactly the document `onPreset`'s `setTransforms(state,
  * presetTransforms("pentatope"))` produces from a fresh boot (it replaces
- * only `transforms`, see state.ts's `setTransforms`) — so this is
+ * only `transforms`, see state-composition.ts's `setTransforms`) — so this is
  * byte-for-byte the same transform list the `pentatope4` scenario's own
  * pinned hash carries, just without the pose. Minted offline (not through
  * this script's own `--mint`, which
  * only ever captures a POSE-CARRYING document): an esbuild-bundled throwaway
- * script importing state.ts/persist.ts/presets.ts directly, decoded back
+ * script importing the app's modules directly, decoded back
  * with `decodeScene` to confirm `camera`/`fourD` are both `undefined`. The
  * --mint input for `pentatope4direct` below — pose-less, like
  * BOXFOLD_BASE_HASH/LENS_BASE_HASH. */

@@ -5,7 +5,7 @@
  * are only ever emitted together and in that order. Case numbers are
  * `flame-gpu-wire.ts`'s `KERNEL_VARIATION_INDEX`.
  */
-import { BIPOLAR_SAFE_TERM } from "./variations";
+import { BIPOLAR_SAFE_TERM } from "./variation-params";
 
 export const FLAME_GPU_VARIATIONS_WGSL = /* wgsl */ `\
 // The variation registry (variations.ts's VARIATIONS), case-indexed by

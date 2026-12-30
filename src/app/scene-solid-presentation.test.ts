@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { installSolid } from "./scene-surface.fixture";
 import { FractalScene } from "./scene";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 import { voxelFragmentFor } from "./voxel-shader";
 
 function bareSolidScene(): {

@@ -7,8 +7,8 @@ import {
 import type { OpenPageDeps, StartupDeps } from "./startup";
 import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
 import { sceneHasCustomMeshes } from "./scene-mesh-assets";
-import { initialState } from "./state";
-import { toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { toSnapshot } from "./scene-snapshot";
 
 vi.mock("./custom-mesh-hydrator", () => ({
   hydrateSceneCustomMeshes: vi.fn(() => Promise.resolve()),

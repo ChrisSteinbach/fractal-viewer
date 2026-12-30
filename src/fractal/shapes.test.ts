@@ -11,16 +11,12 @@ import {
   shapeSdfSource,
   shapeSpecsMeshIds,
 } from "./shapes";
-import type { ShapePart, ShapePose, ShapePrimitive, ShapeSpec } from "./shapes";
+import type { ShapePart, ShapePose, ShapePrimitive, ShapeSpec } from "./types";
 import { mulberry32 } from "./rng";
 import type { Rng } from "./rng";
-import {
-  bakeMeshSdf,
-  meshAsset,
-  meshAssetIdAtCatalogIndex,
-  meshUnsignedDistance,
-  sampleMeshSdf,
-} from "./mesh-shapes";
+import { bakeMeshSdf, sampleMeshSdf } from "./mesh-bake";
+import { meshAsset, meshAssetIdAtCatalogIndex } from "./mesh-registry";
+import { meshUnsignedDistance } from "./mesh-query";
 
 const MESH_SHAPE: ShapeSpec = {
   parts: [

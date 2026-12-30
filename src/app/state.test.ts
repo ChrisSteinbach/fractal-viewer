@@ -1,11 +1,33 @@
 import {
   addTransform,
+  removeTransform,
+  setCondensationDepthBand,
+  setFinalTransform,
+  setSchedule,
+  setScheduleDepth,
+  stripScheduleTransform,
+  setSymmetryPlane,
+  setSymmetryTwist,
+  setSymmetryOrder,
+  setTransforms,
+  setTransformEmitter,
+  updateTransform,
+} from "./state-composition";
+import {
   appendXaosBlock,
+  computeXaosBlockOffset,
+  detectXaosBlocks,
+  detectXaosLeaks,
+  setChaosCell,
+  setChaosLeak,
+} from "./state-xaos";
+import {
   BALLOON_PALETTE_IDS,
   BALLOON_PALETTE_INHERIT,
-  clampToSpec,
-  computeXaosBlockOffset,
   DEFAULT_BALLOON_PALETTE,
+} from "./state-model";
+import {
+  clampToSpec,
   DEFAULT_BALLOON_RADIUS,
   DEFAULT_BALLOON_TINT,
   DEFAULT_BALLOON_TINT_STRENGTH,
@@ -38,7 +60,6 @@ import {
   DEFAULT_SOLID_PALETTE,
   DEFAULT_SOLID_RESOLUTION,
   DEFAULT_SOLID_THRESHOLD,
-  DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
   DEFAULT_SURFACE_COLOR_SPEED,
   DEFAULT_SURFACE_DEPTH_OF_FIELD,
   DEFAULT_SURFACE_ENV_LIGHT,
@@ -46,10 +67,7 @@ import {
   DEFAULT_SURFACE_FLOOR_TILE_SCALE,
   DEFAULT_SYMMETRY_PLANE,
   DEFAULT_SYMMETRY_ORDER,
-  detectXaosBlocks,
-  detectXaosLeaks,
   FLAME_ITERATION_DETENTS,
-  initialState,
   MAX_BALLOON_RADIUS,
   MAX_BALLOON_TINT_STRENGTH,
   MAX_COLOR_GAMMA,
@@ -104,11 +122,19 @@ import {
   nearestLogDetentIndex,
   PARAM,
   POINT_COUNT_DETENTS,
-  removeTransform,
+  DEFAULT_FLAME_HIGHLIGHT_POWER,
+  MIN_FLAME_HIGHLIGHT_POWER,
+  MAX_FLAME_HIGHLIGHT_POWER,
+  SOLID_ITERATION_DETENTS,
+} from "./state-params";
+import {
+  DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
+  SURFACE_ANTIALIAS_DETENTS,
+} from "./surface-sampling";
+import { initialState } from "./state-initial";
+import {
   resolveBalloonPalette,
   resolveFlameBackdropPalette,
-  selectTransform,
-  setAdaptiveResolution,
   setBackgroundCustom,
   setBackgroundFlamePaletteId,
   setBackgroundShape,
@@ -118,55 +144,59 @@ import {
   setBalloonRadius,
   setBalloonTint,
   setBalloonTintStrength,
-  setChaosCell,
-  setChaosLeak,
   setColorGamma,
-  setCondensationDepthBand,
   setCustomPalette,
-  setExportScale,
-  setFinalTransform,
-  setSchedule,
-  setShapeTrap,
-  setTiling,
-  updateShapeTrap,
-  setScheduleDepth,
-  stripScheduleTransform,
-  setFlameEstimatorCurve,
-  setFlameEstimatorMinimumRadius,
-  setFlameEstimatorRadius,
-  setFlameExposure,
-  setFlameGamma,
-  setFlameIterations,
   setFlamePaletteId,
-  setFlameSupersample,
-  setFlameVibrancy,
-  setFlameHighlight,
-  setFlameHighlightPower,
-  DEFAULT_FLAME_HIGHLIGHT_POWER,
-  MIN_FLAME_HIGHLIGHT_POWER,
-  MAX_FLAME_HIGHLIGHT_POWER,
   setFogDensity,
   setFogTint,
   setFogTintStrength,
   setFourDColor,
   setFourDDepthFade,
   setGlowBrightness,
-  setMorphDetail,
-  setNumPoints,
-  setPointSize,
   setPositionAxisColors,
   setRampPaletteId,
-  setRenderMode,
   setRenderStyle,
+  setSolidPaletteId,
+  setSurfacePaletteId,
+} from "./state-look";
+import {
+  selectTransform,
+  setAdaptiveResolution,
+  setExportScale,
+  setMorphDetail,
+  setRenderMode,
+  systemIsNonFlat,
+  sceneIsNonFlat,
+} from "./state-view";
+import {
+  setShapeTrap,
+  setTiling,
+  updateShapeTrap,
+  setChainTwist,
+  setChainTwistField,
+  setMengerTwist,
+  setMengerTwistField,
+  setSphereInversion,
+  setSphairahedron,
+} from "./state-subjects";
+import {
+  setFlameEstimatorCurve,
+  setFlameEstimatorMinimumRadius,
+  setFlameEstimatorRadius,
+  setFlameExposure,
+  setFlameGamma,
+  setFlameIterations,
+  setFlameSupersample,
+  setFlameVibrancy,
+  setFlameHighlight,
+  setFlameHighlightPower,
+  setNumPoints,
+  setPointSize,
   setSolidAmbient,
   setSolidEnvLight,
-  setSceneFloor,
-  sceneFloor,
-  sceneFloorsDiffer,
   setSolidIterations,
   setSolidLightAzimuth,
   setSolidLightElevation,
-  setSolidPaletteId,
   setSolidResolution,
   setSolidThreshold,
   setSurfaceAmbient,
@@ -177,34 +207,18 @@ import {
   setSurfaceEnvLight,
   setSurfaceLightAzimuth,
   setSurfaceLightElevation,
-  setSurfacePaletteId,
-  SOLID_ITERATION_DETENTS,
-  SURFACE_ANTIALIAS_DETENTS,
-  setSymmetryPlane,
-  setSymmetryTwist,
-  setSymmetryOrder,
-  setTransforms,
-  setTransformEmitter,
-  systemIsNonFlat,
-  sceneIsNonFlat,
-  setChainTwist,
-  setChainTwistField,
-  setMengerTwist,
-  setMengerTwistField,
-  setSphereInversion,
-  setSphairahedron,
-  updateTransform,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-renderers";
+import { setSceneFloor, sceneFloor, sceneFloorsDiffer } from "./state-floor";
+import type { AppState } from "./state-model";
 import { DARK_GRADIENT } from "./background";
+import { barnsleyFern } from "../fractal/presets-fern";
+import { defaultFinalTransform } from "../fractal/presets-surface";
 import {
-  barnsleyFern,
-  defaultFinalTransform,
   fernSpongeIsolated,
   fernSpongeLeak,
-  mengerSponge,
-  presetTransforms,
-} from "../fractal/presets";
+} from "../fractal/presets-compositions";
+import { mengerSponge } from "../fractal/presets-flakes";
+import { presetTransforms } from "../fractal/presets-catalog";
 import { seedRamp } from "../fractal/palette-ramp";
 import { MAX_RAMP_ENTRIES } from "../fractal/palette";
 import type { RampPalette, RgbStop } from "../fractal/palette";
@@ -215,8 +229,12 @@ function ramp(entries: readonly RgbStop[]): RampPalette {
 }
 import type { SphairahedronAuthored } from "../fractal/sphairahedron";
 import { mulberry32 } from "../fractal/rng";
-import { chaosRowIsNonTrivial, MAX_TRANSFORMS } from "../fractal/chaos-game";
-import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
+import {
+  chaosRowIsNonTrivial,
+  MAX_TRANSFORMS,
+} from "../fractal/chaos-game-prepare";
+import type { ShapeTrap, Transform } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   CRESCENT_MOON_SHAPE,
   FACETED_CRYSTAL_SHAPE,

@@ -15,7 +15,7 @@ import {
   SURFACE_PATTERN_WIRE_STRENGTH_STEPS,
   surfaceMaterialLanes,
 } from "./surface-material-wire";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The SURFACE_PATTERN shading arm's ONE shared body — emitted in both

@@ -9,10 +9,11 @@ import { glassTint, resolveGlass } from "../fractal/glass-settings";
 import type { PositionAxisColors } from "../fractal/color";
 import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
 import type { PaletteSelection, PaletteSpec } from "../fractal/palette";
-import type { Transform, Vec3, WDepthColorMode } from "../fractal/types";
+import type { Transform, WDepthColorMode } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { to255 } from "../fractal/vec";
-import type { AppState } from "./state";
-import { surfaceColorLUT } from "./control-spec";
+import type { AppState } from "./state-model";
+import { surfaceColorLUT } from "./control-spec-color";
 import { glassColorRoute } from "./glass-source";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 import {
@@ -435,7 +436,7 @@ export function deriveLegend({
     if (source === "transform") return transformKey(state);
     // The shape-trap source renders as "transform" wherever the trap is
     // not LIVE — no document block, or a session outside the escape
-    // family, whose shaders carry no trap channel (scene.ts's
+    // family, whose shaders carry no trap channel (surface-scene-systems.ts's
     // surfaceColorSourceIndex is the one resolution site) — and the
     // legend must narrate the SCREEN, so it takes the same fork. The
     // family question re-derives from the document through the shared

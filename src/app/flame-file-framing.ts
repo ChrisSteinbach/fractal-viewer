@@ -16,8 +16,8 @@ import {
   sphericalToCartesian,
   type CameraPose,
 } from "./orbit";
-import { CAMERA_TARGET_LIMIT } from "./persist";
-import type { SceneSnapshot } from "./persist";
+import { CAMERA_TARGET_LIMIT } from "./persist-view";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { attrNumber } from "./flame-file-xml";
 
 /** Exported image framing: flam3's `size`, and the fit margin around the

@@ -35,7 +35,7 @@ import {
   meshAssetCatalogIndex,
   residentMeshAsset,
 } from "./mesh-registry";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * Version of the node-lattice encoding consumed by CPU and GPU samplers.

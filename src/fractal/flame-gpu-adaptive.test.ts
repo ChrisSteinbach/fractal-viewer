@@ -9,14 +9,13 @@ import {
   OCCUPANCY_TILE,
   adaptiveClassMap,
   adaptiveDownsampleFlame,
-  createFlameHistogram,
-  type FlameHistogram,
-} from "./flame";
+} from "./flame-adaptive";
+import { createFlameHistogram, type FlameHistogram } from "./flame-histogram";
 import { mulberry32 } from "./rng";
 
 describe("packGpuAdaptive", () => {
   // Params element offsets (4-byte units), restated directly from
-  // flame-gpu.ts's ADAPTIVE_PARAMS_BYTES doc comment — same independent-
+  // flame-gpu-adaptive.ts's ADAPTIVE_PARAMS_BYTES doc comment — same independent-
   // restatement discipline as packGpuDownsample's tests above.
   const A_SRC_W = 0;
   const A_SRC_H = 1;

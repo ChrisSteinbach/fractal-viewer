@@ -59,7 +59,7 @@
  * MEASURED VERDICT (2026-09-13, Node 22.23.2, i7-1165G7, 960x540 output,
  * supersample 3, 20M iterations, the four genomes under the corpus path; the
  * "defaults" legs use the app's REAL default 6/0.4/0 — an earlier revision
- * of this sheet ran 6/0.4/2, which is not `state.ts`'s default, and those
+ * of this sheet ran 6/0.4/2, which is not `state-params.ts`'s default, and those
  * numbers are superseded): the clip is exact and decisive. Every row is
  * bucket-for-bucket and byte-for-byte identical to the pre-change pass
  * (0 hits/sumRGB/maxHits/hitMass deltas, 0 tone-byte differences). Pass
@@ -135,27 +135,25 @@ import { fileURLToPath } from "node:url";
 import {
   WARMUP_ITERATIONS,
   plotPoint,
-  prepareChaosGame,
   stepOrbit,
-} from "../src/fractal/chaos-game";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game";
+} from "../src/fractal/chaos-game-orbit";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
 import { transformColors } from "../src/fractal/color";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  accumulateFlame,
-  createAdaptiveDownsampleJob,
-  createFlameHistogram,
-  downsampleFlame,
   tonemapFlame,
-} from "../src/fractal/flame";
-import type {
-  DensityEstimatorParams,
-  FlameHistogram,
-} from "../src/fractal/flame";
+} from "../src/fractal/flame-tonemap";
+import { accumulateFlame } from "../src/fractal/flame";
+import { createAdaptiveDownsampleJob } from "../src/fractal/flame-adaptive";
+import { createFlameHistogram } from "../src/fractal/flame-histogram";
+import { downsampleFlame } from "../src/fractal/flame-downsample";
+import type { DensityEstimatorParams } from "../src/fractal/flame-adaptive";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
 import type { Mat4 } from "../src/fractal/vec";
 import { mulberry32 } from "../src/fractal/rng";
-import { decodeFlameFile } from "../src/app/flame-file";
-import { FLAME_FILTER_RADIUS } from "../src/app/flame-worker-core";
+import { decodeFlameFile } from "../src/app/flame-file-import";
+import { FLAME_FILTER_RADIUS } from "../src/app/flame-accum-backend";
 import { decodeScene } from "../src/app/persist";
 
 const envStr = (key: string, fallback: string): string => {
@@ -201,7 +199,7 @@ const PROBE_SEED = 0x5eed;
 const FRAME_FILL = 0.8;
 const DENSE_SEED = 2654435761;
 
-/** The app's own defaults (`state.ts`'s `DEFAULT_ESTIMATOR_*`): 6/0.4/0.
+/** The app's own defaults (`state-params.ts`'s `DEFAULT_ESTIMATOR_*`): 6/0.4/0.
  * The minimum is DELIBERATELY 0, not the 2 an earlier revision of this sheet
  * (and the docs quoting it) said — "pin-sharp at full density" is the
  * shipped default and a lower floor makes cells with many hits cheaper, so

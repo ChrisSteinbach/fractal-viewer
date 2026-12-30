@@ -8,7 +8,8 @@ import { composeAffine } from "./affine";
 import { inverseCompatibleFern } from "./presets-fern";
 import { mengerSponge, sierpinskiTetrahedron } from "./presets-flakes";
 import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "./shapes";
-import type { HybridSchedule, Transform, Vec3 } from "./types";
+import type { HybridSchedule, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * Conjugate every map of a system by the translation `A(p) = p + offset`,
@@ -20,7 +21,7 @@ import type { HybridSchedule, Transform, Vec3 } from "./types";
  * presets seat two whole systems side by side in one space — each keeps its
  * own internal geometry exactly.
  *
- * Exported for `state.ts`'s `appendXaosBlock` — the Xaos matrix editor's
+ * Exported for `state-xaos.ts`'s `appendXaosBlock` — the Xaos matrix editor's
  * "Add system as isolated block" gesture reuses this exact
  * algebra to seat an arbitrary picked system beside whatever is already
  * authored, rather than restating it for a general pair.
@@ -50,7 +51,7 @@ const FERN_SPONGE_OFFSET = 1.2;
  * Every sponge map's selection weight in the fern|sponge pair: the fern's
  * four maps sum to weight 100 (1 + 85 + 7 + 7, Barnsley's proportions), so
  * 20 sponge maps at 5 sum to 100 too — the ENTRY pick (which draws from the
- * global weighted table; see `chaos-game.ts`'s `CHAOS_SUB_ORBIT_POINTS`)
+ * global weighted table; see `chaos-game-orbit.ts`'s `CHAOS_SUB_ORBIT_POINTS`)
  * then lands each sub-orbit in either block with equal probability, and the
  * two objects render at comparable density instead of the sponge getting a
  * sixth of the points. Within the sponge block the uniform 5s stay uniform,
@@ -105,7 +106,7 @@ function fernSpongeSystem(offBlock: number): Transform[] {
  * transform-list merge can express (see {@link fernSpongeSystem}). The
  * block-diagonal rows mean an orbit entering either block never leaves it;
  * the engine's sub-orbit re-fusing is what samples both
- * (`chaos-game.ts`'s `CHAOS_SUB_ORBIT_POINTS`).
+ * (`chaos-game-orbit.ts`'s `CHAOS_SUB_ORBIT_POINTS`).
  */
 export function fernSpongeIsolated(): Transform[] {
   return fernSpongeSystem(0);

@@ -1,46 +1,55 @@
 import {
   CHAOS_SUB_ORBIT_POINTS,
-  DEFAULT_COLOR_SPEED,
-  MAX_SCHEDULE_DEPTH,
-  MAX_TRANSFORMS,
   WARMUP_ITERATIONS,
-  chaosRowIsNonTrivial,
-  createEmitterStream,
-  derivedColorIndex,
-  emitterSamplerCapability,
-  effectiveSymmetryOrder,
-  expandedSlotWeights,
-  emitterSeed,
   pickIndex,
   pickScheduleIndex,
   plotPoint,
+  stepOrbit,
+} from "./chaos-game-orbit";
+import {
+  DEFAULT_COLOR_SPEED,
+  MAX_SCHEDULE_DEPTH,
+  MAX_TRANSFORMS,
+  chaosRowIsNonTrivial,
+  derivedColorIndex,
+  effectiveSymmetryOrder,
+  expandedSlotWeights,
   prepareChaosGame,
-  prepareEmitters,
   compactPoints,
   pointKeepHash,
   preparePlotWeights,
   resolvePlotWeight,
   visiblePointIndices,
-  runChaosGame,
-  stepOrbit,
   systemHasChaos,
+} from "./chaos-game-prepare";
+import {
+  createEmitterStream,
+  emitterSamplerCapability,
+  emitterSeed,
+  prepareEmitters,
   systemHasEmitters,
   transformHasEmitter,
-} from "./chaos-game";
-import { symmetryRotation } from "./affine";
+} from "./chaos-game-emitters";
+import { runChaosGame } from "./chaos-game";
+import {
+  symmetryRotation,
+  applyAffine,
+  composeAffine,
+  rotationMatrixXYZ,
+} from "./affine";
 import { runChaosGameTiledPoints } from "./chaos-game-tiled";
-import type { PreparedChaosGame } from "./chaos-game";
-import { applyAffine, composeAffine, rotationMatrixXYZ } from "./affine";
+import type { PreparedChaosGame } from "./chaos-game-prepare";
 
 import { GEAR_SHAPE, prepareShapeSampler, shapeSdf } from "./shapes";
-import type { ShapeSpec } from "./shapes";
-import { composeVariations, preAffineCoupling } from "./variations";
+import type { ShapeSpec, Bounds, SymmetryParams, Transform } from "./types";
+import { composeVariations } from "./variations";
+import { preAffineCoupling } from "./variation-params";
 import { iterationRng, mulberry32 } from "./rng";
 import type { IterationRng, Rng } from "./rng";
-import { fernSpongeIsolated, sierpinskiTetrahedron } from "./presets";
-import { resolvePointTilingPlan } from "./point-tiling";
+import { fernSpongeIsolated } from "./presets-compositions";
+import { sierpinskiTetrahedron } from "./presets-flakes";
+import { resolvePointTilingPlan } from "./point-tiling-plan";
 import { resolveTiling, TILING_GROUP_INFO } from "./tiling";
-import type { Bounds, SymmetryParams, Transform } from "./types";
 
 describe("runChaosGameTiledPoints", () => {
   it("copies canonical source attribution onto bounded finite images", () => {

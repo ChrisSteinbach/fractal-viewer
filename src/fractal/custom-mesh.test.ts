@@ -1,6 +1,5 @@
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
-  MAX_CUSTOM_MESHES_PER_SCENE,
   MAX_CUSTOM_MESH_OBJ_BYTES,
   MAX_CUSTOM_MESH_SDF_VOXELS,
   MAX_CUSTOM_MESH_TRIANGLES,
@@ -9,7 +8,8 @@ import {
   customMeshContentId,
   prepareCustomMeshObj,
 } from "./custom-mesh";
-import { meshContainsPoint } from "./mesh-shapes";
+import { MAX_CUSTOM_MESHES_PER_SCENE } from "./mesh-asset";
+import { meshContainsPoint } from "./mesh-query";
 
 const TETRA_OBJ = `
 # outward tetrahedron

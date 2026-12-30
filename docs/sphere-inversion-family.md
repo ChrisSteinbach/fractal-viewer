@@ -790,7 +790,7 @@ document is refused with an honest reason.
 ### The document field
 
 `sphereInversion?: SphereInversionAuthored` on `AppState` and `SceneSnapshot`
-(`src/app/state.ts`, `src/app/persist.ts`). When present it REPLACES the
+(`src/app/state-model.ts`, `src/app/scene-snapshot.ts`). When present it REPLACES the
 transform system as the scene's Surface subject; the transforms stay in the
 document untouched, so clearing the block restores the IFS scene. Absent, the
 document is byte-identical to every document predating the field: the hash
@@ -832,7 +832,7 @@ Routed through it:
 
 - `surface-eligibility.ts` (the route kind's dimension);
 - the Surface session's plan (`surface-plan.ts`);
-- `state.ts`'s `sceneIsNonFlat`, and `on-screen.ts`'s `displayedIsNonFlat`, which the panel's
+- `state-view.ts`'s `sceneIsNonFlat`, and `on-screen.ts`'s `displayedIsNonFlat`, which the panel's
   dimensional gating in `ui.ts` (4D view rows, 4D color, legend, title) now
   reads;
 - evolution crossover's child 4D pose.
@@ -968,7 +968,7 @@ will pack, so one generation wears one hue in both modes.
 The chaos game over the preserved transforms draws a different object, and a
 density accumulation of the boundary sample would make its brightness a
 property of the sampler's chosen density rather than of the scene. Both are
-refused by `surface-eligibility.ts`'s `sphereInversionRenderModeRefusal` for
+refused by `surface-eligibility-subjects.ts`'s `sphereInversionRenderModeRefusal` for
 any present block, resolvable or not (a refused block is still the subject):
 the buttons disable and carry the reason on their tooltips,
 `switchRenderMode` refuses every door with the
@@ -1261,7 +1261,7 @@ section is DELEGATED (lead agent, owner to ratify).
 
 ### Mechanism
 
-- **`PRESET_SPHERE_INVERSIONS`** (`presets.ts`) holds the block a preset IS,
+- **`PRESET_SPHERE_INVERSIONS`** (`presets-tables.ts`) holds the block a preset IS,
   under `PRESET_FINALS`' ABSENT-MEANS-CLEAR rule. A showcase installs its
   block, and every other preset clears one. Entries are factories, so a
   document never aliases the table. Each entry spells out every field its
@@ -1623,7 +1623,7 @@ Sierpinski tetrahedron).
 The family's built-app gate is `scripts/sphere-inversion-family.verify.mjs`.
 It shares its browser helpers with the presets gate
 (`scripts/lib/sphere-inversion-gate.mjs`) and reads the preset table from
-`presets.ts` itself (esbuild), so neither gate carries a copy of the
+`presets-tables.ts` itself (esbuild), so neither gate carries a copy of the
 constructions. Every call in this section is DELEGATED (lead agent, owner to
 ratify).
 
@@ -2541,7 +2541,7 @@ makes the curvature the subject.
 
 THE GATE is `scripts/sphere-inversion-glass.verify.mjs`, the family gate's
 sibling over the shared browser vocabulary. It reads the starters from
-`presets.ts` (`loadSiPresets({ glass: true })`; the family gate now takes
+`presets-tables.ts` (`loadSiPresets({ glass: true })`; the family gate now takes
 only the classic showcases, so each gate's menu check compares one group).
 Per starter, FROM THE MENU: compute settle on a real adapter with
 `opticsBackend` "sphereInversion"; a covered, unexhausted census; every

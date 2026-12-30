@@ -18,7 +18,7 @@ import {
   type NativeCalibration,
   type PatternKind,
 } from "./surface-pattern";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 const base: Vec3 = [0.78, 0.61, 0.42];
 const live: NativeCalibration = calibrateNativeCarrier(

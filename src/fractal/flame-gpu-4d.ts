@@ -1,12 +1,12 @@
 /**
- * The 4D WebGPU flame-accumulation backend's PURE side, and its public door:
- * the 4D WGSL kernel is composed here from its stage modules
+ * The 4D WebGPU flame-accumulation backend's PURE side: the 4D WGSL kernel is
+ * composed here from its stage modules
  * (`flame-gpu-4d-wgsl-*.ts`, with the dimension-free text in
  * `flame-gpu-wgsl-shared.ts` and `-emitters.ts`), beside its point-tiling
  * specialization. Its byte-layout contracts (`flame-gpu-4d-wire.ts`), the
  * packing functions that turn a plain-object 4D system into the kernel's flat
  * GPU buffers (`flame-gpu-4d-pack.ts`) and the readback converters
- * (`flame-gpu-histogram.ts`) are their own modules, re-exported here. The 4D
+ * (`flame-gpu-histogram.ts`) are their own modules. The 4D
  * twin of `flame-gpu.ts`, in the house per-dimension style
  * (`chaos-game-4d.ts`, `flame-4d.ts`, `variations4.ts`): a dedicated,
  * hand-unrolled 4D path that mirrors the 3D module's SHAPE without
@@ -25,7 +25,7 @@
  *
  * For the blend-less systems that can reach a render worker (see
  * {@link packGpuSystem4}'s weight note), parity with `accumulateFlame4` (see
- * that function and `chaos-game-4d.ts`'s `stepOrbit4`): same
+ * that function and `chaos-game-orbit-4d.ts`'s `stepOrbit4`): same
  * uniform/weighted transform pick — and the same graph-directed selection
  * one layer over it (`pickIndex4`'s chi path over `buildChaosSelection`'s
  * transferred tables, the escape/entry re-fuse and the sub-orbit re-fuse,
@@ -44,7 +44,7 @@
  * w-ramp recolor (an affine remap of `s` packed from
  * `project4.ts`'s `sliceColorRemap`, identity when off), the same structural
  * color walk over a per-slot palette index and blend speed (resolved
- * host-side by {@link packGpuSystem4} through `chaos-game.ts`'s
+ * host-side by {@link packGpuSystem4} through `chaos-game-prepare.ts`'s
  * `derivedColorIndex`/`DEFAULT_COLOR_SPEED`, the very definitions
  * `prepareChaosGame4` resolves the CPU oracle's with), and the same four
  * `FourDRenderColor` flavors (`color.ts`). Deliberate differences are the
@@ -98,31 +98,6 @@ import { FLAME_GPU_PRELUDE_4D_WGSL } from "./flame-gpu-4d-wgsl-prelude";
 import { FLAME_GPU_SLOT_4D_WGSL } from "./flame-gpu-4d-wgsl-slot";
 import { FLAME_GPU_VARIATIONS_4D_WGSL } from "./flame-gpu-4d-wgsl-variations";
 import { FLAME_GPU_WARPS_4D_WGSL } from "./flame-gpu-4d-wgsl-warps";
-
-/**
- * Fixed-point scale for the soft w-slice weight (see the module doc): the
- * kernel adds `round(weight * 256)` to `hits` and `rgbFixed * round(weight *
- * 256)` to each color channel, and {@link convertGpuHistogram4} divides both
- * back out. 256 quantizes the weight to ≤ 1/512 absolute error per hit —
- * the same bound the 3D kernel's color fixed point already carries.
- */
-export { WEIGHT_FIXED_POINT_SCALE } from "./flame-gpu";
-export {
-  CHAIN4_STRIDE_BYTES,
-  KERNEL_COLOR_KIND,
-  PARAMS4_BYTES,
-  PARAMS4_ITERS_OFFSET_BYTES,
-  SLOT4_STRIDE_BYTES,
-} from "./flame-gpu-4d-wire";
-export {
-  packGpuChains4,
-  packGpuParams4,
-  packGpuSystem4,
-} from "./flame-gpu-4d-pack";
-export type {
-  GpuFlameSystemSpec4,
-  GpuParams4Fields,
-} from "./flame-gpu-4d-pack";
 
 export const FLAME_GPU_KERNEL_4D_WGSL =
   FLAME_GPU_PRELUDE_4D_WGSL +

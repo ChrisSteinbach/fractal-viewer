@@ -1,24 +1,35 @@
 import { composeAffine } from "./affine";
 import { systemPartsAreNonFlat, toTransform4 } from "./affine4";
 
+import { barnsleyFern, curlingFern, hyperfern } from "./presets-fern";
 import {
-  appendTransform,
-  barnsleyFern,
   chiralLace,
-  curlingFern,
   defaultTransforms,
   dodecahedronFlake,
   doubleRotation,
   duoprism,
+  icosahedronFlake,
+  jerusalemCube,
+  mengerSponge,
+  octahedronFlake,
+  pentatope,
+  sierpinskiPyramid,
+  sierpinskiTetrahedron,
+  sixteenCellFlake,
+  spiral,
+  tesseract,
+  twentyFourCellFlake,
+} from "./presets-flakes";
+import {
   hybridChainQuaternion,
   hybridChainShells,
+  mandelboxBrick,
+  mandelboxColumn,
+} from "./presets-escape";
+import {
   hopfBloom,
   juliaStrata,
   pentatopePinwheel,
-  fernSpongeIsolated,
-  hyperfern,
-  icosahedronFlake,
-  jerusalemCube,
   juliaDust,
   juliaIsland,
   juliaPinwheel,
@@ -26,16 +37,15 @@ import {
   juliaSet,
   juliaSnowflake,
   juliaSnowflakeLens,
-  mandelboxBrick,
-  mandelboxColumn,
-  mandelboxKifs,
   mandelboxLattice,
-  mengerSponge,
-  nextId,
-  octahedronFlake,
-  pentatope,
+  radiolarian,
+  swirlFlame,
+  dyedSpiral,
+} from "./presets-flame";
+import { fernSpongeIsolated } from "./presets-compositions";
+import { mandelboxKifs, woodGrain } from "./presets-surface";
+import {
   PRESET_FINALS,
-  PRESET_NAMES,
   PRESET_PALETTES,
   PRESET_RENDER_HINTS,
   PRESET_SCHEDULES,
@@ -44,27 +54,16 @@ import {
   PRESET_TILINGS,
   PRESET_TRAPS,
   PRESET_VIEWS,
-  presetTransforms,
-  type Preset,
-  radiolarian,
-  sierpinskiPyramid,
-  sierpinskiTetrahedron,
-  sixteenCellFlake,
-  snowCrystal,
-  spiral,
-  swirlFlame,
-  dyedSpiral,
-  tesseract,
-  twentyFourCellFlake,
-  woodGrain,
-} from "./presets";
-import { mulberry32 } from "./rng";
+} from "./presets-tables";
+import { PRESET_NAMES, presetTransforms, type Preset } from "./presets-catalog";
+import { snowCrystal } from "./presets-scenes";
 import {
   resolveSphereInversion,
   sphereInversionAuthoredDimension,
 } from "./sphere-inversion";
 
-import type { Transform, Vec4 } from "./types";
+import type { Transform } from "./types";
+import type { Vec4 } from "./vec";
 
 describe("presets", () => {
   it("defaultTransforms has four maps", () => {
@@ -672,36 +671,6 @@ describe("PRESET_SYMMETRIES", () => {
       expect(symmetry.twist ?? 0).toBe(0);
       expect(symmetry.order).toBeGreaterThan(1);
     }
-  });
-});
-
-describe("nextId", () => {
-  it("is 0 for an empty list", () => {
-    expect(nextId([])).toBe(0);
-  });
-
-  it("is one past the highest existing id", () => {
-    expect(nextId(defaultTransforms())).toBe(4);
-  });
-});
-
-describe("appendTransform", () => {
-  it("adds one transform without mutating the input", () => {
-    const before = defaultTransforms();
-    const after = appendTransform(before, mulberry32(1));
-    expect(before).toHaveLength(4);
-    expect(after).toHaveLength(5);
-  });
-
-  it("gives the new transform a fresh id", () => {
-    const after = appendTransform(defaultTransforms(), mulberry32(1));
-    expect(after[4].id).toBe(4);
-  });
-
-  it("is deterministic with a seeded RNG", () => {
-    const a = appendTransform(defaultTransforms(), mulberry32(2));
-    const b = appendTransform(defaultTransforms(), mulberry32(2));
-    expect(a[4].position).toEqual(b[4].position);
   });
 });
 

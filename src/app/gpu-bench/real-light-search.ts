@@ -19,33 +19,33 @@ import {
   estimateBlockDistance,
   packBlocks,
 } from "../../fractal/block-de";
-import { PRESET_FINALS, presetTransforms } from "../../fractal/presets";
+import { PRESET_FINALS } from "../../fractal/presets-tables";
+import { presetTransforms } from "../../fractal/presets-catalog";
 import { mulberry32 } from "../../fractal/rng";
+import { buildSurfaceDE } from "../../fractal/surface-de-build";
+import { deHasFolds } from "../../fractal/surface-de-query";
 import {
-  buildSurfaceDE,
-  deHasFolds,
   estimateDistance,
   estimateDistanceRefined,
-  type SurfaceDE,
 } from "../../fractal/surface-de";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
 import {
-  buildSurfaceDE4,
-  deHasFolds4,
   estimateDistance4,
   estimateDistance4Refined,
-  type SurfaceDE4,
 } from "../../fractal/surface-de-4d";
-import {
-  packSurface4GpuParams,
-  packSurfaceGpuParams,
-  SURFACE_GPU_BLOCKS_BINDING,
-} from "../../fractal/surface-de-gpu";
-import type { Transform, Vec3, Vec4 } from "../../fractal/types";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
+import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
+import { SURFACE_GPU_BLOCKS_BINDING } from "../../fractal/surface-de-gpu-layout";
+import type { Transform } from "../../fractal/types";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 import {
   surfaceComputeSessionPlan,
   type SurfaceComputeSessionPlan,
-  type SurfaceComputeTarget,
-} from "../surface-compute";
+} from "../surface-compute-plan";
+import type { SurfaceComputeTarget } from "../surface-compute-target";
 
 /** One job per shape. */
 const POINTS = 64;

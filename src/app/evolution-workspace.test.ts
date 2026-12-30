@@ -5,8 +5,9 @@ import {
   promoteEvolutionSelection,
 } from "./evolution-workspace";
 import { evolutionSceneContentDigest } from "./evolution-identity";
-import { initialState } from "./state";
-import { encodeScene, toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 
 function input(scene: string): LineageNodeInput {
   const snapshot = toSnapshot(initialState(true));

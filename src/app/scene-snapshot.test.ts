@@ -1,20 +1,13 @@
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { SceneHistory } from "./history";
-import {
-  decodeScene,
-  encodeScene,
-  encodeLink,
-  fromSnapshot,
-  toSnapshot,
-} from "./persist";
+import { decodeScene, encodeScene, encodeLink } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { decodeImportFile, encodeSceneFile } from "./scene-file";
-import {
-  initialState,
-  setCustomPalette,
-  setFinalTransform,
-  setNumPoints,
-  setRenderMode,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setCustomPalette } from "./state-look";
+import { setFinalTransform } from "./state-composition";
+import { setNumPoints } from "./state-renderers";
+import { setRenderMode } from "./state-view";
 
 function wire(value: unknown): string {
   return "v1=" + Buffer.from(JSON.stringify(value)).toString("base64url");

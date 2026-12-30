@@ -3,7 +3,7 @@ import {
   mengerTwistAuthoredDimension,
   type MengerTwistAuthored,
 } from "./menger-twist";
-import { PRESET_MENGER_TWISTS, PRESET_SPHAIRAHEDRONS } from "./presets";
+import { PRESET_MENGER_TWISTS, PRESET_SPHAIRAHEDRONS } from "./presets-tables";
 import { mulberry32 } from "./rng";
 import {
   resolveSphairahedron,

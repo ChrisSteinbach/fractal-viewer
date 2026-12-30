@@ -10,7 +10,7 @@
  * eight passes in 130 s. The record is in docs/cinematic-surface-lighting.md.
  * Mist is REAL LIGHT's (real-light-mist.ts), whose rays go through a coarse copy
  * of the shape: there it adds a twentieth to a picture's time. */
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 export interface SurfaceDiskLight {
   position: Vec3;

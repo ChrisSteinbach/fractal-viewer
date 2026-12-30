@@ -7,11 +7,10 @@ import {
 } from "../fractal/surface-lighting";
 import { shearMatrix } from "../fractal/affine";
 import { transformColors } from "../fractal/color";
-import { clone3 } from "../fractal/vec";
-import type { Transform, Vec3, Vec4 } from "../fractal/types";
+import { clone3, lightDirection } from "../fractal/vec";
+import type { Transform } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import type { SubjectGuideSpec } from "./subject-guides";
-
-import { lightDirection } from "../fractal/vec";
 
 interface GuideHost {
   readonly scene: THREE.Scene;

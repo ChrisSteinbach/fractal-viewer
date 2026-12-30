@@ -16,7 +16,7 @@ import {
   evaluateSurfacePattern,
   type ResolvedSurfacePattern,
 } from "./surface-pattern";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** A deterministic pseudo-random generator so the parity sweep is replayed
  * exactly on every run (no Math.random drift in tests). */

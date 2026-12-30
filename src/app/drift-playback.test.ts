@@ -5,10 +5,11 @@ import {
   DRIFT_RENDER_LINGER_MS,
 } from "./drift";
 import { DriftPlayback } from "./drift-playback";
-import { encodeScene, toSnapshot } from "./persist";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import type { Preset } from "../fractal/presets";
-import { initialState } from "./state";
+import type { Preset } from "../fractal/presets-catalog";
+import { initialState } from "./state-initial";
 
 const saved = (
   id: string,

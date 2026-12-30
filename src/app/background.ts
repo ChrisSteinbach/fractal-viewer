@@ -33,10 +33,8 @@ import type {
 } from "../fractal/palette";
 import { buildPaletteLUT } from "../fractal/palette";
 import { PRESENTATION_FLOOR_ALBEDO } from "../fractal/presentation-floor";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { hexToRgb01 } from "../fractal/color";
-
-export type { BackgroundShape } from "../fractal/background-shape";
 
 /**
  * The Background select's positions: the two built-in backdrops the app has
@@ -78,7 +76,7 @@ export interface BackgroundGradient {
 
 /**
  * The persisted background choice (see {@link AppState.background} in
- * `state.ts`). `custom` is the authored gradient slot: absent until the
+ * `state-model.ts`). `custom` is the authored gradient slot: absent until the
  * select first lands on Custom (which seeds it from the backdrop being
  * replaced — the `customPalette` discipline), then kept while unselected so
  * switching away and back never loses authored colors. `"auto"` persists as
@@ -98,7 +96,7 @@ export interface BackgroundGradient {
  * palette. It is deliberately independent of the active renderer's palette:
  * changing from Points to Surface must not silently recolor the decorative
  * flame. The absent value means `DEFAULT_FLAME_PALETTE` (Spectrum; see
- * `state.ts`), preserving short scene documents while giving older Flame
+ * `state-params.ts`), preserving short scene documents while giving older Flame
  * backdrop documents the same colorful default as the full Flame renderer.
  * Like `shape`, the authored value remains dormant outside its applicable
  * backdrop mode.
@@ -112,7 +110,7 @@ export interface BackgroundParams {
 
 /** The dark backdrop with no authored custom slot — `scene.ts`'s construction
  * placeholder, resolved before boot pushes the real document's choice. NOT the
- * fresh-scene default it once claimed to be: `state.ts`'s `initialState`
+ * fresh-scene default it once claimed to be: `state-initial.ts`'s `initialState`
  * carries its own literal, and this constant has no other consumer, so
  * changing it here would move nothing. */
 export const DEFAULT_BACKGROUND: BackgroundParams = { mode: "dark" };

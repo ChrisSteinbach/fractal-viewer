@@ -1,4 +1,4 @@
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import {
   openingPose,
   pictureCamera,

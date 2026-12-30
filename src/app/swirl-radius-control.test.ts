@@ -1,5 +1,5 @@
-import { pentatope, sierpinskiTetrahedron } from "../fractal/presets";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { pentatope, sierpinskiTetrahedron } from "../fractal/presets-flakes";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import { analyzeSwirlLensRadius } from "../fractal/swirl-lens-edit";
 import { pureSwirlFinal, SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
 import type { Transform } from "../fractal/types";
@@ -7,8 +7,8 @@ import {
   analyzeFinalSwirlRadiusControl,
   prepareFinalSwirlRadiusEdit,
 } from "./swirl-radius-control";
-import { MAX_VARIATION_WEIGHT } from "./persist";
-import { MAX_W_SCALE, MIN_W_SCALE } from "./state";
+import { MAX_VARIATION_WEIGHT } from "./persist-variations";
+import { MAX_W_SCALE, MIN_W_SCALE } from "./state-params";
 
 const tetra = sierpinskiTetrahedron();
 const penta = pentatope();

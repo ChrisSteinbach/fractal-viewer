@@ -7,8 +7,8 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import {
   createSurfaceOpacityMixMaterial,
   surfaceOpacityStatesOf,
-  SURFACE_FULL_MARCH_STEPS,
-} from "./surface-material";
+} from "./surface-material-present";
+import { SURFACE_FULL_MARCH_STEPS } from "./surface-material-limits";
 import {
   createStripPlanner,
   STRIP_AFFINE_WORST_MS_PER_PX,

@@ -1,4 +1,4 @@
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * Camera-independent source coordinates for patterned surface materials.

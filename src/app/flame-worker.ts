@@ -21,7 +21,10 @@
  * this module only ever runs inside a real Worker.
  */
 import { FlameWorkerSession } from "./flame-worker-core";
-import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
+import type {
+  FlameWorkerCommand,
+  FlameWorkerEvent,
+} from "./flame-worker-protocol";
 import {
   createGpuFlameBackend,
   createGpuFlameBackend4,

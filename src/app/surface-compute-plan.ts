@@ -10,15 +10,19 @@ import {
   resolveSphereInversionTransportChunkPaths,
   SPHERE_INVERSION_JOINT_SAMPLES_MAX,
 } from "../fractal/finite-transport-work";
-import type { MeshAssetId } from "../fractal/mesh-shapes";
+import type { MeshAssetId } from "../fractal/mesh-asset";
+import { packEscape4GpuMaps } from "../fractal/surface-de-gpu-pack4";
+import { packEscapeGpuMaps } from "../fractal/surface-de-gpu-pack";
+import { packSphairaGpuTables } from "../fractal/surface-de-gpu-pack-subjects";
 import {
-  packEscape4GpuMaps,
-  packEscapeGpuMaps,
-  packSphairaGpuTables,
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
+} from "../fractal/surface-de-gpu-maps";
+import {
   packSurfaceGpuOpticsMaps,
   packSurfaceGpuShadeMaps,
+} from "../fractal/surface-de-gpu-shade";
+import {
   SURFACE_GPU_CHAOS_BYTES,
   SURFACE_GPU_LENS4_POST_BYTES,
   SURFACE_GPU_LENS_POST_BYTES,
@@ -59,12 +63,13 @@ import {
   SURFACE_GPU_SHADE_OPTICS_BYTES,
   SURFACE_GPU_SHADE_PATTERN_BYTES,
   SURFACE_GPU_TILING_BYTES,
-  surfaceDeKernelWgsl,
-  type SurfaceGpuKernelOptions,
-} from "../fractal/surface-de-gpu";
-import { deHasFolds, SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de";
+} from "../fractal/surface-de-gpu-layout";
+import { surfaceDeKernelWgsl } from "../fractal/surface-de-gpu";
+import type { SurfaceGpuKernelOptions } from "../fractal/surface-de-gpu-options";
+import { deHasFolds } from "../fractal/surface-de-query";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de-state";
+import { deHasFolds4 } from "../fractal/surface-de-query-4d";
 import {
-  deHasFolds4,
   SLAB_COVER_PIECES,
   slabExact4,
   slabSupported4,
@@ -77,7 +82,7 @@ import {
   type SurfaceOpacityState,
 } from "../fractal/surface-opacity";
 import { isResolvedLatticeTiling } from "../fractal/tiling";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { SURFACE_COMPUTE_WORKGROUP_SIZE } from "./surface-compute-batches";
 import { surfaceComputePins } from "./surface-compute-pins";
 import {

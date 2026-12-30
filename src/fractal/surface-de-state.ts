@@ -8,20 +8,20 @@ import type {
   SymmetryParams,
   SymmetryPlane,
   Variation,
-  Vec3,
 } from "./types";
+import type { Vec3 } from "./vec";
 import {
   CLASSIC_FOLD_RADII,
   resolveFoldRadii,
   sphereFoldLipschitz,
-} from "./variations";
+} from "./variation-folds";
 
 /**
  * The 3D Surface estimator's prepared state: the descriptor a build
  * returns (`SurfaceDE` and what it is made of), the fold radii the branch
  * algebra reads, and the constants of eligibility, bounds and depth that
  * the 4D twin imports. The estimator itself is described in
- * `surface-de.ts`, the public import path for all of it.
+ * `surface-de.ts`.
  *
  * "The module doc" in a comment here is the header of `surface-de.ts`.
  */
@@ -105,7 +105,7 @@ export const MAX_DESCENT_DEPTH = 128;
  * RADII: the ×4 inflation inside the minimum-radius ball (the mid
  * inversion's local scale also peaks at 4, at `|x| = 0.5`). The boxfold's
  * branches are isometries (L = 1). The fold's radii are authorable, and
- * the bound a map actually gates on is `variations.ts`'s
+ * the bound a map actually gates on is `variation-folds.ts`'s
  * {@link sphereFoldLipschitz} — the magnification `fR²/mR²`, of which this
  * is the value at the classic lengths. Kept as the classic constant
  * because that is what the fold-family DOCS and tests quote; nothing
@@ -186,7 +186,7 @@ export const CLASSIC_SURFACE_FOLD_RADII: SurfaceFoldRadii =
   surfaceFoldRadii(null);
 
 /** {@link SurfaceFoldRadii} for a pure-fold variation, or the classic set
- * for `null`. The domain rules live in `variations.ts`'s
+ * for `null`. The domain rules live in `variation-folds.ts`'s
  * {@link resolveFoldRadii}; this only re-expresses the resolved lengths in
  * the branch algebra's own terms. */
 export function surfaceFoldRadii(fold: Variation | null): SurfaceFoldRadii {

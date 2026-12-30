@@ -5,8 +5,12 @@
  * runs through. It asks its session to restart and never restarts, schedules
  * or publishes anything itself.
  */
-import { accumulateFlame, clampSupersampleToBudget } from "../fractal/flame";
-import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "../fractal/flame-gpu";
+import { accumulateFlame } from "../fractal/flame";
+import { clampSupersampleToBudget } from "../fractal/flame-histogram";
+import {
+  MAX_SLOT_LANES,
+  MAX_SLOT_PARAM_FLOATS,
+} from "../fractal/flame-gpu-wire";
 import {
   describeError,
   FlameGpuUnavailableError,

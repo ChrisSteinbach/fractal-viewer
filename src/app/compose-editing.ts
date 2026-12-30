@@ -28,13 +28,14 @@ import type { OrbitCamera } from "./orbit";
 import type { FractalScene } from "./scene";
 import { saveIsolationHandoff } from "./isolation-handoff";
 import type { Ui } from "./ui";
-import { pinCustomMeshAssets } from "../fractal/mesh-shapes";
+import { pinCustomMeshAssets } from "../fractal/mesh-registry";
 import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { OpenedLink } from "./opened-link";
 import { downloadBlob } from "./download";
-import { type AppState } from "./state";
-import { encodeScene, saveScene, toSnapshot } from "./persist";
+import type { AppState } from "./state-model";
+import { encodeScene, saveScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import { updateViewerPrefs } from "./viewer-prefs";
 import type { SceneCollection } from "./collection";
 import type { CameraTween } from "./camera-tween";
@@ -47,7 +48,7 @@ import {
 import type { createDocumentEdits } from "./document-edits";
 import type { createLiveDocument } from "./live-document";
 import { copyToClipboard } from "./browser-queries";
-import type { ControlEffects } from "./control-spec";
+import type { ControlEffects } from "./control-spec-core";
 import type { ViewerPrefs } from "./viewer-prefs";
 
 export interface EditingDeps {

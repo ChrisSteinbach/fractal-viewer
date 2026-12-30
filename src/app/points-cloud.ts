@@ -19,7 +19,7 @@ import {
 import { cloudShapeEdited } from "./transform-edit-effects";
 import type { Ui } from "./ui";
 import type { FractalScene } from "./scene";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 
 interface PointsCloudDeps {
   state(): AppState;

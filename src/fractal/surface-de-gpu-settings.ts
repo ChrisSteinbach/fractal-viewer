@@ -8,10 +8,10 @@ import {
   shapeMeshIds,
   shapeSdfSource,
   shapeSpecsMeshIds,
-  type ShapeSpec,
 } from "./shapes";
+import type { ShapeSpec } from "./types";
 import { meshSdfAtlasShaderIndex } from "./mesh-sdf-atlas-cache";
-import type { MeshAssetId } from "./mesh-shapes";
+import type { MeshAssetId } from "./mesh-asset";
 import { resolveSphereInversionTransportChunkPaths } from "./finite-transport-work";
 import {
   latticeFoldSource,
@@ -722,7 +722,7 @@ fn rootHides(j: u32, depth: u32) -> bool {
   // while normals, lighting and fog keep using the visible world position.
   const tilingCtorArg = tiling ? ", vec4f(0.0)" : "";
   const balloonCtorArg = balloon ? ", vec3f(0.0), 0.0" : "";
-  // The trap's per-body splices — the ONE formula (`escape-de.ts`'s
+  // The trap's per-body splices — the ONE formula (`shape-trap.ts`'s
   // shapeTrapCandidate/shapeTrapValue) in its f32 formulation, emitted only
   // into the three forward hit-info orbits. `-1e+30` is
   // SHAPE_TRAP_NO_CROSSING, interpolated so the two sides cannot drift.
@@ -787,7 +787,7 @@ fn trapLocalSdf(pOrbit: vec3f) -> f32 {
       : "";
   // The trap's shade-mode helpers: the BAKED shape SDF (per-spec codegen,
   // `shapes.ts`'s shapeSdfSource — the create-time-geometry decision) plus
-  // the candidate/finalize pair mirroring `escape-de.ts`'s
+  // the candidate/finalize pair mirroring `shape-trap.ts`'s
   // shapeTrapCandidate/shapeTrapValue term for term. The normalizer is a
   // baked literal from the ONE shared definition (`shapeTrapInvNorm`), so
   // the kernel and the resolver cannot disagree; everything LIVE rides the

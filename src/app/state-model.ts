@@ -70,7 +70,7 @@ export const DEFAULT_BALLOON_PALETTE: BalloonPaletteSelection =
  * Distinct from {@link RenderStyle}, which picks a LOOK of the `"points"`
  * mode (fog, glow, depth of field, …) and persists with the scene. The
  * render mode is session-only, like the transform selection: never persisted,
- * so the app boots into the explorer (see `persist.ts`'s `SceneSnapshot`,
+ * so the app boots into the explorer (see `scene-snapshot.ts`'s `SceneSnapshot`,
  * which omits this field) unless a link asks for a renderer (`SceneLink`).
  */
 export const RENDER_MODES = [
@@ -239,7 +239,7 @@ export interface AppState {
    * as authored — lattice cellScale is explicit (no default) and the clip's
    * validation lives in `shapes.ts` — and clearing removes the block. Finite
    * groups and cross-kind changes pop in a morph; two lattice blocks with the
-   * same clip interpolate cellScale (`morph.ts`'s `lerpTiling`).
+   * same clip interpolate cellScale (`morph-blocks.ts`'s `lerpTiling`).
    */
   tiling?: TilingSpec;
   /**
@@ -316,7 +316,7 @@ export interface AppState {
    * every document predating the field, and every renderer reads the plain
    * IFS attractor. Scene content: persists and rides shared links; the MORPH
    * stance is the family's own (lerp the moduli through
-   * `buildSphairahedron`, `morph.ts`'s `lerpSphairahedron`). Points draws
+   * `buildSphairahedron`, `morph-blocks.ts`'s `lerpSphairahedron`). Points draws
    * the inverse-iteration boundary sample; Flame/Solid refuse (disclosed
    * beside the checkbox).
    */
@@ -450,7 +450,7 @@ export interface AppState {
    * The balloon echo/surface-balloon shell's tint color, a
    * `#rrggbb` hex string paired with {@link balloonTintStrength} — ONE
    * setting across BOTH balloon arms, the explorer's {@link balloonEcho}
-   * Points echo (`scene.ts`'s `BALLOON_ECHO_VERTEX`) and the surface
+   * Points echo (`points-scene-materials.ts`'s `BALLOON_ECHO_VERTEX`) and the surface
    * inverted-union shell (`fractal/balloon-de.ts`, `surface-material.ts`/
    * `-4d.ts`, `fractal/surface-de-gpu.ts`). Every arm computes
    * `mix(base, balloonTint, balloonTintStrength)` on the shell's BASE
@@ -498,7 +498,7 @@ export interface AppState {
    * Which renderer is displaying the attractor — see
    * {@link RENDER_MODES}. Session-only, like `selectedTransform` /
    * `autoUpdate`: never persisted, so the app boots into the `"points"`
-   * explorer (see `persist.ts`'s `SceneSnapshot`, which omits this field)
+   * explorer (see `scene-snapshot.ts`'s `SceneSnapshot`, which omits this field)
    * unless a link asks for another renderer. The flame/solid/surface render
    * SETTINGS ({@link flame} / {@link solid} / {@link surface}) persist
    * independently of it.
@@ -530,7 +530,7 @@ export interface AppState {
    * `background.custom` value, and Balloon deliberately owns
    * {@link balloonCustomPalette}. Absent until one of the five primary selects
    * first lands on Custom, whose setter seeds it from the palette being
-   * replaced (see `palette.ts`'s `seedRamp`, a 256-entry ramp), so Custom starts as a
+   * replaced (see `palette-ramp.ts`'s `seedRamp`, a 256-entry ramp), so Custom starts as a
    * tweakable copy of the current look. It persists as one scene field (see
    * `persist.ts`) and survives while unselected, so switching away and back
    * never loses the authored shared gradient.

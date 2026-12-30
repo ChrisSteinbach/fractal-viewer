@@ -5,17 +5,21 @@
  */
 import {
   FLAME_GPU_KERNEL_WGSL,
-  PARAMS_ITERS_OFFSET_BYTES,
-  WARMUP_ITERATIONS,
   buildFlameGpuPointTilingKernel,
+} from "../fractal/flame-gpu";
+import { PARAMS_ITERS_OFFSET_BYTES } from "../fractal/flame-gpu-wire";
+import { WARMUP_ITERATIONS } from "../fractal/chaos-game-orbit";
+import {
   packGpuChains,
   packGpuColorLUT,
   packGpuParams,
   packGpuSystem,
-} from "../fractal/flame-gpu";
+} from "../fractal/flame-gpu-pack";
 import {
   convertGpuDisplayHistogram,
   convertGpuHistogram,
+  convertGpuDisplayHistogram4,
+  convertGpuHistogram4,
 } from "../fractal/flame-gpu-histogram";
 import {
   assertGpuPointTilingCompatibility,
@@ -24,21 +28,19 @@ import {
 } from "../fractal/point-tiling-gpu";
 import {
   FLAME_GPU_KERNEL_4D_WGSL,
-  PARAMS4_ITERS_OFFSET_BYTES,
   buildFlameGpuPointTilingKernel4,
+} from "../fractal/flame-gpu-4d";
+import { PARAMS4_ITERS_OFFSET_BYTES } from "../fractal/flame-gpu-4d-wire";
+import {
   packGpuChains4,
   packGpuParams4,
   packGpuSystem4,
-} from "../fractal/flame-gpu-4d";
-import {
-  convertGpuDisplayHistogram4,
-  convertGpuHistogram4,
-} from "../fractal/flame-gpu-histogram";
-import type { FlameHistogram } from "../fractal/flame";
+} from "../fractal/flame-gpu-4d-pack";
+import type { FlameHistogram } from "../fractal/flame-histogram";
 import type {
   GpuBackendRequest,
   GpuBackendRequest4,
-} from "./flame-worker-core";
+} from "./flame-accum-backend";
 
 /**
  * Independent chains iterated in parallel — must be a multiple of

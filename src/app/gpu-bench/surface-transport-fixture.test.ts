@@ -21,7 +21,7 @@ import {
   sphereInversionContains4,
   sphereInversionSignedDistance4,
 } from "../../fractal/sphere-inversion-de-4d";
-import { SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS } from "../../fractal/surface-de-gpu";
+import { SURFACE_GPU_TRANSPORT_FAILURE_INSIDE_MISS } from "../../fractal/surface-de-gpu-layout";
 import {
   transportBoundaryQueryCPU,
   transportShadowCorridorGate,
@@ -33,12 +33,9 @@ import {
   type TransportFixtureSystem,
   type TransportReplayEntry,
 } from "./surface-transport-fixture";
-import {
-  SHAPE_MARCH_SAFETY,
-  shapeSdf,
-  type ShapeSpec,
-} from "../../fractal/shapes";
-import type { Vec3 } from "../../fractal/types";
+import { SHAPE_MARCH_SAFETY, shapeSdf } from "../../fractal/shapes";
+import type { ShapeSpec } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 
 /**
  * The closed-solid boundary query's traversal laws, pinned against exact

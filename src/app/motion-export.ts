@@ -23,7 +23,7 @@ import type { FourDView } from "./four-d-view";
 import type { ClipMaker, ClipSource } from "./offline-export";
 import { MAX_RECORDING_SECONDS } from "./recorder";
 import type { RenderProgress } from "./render-progress";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import type { Ui } from "./ui";
 
 /** Authored clip length bounds, in seconds. The default is long enough for

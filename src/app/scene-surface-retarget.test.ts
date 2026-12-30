@@ -9,12 +9,9 @@ import type {
   MengerTwistAuthored,
   MengerTwistConstruction,
 } from "../fractal/menger-twist";
-import {
-  defaultTransforms,
-  mandelboxKifs,
-  mandelbulbClassic,
-  pentatope,
-} from "../fractal/presets";
+import { defaultTransforms, pentatope } from "../fractal/presets-flakes";
+import { mandelboxKifs } from "../fractal/presets-surface";
+import { mandelbulbClassic } from "../fractal/presets-escape";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
 import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
@@ -23,10 +20,11 @@ import {
   sphereInversionGenerationSlots,
 } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import type { SurfaceGrid } from "../fractal/surface-grid";
-import type { ShapeTrap, Transform, Vec3 } from "../fractal/types";
+import type { ShapeTrap, Transform } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { FractalScene } from "./scene";
 import { createSurfaceMaterial } from "./surface-material";
 import { createSurfaceMaterial4 } from "./surface-material-4d";

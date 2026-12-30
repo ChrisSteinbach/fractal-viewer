@@ -15,23 +15,23 @@ import { estimateBalloonDistance } from "../src/fractal/balloon-de";
 import { buildBalloon } from "../src/fractal/balloon-ball";
 import { BALLOON_FAR_CAP_RHO } from "../src/fractal/balloon";
 import { systemIsFlat } from "../src/fractal/affine4";
-import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
-} from "../src/fractal/surface-de";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
 import {
   buildEscapeDE4,
   estimateEscapeDistance4,
 } from "../src/fractal/escape-de-4d";
 import { ESCAPE_STEP_SCALE } from "../src/fractal/escape-de";
-import { hybridChainShells, mengerSponge } from "../src/fractal/presets";
+import { hybridChainShells } from "../src/fractal/presets-escape";
+import { mengerSponge } from "../src/fractal/presets-flakes";
 import {
   identityRotorPair,
   rotateInPlane,
   rotorMatrix,
 } from "../src/app/rotor4";
 import type { RotorPair } from "../src/app/rotor4";
-import type { Transform, Vec4 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import type { CinematicDiskLight } from "./cinematic-lighting";
 import type { DistanceEstimator, PreviewScene, Vec3 } from "./de-preview";
 

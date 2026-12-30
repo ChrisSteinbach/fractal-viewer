@@ -1,11 +1,11 @@
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import type { HybridSchedule } from "../fractal/types";
 import type { FourDPose } from "./four-d-view";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { pointsPicture } from "./points-picture";
 import { presetLoadState } from "./preset-load";
 import { identityRotorPair } from "./rotor4";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 
 const SIZE = 48;
 const VIEW = { width: 1200, height: 800 };

@@ -3,17 +3,12 @@ import {
   encodeCollectionFile,
   encodeSceneFile,
   encodeTimelineFile,
-  MAX_IMPORT_THUMBNAIL_CHARS,
   PORTABLE_SCENE_FILE_VERSION,
   SCENE_FILE_VERSION,
-  sanitizeThumbnailDataUrl,
 } from "./scene-file";
+import { MAX_IMPORT_THUMBNAIL_CHARS, COLLECTION_CAP } from "./collection";
 import { decodeScene, encodeScene } from "./persist";
-import type { SceneSnapshot } from "./persist";
-import {
-  COLLECTION_CAP,
-  sanitizeThumbnailDataUrl as fromCollection,
-} from "./collection";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { SavedScene } from "./collection";
 import type { SampledSolidStatus } from "./solid-render-status";
 import { TIMELINE_CAP } from "./timeline";
@@ -21,9 +16,9 @@ import { encodePortableMeshManifest } from "./portable-mesh-manifest";
 import { prepareCustomMeshObj } from "../fractal/custom-mesh";
 import {
   serializePreparedCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   DEFAULT_COLOR_GAMMA,
   DEFAULT_ESTIMATOR_CURVE,
@@ -45,13 +40,13 @@ import {
   DEFAULT_SOLID_RESOLUTION,
   DEFAULT_SOLID_THRESHOLD,
   DEFAULT_SURFACE_COLOR_SPEED,
-  DEFAULT_SURFACE_ANTIALIAS_SAMPLES,
   DEFAULT_SURFACE_DEPTH_OF_FIELD,
   DEFAULT_SURFACE_ENV_LIGHT,
   DEFAULT_SYMMETRY_PLANE,
   DEFAULT_SYMMETRY_ORDER,
-  initialState,
-} from "./state";
+} from "./state-params";
+import { DEFAULT_SURFACE_ANTIALIAS_SAMPLES } from "./surface-sampling";
+import { initialState } from "./state-initial";
 
 /** A minimal valid snapshot used to build real `encodeScene` wire strings —
  * copied from persist.test.ts's own helper of the same name, since
@@ -1097,18 +1092,6 @@ describe("decodeImportFile: timeline kind", () => {
 });
 
 describe("decodeImportFile: thumbnail sanitizing", () => {
-  it("re-exports collection.ts's sanitizeThumbnailDataUrl — one definition across the import and storage load paths", () => {
-    // scene-file.ts re-exports the validator `collection.ts` owns (its
-    // storage loader cannot import this module without a cycle), so the
-    // import path and the localStorage loads cannot drift apart. This pin
-    // fails the moment the re-export becomes a copy.
-    expect(sanitizeThumbnailDataUrl).toBe(fromCollection);
-    expect(sanitizeThumbnailDataUrl("data:image/png;base64,aa")).toBe(
-      "data:image/png;base64,aa",
-    );
-    expect(sanitizeThumbnailDataUrl("https://evil.example/x.png")).toBe("");
-  });
-
   it('replaces a non-"data:image/" thumbnail with ""', () => {
     const encoded = encodeScene(baseSnapshot());
     const file = JSON.stringify({

@@ -3,7 +3,7 @@
  * width and, for shading, at the probe's, plus the value form that routes
  * the shading taps.
  */
-import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../fractal/surface-de-state";
 import { SURFACE_SHADE_WIDTH_DEFINE } from "./surface-material-limits";
 import { stripGlslComments } from "./surface-material-preprocess";
 

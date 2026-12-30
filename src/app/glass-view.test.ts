@@ -1,7 +1,7 @@
 import { rotationMatrix4 } from "../fractal/affine4";
 import { buildColorModeLUT } from "../fractal/color";
-import { findSlotCapacityOverflow } from "../fractal/flame-gpu";
-import { PRESET_NAMES } from "../fractal/presets";
+import { findSlotCapacityOverflow } from "../fractal/flame-gpu-lanes";
+import { PRESET_NAMES } from "../fractal/presets-catalog";
 import { glassCamera } from "../fractal/glass-optics";
 import { glassCoreZoom } from "../fractal/glass-core";
 import { resolveSphairahedron } from "../fractal/sphairahedron";
@@ -9,14 +9,12 @@ import { glassDocumentRefusal, glassSystem, GlassView } from "./glass-view";
 import { glassFamily } from "./glass-source";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 import { glassShapeKey } from "./glass-compute";
-import { decodeScene, encodeScene, fromSnapshot, toSnapshot } from "./persist";
+import { decodeScene, encodeScene } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import {
-  initialState,
-  setGlass,
-  setRenderMode,
-  systemIsNonFlat,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setGlass } from "./state-renderers";
+import { setRenderMode, systemIsNonFlat } from "./state-view";
 import { displayedIsNonFlat } from "./on-screen";
 import { sanitizeMotionSpeed } from "./timeline";
 

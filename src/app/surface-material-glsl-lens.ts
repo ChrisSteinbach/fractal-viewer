@@ -2,7 +2,7 @@
  * The fold lens in the 3D tracer: the rename that makes the descent bodies
  * its cores, and the wrapper that takes the public surfaceDE names.
  */
-import { SURFACE_LENS_SWIRL } from "../fractal/surface-de";
+import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import { inversionDistanceShaderSource } from "../fractal/inversion";
 import { swirlLensShaderSource } from "../fractal/swirl-lens-shader";
 

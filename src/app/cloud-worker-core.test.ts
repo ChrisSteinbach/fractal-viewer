@@ -19,12 +19,13 @@ import type {
   CloudResult3D,
   CloudResult4D,
 } from "./cloud-worker-core";
-import { emitterSamplerCapability, runChaosGame } from "../fractal/chaos-game";
+import { emitterSamplerCapability } from "../fractal/chaos-game-emitters";
+import { runChaosGame } from "../fractal/chaos-game";
 import { runChaosGame4 } from "../fractal/chaos-game-4d";
 import { toTransform4 } from "../fractal/affine4";
 import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
 import { buildColors } from "../fractal/color";
 import type { PositionAxisColors } from "../fractal/color";
 import { mulberry32 } from "../fractal/rng";
@@ -32,9 +33,10 @@ import {
   doubleRotation,
   pentatope,
   sierpinskiTetrahedron,
-} from "../fractal/presets";
-import { foldToChamber, TILING_GROUP_INFO } from "../fractal/tiling";
+} from "../fractal/presets-flakes";
 import {
+  foldToChamber,
+  TILING_GROUP_INFO,
   isResolvedLatticeTiling,
   type TilingGroup,
   type TilingSpec,
@@ -44,14 +46,15 @@ import {
   latticeCameraCarrierRadius4,
   latticeCameraFitBounds,
 } from "../fractal/lattice-march";
-import type { Transform, Vec3, Vec4 } from "../fractal/types";
+import type { Transform } from "../fractal/types";
+import type { Vec3, Vec4 } from "../fractal/vec";
 import { framingBounds, framingPivot4, framingRadius4 } from "./framing-bounds";
 import {
   hasMeshAsset,
   uninstallCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 
 const CLOUD_MESH_ID: CustomMeshAssetId = `mesh-sha256-${"1".repeat(64)}`;
 

@@ -1,15 +1,20 @@
 import {
   MAX_EMITTER_TRIANGLE_TABLE_BYTES,
   writeEmitterPart,
-} from "./flame-gpu";
+} from "./flame-gpu-emitters";
 import {
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   POINT_TILING_PLAN_MEMORY_CAP_BYTES,
+} from "./point-tiling-plan";
+import {
   POINT_TILING_STABILIZER_REL_EPS,
   pointTilingCursorStride,
 } from "./point-tiling";
-import type { LatticePointTilingCdf, PointTilingPlan } from "./point-tiling";
-import type { ShapeSpec } from "./shapes";
+import type {
+  LatticePointTilingCdf,
+  PointTilingPlan,
+} from "./point-tiling-plan";
+import type { ShapeSpec } from "./types";
 import { FOLD_EPS } from "./tiling";
 
 /** One active chain's accumulator-only state at binding 8. Keeping this in

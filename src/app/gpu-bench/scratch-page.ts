@@ -15,43 +15,47 @@ import type { MengerDE } from "../../fractal/menger-de";
 import type { MengerDE4 } from "../../fractal/menger-de-4d";
 import { sphereInversionGenerationSlots } from "../../fractal/sphere-inversion";
 import type { SphereInversionDE } from "../../fractal/sphere-inversion";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
 import {
-  SURFACE_FOLD_BEAM_WIDTH,
   estimateDistance,
   estimateDistanceRefined,
 } from "../../fractal/surface-de";
-import type { SurfaceDE } from "../../fractal/surface-de";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_MAP_VEC4,
+} from "../../fractal/surface-de-gpu-layout";
+import {
   packBulbGpuParams,
-  packEscape4GpuMaps,
-  packEscape4GpuParams,
   packEscapeGpuMaps,
   packEscapeGpuParams,
+} from "../../fractal/surface-de-gpu-pack";
+import {
+  packEscape4GpuMaps,
+  packEscape4GpuParams,
+} from "../../fractal/surface-de-gpu-pack4";
+import {
   packMenger4GpuParams,
   packMengerGpuParams,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-pack-subjects";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
 import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
 import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec3,
 } from "../../fractal/types";
-import {
-  SURFACE_COMPUTE_WORKGROUP_SIZE,
-  SurfaceComputeRenderer,
-} from "../surface-compute";
+import type { Vec3 } from "../../fractal/vec";
+import { SURFACE_COMPUTE_WORKGROUP_SIZE } from "../surface-compute-batches";
+import { SurfaceComputeRenderer } from "../surface-compute";
+import type { SurfaceComputeAnyTarget } from "../surface-compute-target";
 import type {
-  SurfaceComputeAnyTarget,
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute";
-import type { SurfaceRouteKind } from "../surface-eligibility";
+} from "../surface-compute-types";
+import type { SurfaceRouteKind } from "../surface-eligibility-types";
 import {
   sphereInversionShadeSlots,
   surfaceSlotColors,

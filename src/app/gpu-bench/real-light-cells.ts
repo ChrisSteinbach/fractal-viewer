@@ -28,9 +28,9 @@ import {
   type RealLightMaterial,
   type RealLightScene,
 } from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import type { RealLightCompute, RealLightPicture } from "../real-light-compute";
-import type { RealLightShape } from "../real-light-copy";
+import type { RealLightShape } from "../real-light-view";
 import type { LitPicture } from "../real-light-lit";
 import { unpackHalves } from "./glass";
 import {

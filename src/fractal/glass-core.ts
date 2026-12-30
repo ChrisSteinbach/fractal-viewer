@@ -21,7 +21,7 @@ import {
   glassUnit,
 } from "./glass-optics";
 import type { GlassCamera, GlassRoom } from "./glass-optics";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 import { clamp } from "./vec";
 
 export const GLASS_FOCUS_LIMIT = 8;

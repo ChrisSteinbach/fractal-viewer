@@ -1,5 +1,5 @@
 import type { ResolutionGovernor } from "./resolution-governor";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import {
   AdaptiveResolution,
   createResolutionGovernor,

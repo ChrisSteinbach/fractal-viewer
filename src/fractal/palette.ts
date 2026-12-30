@@ -511,7 +511,7 @@ export function resolvePalette(
  * of the gradient they were just looking at, rather than an arbitrary
  * default. `from` resolves to a source id first — `"custom"` itself (e.g.
  * re-seeding) maps to `"spectrum"`, the same gradient fresh sessions default
- * to (see `state.ts`) — then that id's {@link buildPaletteLUT LUT} is
+ * to (`state-params.ts`) — then that id's {@link buildPaletteLUT LUT} is
  * sampled at {@link CUSTOM_PALETTE_SEED_STOPS} evenly-spaced entries (stop
  * `j` reads LUT entry `round((j / (CUSTOM_PALETTE_SEED_STOPS - 1)) * 255)`).
  * `"legacy"` has no LUT ({@link buildPaletteLUT} returns `null`), so it falls

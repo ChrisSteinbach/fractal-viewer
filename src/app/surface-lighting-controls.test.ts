@@ -1,24 +1,25 @@
 // @vitest-environment jsdom
 import { glassContext } from "./glass-panel";
 import type { PanelContext } from "./panel-applicability";
-import { fromSnapshot } from "./persist";
+import { fromSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
 import {
   sceneLightRows,
   SurfaceLightingControls,
 } from "./surface-lighting-controls";
+import { initialState } from "./state-initial";
 import {
-  initialState,
   setGlass,
-  setRenderMode,
   setSurfaceLighting,
   setSurfaceRealLight,
-  type AppState,
-} from "./state";
+} from "./state-renderers";
+import { setRenderMode } from "./state-view";
+import type { AppState } from "./state-model";
 import { displayedIsNonFlat } from "./on-screen";
 import { createSurfaceLightingStarter } from "./surface-lighting-starters";
 import type { GlassSettings } from "../fractal/glass-settings";
-import { pentatope, type Preset } from "../fractal/presets";
+import { pentatope } from "../fractal/presets-flakes";
+import type { Preset } from "../fractal/presets-catalog";
 import {
   DEFAULT_SURFACE_LIGHTING,
   type SurfaceLighting,

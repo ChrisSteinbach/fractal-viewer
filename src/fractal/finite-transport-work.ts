@@ -42,7 +42,7 @@ export function transportWorkSlotBytes(pathBytes: number): number {
  * base is small: it bounds a batch's full-width first chunk and ONE
  * WORKGROUP's submission, which the transport lane cannot shrink below.
  * The host grows each later chunk's quantum from it as the batch drains
- * (`surface-compute.ts`'s `nextTransportQuantum`) unless a quantum is
+ * (`surface-compute-transport.ts`'s `nextTransportQuantum`) unless a quantum is
  * pinned. Measured on the RX 7900 XTX, recorded in
  * docs/sphere-inversion-family.md's glass envelope and transport-cost
  * sections. */

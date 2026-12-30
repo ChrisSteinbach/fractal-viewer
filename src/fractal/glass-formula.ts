@@ -20,13 +20,11 @@ import { GLASS_CORE_SHADE } from "./glass-core";
 import { GLASS_PARAMS, GLASS_OFFER } from "./glass-gpu";
 import { glassAdvance, glassUnit } from "./glass-optics";
 import { SPHAIRAHEDRON_FUDGE } from "./sphairahedron";
-import {
-  surfaceDeKernelWgsl,
-  type SurfaceGpuKernelOptions,
-} from "./surface-de-gpu";
-import type { MeshSdfAtlas } from "./mesh-shapes";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
+import type { MeshSdfAtlas } from "./mesh-bake";
 import type { ResolvedShapeTrap } from "./shape-trap";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 export type GlassFamily =
   | "escape"

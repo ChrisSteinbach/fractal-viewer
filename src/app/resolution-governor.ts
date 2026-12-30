@@ -61,7 +61,7 @@
  * plain numbers from the caller's own clock, so tests drive it directly with
  * synthetic ones — no fake timers, no `requestAnimationFrame`.
  */
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 
 /** Resolution scale ladder, full resolution first. Discrete steps with
  * hysteresis (rather than a continuous scale) so every change is worth its

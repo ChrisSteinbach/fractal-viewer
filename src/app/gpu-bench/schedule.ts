@@ -1,5 +1,5 @@
-import type { SurfaceDE } from "../../fractal/surface-de";
-import type { SurfaceDE4 } from "../../fractal/surface-de-4d";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
 
 export const SURFACE_SCHEDULE_ROW_3D = "scheduledSpongeOfFerns3";
 export const SURFACE_SCHEDULE_ROW_4D = "scheduledSpongeOfFerns4Flat";

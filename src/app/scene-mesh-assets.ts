@@ -1,16 +1,16 @@
 /** Scene-level mesh dependency collection and aggregate budget checks. */
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
-  MAX_CUSTOM_MESHES_PER_SCENE,
   MAX_CUSTOM_MESH_SDF_VOXELS,
 } from "../fractal/custom-mesh";
 import {
+  MAX_CUSTOM_MESHES_PER_SCENE,
   isCustomMeshAssetId,
   type CustomMeshAssetId,
   type MeshAssetId,
-} from "../fractal/mesh-shapes";
-import { shapeMeshIds, type ShapeSpec } from "../fractal/shapes";
-import type { Transform } from "../fractal/types";
+} from "../fractal/mesh-asset";
+import { shapeMeshIds } from "../fractal/shapes";
+import type { ShapeSpec, Transform } from "../fractal/types";
 import type { SceneSnapshot } from "./scene-snapshot";
 
 function transformShapes(transforms: readonly Transform[]): ShapeSpec[] {

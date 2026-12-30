@@ -1,13 +1,13 @@
-import { toSnapshot } from "./persist";
-import { initialState } from "./state";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,
   sceneHasCustomMeshes,
   sceneMeshIds,
 } from "./scene-mesh-assets";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
-import type { ShapeSpec } from "../fractal/shapes";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { ShapeSpec } from "../fractal/types";
 
 const custom = (digit: string): CustomMeshAssetId =>
   `mesh-sha256-${digit.repeat(64)}`;

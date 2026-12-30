@@ -14,9 +14,9 @@ import {
 } from "../fractal/finite-transport-work";
 import {
   packSurfaceGpuShade,
-  SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS,
   type SurfaceGpuShadeParams,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-shade";
+import { SURFACE_GPU_TRANSPORT_MAX_PROCESSED_PATHS } from "../fractal/surface-de-gpu-layout";
 import { DIELECTRIC_REPLAY_PASSES } from "../fractal/surface-dielectric";
 import { gpuDone } from "./gpu-wait";
 import type { SurfaceComputeFrameBuffers } from "./surface-compute-frame-buffers";

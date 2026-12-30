@@ -48,7 +48,8 @@ import {
   QJULIA_STEP_SCALE,
 } from "../src/fractal/qjulia-de";
 import type { QJuliaDE } from "../src/fractal/qjulia-de";
-import type { Transform, Vec4 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats } from "./de-preview";
 

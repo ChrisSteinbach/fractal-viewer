@@ -14,7 +14,7 @@ import type { createGlassSession } from "./glass-session";
 import type { createSceneBackdrop } from "./scene-backdrop";
 import type { OrbitCamera } from "./orbit";
 import type { FractalScene } from "./scene";
-import type { AppState, RenderMode } from "./state";
+import type { AppState, RenderMode } from "./state-model";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceMotionBlock } from "./surface-motion-block";
 import type { SurfaceRayCensus } from "./surface-ray-census";

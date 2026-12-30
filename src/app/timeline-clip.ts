@@ -20,7 +20,7 @@ import {
   type CanvasRecorder,
 } from "./recorder";
 import type { RenderProgress } from "./render-progress";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import { timelineDurationMs, type TimelineStore } from "./timeline";
 import type { TimelinePlayback } from "./timeline-playback";
 import type { TimelinePlayer } from "./timeline-player";

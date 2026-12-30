@@ -5,7 +5,7 @@ import { SET_PATH_NEUTRAL_MARGIN, setAdmissibleEnds } from "./morph-set-path";
 import type { MorphSystem } from "./morph";
 import { mulberry32 } from "./rng";
 import type { Transform, Variation } from "./types";
-import { foldVariationFn, resolveFoldRadii } from "./variations";
+import { foldVariationFn, resolveFoldRadii } from "./variation-folds";
 
 function map(overrides: Partial<Transform> = {}): Transform {
   return {

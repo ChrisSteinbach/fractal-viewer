@@ -27,7 +27,7 @@ import {
   type SphereInversionSampleDetail,
   type SphereInversionSampler,
 } from "./sphere-inversion-sample";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * The sampler is pinned against the OBJECT: the independent explicit-orbit

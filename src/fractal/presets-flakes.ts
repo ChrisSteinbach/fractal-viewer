@@ -11,7 +11,8 @@ import {
   TESSERACT,
   TWENTY_FOUR_CELL,
 } from "./polytopes";
-import type { Transform, Vec3, Vec4 } from "./types";
+import type { Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 const HALF = 0.5;
 

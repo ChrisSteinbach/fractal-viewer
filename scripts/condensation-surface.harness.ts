@@ -38,17 +38,13 @@
  *        scripts/condensation-surface.harness.ts
  * Writes: `scripts/out/condensation-surface.png`.
  */
-import { gearworks } from "../src/fractal/presets";
-import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4,
-} from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-4d";
+import { gearworks } from "../src/fractal/presets-compositions";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import type { SurfaceDE } from "../src/fractal/surface-de-state";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { estimateDistance4 } from "../src/fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
 import type { CondensationDepthBand } from "../src/fractal/condensation-de";
 import type { SymmetryParams } from "../src/fractal/types";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";

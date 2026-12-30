@@ -14,7 +14,10 @@ import type {
   FlameBackdropImage,
   FlameBackdropParams,
 } from "./flame-backdrop-generator";
-import type { FlameWorkerCommand, FlameWorkerEvent } from "./flame-worker-core";
+import type {
+  FlameWorkerCommand,
+  FlameWorkerEvent,
+} from "./flame-worker-protocol";
 
 function params(
   overrides: Partial<FlameBackdropParams> = {},

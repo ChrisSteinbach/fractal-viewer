@@ -7,7 +7,8 @@ import type { MorphSystem } from "../fractal/morph";
 import { resolvePalette } from "../fractal/palette";
 import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
 import type { CloudParams } from "./cloud-generator";
-import { morphSystemOf, type AppState } from "./state";
+import { morphSystemOf } from "./state-composition";
+import type { AppState } from "./state-model";
 
 /** Whether a scene's cloud is 4D: the point lift counts, unlike for Surface. */
 export function cloudIsNonFlat(

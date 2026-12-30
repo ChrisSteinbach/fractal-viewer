@@ -107,7 +107,7 @@ import {
   SURFACE_LENS_SWIRL,
   SWIRL_BALLOON_STRIDE_TRANSITION,
 } from "./swirl-lens";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /** A wrapped estimate with its term attribution: `shell` when the echo
  * term won the min STRICTLY — ties go to the fractal term, the

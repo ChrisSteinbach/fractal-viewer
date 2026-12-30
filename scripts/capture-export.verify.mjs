@@ -2,7 +2,7 @@
 /**
  * Capture-export gate: end-to-end PASS/FAIL verification, in a real
  * headless browser, that BOTH surface capture drains now run through the
- * same pipelined strip pump the live settle uses (scene.ts's pumpStrips) —
+ * same pipelined strip pump the live settle uses (surface-scene-pump.ts's pumpStrips) —
  * the yielding Save-PNG drain (drainStripsAsync) and the
  * synchronous thumbnail/offline drain (drainStripsSync, via
  * captureThumbnail("surface") -> renderSurface("full")). Unlike
@@ -26,7 +26,7 @@
  * actual assertion, not decoration. The fix retires the queue with
  * `assumeComplete` immediately after the one join that already proved every
  * fence behind it signaled, instead of polling from a loop with no message
- * pump (see scene.ts's `collectStripFences` doc for the full argument).
+ * pump (see surface-scene-pump.ts's `collectStripFences` doc for the full argument).
  *
  * FOUR PHASES against one live surface session, in order:
  *   1. Enter Surface mode, wait for the live settle (the unchanged

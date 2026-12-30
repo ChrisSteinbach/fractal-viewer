@@ -5,8 +5,8 @@
 import type { SurfaceCalls } from "./surface-scene";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 import { withSphairahedronFaceFinish } from "./sphairahedron-controls";
-import { setShapeTrap, setSphairahedron } from "./state";
-import type { AppState } from "./state";
+import { setShapeTrap, setSphairahedron } from "./state-subjects";
+import type { AppState } from "./state-model";
 import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
 

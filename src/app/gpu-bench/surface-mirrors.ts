@@ -16,15 +16,13 @@ import type { MengerDE4 } from "../../fractal/menger-de-4d";
 import { shapeTrapLocalSdf } from "../../fractal/shape-trap";
 import type { ResolvedShapeTrap } from "../../fractal/shape-trap";
 import { SHAPE_MARCH_SAFETY } from "../../fractal/shapes";
-import {
-  SPHAIRAHEDRON_FUDGE,
-  SPHAIRAHEDRON_POLE_FLOOR,
-} from "../../fractal/sphairahedron";
+import { SPHAIRAHEDRON_FUDGE } from "../../fractal/sphairahedron";
+import { SPHAIRAHEDRON_POLE_FLOOR } from "../../fractal/sphairahedron-fold";
 import type { SphairahedronDE } from "../../fractal/sphairahedron-de";
 import type { SphairahedronDE4 } from "../../fractal/sphairahedron-de-4d";
-import { SYM_PLANE_CODE } from "../../fractal/surface-de";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu";
-import type { Vec3, Vec4 } from "../../fractal/types";
+import { SYM_PLANE_CODE } from "../../fractal/surface-de-state";
+import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+import type { Vec3, Vec4 } from "../../fractal/vec";
 
 /**
  * The bench's f32 twin of `estimateEscapeDistance` — every

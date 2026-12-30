@@ -4,19 +4,20 @@
  * records a supersampled job shares between its samples. Types only.
  */
 
-import type { BackgroundShapeSpec } from "../fractal/background-shape";
 import type {
-  SurfaceGpu4View,
-  SurfaceGpuGroundPlane,
-} from "../fractal/surface-de-gpu";
+  BackgroundShapeSpec,
+  TraceBackgroundImage,
+} from "../fractal/background-shape";
+import type { SurfaceGpu4View } from "../fractal/surface-de-gpu-pack4";
+import type { SurfaceGpuGroundPlane } from "../fractal/surface-de-gpu-pack";
 import type { SurfaceLight } from "../fractal/surface-exposure";
 import type {
   SurfaceLighting,
   SurfaceLightingRuntime,
 } from "../fractal/surface-lighting";
-import type { TraceBackgroundImage } from "../fractal/background-shape";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import type { ShapeTrap, Vec3 } from "../fractal/types";
+import type { ShapeTrap } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { JointTransportTally } from "./surface-compute-transport";
 
 /** Everything one frame needs beyond the session-frozen DE: raster size,
@@ -103,7 +104,7 @@ export interface SurfaceComputeFrameSpec {
    * discipline as `bgOffset`/`bgExtent`: absent defaults to `{kind:
    * "linear"}`, keeping gpu-bench's spec literals compiling unchanged. A
    * radial shape's `scale` must already be `backgroundRadialScale` of the
-   * FULL image `bgExtent` names — see `scene.ts`'s
+   * FULL image `bgExtent` names — see `surface-scene-compute.ts`'s
    * `surfaceComputeFrameSpecAt`. */
   bgShape?: BackgroundShapeSpec;
   /** Index into SURFACE_COLOR_SOURCES — the shader's dispatch integer. */

@@ -1,5 +1,5 @@
-import { defaultTransforms } from "../fractal/presets";
-import { buildSurfaceDE } from "../fractal/surface-de";
+import { defaultTransforms } from "../fractal/presets-flakes";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
 import { SurfaceComputeRenderer } from "./surface-compute";
 import {
   acquireSurfaceComputeDevice,

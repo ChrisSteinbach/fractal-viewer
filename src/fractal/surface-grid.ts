@@ -1,11 +1,8 @@
-import {
-  deHasFolds,
-  estimateDistance,
-  estimateDistanceRefined,
-} from "./surface-de";
+import { deHasFolds } from "./surface-de-query";
+import { estimateDistance, estimateDistanceRefined } from "./surface-de";
 import type { Balloon } from "./balloon";
-import type { SurfaceDE } from "./surface-de";
-import type { Vec3 } from "./types";
+import type { SurfaceDE } from "./surface-de-state";
+import type { Vec3 } from "./vec";
 
 /**
  * Empty-space-skipping grid for the surface render.

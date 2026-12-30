@@ -21,9 +21,9 @@
 import {
   compactPoints,
   preparePlotWeights,
-  runChaosGame,
   visiblePointIndices,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
+import { runChaosGame } from "../fractal/chaos-game";
 import { runChaosGameTiledPoints } from "../fractal/chaos-game-tiled";
 import type { ChaosGameResult } from "../fractal/chaos-game";
 import { runChaosGame4 } from "../fractal/chaos-game-4d";
@@ -47,12 +47,14 @@ import {
 import type { PaletteSpec } from "../fractal/palette";
 import {
   installSerializedCustomMeshAssets,
-  MAX_CUSTOM_MESH_RUNTIME_ASSETS,
   touchInstalledCustomMeshAssets,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
   refuseConflictingMeshSources,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import {
+  MAX_CUSTOM_MESH_RUNTIME_ASSETS,
+  type CustomMeshAssetId,
+} from "../fractal/mesh-asset";
 import { iterationRng, mulberry32 } from "../fractal/rng";
 import {
   resolveSphereInversion,
@@ -76,13 +78,11 @@ import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MengerTwistAuthored } from "../fractal/menger-twist";
 import {
   buildSphairahedron,
-  resolveSphairahedron,
   sphairahedronAuthoredDimension,
-} from "../fractal/sphairahedron";
-import type {
-  SphairahedronAuthored,
-  SphairahedronConstruction,
-} from "../fractal/sphairahedron";
+} from "../fractal/sphairahedron-families";
+import { resolveSphairahedron } from "../fractal/sphairahedron";
+import type { SphairahedronAuthored } from "../fractal/sphairahedron";
+import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
 import {
   sampleSphairahedronCloud,
   SPHAIRAHEDRON_POINTS_MAX,
@@ -95,10 +95,10 @@ import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-  Vec4,
+  Ball,
 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 import { framingBounds, framingPivot4, framingRadius4 } from "./framing-bounds";
-import type { Ball } from "../fractal/types";
 import type { PointTilingOutcome } from "./point-tiling-outcome";
 
 /**
@@ -183,7 +183,7 @@ export interface CloudRequest {
    * chaos game, and `fourD` is the block's dimension
    * (`scene-dimension.ts`). READ FROM THE MORPH SAMPLE when one is in
    * flight — the family's own stance lerps the moduli through
-   * `buildSphairahedron` (`morph.ts`'s `lerpSphairahedron`), so unlike the
+   * `buildSphairahedron` (`morph-blocks.ts`'s `lerpSphairahedron`), so unlike the
    * two earlier blocks this one DOES interpolate, and the request carries
    * the sampled block; a replace-load pair (cross-family, infinite↔finite,
    * one-sided) pops the target's block from the first intermediate exactly
@@ -383,7 +383,7 @@ interface CullablePoints {
 
 /**
  * Drop the points a Points render does not draw under the maps' plot
- * opacity (`Transform.opacity`; `chaos-game.ts`'s `visiblePointIndices`):
+ * opacity (`Transform.opacity`; `chaos-game-prepare.ts`'s `visiblePointIndices`):
  * a hidden helper map's points vanish, a fractional one's thin by its plot
  * weight — the point-cloud reading of the density renders' weighted
  * deposits. Every parallel per-point array compacts together; bounds,

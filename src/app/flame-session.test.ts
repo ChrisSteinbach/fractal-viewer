@@ -1,7 +1,7 @@
 import { createRendererModes } from "./renderer-switch";
 import { createFlameSession, type FlameSessionDeps } from "./flame-session";
-import { initialState } from "./state";
-import { toSnapshot } from "./persist";
+import { initialState } from "./state-initial";
+import { toSnapshot } from "./scene-snapshot";
 
 function setup(isolated = false) {
   let state = initialState(false);

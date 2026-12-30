@@ -22,7 +22,7 @@
  * suites and never pulls the harness config's 900s timeout into a normal
  * `npm test` run.
  */
-import type { SurfaceDE, SurfaceDEMap } from "../src/fractal/surface-de";
+import type { SurfaceDE, SurfaceDEMap } from "../src/fractal/surface-de-state";
 import type { Transform } from "../src/fractal/types";
 
 /** Wrap a DE's maps so every `invM` read (one per inverse-affine

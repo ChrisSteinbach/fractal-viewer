@@ -77,7 +77,7 @@ export function depthOffsetZ(amountZ: number, c: number): number {
 
 /** Per-BASE-map w offsets (`amountW · (spread − ½)`), indexed like
  * `PreparedChaosGame.colorIndex`. All zero when `amountW` is 0. `spread` is
- * `chaos-game.ts`'s `derivedColorIndex`, passed in by the preparers (which
+ * `chaos-game-prepare.ts`'s `derivedColorIndex`, passed in by the preparers (which
  * import this module, so importing it back here would be a cycle). */
 export function depthOffsetsW(
   amountW: number,
@@ -105,7 +105,7 @@ export function authorDepthLift(
   return Object.keys(out).length === 0 ? undefined : out;
 }
 
-/** The affine shape both 4D engines compose (`affine4.ts`'s Affine4):
+/** The affine shape both 4D engines compose (`types.ts`'s Affine4):
  * row-major 4x4 `m`, translation `t`. Structural, so this module imports
  * no runtime code from the 4D twin. */
 interface AffineW {

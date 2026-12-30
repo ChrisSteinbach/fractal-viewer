@@ -14,34 +14,36 @@ import {
 import {
   SURFACE_FOLD_BEAM_WIDTH,
   surfaceOriginVisibleRadius,
-} from "../../fractal/surface-de";
-import type { SurfaceDE } from "../../fractal/surface-de";
-import { deHasFolds4 } from "../../fractal/surface-de-4d";
+} from "../../fractal/surface-de-state";
+import type { SurfaceDE } from "../../fractal/surface-de-state";
+import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
 import {
   SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_RAY_EXHAUSTED,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_SHADE_BYTES,
-  packSurface4GpuParams,
+} from "../../fractal/surface-de-gpu-layout";
+import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
+import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-  packSurfaceGpuParams,
-  packSurfaceGpuShade,
-  surfaceDeKernelWgsl,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
+import { packSurfaceGpuShade } from "../../fractal/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
 import type {
   SurfaceGpuPose,
   SurfaceGpuRunParams,
-} from "../../fractal/surface-de-gpu";
+} from "../../fractal/surface-de-gpu-options";
 import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
 import type { ResolvedFiniteTiling } from "../../fractal/tiling";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import {
   SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
   SURFACE_COMPUTE_WORKGROUP_SIZE,
-} from "../surface-compute";
-import type { SurfaceComputeFrameSpec } from "../surface-compute";
+} from "../surface-compute-batches";
+import type { SurfaceComputeFrameSpec } from "../surface-compute-types";
 import { surfaceChaosKernelSpec, surfaceChaosStateBounds } from "./chaos";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import type { ActivityBadge } from "./page";
@@ -121,7 +123,7 @@ export const SURFACE_UNPROJ_CAP_MS = 600_000;
  * submission — Chrome kills the GPU process (and took the page with it,
  * measured on the first CI-shaped run of this leg) — exactly the
  * unbounded-submission class the i915 preemption hang bans. So the leg's
- * own host loop slices the ACTIVE LIST too (surface-compute.ts's
+ * own host loop slices the ACTIVE LIST too (surface-compute-batches.ts's
  * marchChunkFor idea, floor sized for software costs), from a deliberately
  * pessimistic initial per-ray·step cost on software adapters that the
  * measured EMA

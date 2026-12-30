@@ -3,7 +3,7 @@ import type { VariationType, Variation } from "./types";
 /**
  * Which family a variation type belongs to, and which entries of a list are
  * active: the guards and named lists the composers and the analyzers' refusals
- * share. `variations.ts` re-exports this module.
+ * share.
  */
 
 /**

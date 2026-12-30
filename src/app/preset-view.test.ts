@@ -1,5 +1,6 @@
-import { PRESET_VIEWS, type PresetFourDView } from "../fractal/presets";
-import type { Bounds4, Vec4 } from "../fractal/types";
+import { PRESET_VIEWS, type PresetFourDView } from "../fractal/presets-tables";
+import type { Bounds4 } from "../fractal/types";
+import type { Vec4 } from "../fractal/vec";
 import { MIN_RADIUS, sphericalToCartesian } from "./orbit";
 import {
   presetCameraPose,

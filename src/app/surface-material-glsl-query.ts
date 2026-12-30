@@ -2,7 +2,7 @@
  * GLSL every 3D descent body shares: the kaleidoscope's sector step, the
  * fold radii and the note on the surfaceDE overloads.
  */
-import { SPHEREFOLD_MID_MIN_R } from "../fractal/surface-de";
+import { SPHEREFOLD_MID_MIN_R } from "../fractal/surface-de-state";
 
 export const SURFACE_QUERY_HELPERS_GLSL = /* glsl */ `\
   /** One sector step of the kaleidoscope sweep (the oracle's stepSector):

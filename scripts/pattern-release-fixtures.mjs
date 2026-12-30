@@ -307,7 +307,7 @@ export const AUDITED_SOURCE_HASHES = deepFreeze({
 });
 
 // Mandelbulb Classic has no embedded reusable hash in the old browser gates.
-// This is the exact preset recipe from presets.ts: one identity map whose only
+// This is the exact preset recipe from presets-escape.ts: one identity map whose only
 // variation is bulb weight 1, encoded over the audited escape3 document shell.
 const BULB3_SOURCE_HASH = deriveSceneHash(
   AUDITED_SOURCE_HASHES.escape3,

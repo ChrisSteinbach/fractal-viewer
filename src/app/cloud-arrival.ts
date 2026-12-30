@@ -18,7 +18,7 @@ import type { PendingLoadHints } from "./load-hints";
 import type { createPointsCloud } from "./points-cloud";
 import type { FractalScene } from "./scene";
 import type { createSceneNavigation } from "./scene-navigation";
-import type { AppState } from "./state";
+import type { AppState } from "./state-model";
 import type { Ui } from "./ui";
 
 type PointsCloud = ReturnType<typeof createPointsCloud>;

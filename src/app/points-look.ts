@@ -4,7 +4,7 @@
  */
 import { BALLOON_FAR_CAP_RHO, BALLOON_RHO_MARGIN } from "../fractal/balloon";
 import type { Ball } from "../fractal/types";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 // Authored base point size per render style, in world units. The UI scales all
 // of them by a single multiplier (the Size slider) so each style keeps its own

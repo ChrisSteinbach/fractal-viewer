@@ -23,19 +23,14 @@ import {
 } from "./escape-de";
 import { resolveShapeTrap } from "./shape-trap";
 import { toTransform4 } from "./affine4";
-import { effectiveSymmetryOrder } from "./chaos-game";
+import { effectiveSymmetryOrder } from "./chaos-game-prepare";
 import { mulberry32 } from "./rng";
 import { PEACE_SIGN_SHAPE, SHAPE_MARCH_SAFETY } from "./shapes";
-import { transformSeparatedSigmas4 } from "./surface-de-4d";
+import { transformSeparatedSigmas4 } from "./surface-de-transforms-4d";
 import { SYMMETRY_PLANES } from "./types";
 import type { TwistAuthored } from "./twist";
-import type {
-  SymmetryParams,
-  Transform,
-  Vec3,
-  Vec4,
-  VariationType,
-} from "./types";
+import type { SymmetryParams, Transform, VariationType } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /** The canonical single-map Mandelbox shape — `escape-de.test.ts`'s own
  * fixture, duplicated rather than imported (test files stay DAMP-isolated in
@@ -406,7 +401,7 @@ describe("buildEscapeDE4", () => {
     // Order 1 is off, whatever plane the document remembers.
     expect(buildEscapeDE4([canonicalMandelbox()]).symmetryOrder).toBe(1);
     // The clamp genuinely fires on a short document asking for a huge order
-    // -- chaos-game.ts's own MAX_TRANSFORMS ceiling, not a made-up number.
+    // -- chaos-game-prepare.ts's own MAX_TRANSFORMS ceiling, not a made-up number.
     const clamped = buildEscapeDE4([canonicalMandelbox()], null, {
       order: 500,
       plane: "xz",

@@ -70,7 +70,7 @@ import {
   TWIST_AUTHORED_FIELDS,
 } from "./twist";
 import type { TwistAuthored, TwistConstruction } from "./twist";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * Carve-depth ceiling. Each level triples the lattice; 8 leaves every

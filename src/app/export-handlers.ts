@@ -3,9 +3,9 @@
  * and its settings, the flam3 file, and the running export's Cancel, Stop and
  * Deliver now.
  */
-import { encodeFlameFile } from "./flame-file";
+import { encodeFlameFile } from "./flame-file-export";
 import { sceneHasCustomMeshes } from "./scene-mesh-assets";
-import type { SceneSnapshot } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import { flameNotesSuffix } from "./scene-library";
 import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
@@ -50,7 +50,7 @@ export function createExportHandlers(deps: ExportHandlersDeps) {
       clipNotes.refresh();
     },
     // flam3/Apophysis interop: the system's XY shadow as a .flame file
-    // (flame-file.ts; docs/flame-interop.md). Projection compromises — 3D/4D
+    // (flame-file-export.ts; docs/flame-interop.md). Projection compromises — 3D/4D
     // structure, x/y-axis kaleidoscopes — surface exactly like the import
     // path's notes: a toast suffix + the console list.
     onSaveFlameFile: () => {

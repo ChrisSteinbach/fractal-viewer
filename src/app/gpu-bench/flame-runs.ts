@@ -4,15 +4,16 @@
  */
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  createFlameHistogram,
-  downsampleFlame,
   tonemapFlame,
-} from "../../fractal/flame";
-import type { FlameHistogram, TonemapParams } from "../../fractal/flame";
+} from "../../fractal/flame-tonemap";
+import { createFlameHistogram } from "../../fractal/flame-histogram";
+import { downsampleFlame } from "../../fractal/flame-downsample";
+import type { FlameHistogram } from "../../fractal/flame-histogram";
+import type { TonemapParams } from "../../fractal/flame-tonemap";
 import { mulberry32 } from "../../fractal/rng";
 import { clamp } from "../../fractal/vec";
-import { FLAME_FILTER_RADIUS } from "../flame-worker-core";
-import type { FlameAccumBackend } from "../flame-worker-core";
+import { FLAME_FILTER_RADIUS } from "../flame-accum-backend";
+import type { FlameAccumBackend } from "../flame-accum-backend";
 import {
   DEFAULT_FLAME_EXPOSURE,
   DEFAULT_FLAME_GAMMA,
@@ -57,7 +58,7 @@ const CPU_CHUNK_ITERATIONS = 2_000_000;
 // drift from the value production actually blurs progressive frames with —
 // see that export's own doc.
 
-/** The app's default flame tone-map (state.ts) — see FlameParams' doc. */
+/** The app's default flame tone-map (state-params.ts) — see FlameParams' doc. */
 const TONEMAP_PARAMS: TonemapParams = {
   exposure: DEFAULT_FLAME_EXPOSURE,
   gamma: DEFAULT_FLAME_GAMMA,

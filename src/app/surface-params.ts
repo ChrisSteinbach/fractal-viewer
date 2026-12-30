@@ -3,7 +3,7 @@ import type { PaletteSelection } from "../fractal/palette";
 import type { PresentationFloorPattern } from "../fractal/presentation-floor";
 import type { SurfaceRealLight } from "../fractal/real-light";
 import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 
 /**
  * The surface render's base-color source (see
@@ -45,7 +45,7 @@ export const SURFACE_COLOR_SOURCES = [
   // rule; index 6 in both engines' dispatch. Selected without a live trap
   // (no document block, or a session outside the escape family) it
   // RESOLVES to "transform" at the one packing site per engine
-  // (scene.ts's surfaceColorSourceIndex) — the pinned honest fallback.
+  // (surface-scene-systems.ts's surfaceColorSourceIndex) — the pinned honest fallback.
   "shapeTrap",
 ] as const;
 

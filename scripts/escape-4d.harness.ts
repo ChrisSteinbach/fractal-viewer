@@ -182,8 +182,8 @@ import type {
   Rotation4,
   SymmetryParams,
   Transform,
-  Vec4,
 } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent, SET_SAMPLE_POINTS } from "./set-extent";
@@ -232,11 +232,11 @@ type LinkKind = "mandelbox" | "boxfold" | "spherefold" | "qsquare";
 type WRotation = Pick<Rotation4, "xw" | "yw" | "zw">;
 
 /**
- * One chain link as the DOCUMENT spells it — `presets.ts`'s `foldLink` and
+ * One chain link as the DOCUMENT spells it — `presets-escape.ts`'s `foldLink` and
  * `hybridLink` merged, plus the one field neither has: the `w` block.
  *
  * A spec rather than a `Transform` because the shortlist's deliverable is
- * SOURCE. {@link spell} prints these back as the literal a `presets.ts`
+ * SOURCE. {@link spell} prints these back as the literal a `presets-escape.ts`
  * function would return, `(20 * Math.PI) / 180` and all, so a candidate can be
  * pasted rather than transcribed.
  */
@@ -253,7 +253,7 @@ interface LinkSpec {
 }
 
 /** A whole candidate: the link list and the kaleidoscope it is authored
- * under. `symmetry` is separate from the links for `presets.ts`'s reason —
+ * under. `symmetry` is separate from the links for `presets-tables.ts`'s reason —
  * it rides `PRESET_SYMMETRIES`, not the transform list. */
 interface SystemSpec {
   links: LinkSpec[];
@@ -277,7 +277,7 @@ function transformsOf(spec: SystemSpec): Transform[] {
   return spec.links.map(transformOf);
 }
 
-/** A candidate as `presets.ts` would spell it — the shortlist's actual
+/** A candidate as `presets-escape.ts` would spell it — the shortlist's actual
  * deliverable. Indented as a preset body so the output is paste-ready. */
 function spell(spec: SystemSpec): string {
   const lines = spec.links.map((l, id) => {

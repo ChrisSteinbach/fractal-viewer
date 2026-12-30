@@ -9,7 +9,7 @@
  * starters (`glassPearls`, `glassPearls4`), sharing its browser vocabulary
  * (`scripts/lib/sphere-inversion-gate.mjs`) so "loaded from the menu",
  * "settled" and "byte-identical" mean one thing in both. The starters are
- * read from `presets.ts` (`loadSiPresets({ glass: true })`), never listed.
+ * read from `presets-tables.ts` (`loadSiPresets({ glass: true })`), never listed.
  *
  * PER STARTER (phase `starters`):
  *

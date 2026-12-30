@@ -3,13 +3,12 @@ import {
   SPHAIRAHEDRON_FOLD_CAPPED,
   SPHAIRAHEDRON_FOLD_DOMAIN,
   SPHAIRAHEDRON_FOLD_POLE,
-  SPHAIRAHEDRON_FUDGE,
   foldSphairahedron,
   makeSphairahedronScratch,
-  resolveSphairahedron,
   sphairahedronContains,
-  sphairahedronTileSDF,
-} from "./sphairahedron";
+} from "./sphairahedron-fold";
+import { SPHAIRAHEDRON_FUDGE, resolveSphairahedron } from "./sphairahedron";
+import { sphairahedronTileSDF } from "./sphairahedron-geometry";
 import {
   buildSphairahedronDE,
   estimateSphairahedronDistance,
@@ -22,7 +21,7 @@ import {
   estimateSphairahedronDistance4,
   sphairahedronHitInfo4,
 } from "./sphairahedron-de-4d";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 function resolved(authored: Parameters<typeof resolveSphairahedron>[0]) {
   const r = resolveSphairahedron(authored);

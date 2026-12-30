@@ -19,7 +19,7 @@ import {
   type BackgroundGradient,
   type BackgroundParams,
 } from "./background";
-import { PARAM } from "./state";
+import { PARAM } from "./state-params";
 import {
   array,
   enumeration,

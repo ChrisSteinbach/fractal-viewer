@@ -1,14 +1,10 @@
-import type { Ball } from "../fractal/types";
-import type { Bounds } from "../fractal/types";
+import type { Ball, Bounds } from "../fractal/types";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
 import { LightGuides, type LightGuidesDeps } from "./light-guides";
-import {
-  initialState,
-  setRenderMode,
-  setSurfaceLighting,
-  type AppState,
-  type RenderMode,
-} from "./state";
+import { initialState } from "./state-initial";
+import { setRenderMode } from "./state-view";
+import { setSurfaceLighting } from "./state-renderers";
+import type { AppState, RenderMode } from "./state-model";
 
 type Drawn = Parameters<LightGuidesDeps["scene"]["setSurfaceLightGuides"]>;
 

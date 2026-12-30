@@ -1,13 +1,9 @@
-import {
-  PRESET_FINALS,
-  PRESET_SYMMETRIES,
-  presetTransforms,
-} from "../fractal/presets";
-import type { Preset } from "../fractal/presets";
+import { PRESET_FINALS, PRESET_SYMMETRIES } from "../fractal/presets-tables";
+import { presetTransforms } from "../fractal/presets-catalog";
+import type { Preset } from "../fractal/presets-catalog";
 import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
 import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import type { ShapeTrap, Transform } from "../fractal/types";
-import type { Ball } from "../fractal/types";
+import type { ShapeTrap, Transform, Ball } from "../fractal/types";
 import {
   admitSurfaceBlockLeg,
   SURFACE_BLOCK_LEG_SAMPLES,

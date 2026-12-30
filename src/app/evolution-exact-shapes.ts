@@ -1,13 +1,13 @@
 /** Exact crossover checks for a shape spec: emitters, the trap and the tiling
  * clip. */
-import {
-  MAX_SHAPE_PARTS,
-  type ShapePart,
-  type ShapePose,
-  type ShapePrimitive,
-  type ShapeSpec,
-} from "../fractal/shapes";
-import { isMeshAssetId } from "../fractal/mesh-shapes";
+import { MAX_SHAPE_PARTS } from "../fractal/shapes";
+import type {
+  ShapePart,
+  ShapePose,
+  ShapePrimitive,
+  ShapeSpec,
+} from "../fractal/types";
+import { isMeshAssetId } from "../fractal/mesh-asset";
 import {
   array,
   enumeration,

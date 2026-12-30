@@ -10,8 +10,9 @@ import {
   CUSTOM_PALETTE_ID,
   resolvePalette,
 } from "../fractal/palette";
-import { DEFAULT_SOLID_PALETTE, resolveBalloonPalette } from "./state";
-import type { AppState } from "./state";
+import { DEFAULT_SOLID_PALETTE } from "./state-params";
+import { resolveBalloonPalette } from "./state-look";
+import type { AppState } from "./state-model";
 import type { SurfaceColorSource } from "./surface-params";
 import type { ControlSceneEffects, ControlEffects } from "./control-spec-core";
 

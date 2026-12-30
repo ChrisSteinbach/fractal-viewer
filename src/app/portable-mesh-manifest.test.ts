@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { prepareCustomMeshObj, type MeshDigest } from "../fractal/custom-mesh";
 import {
   serializePreparedCustomMeshAsset,
-  type CustomMeshAssetId,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-shapes";
+} from "../fractal/mesh-registry";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import {
   MAX_PORTABLE_MESH_ASSETS,
   PORTABLE_MESH_GEOMETRY_VERSION,

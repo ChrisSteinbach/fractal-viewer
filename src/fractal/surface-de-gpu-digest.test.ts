@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { surfaceDeKernelWgsl } from "./surface-de-gpu";
-import type { SurfaceGpuKernelOptions } from "./surface-de-gpu";
+import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
 
 const FIXTURE = fileURLToPath(
   new URL("./surface-de-gpu-digest.json", import.meta.url),

@@ -1,6 +1,6 @@
 import { createStillExport, nextPaint } from "./still-export";
 import { beginSampledSolidStatus } from "./solid-render-status";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import type { ExportRun } from "./export-progress";
 
 function setup(mode: RenderMode = "surface") {

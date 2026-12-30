@@ -10,7 +10,7 @@ import {
   type RealLightScene,
   type RealLightSolid,
 } from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/types";
+import type { Vec3 } from "../../fractal/vec";
 import {
   BLOCK,
   FLOOR_COLOR,

@@ -47,7 +47,7 @@
  * `flame-worker-display.ts` (snapshots, filtering and frame events) and
  * `flame-accum-budget.ts` (the memory budget the main thread sends).
  */
-import type { FlameHistogram } from "../fractal/flame";
+import type { FlameHistogram } from "../fractal/flame-histogram";
 import {
   describeError,
   isPromiseLike,
@@ -62,25 +62,6 @@ import type {
   FlameWorkerEvent,
 } from "./flame-worker-protocol";
 import { FlameWorkerScene } from "./flame-worker-scene";
-
-export {
-  FLAME_FILTER_RADIUS,
-  FlameGpuAdaptiveAbortError,
-  FlameGpuSizeError,
-  FlameGpuUnavailableError,
-} from "./flame-accum-backend";
-export type {
-  FlameAccumBackend,
-  GpuBackendRequest,
-  GpuBackendRequest4,
-} from "./flame-accum-backend";
-export { flameAccumBudgetBuckets } from "./flame-accum-budget";
-export type {
-  FlameWorkerCommand,
-  FlameWorkerDeps,
-  FlameWorkerEvent,
-  SharedFrameBuffers,
-} from "./flame-worker-protocol";
 
 // ---------------------------------------------------------------------------
 // Tuning constants for the accumulation loop's chunk size: unaffected by

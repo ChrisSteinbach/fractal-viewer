@@ -1,9 +1,9 @@
-import { resolveSphairahedron } from "./sphairahedron";
 import {
-  SPHAIRAHEDRON_FOLD_CAP,
+  resolveSphairahedron,
   SPHAIRAHEDRON_STEP_SCALE,
   SPHAIRAHEDRON_TRAP_NORM,
 } from "./sphairahedron";
+import { SPHAIRAHEDRON_FOLD_CAP } from "./sphairahedron-fold";
 import type { SphairahedronAuthored } from "./sphairahedron";
 import { buildSphairahedronDE } from "./sphairahedron-de";
 import { buildSphairahedronDE4 } from "./sphairahedron-de-4d";
@@ -11,16 +11,16 @@ import {
   packSphaira4GpuParams,
   packSphairaGpuParams,
   packSphairaGpuTables,
+} from "./surface-de-gpu-pack-subjects";
+import {
   SURFACE_GPU_PARAMS4_PLANE_BYTES,
   SURFACE_GPU_PARAMS4_SPHAIRA_BYTES,
   SURFACE_GPU_PARAMS_PLANE_BYTES,
   SURFACE_GPU_PARAMS_SPHAIRA_BYTES,
-  surfaceDeKernelWgsl,
-} from "./surface-de-gpu";
-import type {
-  SurfaceGpuGroundPlane,
-  SurfaceGpuKernelOptions,
-} from "./surface-de-gpu";
+} from "./surface-de-gpu-layout";
+import { surfaceDeKernelWgsl } from "./surface-de-gpu";
+import type { SurfaceGpuGroundPlane } from "./surface-de-gpu-pack";
+import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
 
 function de3(authored: SphairahedronAuthored) {
   const r = resolveSphairahedron(authored);

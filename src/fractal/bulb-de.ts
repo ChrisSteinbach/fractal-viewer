@@ -276,7 +276,8 @@ import {
   type TwistAuthored,
   type TwistConstruction,
 } from "./twist";
-import type { SymmetryParams, Transform, Vec3 } from "./types";
+import type { SymmetryParams, Transform } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The triplex power the `bulb` variation raises to — 8, the iconic one.

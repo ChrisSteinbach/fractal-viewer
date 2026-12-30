@@ -32,8 +32,9 @@ import {
   glassSplit,
   traceGlass,
 } from "./glass-optics";
-import { PRESET_FINALS, presetTransforms } from "./presets";
-import type { Vec3 } from "./types";
+import { PRESET_FINALS } from "./presets-tables";
+import { presetTransforms } from "./presets-catalog";
+import type { Vec3 } from "./vec";
 
 describe("rounded glass", () => {
   it("uses the intrinsic ball across slice changes, including off-centre rotation", () => {

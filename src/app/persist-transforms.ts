@@ -17,12 +17,12 @@ import {
   MAX_W_SHEAR,
   MIN_W_ANGLE,
   MIN_W_SHEAR,
-} from "./state";
+} from "./state-params";
 import {
   DEFAULT_COLOR_SPEED,
   MAX_TRANSFORMS,
   chaosRowIsNonTrivial,
-} from "../fractal/chaos-game";
+} from "../fractal/chaos-game-prepare";
 import { clamp } from "../fractal/vec";
 import type { EncodedVariation } from "./persist-variations";
 import { decodeVariations, encodeVariations } from "./persist-variations";
@@ -45,7 +45,7 @@ import { decodeEmitter, encodeEmitter } from "./persist-emitters";
  * The fold lengths' two deliberate deviations apply here too, documented
  * there: NO `Number(x)` coercion (a numeric string or boolean drops the row
  * rather than becoming a probability scale) and NO clamp — the domain
- * (entries `>= 0`, absent-tail-means-1) belongs to `chaos-game.ts`'s
+ * (entries `>= 0`, absent-tail-means-1) belongs to `chaos-game-prepare.ts`'s
  * `resolveChaosEntry`; persist's job at this leaf is fidelity.
  */
 export function decodeChaosRow(raw: unknown): number[] | undefined {
@@ -411,7 +411,7 @@ export function decodeTransform(raw: unknown, id: number): Transform | null {
   // this function's own head uses above — else the whole scene rejects.
   //
   // Each field is validated/clamped independently against the shared
-  // MIN_W_*/MAX_W_* range (state.ts — the same constants the upcoming
+  // MIN_W_*/MAX_W_* range (state-params.ts — the same constants the upcoming
   // single-editor UI will use for its sliders) and ONLY set when it actually
   // arrived: sparseness is preserved faithfully, so a present-but-exactly-0
   // value is kept rather than treated as absent. It is `encodeTransform`'s
@@ -599,7 +599,7 @@ function encodeSurfacePattern(
  * fields is independently classic-or-not, so each is dropped independently.
  *
  * `chaos` is written only when present AND non-trivial at
- * `chaosBaseCount` — `chaos-game.ts`'s `chaosRowIsNonTrivial`, the runtime's
+ * `chaosBaseCount` — `chaos-game-prepare.ts`'s `chaosRowIsNonTrivial`, the runtime's
  * own "does this row select any differently than no row" predicate, the
  * exact `isFlatTransform` move applied to selection — so an all-1s (or
  * effectively-all-1s) row encodes as nothing and an unauthored document

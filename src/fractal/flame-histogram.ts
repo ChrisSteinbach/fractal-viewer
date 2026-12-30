@@ -3,9 +3,9 @@
  * the supersample budget its allocation allows. Both accumulators (`flame.ts`,
  * `flame-4d.ts`), the GPU converters and every display stage share it.
  */
-import { CHAOS_SUB_ORBIT_POINTS } from "./chaos-game";
+import { CHAOS_SUB_ORBIT_POINTS } from "./chaos-game-orbit";
 import type { PointTilingCursorState } from "./point-tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * A 2D density accumulation: one bucket per pixel of the target image, each
@@ -101,7 +101,7 @@ export interface FlameHistogram {
   orbitPrevBase: number;
   /**
    * Plotted points remaining in the current chaos SUB-ORBIT before the next
-   * re-fuse (`chaos-game.ts`'s {@link CHAOS_SUB_ORBIT_POINTS}, the
+   * re-fuse (`chaos-game-orbit.ts`'s {@link CHAOS_SUB_ORBIT_POINTS}, the
    * fresh-histogram default — the opening warm-up IS sub-orbit 0's fuse).
    * Persisted here — NOT worker-local — so the re-fuse cadence is a pure
    * function of accumulated iterations, independent of worker CHUNK

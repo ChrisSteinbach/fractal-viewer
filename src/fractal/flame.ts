@@ -39,7 +39,7 @@
  * `BALLOON_CENTER_FLOOR` rather than restating the algebra or borrowing the
  * GPU's coarser float32 floor.
  *
- * This file is the accumulator and the public door. The histogram's layout is
+ * This file is the accumulator. The histogram's layout is
  * `flame-histogram.ts`; the display stages the 3D and 4D renders share are
  * `flame-downsample.ts`, `flame-adaptive.ts` and `flame-tonemap.ts`, whose
  * header records the tone-map anchor.
@@ -48,51 +48,26 @@ import {
   ESCAPE_LIMIT,
   WARMUP_ITERATIONS,
   CHAOS_SUB_ORBIT_POINTS,
-  createEmitterStream,
-  emitterSeed,
   pickIndex,
   pickScheduleIndex,
   stepOrbit,
-} from "./chaos-game";
-import type { Mat4 } from "./vec";
-import type { PreparedChaosGame } from "./chaos-game";
+} from "./chaos-game-orbit";
+import { createEmitterStream, emitterSeed } from "./chaos-game-emitters";
+import type { Mat4, Vec3 } from "./vec";
+import type { PreparedChaosGame } from "./chaos-game-prepare";
 import { depthOffsetZ } from "./depth-lift";
 import { balloonPaletteCoordinate, invertBalloon } from "./balloon";
 import type { Balloon } from "./balloon";
+import { POINT_TILING_ACCUMULATION_FANOUT_CAP } from "./point-tiling-plan";
 import {
-  POINT_TILING_ACCUMULATION_FANOUT_CAP,
   createPointTilingCursorState,
   visitPointTilingAttemptBounded,
 } from "./point-tiling";
-import type { PointTilingImageVisitor, PointTilingPlan } from "./point-tiling";
+import type { PointTilingImageVisitor } from "./point-tiling";
+import type { PointTilingPlan } from "./point-tiling-plan";
 import type { Rng } from "./rng";
-import type { Vec3 } from "./types";
 import { createFlameHistogram } from "./flame-histogram";
 import type { FlameHistogram } from "./flame-histogram";
-
-export {
-  clampSupersampleToBudget,
-  createFlameHistogram,
-  viewFlameHistogram,
-  type FlameHistogram,
-} from "./flame-histogram";
-export { downsampleFlame } from "./flame-downsample";
-export {
-  ADAPTIVE_CELL_BASE_WORK,
-  OCCUPANCY_TILE,
-  adaptiveClassMap,
-  adaptiveDownsampleFlame,
-  adaptiveGatherWork,
-  createAdaptiveDownsampleJob,
-  type DensityEstimatorParams,
-} from "./flame-adaptive";
-export {
-  DEFAULT_GAMMA_THRESHOLD,
-  FLAME_DENSITY_SATURATION,
-  resolveHighlightPower,
-  tonemapFlame,
-  type TonemapParams,
-} from "./flame-tonemap";
 
 /**
  * The production histogram weight of one balloon-echo splat relative to its
@@ -174,7 +149,7 @@ const FALLBACK_COLOR: Vec3 = [1, 1, 1];
  * is plotted.
  *
  * **Symmetry**: when `prepared` was built with rotated copies (see
- * `chaos-game.ts`'s `prepareChaosGame`), this hand-inlined loop mirrors
+ * `chaos-game-prepare.ts`'s `prepareChaosGame`), this hand-inlined loop mirrors
  * `stepOrbit`'s handling exactly — the picked slot's rotation bends the
  * orbit-feedback point, and `palette`/the colorLUT slot both key on the
  * BASE map a slot is a copy of, never the expanded slot — so a converged
@@ -241,7 +216,7 @@ export function accumulateFlame(
   // here, exactly alongside the maxHits update it sits beside.
   let hitMass = hist.hitMass;
   // Emitter-sample stream — runChaosGame's per-run reseedable object, one
-  // primary seed draw per emitter step (chaos-game.ts's emitterSeed). Inert
+  // primary seed draw per emitter step (chaos-game-emitters.ts's emitterSeed). Inert
   // without emitters.
   const emitterStream = createEmitterStream();
   const emitterDraw = emitterStream.draw;
@@ -258,14 +233,14 @@ export function accumulateFlame(
   // around the kaleidoscope instead of smearing continuously across copies
   // that are geometrically the same map.
   const colorSlots = prepared.colorIndex;
-  // The final lens's plot-time recolor (`chaos-game.ts`'s
+  // The final lens's plot-time recolor (`chaos-game-prepare.ts`'s
   // resolveFinalColor): it moves only the PLOTTED coordinate `pc` below,
   // never the orbit's `c`. Speed 0 — every lens that authors none — skips
   // it, so the absent path is the pre-feature loop exactly.
   const finalColorSlot = prepared.finalColorIndex;
   const finalColorSpeed = prepared.finalColorSpeed;
   const colorSpeeds = prepared.colorSpeed;
-  // Per-map plot opacity (`chaos-game.ts`'s preparePlotWeights): null when
+  // Per-map plot opacity (`chaos-game-prepare.ts`'s preparePlotWeights): null when
   // no map authors one, and then every deposit below is weight 1 exactly as
   // before the field existed. Never touches the orbit or the color walk.
   const plotWeights = prepared.plotWeight;
@@ -397,7 +372,7 @@ export function accumulateFlame(
   }
 
   for (let n = 0; n < iterations; n++) {
-    // Sub-orbit re-fuse (chaos-game.ts's CHAOS_SUB_ORBIT_POINTS): every K
+    // Sub-orbit re-fuse (chaos-game-orbit.ts's CHAOS_SUB_ORBIT_POINTS): every K
     // plotted points under chi, reseed, reset to the entry pick, and warm
     // the fresh orbit up unrecorded through the real (non-inlined — this
     // block isn't hot) stepOrbit. Single-stream consumer, so the seed's
@@ -498,7 +473,7 @@ export function accumulateFlame(
     }
 
     // Symmetry: rotate this slot's FULL affine + variation output —
-    // see `chaos-game.ts`'s `stepOrbit`, which this mirrors exactly. `null`
+    // see `chaos-game-orbit.ts`'s `stepOrbit`, which this mirrors exactly. `null`
     // (order 1, and every unrotated copy-0 slot at any order) skips this, so
     // the orbit stays byte-identical to the pre-symmetry loop exactly where
     // there is nothing to rotate.
@@ -536,7 +511,7 @@ export function accumulateFlame(
     prevBase = escaped ? -1 : baseIdx;
 
     // --- inlined plotPoint(prepared, x, y, z, rng) -------------------------
-    // Post-word first, then the lens — chaos-game.ts's plotPoint stage for
+    // Post-word first, then the lens — chaos-game-orbit.ts's plotPoint stage for
     // stage (single-stream consumer, so the B-picks draw from `rng`, which
     // IS the primary stream here).
     let px = x;

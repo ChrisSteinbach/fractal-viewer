@@ -1,8 +1,9 @@
 /** The panel edits one stored timeline. Only a successful load may mark a
  * row for replacement. Changes stop playback before touching the sequence. */
-import type { Ui, UiHandlers } from "./ui";
+import type { Ui } from "./ui";
+import type { UiHandlers } from "./ui-handlers";
 import type { SavedSceneMode } from "./collection";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 import type { SampledSolidStatus } from "./solid-render-status";
 import type { createThumbnails } from "./thumbnail-patch";
 import type { TimelinePlayback } from "./timeline-playback";

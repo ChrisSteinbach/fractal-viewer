@@ -1,5 +1,5 @@
 import { resolveGlass } from "../fractal/glass-settings";
-import { isActiveVariation } from "../fractal/variations";
+import { isActiveVariation } from "../fractal/variation-families";
 /**
  * The scene description as PROSE: a short, share-ready paragraph describing
  * the current document — the subject (which family is at work), the object's
@@ -55,8 +55,8 @@ import { isActiveVariation } from "../fractal/variations";
  */
 
 import type { LegendPaletteControl } from "./legend-spec";
-import type { AppState, RenderMode } from "./state";
-import { floorOwnerFor, sceneFloor } from "./state";
+import type { AppState, RenderMode } from "./state-model";
+import { floorOwnerFor, sceneFloor } from "./state-floor";
 import type { PaletteSelection } from "../fractal/palette";
 import type { Transform } from "../fractal/types";
 import { analyzeBulbSystem } from "../fractal/bulb-system";

@@ -6,8 +6,8 @@ import type { SurfaceCalls } from "./surface-scene";
 import { surfaceExposureStops } from "../fractal/real-light";
 import { resolveSurfaceExposure } from "../fractal/surface-exposure";
 import { surfaceLightingEqual } from "../fractal/surface-lighting";
-import { setSurfaceLighting, setSurfaceRealLight } from "./state";
-import type { AppState } from "./state";
+import { setSurfaceLighting, setSurfaceRealLight } from "./state-renderers";
+import type { AppState } from "./state-model";
 import {
   createSurfaceLightingStarter,
   surfaceLightingStarterTip,

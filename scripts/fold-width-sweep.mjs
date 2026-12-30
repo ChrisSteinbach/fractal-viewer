@@ -18,7 +18,7 @@
  *   4. Drive it with the SAME launch/scenario mechanics as
  *      `scripts/surface-fold.probe.mjs`'s x11 "preset" scenario (open the
  *      app, select "Mandelbox KIFS" from the preset menu — whose render
- *      hint auto-enters Surface mode, src/fractal/presets.ts's
+ *      hint auto-enters Surface mode, src/fractal/presets-tables.ts's
  *      `PRESET_RENDER_HINTS`), with the `?surfperf` query param appended
  *      (src/app/scene.ts) so every COMPLETED surface strip job
  *      logs `[surfperf] settle complete <W>x<H> spentMs=<N>` to the
@@ -113,7 +113,7 @@ const VITE_BIN = path.join(REPO_ROOT, "node_modules/vite/bin/vite.js");
 const BEAM_WIDTH_RE = /export const SURFACE_FOLD_BEAM_WIDTH = \d+;/;
 
 /** Matches scene.ts's `[surfperf] settle complete <W>x<H> spentMs=<N>` line
- * verbatim (see scene.ts's `renderSurfaceStrips`, guarded by `SURFPERF`). */
+ * verbatim (see surface-scene-pump.ts's `renderSurfaceStrips`, guarded by `SURFPERF`). */
 const SURFPERF_RE =
   /^\[surfperf\] settle complete (\d+)x(\d+) spentMs=([\d.]+)$/;
 

@@ -4,23 +4,20 @@ import type {
   FlameTilingOutcome,
   PointTilingOutcome,
 } from "./point-tiling-outcome";
-import {
-  initialState,
-  setShapeTrap,
-  setSymmetryOrder,
-  setTiling,
-} from "./state";
-import type { AppState } from "./state";
-import { applyScalarControl } from "./control-spec";
-import type { ControlEffects, ScalarControlSpec } from "./control-spec";
+import { initialState } from "./state-initial";
+import { setShapeTrap, setTiling } from "./state-subjects";
+import { setSymmetryOrder } from "./state-composition";
+import type { AppState } from "./state-model";
+import { applyScalarControl } from "./control-spec-core";
+import type { ControlEffects, ScalarControlSpec } from "./control-spec-core";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
+import { defaultTransforms } from "../fractal/presets-flakes";
 import {
-  defaultTransforms,
   foldChain,
-  gearworks,
   hybridChainCube,
   mandelbulbClassic,
-} from "../fractal/presets";
+} from "../fractal/presets-escape";
+import { gearworks } from "../fractal/presets-compositions";
 import { SYMMETRY_PLANES } from "../fractal/types";
 import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
 import { resolveTiling } from "../fractal/tiling";

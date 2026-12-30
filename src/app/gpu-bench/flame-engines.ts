@@ -5,10 +5,11 @@
  */
 import { rotationMatrix4, toTransform4 } from "../../fractal/affine4";
 import { buildBalloonFromBall } from "../../fractal/balloon";
-import { prepareChaosGame } from "../../fractal/chaos-game";
-import type { PreparedChaosGame } from "../../fractal/chaos-game";
-import { prepareChaosGame4, runChaosGame4 } from "../../fractal/chaos-game-4d";
-import type { PreparedChaosGame4 } from "../../fractal/chaos-game-4d";
+import { prepareChaosGame } from "../../fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../../fractal/chaos-game-prepare";
+import { prepareChaosGame4 } from "../../fractal/chaos-game-prepare-4d";
+import { runChaosGame4 } from "../../fractal/chaos-game-4d";
+import type { PreparedChaosGame4 } from "../../fractal/chaos-game-prepare-4d";
 import {
   UNIFORM_POINT_COLOR,
   W_SIDE_PALETTES,
@@ -17,8 +18,9 @@ import {
 } from "../../fractal/color";
 import type { FourDRenderColor } from "../../fractal/color";
 import { accumulateFlame } from "../../fractal/flame";
-import type { FlameBalloonEcho, FlameHistogram } from "../../fractal/flame";
-import type { Mat4 } from "../../fractal/vec";
+import type { FlameBalloonEcho } from "../../fractal/flame";
+import type { FlameHistogram } from "../../fractal/flame-histogram";
+import type { Mat4, Vec3, Vec4 } from "../../fractal/vec";
 import { accumulateFlame4 } from "../../fractal/flame-4d";
 import { buildPaletteLUT } from "../../fractal/palette";
 import {
@@ -27,17 +29,17 @@ import {
 } from "../../fractal/project4";
 import type { FourDView } from "../../fractal/project4";
 import { mulberry32 } from "../../fractal/rng";
-import type { Transform4, Vec3, Vec4 } from "../../fractal/types";
+import type { Transform4 } from "../../fractal/types";
 import {
   createGpuFlameBackend,
   createGpuFlameBackend4,
 } from "../flame-gpu-backend";
-import { FLAME_FILTER_RADIUS } from "../flame-worker-core";
+import { FLAME_FILTER_RADIUS } from "../flame-accum-backend";
 import type {
   FlameAccumBackend,
   GpuBackendRequest,
   GpuBackendRequest4,
-} from "../flame-worker-core";
+} from "../flame-accum-backend";
 import { wSupport } from "../rotor4";
 import * as THREE from "three";
 import { resolveSeed } from "./equal-n";

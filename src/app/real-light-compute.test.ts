@@ -7,8 +7,8 @@ import {
 } from "../fractal/real-light-gpu";
 import { JOB_TARGET_MS } from "./job-pacer";
 import { RealLightCompute, type RealLightPicture } from "./real-light-compute";
-import type { RealLightShape } from "./real-light-copy";
-import type { Vec3 } from "../fractal/types";
+import type { RealLightShape } from "./real-light-view";
+import type { Vec3 } from "../fractal/vec";
 
 /** A device that does no work, for an engine that draws a scene with nothing
  * in it. Counts what it handed out and did not get back. */

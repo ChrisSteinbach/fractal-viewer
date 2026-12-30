@@ -2,10 +2,7 @@
  * The 4D view (rotor and slice) and the scene arms layered over the
  * installed system: balloon, ground plane, materials and lighting.
  */
-import {
-  CLASSIC_MATERIAL_LANES,
-  mapBuffers,
-} from "./surface-material-4d-create";
+import { CLASSIC_MATERIAL_LANES, mapBuffers } from "./surface-material-4d";
 import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
 import {
   type SurfaceBalloonSpec,

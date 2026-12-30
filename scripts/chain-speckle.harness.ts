@@ -335,7 +335,7 @@ import { mulberry32 } from "../src/fractal/rng";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de";
+} from "../src/fractal/surface-de-state";
 import {
   DEFAULT_MAX_STEPS,
   PREVIEW_HIT,

@@ -5,7 +5,7 @@
  * accumulators — the look record and the escape measurement in one sheet.
  *
  * Each row is one genome from a local Electric Sheep archive (gen 247,
- * imported through `flame-file.ts` exactly as the app imports it). Columns:
+ * imported through `flame-file-import.ts` exactly as the app imports it). Columns:
  *   1. head-on, uninflated        — the flam3 image
  *   2. head-on, inflateZ 0.35     — inflate is NOT exact: this changes
  *   3. yaw 35° / pitch 25°, inflateZ 0.35
@@ -27,22 +27,19 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decodeFlameFile } from "../src/app/flame-file";
+import { decodeFlameFile } from "../src/app/flame-file-import";
 import { decodeScene } from "../src/app/persist";
 import { toTransform4 } from "../src/fractal/affine4";
-import {
-  plotPoint,
-  prepareChaosGame,
-  stepOrbit,
-} from "../src/fractal/chaos-game";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game";
-import { prepareChaosGame4 } from "../src/fractal/chaos-game-4d";
+import { plotPoint, stepOrbit } from "../src/fractal/chaos-game-orbit";
+import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
+import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
 import {
   DEFAULT_GAMMA_THRESHOLD,
-  accumulateFlame,
   tonemapFlame,
-} from "../src/fractal/flame";
-import type { FlameHistogram } from "../src/fractal/flame";
+} from "../src/fractal/flame-tonemap";
+import { accumulateFlame } from "../src/fractal/flame";
+import type { FlameHistogram } from "../src/fractal/flame-histogram";
 import type { Mat4 } from "../src/fractal/vec";
 import { accumulateFlame4 } from "../src/fractal/flame-4d";
 import { buildPaletteLUT, resolvePalette } from "../src/fractal/palette";

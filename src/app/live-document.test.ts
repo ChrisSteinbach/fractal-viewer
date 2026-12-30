@@ -1,6 +1,6 @@
 import { createLiveDocument } from "./live-document";
-import { initialState } from "./state";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 import type { FourDPose } from "./four-d-view";
 
 const camera = {

@@ -15,19 +15,23 @@ import { PENTAGRID_UNIFORM_FLOATS } from "../fractal/pentagrid-floor";
 import { resolveShapeTrap } from "../fractal/shape-trap";
 import {
   packBulbGpuParams,
-  packEscape4GpuParams,
   packEscapeGpuParams,
+  packSurfaceGpuParams,
+} from "../fractal/surface-de-gpu-pack";
+import {
+  packEscape4GpuParams,
+  packSphereInversion4GpuParams,
+  packSphereInversionGpuParams,
+  packSurface4GpuParams,
+} from "../fractal/surface-de-gpu-pack4";
+import {
   packMenger4GpuParams,
   packMengerGpuParams,
   packSphaira4GpuParams,
   packSphairaGpuParams,
-  packSphereInversion4GpuParams,
-  packSphereInversionGpuParams,
-  packSurface4GpuParams,
-  packSurfaceGpuParams,
-  type SurfaceGpuRunParams,
-  type SurfaceGpuShadeParams,
-} from "../fractal/surface-de-gpu";
+} from "../fractal/surface-de-gpu-pack-subjects";
+import type { SurfaceGpuRunParams } from "../fractal/surface-de-gpu-options";
+import type { SurfaceGpuShadeParams } from "../fractal/surface-de-gpu-shade";
 import type {
   SurfaceLighting,
   SurfaceLightingRuntime,

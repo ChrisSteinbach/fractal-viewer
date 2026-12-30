@@ -3,7 +3,7 @@
  * does in other renderers, belongs in a disclosure. A refusal has a note of its
  * own (panel-applicability.ts). See docs/panel-ia.md. */
 import type { GlassContext } from "./panel-applicability";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 
 /** The elements that hold one. The three of a map's editor exist only while a
  * map is selected. */

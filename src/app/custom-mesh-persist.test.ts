@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { decodeScene, encodeScene, saveScene, toSnapshot } from "./persist";
-import { initialState } from "./state";
-import type { CustomMeshAssetId } from "../fractal/mesh-shapes";
+import { decodeScene, encodeScene, saveScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
+import { initialState } from "./state-initial";
+import type { CustomMeshAssetId } from "../fractal/mesh-asset";
 import type { ShapeTrap } from "../fractal/types";
 
 const ID: CustomMeshAssetId = `mesh-sha256-${"a".repeat(64)}`;

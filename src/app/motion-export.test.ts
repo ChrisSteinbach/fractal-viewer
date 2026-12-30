@@ -8,7 +8,7 @@ import {
 } from "./motion-export";
 import { MOTION_EXPORT_FPS } from "./clip-rate";
 import type { ClipSource } from "./offline-export";
-import type { RenderMode } from "./state";
+import type { RenderMode } from "./state-model";
 
 describe("resolveMotionClip", () => {
   it("records the tumble in a non-flat Flame session", () => {

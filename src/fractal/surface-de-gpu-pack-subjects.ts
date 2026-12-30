@@ -1,14 +1,12 @@
 import type { ResolvedShapeTrap } from "./shape-trap";
 import { MENGER_STEP_SCALE, type MengerDE } from "./menger-de";
 import type { MengerDE4 } from "./menger-de-4d";
-import {
-  SPHAIRAHEDRON_FOLD_CAP,
-  SPHAIRAHEDRON_STEP_SCALE,
-} from "./sphairahedron";
+import { SPHAIRAHEDRON_FOLD_CAP } from "./sphairahedron-fold";
+import { SPHAIRAHEDRON_STEP_SCALE } from "./sphairahedron";
 import type { SphairahedronDE } from "./sphairahedron-de";
 import type { SphairahedronDE4 } from "./sphairahedron-de-4d";
 import type { ResolvedTiling } from "./tiling";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 import {
   SURFACE_GPU_HIT_FLOOR,

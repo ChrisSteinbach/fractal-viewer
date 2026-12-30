@@ -8,15 +8,15 @@ import type { BalloonEstimator, BalloonEstimator4 } from "./balloon-de";
 import type { Balloon } from "./balloon";
 import { runChaosGame } from "./chaos-game";
 import type { ChaosGameResult } from "./chaos-game";
-import { defaultTransforms, gearworks, pentatope } from "./presets";
+import { defaultTransforms, pentatope } from "./presets-flakes";
+import { gearworks } from "./presets-compositions";
 import { mulberry32 } from "./rng";
-import {
-  buildSurfaceDE,
-  estimateDistance,
-  estimateDistanceRefined,
-} from "./surface-de";
-import { buildSurfaceDE4, estimateDistance4Refined } from "./surface-de-4d";
-import type { Transform, Vec3, Vec4 } from "./types";
+import { buildSurfaceDE } from "./surface-de-build";
+import { estimateDistance, estimateDistanceRefined } from "./surface-de";
+import { buildSurfaceDE4 } from "./surface-de-build-4d";
+import { estimateDistance4Refined } from "./surface-de-4d";
+import type { Transform } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 describe("condensation composition", () => {
   it("admits a 3D condensation DE through the unchanged public-estimator wrapper", () => {

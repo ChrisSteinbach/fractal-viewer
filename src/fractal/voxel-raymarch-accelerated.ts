@@ -29,7 +29,7 @@ import type {
   VoxelDensityRaymarchOptions,
   VoxelDensitySample,
 } from "./voxel-raymarch";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Counters kept separate from hit evidence for benchmark-friendly reporting. */
 export interface AcceleratedVoxelTraversalStats {

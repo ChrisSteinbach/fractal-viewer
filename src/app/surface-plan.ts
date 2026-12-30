@@ -27,16 +27,14 @@ import {
 } from "../fractal/sphere-inversion";
 import { buildSphereInversionDE } from "../fractal/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../fractal/sphere-inversion-de-4d";
+import { deHasFolds } from "../fractal/surface-de-query";
 import {
-  deHasFolds,
   surfaceOriginVisibleRadius,
   type SurfaceDE,
-} from "../fractal/surface-de";
-import {
-  deHasFolds4,
-  slabSupported4,
-  type SurfaceDE4,
-} from "../fractal/surface-de-4d";
+} from "../fractal/surface-de-state";
+import { deHasFolds4 } from "../fractal/surface-de-query-4d";
+import { slabSupported4 } from "../fractal/surface-de-4d";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import { SURFACE_LENS_SWIRL } from "../fractal/swirl-lens";
 import {
@@ -46,11 +44,13 @@ import {
   type ResolvedLatticeTiling,
   type ResolvedTiling,
 } from "../fractal/tiling";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import { GLASS_WEBGPU_REASON } from "./glass-view";
 import type { SurfaceSessionKind } from "./panel-applicability";
 import { surfaceWebglDetail, type SurfaceComputeBlock } from "./render-backend";
-import { morphSystemOf, setSurfaceRealLight, type AppState } from "./state";
+import { morphSystemOf } from "./state-composition";
+import { setSurfaceRealLight } from "./state-renderers";
+import type { AppState } from "./state-model";
 import {
   buildSurfaceBlockFrame,
   surfaceBlockSessionOf,
@@ -59,15 +59,17 @@ import {
   type SurfaceBlockKind,
   type SurfaceBlockSession,
 } from "./surface-block-frame";
-import type { SurfaceComputeAnyTarget } from "./surface-compute";
+import type { SurfaceComputeAnyTarget } from "./surface-compute-target";
 import {
   MENGER_BALLOON_REFUSAL,
   sphairahedronSessionRefusal,
   sphereInversionSessionRefusal,
+} from "./surface-eligibility-subjects";
+import {
   surfaceComputePreferred,
-  surfaceEligibilityOf,
   surfaceTakesMinutesOnWebgl,
-} from "./surface-eligibility";
+} from "./surface-eligibility-engine";
+import { surfaceEligibilityOf } from "./surface-eligibility";
 import { sphereInversionGlassMaterials } from "./surface-optics-backend";
 import {
   newSurfaceSession,

@@ -3,7 +3,8 @@
  * The shape, shadow and image have distinct lifetimes. In particular a
  * camera drag does not generate another cloud. See docs/rounded-glass.md.
  */
-import { WARMUP_ITERATIONS, WORKGROUP_SIZE } from "../fractal/flame-gpu";
+import { WARMUP_ITERATIONS } from "../fractal/chaos-game-orbit";
+import { WORKGROUP_SIZE } from "../fractal/flame-gpu-wire";
 import { glassCloud, glassGrid, glassPalette } from "../fractal/glass";
 import { GLASS_SAMPLES } from "../fractal/glass-settings";
 import type {
@@ -44,7 +45,7 @@ import {
   glassLatticeSide,
   glassNormalFootprint,
 } from "../fractal/glass-formula";
-import type { Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type { GlassFormula } from "../fractal/glass-formula";
 import {
   GlassDevice,

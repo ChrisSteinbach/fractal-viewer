@@ -48,7 +48,7 @@ import {
   type Mutable3,
   type RealLightScene,
 } from "./real-light-reference";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 export interface MistyAir {
   scene: RealLightScene;

@@ -11,7 +11,7 @@ import {
 } from "./surface-de-state";
 import type { SurfaceFoldKind } from "./surface-de-state";
 import type { SurfaceDE4, SurfaceDE4Map } from "./surface-de-state-4d";
-import type { Vec4 } from "./types";
+import type { Vec4 } from "./vec";
 import { clamp } from "./vec";
 
 /**
@@ -52,7 +52,7 @@ export function deHasFolds4(de: SurfaceDE4): boolean {
  * One sector step of the kaleidoscope sweep: turn `(x, y, z, w)`
  * BACKWARD by one sector — multiply by {@link SurfaceSymmetry4.stepBack} —
  * writing into `out` so the descent's hot loop never allocates. The 4D twin
- * of `surface-de.ts`'s `stepSector`, except the step is one whole matrix
+ * of `surface-de-query.ts`'s `stepSector`, except the step is one whole matrix
  * (a double rotation has two angles; see the stepBack doc), so the three
  * per-plane branches collapse into one branchless multiply. A slab query's
  * half-extent takes the same multiply via {@link applyLinear4} at the call

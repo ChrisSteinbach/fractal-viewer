@@ -14,11 +14,12 @@ import { isLatticeTilingSpec } from "./tiling";
 import type { TilingSpec } from "./tiling";
 import { resolveTwist } from "./twist";
 import type { TwistAuthored } from "./twist";
-import type { ShapeTrap, Vec3 } from "./types";
+import type { ShapeTrap } from "./types";
+import type { Vec3 } from "./vec";
 
 /**
  * The scene's subject and look blocks in a morph: which glide, which pop to
- * the target's. `morph.ts` re-exports this module.
+ * the target's.
  */
 
 /**

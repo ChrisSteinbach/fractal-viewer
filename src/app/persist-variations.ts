@@ -2,7 +2,7 @@
  * encoding of each family's optional parameters. */
 
 import { VARIATION_TYPES } from "../fractal/types";
-import { isActiveVariation } from "../fractal/variations";
+import { isActiveVariation } from "../fractal/variation-families";
 import type { Variation, VariationType } from "../fractal/types";
 import { clamp } from "../fractal/vec";
 
@@ -15,7 +15,7 @@ const VALID_VARIATION_TYPES = new Set<string>(VARIATION_TYPES);
  * Cap on variations per transform when decoding untrusted input: one entry per
  * distinct warp. Every producer treats a variation list as a type -> weight map
  * (see `types.ts`'s {@link Variation}), so a longer list is either redundant or
- * hand-crafted. The GPU flame Slot's sparse lanes (`flame-gpu.ts`'s
+ * hand-crafted. The GPU flame Slot's sparse lanes (`flame-gpu-wire.ts`'s
  * `MAX_SLOT_LANES`) are a separate, smaller budget: a decoded blend wider
  * than they hold renders on the CPU accumulator with a disclosed reason,
  * for that document only.
@@ -36,7 +36,7 @@ export const MAX_VARIATION_WEIGHT = 100;
  * — a numeric string, a boolean, `null`, `NaN`/`Infinity`, or an object all
  * drop to `undefined` rather than being coerced into one. There is also no
  * clamp — unlike `colorIndex`'s `[0, 1]` range, this field's domain belongs
- * entirely to `variations.ts`'s `resolveFoldRadii`; persist's job here is
+ * entirely to `variation-folds.ts`'s `resolveFoldRadii`; persist's job here is
  * fidelity, not validation, so an out-of-domain but genuinely finite value
  * (e.g. a negative `fixedRadius`) survives the decode untouched and is
  * resolved at read time exactly as an authored one would be.

@@ -44,7 +44,7 @@ import {
   DEFAULT_SOLID_LIGHT_AZIMUTH,
   DEFAULT_SOLID_LIGHT_ELEVATION,
   DEFAULT_SURFACE_ENV_LIGHT,
-} from "../src/app/state";
+} from "../src/app/state-params";
 import { lightDirection } from "../src/fractal/vec";
 import {
   classicOcclusion,

@@ -1,24 +1,26 @@
 /** Flame accumulation, tone mapping and adaptive display. */
 import { resolvePalette } from "../fractal/palette";
 import type { PaletteSelection } from "../fractal/palette";
-import type { FlameWorkerCommand } from "./flame-worker-core";
+import type { FlameWorkerCommand } from "./flame-worker-protocol";
 import {
   FLAME_ITERATION_DETENTS,
   PARAM,
   nearestFlameIterationDetentIndex,
+} from "./state-params";
+import {
   setFlameEstimatorCurve,
   setFlameEstimatorMinimumRadius,
   setFlameEstimatorRadius,
   setFlameExposure,
   setFlameGamma,
   setFlameIterations,
-  setFlamePaletteId,
   setFlameSupersample,
   setFlameVibrancy,
   setFlameHighlight,
   setFlameHighlightPower,
-} from "./state";
-import type { AppState } from "./state";
+} from "./state-renderers";
+import { setFlamePaletteId } from "./state-look";
+import type { AppState } from "./state-model";
 import {
   detentValue,
   type ControlEffect,

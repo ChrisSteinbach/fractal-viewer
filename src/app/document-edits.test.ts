@@ -1,6 +1,6 @@
 import { createDocumentEdits } from "./document-edits";
-import { initialState } from "./state";
-import type { AppState } from "./state";
+import { initialState } from "./state-initial";
+import type { AppState } from "./state-model";
 
 /** Every call the choreography makes, in order. */
 function setup(start: AppState = initialState(false)) {

@@ -16,14 +16,10 @@
  * opaque event, a residual contribution at or below the named tolerance, or an
  * explicitly unresolved layer/chunk budget.
  */
-import {
-  buildSurfaceDE,
-  estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import {
-  buildSurfaceDE4,
-  estimateDistance4Refined,
-} from "../src/fractal/surface-de-4d";
+import { buildSurfaceDE } from "../src/fractal/surface-de-build";
+import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
 import {
   buildEscapeDE,
   ESCAPE_STEP_SCALE,
@@ -33,18 +29,19 @@ import {
   buildEscapeDE4,
   estimateEscapeDistance4,
 } from "../src/fractal/escape-de-4d";
+import { mandelboxClassic } from "../src/fractal/presets-escape";
 import {
-  mandelboxClassic,
   mengerSponge,
   pentatope,
   sixteenCellFlake,
   tesseract,
-} from "../src/fractal/presets";
+} from "../src/fractal/presets-flakes";
 import {
   finishShadeTs,
   resolveSurfaceFinish,
 } from "../src/fractal/surface-finish";
-import type { Transform, Vec4 } from "../src/fractal/types";
+import type { Transform } from "../src/fractal/types";
+import type { Vec4 } from "../src/fractal/vec";
 import { PREVIEW_EXHAUSTED, PREVIEW_MISS, renderPreview } from "./de-preview";
 import type { PanelStats, PreviewScene, Vec3 } from "./de-preview";
 import { CLEARANCE_BAND_CONTRACT } from "./transmission-gpu-contract";

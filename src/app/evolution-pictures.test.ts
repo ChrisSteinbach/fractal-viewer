@@ -1,8 +1,8 @@
-import type { Preset } from "../fractal/presets";
+import type { Preset } from "../fractal/presets-catalog";
 import { DRAWING, EvolutionPictures, NO_PICTURE } from "./evolution-pictures";
-import { toSnapshot, type SceneSnapshot } from "./persist";
+import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { presetLoadState } from "./preset-load";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 
 const sceneOf = (preset: Preset): SceneSnapshot =>
   toSnapshot(presetLoadState(initialState(false), preset));

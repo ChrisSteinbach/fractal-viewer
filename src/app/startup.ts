@@ -5,14 +5,15 @@
  * panel, the full cloud and the address's renderer. Each step leans on the
  * ones before it.
  */
-import { setPinnedCustomMeshAssets } from "../fractal/mesh-shapes";
+import { setPinnedCustomMeshAssets } from "../fractal/mesh-registry";
 import type { createPointsGeneration } from "./points-generation";
-import { fromSnapshot, toSnapshot } from "./persist";
-import type { loadScene, SceneSnapshot } from "./persist";
+import { fromSnapshot, toSnapshot } from "./scene-snapshot";
+import type { loadScene } from "./persist";
+import type { SceneSnapshot } from "./scene-snapshot";
 import type { createSceneAssets } from "./scene-assets";
 import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
 import { sceneCustomMeshIds, sceneHasCustomMeshes } from "./scene-mesh-assets";
-import { initialState } from "./state";
+import { initialState } from "./state-initial";
 
 type Generation = ReturnType<typeof createPointsGeneration>;
 

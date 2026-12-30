@@ -1,10 +1,10 @@
-import type { ShapeSpec } from "./shapes";
+import type { ShapeSpec } from "./types";
 import {
   resolveLatticePresentation,
   type LatticePresentationPolicy,
   type ResolvedLatticePresentation,
 } from "./lattice-march";
-import type { Vec3, Vec4 } from "./types";
+import type { Vec3, Vec4 } from "./vec";
 
 /**
  * The shared space-tiling vocabulary for both shipped constructions

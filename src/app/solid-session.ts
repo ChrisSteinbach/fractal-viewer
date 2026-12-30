@@ -27,8 +27,8 @@ import {
 import { RenderSession } from "./render-session";
 
 import type { TimelineClip } from "./timeline-clip";
-import { systemIsNonFlat } from "./state";
-import type { Vec4 } from "../fractal/types";
+import { systemIsNonFlat } from "./state-view";
+import type { Vec4 } from "../fractal/vec";
 import {
   leaveSampledSession,
   createWorkerHost,

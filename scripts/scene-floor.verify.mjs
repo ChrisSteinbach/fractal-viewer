@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Built-app gate for the scene's one floor (state.ts's SceneFloor; record:
+/** Built-app gate for the scene's one floor (state-floor.ts's SceneFloor; record:
  * docs/modules/app-document-ui.md's `state` entry and docs/rounded-glass.md).
  *
  * In 3D (Menger Sponge) and native 4D (Hyper-Menger Sponge) it checks that:

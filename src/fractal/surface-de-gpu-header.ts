@@ -1,4 +1,4 @@
-import { SPHEREFOLD_MID_MIN_R } from "./surface-de";
+import { SPHEREFOLD_MID_MIN_R } from "./surface-de-state";
 
 import { SURFACE_GPU_UNIFORM_MAP_SLOTS } from "./surface-de-gpu-layout";
 import type { SettingsSource } from "./surface-de-gpu-settings";
@@ -675,7 +675,7 @@ fn stepSector(v: vec3f) -> vec3f {
   return vec3f(c * v.x + s * v.y, -s * v.x + c * v.y, v.z);
 }`
   }${
-    // The WGSL mirror of surface-de.ts's `surfaceFoldRadii`, field
+    // The WGSL mirror of surface-de-state.ts's `surfaceFoldRadii`, field
     // for field. The wire carries the three AUTHORED lengths (the packers'
     // own `resolveFoldRadii` output) and the branch algebra is re-derived
     // here rather than packed: three numbers a reader can check against the

@@ -10,7 +10,7 @@ import {
   type PreparedMeshAcceleration,
   type PreparedTriangleGeometry,
 } from "./mesh-bvh";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** Deterministic denial-of-service guard for the self-intersection broad and
  * narrow phases. A well-spaced production mesh visits only a small fraction

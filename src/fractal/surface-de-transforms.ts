@@ -3,19 +3,21 @@ import {
   effectiveSymmetryOrder,
   prepareSchedule,
   resolveScheduleDepth,
-  transformHasEmitter,
-} from "./chaos-game";
+} from "./chaos-game-prepare";
+import { transformHasEmitter } from "./chaos-game-emitters";
 import { resolveCondensationDepthBand } from "./condensation-de";
 import type { CondensationDepthBand } from "./condensation-de";
 import { transformHidesAtRoot } from "./surface-opacity";
 import type { HybridSchedule, Transform, Variation, Affine } from "./types";
 import {
   activeExactFlam3VariationTypes,
+  isActiveVariation,
+} from "./variation-families";
+import {
   isFoldVariationType,
   resolveFoldRadii,
   sphereFoldLipschitz,
-  isActiveVariation,
-} from "./variations";
+} from "./variation-folds";
 
 /**
  * What Surface reads off a document's maps before preparing anything:
@@ -41,7 +43,7 @@ export function hasActiveVariations(t: Transform): boolean {
 
 /** The single fold-family entry of a PURE-FOLD map — a variation list whose
  * ACTIVE entries (`composeVariations`' filter again) are exactly one
- * fold-family variation (`variations.ts`'s `isFoldVariationType`) — or
+ * fold-family variation (`variation-folds.ts`'s `isFoldVariationType`) — or
  * `null` for everything else. Blended lists are deliberately excluded: a
  * weighted SUM of maps is not a composition and has no branch
  * decomposition (fold-branch sweep, module doc). Exported for the 4D twin,

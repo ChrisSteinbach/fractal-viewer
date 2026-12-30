@@ -1,6 +1,8 @@
-import { SURFACE_LENS_SWIRL } from "./surface-de";
+import {
+  SURFACE_LENS_SWIRL,
+  SWIRL_BALLOON_STRIDE_TRANSITION,
+} from "./swirl-lens";
 import { inversionDistanceShaderSource } from "./inversion";
-import { SWIRL_BALLOON_STRIDE_TRANSITION } from "./swirl-lens";
 
 import { siTransportWorkNames } from "./surface-de-gpu-helpers";
 import type { SettingsSource } from "./surface-de-gpu-settings";

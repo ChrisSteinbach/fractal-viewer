@@ -1,10 +1,12 @@
 import { compositionSources } from "./composition-source";
-import { encodeScene, toSnapshot } from "./persist";
+import { encodeScene } from "./persist";
+import { toSnapshot } from "./scene-snapshot";
 import {
   createScheduleEditor,
   type ScheduleEditorDeps,
 } from "./schedule-editor";
-import { initialState, systemIsNonFlat } from "./state";
+import { initialState } from "./state-initial";
+import { systemIsNonFlat } from "./state-view";
 import { NO_DEPTH_LIFT } from "../fractal/depth-lift";
 import { presetLoadState } from "./preset-load";
 

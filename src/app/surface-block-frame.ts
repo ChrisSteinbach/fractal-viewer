@@ -50,20 +50,20 @@ import { resolveMengerTwist } from "../fractal/menger-twist";
 import type { MorphSystem } from "../fractal/morph";
 import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
 import { resolveShapeTrap } from "../fractal/shape-trap";
-import { buildSurfaceDE } from "../fractal/surface-de";
-import type { SurfaceDE } from "../fractal/surface-de";
-import type { Ball } from "../fractal/types";
-import { buildSurfaceDE4 } from "../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../fractal/surface-de-4d";
+import { buildSurfaceDE } from "../fractal/surface-de-build";
+import type { SurfaceDE } from "../fractal/surface-de-state";
+import type { Ball, HybridSchedule, ShapeTrap } from "../fractal/types";
+import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
+import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
 import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
 import type { TwistAuthored } from "../fractal/twist";
-import type { HybridSchedule, ShapeTrap, Vec3 } from "../fractal/types";
+import type { Vec3 } from "../fractal/vec";
 import type {
   MengerComputeTarget,
-  SurfaceComputeSessionSystem,
   SurfaceComputeTarget,
-} from "./surface-compute";
-import { chainTwistGate } from "./surface-eligibility";
+} from "./surface-compute-target";
+import type { SurfaceComputeSessionSystem } from "./surface-compute-plan";
+import { chainTwistGate } from "./surface-eligibility-twist";
 import {
   ifsShadeSlots,
   surfaceForwardSlot,

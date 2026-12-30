@@ -33,10 +33,12 @@ const section = "#surfaceAuthoredLightingSection";
 async function fixtures() {
   const result = await build({
     stdin: {
-      contents: `import { initialState, setSurfaceLighting } from "./src/app/state.ts";
-import { toSnapshot, encodeScene } from "./src/app/persist.ts";
+      contents: `import { initialState } from "./src/app/state-initial.ts";
+import { setSurfaceLighting } from "./src/app/state-renderers.ts";
+import { toSnapshot } from "./src/app/scene-snapshot.ts";
+import { encodeScene } from "./src/app/persist.ts";
 import { DEFAULT_SURFACE_LIGHTING } from "./src/fractal/surface-lighting.ts";
-import { pentatope, sierpinskiTetrahedron } from "./src/fractal/presets.ts";
+import { pentatope, sierpinskiTetrahedron } from "./src/fractal/presets-flakes.ts";
 export default [3,4].map(dimension => {
   const state = setSurfaceLighting(initialState(true), DEFAULT_SURFACE_LIGHTING);
   state.showGuides = false; state.numPoints = 20000; state.fogDensity = 0;

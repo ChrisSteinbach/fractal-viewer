@@ -163,7 +163,7 @@ at extreme zoom: strips collapsed 990 → 484 → … → 1px and then oscillate
 Save-PNG frozen at 59% for the last 5.5 minutes of a 480s run. Extrapolated
 remaining cost: hours to days for one pass of eight.
 
-**The fix is `surface-compute.ts`'s `ShadeHitCost` ported down** (the
+**The fix is `surface-compute-batches.ts`'s `ShadeHitCost` ported down** (the
 compute arm's hit-shade sizer had the identical pathology at hit dispatches
 — hit-unit batches, the one-hit-floor settle park, and the two-term model
 that fixed it): `StripCost = {interceptMs, marginalMsPerPx}`, each

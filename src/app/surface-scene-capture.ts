@@ -12,8 +12,8 @@ import {
 } from "../fractal/surface-exposure";
 import type { SurfaceLight } from "../fractal/surface-exposure";
 import { REAL_LIGHT_TILE } from "../fractal/real-light-gpu";
-import type { SurfaceComputeFrameSpec } from "./surface-compute";
-import { surfaceComputeLensRows } from "./surface-compute";
+import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
+import { surfaceComputeLensRows } from "./surface-compute-real-light";
 import {
   compositeSurfaceBackgroundLayer,
   snapshotTraceBackground,

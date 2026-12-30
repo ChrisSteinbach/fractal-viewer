@@ -1,6 +1,6 @@
 import { toTransform4 } from "./affine4";
-import { prepareChaosGame } from "./chaos-game";
-import { prepareChaosGame4 } from "./chaos-game-4d";
+import { prepareChaosGame } from "./chaos-game-prepare";
+import { prepareChaosGame4 } from "./chaos-game-prepare-4d";
 import {
   UNIFORM_POINT_COLOR,
   W_SIDE_PALETTES,
@@ -10,9 +10,9 @@ import {
 } from "./color";
 import { buildPaletteLUT } from "./palette";
 import { composeRotorProjection4, type FourDView } from "./project4";
-import { pentatope, sierpinskiTetrahedron } from "./presets";
+import { pentatope, sierpinskiTetrahedron } from "./presets-flakes";
 import { mulberry32 } from "./rng";
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 import {
   accumulateVoxels,
   createVoxelGrid,

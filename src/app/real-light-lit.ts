@@ -42,11 +42,11 @@ import type { RealLightBlurs } from "./real-light-blur";
 import {
   blurOf,
   floorHeight,
-  type RealLightCopies,
   type RealLightCopyPipelines,
   type RealLightView,
   type ShapeCopy,
-} from "./real-light-copy";
+} from "./real-light-view";
+import type { RealLightCopies } from "./real-light-copy";
 import type { HandedJob, RealLightJobs } from "./real-light-jobs";
 import { sameGrid, type SeenPoint } from "./real-light-levels";
 

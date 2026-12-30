@@ -29,7 +29,7 @@
  * Both dimensions and both engines share this module. The averaged light
  * carries no trace of which of them made it.
  */
-import type { Vec3 } from "./types";
+import type { Vec3 } from "./vec";
 
 /** The gamma both tracers encode their output with (`pow(lit, 1/2.2)` in
  * surface-material.ts and its WGSL mirror). Averaging samples has to undo it
