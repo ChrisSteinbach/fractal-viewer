@@ -1,6 +1,6 @@
 import { rotationMatrix4 } from "../shape/affine4";
 import { buildColorModeLUT } from "../look/color";
-import { findSlotCapacityOverflow } from "../chaos/flame-gpu-lanes";
+import { findSlotCapacityOverflow } from "../chaos/chaos-gpu-lanes";
 import { PRESET_NAMES } from "../examples/presets-catalog";
 import { glassCamera } from "../glass/glass-optics";
 import { glassCoreZoom } from "../glass/glass-core";

@@ -50,7 +50,7 @@ import type {
 } from "./flame-scenarios";
 
 /** Fixed seed shared by every CPU rng and GPU backend request — same
- * seed-class, not byte-identical orbits (see flame-gpu.ts's module doc for
+ * seed-class, not byte-identical orbits (see chaos-gpu.ts's module doc for
  * why the GPU's many PCG32 chains diverge from the CPU's single mulberry32
  * orbit). */
 export const SEED = resolveSeed(

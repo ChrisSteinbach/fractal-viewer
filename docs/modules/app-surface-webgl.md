@@ -214,7 +214,7 @@ they say more.
   `surface-material-*.ts` modules listed below, whose shared record follows.
   GLSL3 full-screen-quad sphere tracer mirroring
   `surface-de.ts`'s `estimateDistanceRefined` line for line, the same
-  oracle discipline as `flame-gpu.ts`; BASE maps packed into fixed-size
+  oracle discipline as `chaos-gpu.ts`; BASE maps packed into fixed-size
   (24-slot) uniform arrays, with kaleidoscope sectors swept from three
   scalar uniforms, so symmetry
   order no longer counts against the cap. Callers gate eligibility on the
@@ -427,12 +427,15 @@ they say more.
   arithmetic — in `docs/surface-glsl-tracers.md`.
 
 The 3D tracer's modules. The 4D tracer imports the shared ones from here and
-never restates them. Only `-create`, `-present` and `-textures` (and the 4D
-`-create`) construct Three.js objects; the assembler, preprocessor, limits,
+never restates them. Only `surface-material.ts` (and its 4D twin), `-present` and
+`-textures` construct Three.js objects; the assembler, preprocessor, limits,
 fragment and GLSL builders are plain string work that needs no browser. The
 emitted text of every variant, every refusal and the installed material state
 are pinned by `surface-material-digest.test.ts`; a deliberate change re-records
-its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`.
+its fixture with `SURFACE_GLSL_DIGEST_RECORD=1`. The comments in that text are
+pinned with it, so some still name files as they were called and placed before
+30 December 2026 (`fractal/balloon-de.ts`): correcting them alone would send every
+graphics card new text for nothing. A deliberate change of a shader corrects them.
 
 - `surface-material-limits.ts` — the fixed capacities the GLSL bakes and the
   per-tier march, shadow, occlusion and hit-floor budgets both dimensions

@@ -8,7 +8,7 @@ import {
   COLOR_FIXED_POINT_SCALE,
   HIST_U32_PER_BUCKET,
   WEIGHT_FIXED_POINT_SCALE,
-} from "../chaos/flame-gpu-wire";
+} from "../chaos/chaos-gpu-wire";
 import { createFlameHistogram } from "./flame-histogram";
 
 describe("convertGpuHistogram", () => {

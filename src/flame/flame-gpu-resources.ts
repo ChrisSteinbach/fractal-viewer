@@ -6,7 +6,7 @@
  * `flame-gpu-backend.ts` owns the device, and destroying that reclaims
  * whatever a failed build left behind.
  */
-import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../chaos/flame-gpu-wire";
+import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../chaos/chaos-gpu-wire";
 import { FLAME_GPU_ADAPTIVE_WGSL } from "./flame-gpu-adaptive";
 import {
   DOWNSAMPLE_PARAMS_BYTES,

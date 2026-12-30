@@ -8,22 +8,22 @@ import {
   PARAMS_BYTES,
   SLOT_STRIDE_BYTES,
   WEIGHT_FIXED_POINT_SCALE,
-} from "./flame-gpu-wire";
-import { FLAME_GPU_KERNEL_WGSL } from "./flame-gpu";
+} from "./chaos-gpu-wire";
+import { CHAOS_GPU_KERNEL_WGSL } from "./chaos-gpu";
 import {
   MAX_EMITTER_TRIANGLE_TABLE_BYTES,
   MAX_EMITTER_TRIANGLE_TABLE_FLOATS,
   buildGearTriangleTable,
   buildMeshTriangleTable,
   createGearTableBuilder,
-} from "./flame-gpu-emitters";
+} from "./chaos-gpu-emitters";
 import {
-  FlameGpuSlotCapacityError,
+  GpuSlotCapacityError,
   findSlotCapacityOverflow,
   slotLaneDemand,
   variationLaneParams,
   writeSlotLanes,
-} from "./flame-gpu-lanes";
+} from "./chaos-gpu-lanes";
 import {
   packChaosRowsTable,
   packGpuChains,
@@ -31,11 +31,11 @@ import {
   packGpuParams,
   packGpuSystem,
   planGpuDispatches,
-} from "./flame-gpu-pack";
+} from "./chaos-gpu-pack";
 
-import type { GpuFlameSystemSpec, GpuParamsFields } from "./flame-gpu-pack";
-import { FLAME_GPU_KERNEL_4D_WGSL } from "./flame-gpu-4d";
-import { packGpuSystem4 } from "./flame-gpu-4d-pack";
+import type { GpuSystemSpec, GpuParamsFields } from "./chaos-gpu-pack";
+import { CHAOS_GPU_KERNEL_4D_WGSL } from "./chaos-gpu-4d";
+import { packGpuSystem4 } from "./chaos-gpu-4d-pack";
 
 import { composeAffine, rotationMatrixXYZ } from "../shape/affine";
 import { CHAOS_SUB_ORBIT_POINTS, WARMUP_ITERATIONS } from "./chaos-game-orbit";
@@ -209,9 +209,7 @@ function makeTransforms(count: number): Transform[] {
 
 /** Default spec for tests that don't care about the specific system —
  * override just the field under test. */
-function baseSpec(
-  overrides: Partial<GpuFlameSystemSpec> = {},
-): GpuFlameSystemSpec {
+function baseSpec(overrides: Partial<GpuSystemSpec> = {}): GpuSystemSpec {
   return {
     transforms: makeTransforms(2),
     finalTransform: null,
@@ -221,7 +219,7 @@ function baseSpec(
   };
 }
 
-// Slot element offsets (4-byte units), restated directly from flame-gpu.ts's
+// Slot element offsets (4-byte units), restated directly from chaos-gpu.ts's
 // byte-layout doc comment (byte offset / 4) — independent of that module's
 // own (private) offset constants, so a mistake in the implementation could
 // not coincidentally agree with a matching mistake here.
@@ -272,7 +270,7 @@ describe("packGpuSystem validation", () => {
       })),
     }));
     expect(() => packGpuSystem(baseSpec({ transforms }))).toThrow(
-      FlameGpuSlotCapacityError,
+      GpuSlotCapacityError,
     );
   });
 
@@ -286,7 +284,7 @@ describe("packGpuSystem validation", () => {
       })),
     }));
     expect(() => packGpuSystem(baseSpec({ transforms }))).toThrow(
-      FlameGpuSlotCapacityError,
+      GpuSlotCapacityError,
     );
   });
 });
@@ -406,7 +404,7 @@ describe("packGpuSystem slot layout (byte-layout pinning)", () => {
     ],
   };
 
-  function layoutSpec(): GpuFlameSystemSpec {
+  function layoutSpec(): GpuSystemSpec {
     return {
       transforms: LAYOUT_TRANSFORMS,
       finalTransform: LAYOUT_FINAL,
@@ -883,7 +881,7 @@ describe("pre_blur's slot stage", () => {
   });
 
   it("names preBlurWeight where both kernels' lane blocks had their first pad", () => {
-    for (const wgsl of [FLAME_GPU_KERNEL_WGSL, FLAME_GPU_KERNEL_4D_WGSL]) {
+    for (const wgsl of [CHAOS_GPU_KERNEL_WGSL, CHAOS_GPU_KERNEL_4D_WGSL]) {
       expect(wgsl).toMatch(
         /laneCount: u32,\n(\s*\/\/.*\n)*\s*preBlurWeight: f32,\n\s*_lanePad1: u32,/,
       );
@@ -980,20 +978,20 @@ describe("packGpuSystem fold radii kernel reads", () => {
   });
 
   it("reads every lane and its parameters off the sparse block rather than the classic literals", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("laneWeights: array<vec4f, 4>");
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("laneTypes: array<vec4u, 4>");
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("paramPool: array<vec4f, 8>");
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("laneWeights: array<vec4f, 4>");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("laneTypes: array<vec4u, 4>");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("paramPool: array<vec4f, 8>");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "applyVariation(code & 0xFFFFu, a, rng, slotIdx, code >> 16u, ringsDx, w)",
     );
     // The legacy per-type fields stay declared (frozen offsets) but unread.
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("foldRadii: array<vec4f, 3>");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("slots[slotIdx].foldRadii");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("slots[slotIdx].varParams");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("slots[slotIdx].varWeights");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("clamp(dot(p, p), 0.25, 1.0)");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("clamp(dot(b, b), 0.25, 1.0)");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("foldRadii: array<vec4f, 3>");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("slots[slotIdx].foldRadii");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("slots[slotIdx].varParams");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("slots[slotIdx].varWeights");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("clamp(dot(p, p), 0.25, 1.0)");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("clamp(dot(b, b), 0.25, 1.0)");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain(
       "clamp(p, vec3f(-1.0), vec3f(1.0))",
     );
     // The parametric julia family and curl's classic parameters
@@ -1001,14 +999,14 @@ describe("packGpuSystem fold radii kernel reads", () => {
     // fold radii do — a kernel frozen at flam3's own defaults would render
     // every parameterized document as the classic object, and no test
     // would notice.
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "let vp = vec2f(slotParam(slotIdx, po), slotParam(slotIdx, po + 1u));",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "slots[slotIdx].rowX.w * slots[slotIdx].rowX.w + FLAM3_EPS",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("trunc(1.0 * rand01");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("1.0 + p.x + 0.0 * (p.x");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("trunc(1.0 * rand01");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("1.0 + p.x + 0.0 * (p.x");
   });
 });
 
@@ -1028,7 +1026,7 @@ function expectCloseArray(
 }
 
 describe("packGpuSystem shape emitters", () => {
-  /** Slot element offsets restated directly from flame-gpu.ts's byte-layout
+  /** Slot element offsets restated directly from chaos-gpu.ts's byte-layout
    * doc (the fold-radii block's own discipline above): SLOT_EMITTER_FLAG et
    * al. at 84-88, and one EmitterPart's own 24-element (96 B) sub-layout. */
   const EMITTER_FLAG = 84;
@@ -1400,18 +1398,18 @@ describe("packGpuSystem shape emitters", () => {
   });
 
   it("declares one frozen binding-7 triangle table and a bounded kind-5 barycentric mesh sampler", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "@group(0) @binding(7) var<storage, read> emitterTriangleTable: array<f32>;",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("fn emitterDrawMesh(");
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("fn emitterDrawMesh(");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "let vBase = tableOffset + triCount + lo * 9u;",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("case 5u: { // mesh:");
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("case 5u: { // mesh:");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "return v0 * (1.0 - su) + v1 * ((1.0 - u2) * su) + v2 * (u2 * su);",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("@binding(8)");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("@binding(8)");
   });
 
   it("bakes a non-identity pose (offset, rotation, scale) forward — shapes.ts's toWorld convention", () => {
@@ -1490,7 +1488,7 @@ describe("packGpuSystem shape emitters", () => {
   it("bounds min-index overlap acceptance and keeps every posed containment formula in both dimensions", () => {
     expect(EMITTER_OVERLAP_ATTEMPTS).toBe(64);
     expect((7 / 8) ** EMITTER_OVERLAP_ATTEMPTS).toBeLessThan(0.000195);
-    for (const source of [FLAME_GPU_KERNEL_WGSL, FLAME_GPU_KERNEL_4D_WGSL]) {
+    for (const source of [CHAOS_GPU_KERNEL_WGSL, CHAOS_GPU_KERNEL_4D_WGSL]) {
       expect(source).toContain("emitterOverlapAttempts: u32,");
       expect(source).toContain("override MULTI_PART_EMITTERS: bool = true;");
       expect(source).toContain("if (!MULTI_PART_EMITTERS || partCount <= 1u)");
@@ -2280,41 +2278,41 @@ describe("packGpuSystem chaos rows (the chi lane)", () => {
   });
 });
 
-describe("FLAME_GPU_KERNEL_WGSL chi selection", () => {
+describe("CHAOS_GPU_KERNEL_WGSL chi selection", () => {
   it("declares the chaosRows binding and gates it on the params flag", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "@group(0) @binding(6) var<storage, read> chaosRows: array<f32>;",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("chaosEnabled: u32,");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("chaosEnabled: u32,");
   });
 
   it("routes every transform pick through the one pickSlot definition — the main loop and the re-fuse warm-up cannot drift", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("fn pickSlot(");
-    const calls = FLAME_GPU_KERNEL_WGSL.split("pickSlot(&rng, chiPrev)");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("fn pickSlot(");
+    const calls = CHAOS_GPU_KERNEL_WGSL.split("pickSlot(&rng, chiPrev)");
     expect(calls.length - 1).toBe(2); // warm-up + main pick, nothing else.
   });
 
   it("interpolates the CPU's own re-fuse cadence constants", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       `chiSub >= ${CHAOS_SUB_ORBIT_POINTS}u`,
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       `for (var k = 0u; k < ${WARMUP_ITERATIONS}u; k++)`,
     );
   });
 
   it("carries the chi state in the 3D chain's aux.z and the 4D chain's aux.w — each struct's free lane", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("chains[chainIdx].aux.z & 0xFFFFu");
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("chains[chainIdx].aux.z & 0xFFFFu");
+    expect(CHAOS_GPU_KERNEL_4D_WGSL).toContain(
       "chains[chainIdx].aux.w & 0xFFFFu",
     );
     // The 4D kernel takes the whole lane verbatim: binding, pickSlot and
     // cadence included.
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_4D_WGSL).toContain(
       "@group(0) @binding(6) var<storage, read> chaosRows: array<f32>;",
     );
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain("fn pickSlot(");
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_4D_WGSL).toContain("fn pickSlot(");
+    expect(CHAOS_GPU_KERNEL_4D_WGSL).toContain(
       `chiSub >= ${CHAOS_SUB_ORBIT_POINTS}u`,
     );
   });
@@ -2608,28 +2606,28 @@ describe("planGpuDispatches", () => {
   });
 });
 
-describe("FLAME_GPU_KERNEL_WGSL balloon echo", () => {
+describe("CHAOS_GPU_KERNEL_WGSL balloon echo", () => {
   it("deposits primary and echo through one histogram helper with the f32 centre floor", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("fn depositPoint(");
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("fn depositPoint(");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       `depositPoint(pp, rgb, u32(round(plotVis * ${WEIGHT_FIXED_POINT_SCALE}.0)));`,
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "let centerFloor = 1e-6 * params.echoRho;",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "depositPoint(inv, echoRgb, echoWeightFix);",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "let u = clamp(length(d) / params.echoRho, 0.0, 1.0);",
     );
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("echoBase = echoColors[li].xyz;");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("echoBase = echoColors[li].xyz;");
   });
 
   it("keeps tint echo-only and carries neither radial fade nor conformal magnification", () => {
-    expect(FLAME_GPU_KERNEL_WGSL).toContain("params.echoTintStrength");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("echoFade");
-    expect(FLAME_GPU_KERNEL_WGSL).not.toContain("echoMag");
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain("params.echoTintStrength");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("echoFade");
+    expect(CHAOS_GPU_KERNEL_WGSL).not.toContain("echoMag");
   });
 });
 
@@ -2638,16 +2636,16 @@ describe("FLAME_GPU_KERNEL_WGSL balloon echo", () => {
 // cannot execute under Vitest, so these tests can't check the variation
 // FORMULAS — that's pinned by the browser agreement harness
 // (src/app/gpu-bench/) against flame.ts's accumulateFlame. What CAN run here
-// is a plain string/regex scan of FLAME_GPU_KERNEL_WGSL's applyVariation
+// is a plain string/regex scan of CHAOS_GPU_KERNEL_WGSL's applyVariation
 // switch, pinned against KERNEL_VARIATION_INDEX: today, adding a
 // VariationType without extending the WGSL switch, or renumbering
 // KERNEL_VARIATION_INDEX against the WGSL cases, renders silently as
 // `linear` (the switch's `default`) with a green CI.
 // ---------------------------------------------------------------------------
 
-describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
+describe("CHAOS_GPU_KERNEL_WGSL variation switch", () => {
   /** Slices out just the `applyVariation` function body from a kernel
-   * source. The 4D kernel (flame-gpu-4d.ts) has OTHER switches later in its
+   * source. The 4D kernel (chaos-gpu-4d.ts) has OTHER switches later in its
    * source — a color-mode dispatch with its own `case 0u: { // structural:`
    * etc. — that would poison a whole-source case scan, so this narrows to
    * the one function between `fn applyVariation` and the next top-level
@@ -2781,7 +2779,7 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
   });
 
   it("has a case for every variation type at its index, labeled with that variation's name", () => {
-    const body = applyVariationBody(FLAME_GPU_KERNEL_WGSL);
+    const body = applyVariationBody(CHAOS_GPU_KERNEL_WGSL);
     // The `// name` label rides each case's body, so a KERNEL_VARIATION_INDEX
     // entry renumbered to point at ANOTHER variation's case fails here even
     // though the case-number SET (checked next) still matches.
@@ -2793,7 +2791,7 @@ describe("FLAME_GPU_KERNEL_WGSL variation switch", () => {
   });
 
   it("switches on exactly the KERNEL_VARIATION_INDEX values — no missing or extra cases", () => {
-    const body = applyVariationBody(FLAME_GPU_KERNEL_WGSL);
+    const body = applyVariationBody(CHAOS_GPU_KERNEL_WGSL);
     const cases = [...body.matchAll(/case (\d+)u:/g)]
       .map((m) => Number(m[1]))
       .sort((a, b) => a - b);

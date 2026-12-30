@@ -33,7 +33,7 @@ source-size and real-browser records live in
 
 `surface-material.ts` is a GLSL3 full-screen-quad sphere tracer mirroring
 `surface-de.ts`'s `estimateDistanceRefined` line for line — the same oracle
-discipline as `flame-gpu.ts`. BASE maps are packed into fixed-size (24-slot)
+discipline as `chaos-gpu.ts`. BASE maps are packed into fixed-size (24-slot)
 uniform arrays, with kaleidoscope sectors swept from three scalar uniforms
 rather than expanded into slots, so symmetry order no longer counts against
 the cap. Callers gate eligibility on the bare active-map count first, so an

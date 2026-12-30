@@ -77,7 +77,7 @@ in `docs/4d-exploration.md`; the rules are below.
 
 - **Both halves are scoped up front.** Work touching a twinned pair —
   `affine`/`affine4`, `chaos-game`/`chaos-game-4d`, `flame`/`flame-4d`,
-  `flame-gpu`/`flame-gpu-4d`, `voxel`/`voxel-4d`, `variations`/`variations4`,
+  `chaos-gpu`/`chaos-gpu-4d`, `voxel`/`voxel-4d`, `variations`/`variations4`,
   `surface-de`/`surface-de-4d`, `surface-material`/`surface-material-4d`, or
   the WGSL `affine`/`fold` cores against `affine4`/`fold4` — carries the 4D
   twin in its own plan, its own estimate and its own PR. Say it in the plan,
@@ -141,7 +141,7 @@ npm run dev           # Start Vite dev server (HTTPS, binds 0.0.0.0 for phones)
 npm run build         # Production build → dist/app/
 npm run smoke         # Headless WebGL smoke test (SwiftShader) — boots the app, asserts it renders
 npm run verify        # Browser checks by name, or --merge / --card for a whole set (docs/gates.md)
-npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching flame-gpu*, glass-* or real-light-gpu kernels, before the PR: `-- --chrome=bundled --display=:0 --duration=1`, 14 min for all of it (GitHub runs it on SwiftShader, after the merge)
+npm run bench:gpu     # Headless WebGPU flame agreement/bench (real Chrome) — pins the WGSL kernels to their CPU oracles; run after touching chaos-gpu*, flame-gpu*, glass-* or real-light-gpu kernels, before the PR: `-- --chrome=bundled --display=:0 --duration=1`, 14 min for all of it (GitHub runs it on SwiftShader, after the merge)
 npm run bench:surface # WebGPU fold-DE kernel agreement/timing — pins surface-de-gpu.ts (all cores) to its CPU oracles; add --display=:0 for real-driver timing (WITHOUT it the run is headless SwiftShader). Run it QUIET (below), never beside the test suite: a contended software device corrupts mid-run readbacks; the canary reports verdict=device-unreliable (exit 2, rerun). JUDGE THE ESCAPE ROWS ON --display=:0 — escChainKaleido's known SwiftShader-only false failure is the realization-coin-flip class the forward legs' boundary rings exclude pre-hoc; the flip cap stays untouched. Fixtures, caps, rows: docs/gpu-bench-surface.md
 npm run gpu:scratch   # Seconds-scale kernel-edit loop (docs/gate-velocity.md): one scene, one production frame + eval probe; never a gate
 npm run bench:mesh-sdf # 64³ trefoil cold-bake vs its 2s budget, BVH-vs-exact agreement
@@ -293,7 +293,7 @@ Each is stated in full, with its evidence, in the module entry named.
   `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph*`,
   `mutate-*`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets*`, `project4`,
   `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation*`, `flam3-variations*`, `vec`.
-- `docs/modules/fractal-flame-solid.md` — `flame`, `flame-*`, `voxel`, `voxel-4d`, `glass`, `glass-settings`, `glass-optics`, `glass-gpu`,
+- `docs/modules/fractal-flame-solid.md` — `flame`, `flame-*`, `chaos-gpu*`, `voxel`, `voxel-4d`, `glass`, `glass-settings`, `glass-optics`, `glass-gpu`,
   `glass-core`, `glass-formula`, `point-tiling*`.
 - `docs/modules/fractal-surface.md` — `background-shape`, `balloon`, `balloon-de`,
   `balloon-ball`, `block-de`, `surface-de` (+ `-*`), `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`

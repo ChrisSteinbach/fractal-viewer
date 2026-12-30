@@ -12,7 +12,7 @@
  * object; they do not survive a picture.
  *
  * This is also the reference image the GPU cores are eyeballed against —
- * the `flame-gpu.ts` oracle discipline's visual half, the same role
+ * the `chaos-gpu.ts` oracle discipline's visual half, the same role
  * `fold-phantom.harness.ts` plays for the fold descents.
  *
  * MEASURED VERDICT, and it is a product finding rather than a numeric one:

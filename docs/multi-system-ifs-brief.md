@@ -389,7 +389,7 @@ left for a separate design.
 
 Keep the existing oracle discipline: every GPU/GLSL change mirrors a dependency-free CPU implementation
 with property tests (`surface-de.ts` ↔ `surface-material.ts`, `flame.ts` ↔
-`flame-gpu.ts`). New properties: transition-matrix histograms (A), k=0 identity and finite-word inverse
+`chaos-gpu.ts`). New properties: transition-matrix histograms (A), k=0 identity and finite-word inverse
 order (B), certified-lower-bound checks against scheduled point clouds (B), and the same bound with the
 shape term folded in (C) — sampled `dist(p, pointCloud)` must never be _below_ the estimator's claim.
 

@@ -1,6 +1,6 @@
 /**
  * The WebGPU flame-accumulation backend's BROWSER side: plugs
- * `flame-gpu.ts`'s pure packing/planning/conversion layer into the flame
+ * `chaos-gpu.ts`'s pure packing/planning/conversion layer into the flame
  * worker session's {@link FlameAccumBackend} seam (`flame-accum-backend.ts`).
  * `flame-worker.ts` wires {@link createGpuFlameBackend} in as that seam's
  * `createGpuBackend` factory, so everything here runs INSIDE the flame
@@ -9,7 +9,7 @@
  * typed via the `webworker` lib in this project).
  *
  * Structurally this is the GPU flame-accumulation spike's driver
- * (`docs/flame-gpu-accumulation-spike.md`), on `flame-gpu.ts`'s committed
+ * (`docs/flame-gpu-accumulation-spike.md`), on `chaos-gpu.ts`'s committed
  * layouts.
  *
  * This module owns the device and every live submission: acquisition, the
@@ -36,9 +36,9 @@
  * tells the user-visible fallback story once the next `accumulate()`
  * throws.
  */
-import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../chaos/flame-gpu-wire";
+import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../chaos/chaos-gpu-wire";
 import { WARMUP_ITERATIONS } from "../chaos/chaos-game-orbit";
-import { planGpuDispatches } from "../chaos/flame-gpu-pack";
+import { planGpuDispatches } from "../chaos/chaos-gpu-pack";
 import { DOWNSAMPLE_WORKGROUP_SIZE } from "./flame-gpu-downsample";
 import { createFlameHistogram } from "./flame-histogram";
 import type { DensityEstimatorParams } from "./flame-adaptive";
@@ -416,7 +416,7 @@ export class GpuFlameBackend implements FlameAccumBackend {
    * {@link snapshotDisplay}. The class mapping is resolved CPU-side from
    * `hist` and uploaded; the occupancy prepass and the row-banded gather run
    * on the device; `convertDisplay` gives the readback the dimension's own
-   * scale — see `flame-gpu.ts`'s adaptive section for the full contract.
+   * scale — see `flame-gpu-adaptive.ts` for the full contract.
    *
    * `onBand(done, total)` is the caller's between-band supersession check
    * (see {@link FlameAccumBackend.adaptiveDisplay}): it reports cumulative

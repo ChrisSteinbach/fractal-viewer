@@ -1,19 +1,19 @@
 /**
- * The 3D Flame kernel's declarations and primitives: constants, structs,
+ * The 3D kernel's declarations and primitives: constants, structs,
  * bindings, pipeline overrides, the deposit and the RNG stream.
- * `flame-gpu.ts` composes the kernel; this is its first part. The structs
- * mirror `flame-gpu-wire.ts`'s byte layouts.
+ * `chaos-gpu.ts` composes the kernel; this is its first part. The structs
+ * mirror `chaos-gpu-wire.ts`'s byte layouts.
  */
-import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "./flame-gpu-wire";
+import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "./chaos-gpu-wire";
 import { MAX_SHAPE_PARTS } from "../shape/shapes";
 import {
   ADD_U64_WGSL,
   EMITTER_PART_STRUCT_WGSL,
   PCG_NEXT_WGSL,
   RAND01_WGSL,
-} from "./flame-gpu-wgsl-shared";
+} from "./chaos-gpu-wgsl-shared";
 
-export const FLAME_GPU_PRELUDE_WGSL = /* wgsl */ `
+export const CHAOS_GPU_PRELUDE_WGSL = /* wgsl */ `
 const ESCAPE_LIMIT: f32 = 50.0;
 const PI: f32 = 3.14159265358979;
 const EPS: f32 = 1e-12;
@@ -70,7 +70,7 @@ struct Slot {
   cumWeight: f32,
   colorIndex: f32,
   colorSpeed: f32,
-  // 1 - the map's plot weight (chaos-game.ts's resolvePlotWeight), stored
+  // 1 - the map's plot weight (chaos-game-prepare.ts's resolvePlotWeight), stored
   // as its complement so the zero default (the lens slot, the B slots, and
   // every slot before the field) reads as fully visible.
   plotHide: f32,

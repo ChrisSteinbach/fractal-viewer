@@ -1,6 +1,6 @@
 /**
- * The 4D Flame kernel's wire vocabulary: its color-kind case indices, strides
- * and byte layouts. What both dimensions share is `flame-gpu-wire.ts`'s.
+ * The 4D kernel's wire vocabulary: its color-kind case indices, strides
+ * and byte layouts. What both dimensions share is `chaos-gpu-wire.ts`'s.
  */
 import type { FourDRenderColor } from "../look/color";
 
@@ -9,7 +9,7 @@ import type { FourDRenderColor } from "../look/color";
  * {@link FourDRenderColor}'s `kind` through this table. Typed as a total
  * Record so adding a variant to `FourDRenderColor` without extending the
  * WGSL switch fails to COMPILE here, instead of silently rendering black —
- * the same guard shape as `KERNEL_VARIATION_INDEX` (flame-gpu.ts).
+ * the same guard shape as `KERNEL_VARIATION_INDEX` (chaos-gpu.ts).
  */
 export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
   structural: 0,
@@ -23,7 +23,7 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
 
 /**
  * Byte-layout contracts (WGSL struct rules; the pack* functions below write
- * ArrayBuffers to match, and `flame-gpu-4d.test.ts` pins them):
+ * ArrayBuffers to match, and `chaos-gpu-4d.test.ts` pins them):
  *
  * Params4 (uniform, {@link PARAMS4_BYTES} = 480):
  *   0 projX vec4f | 16 projY vec4f | 32 projW vec4f | 48 projS vec4f
@@ -49,7 +49,7 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   368 scheduleTotalWeight f32 | 372 chaosEnabled u32 (zero = no chi
  *   rows — binding 6 is then an unread alias, the echoColors idiom) |
  *   376 emitterOverlapAttempts u32 (the host-packed runtime loop bound,
- *   `flame-gpu-wire.ts`'s {@link EMITTER_OVERLAP_ATTEMPTS}) | 380 depthZ f32
+ *   `chaos-gpu-wire.ts`'s {@link EMITTER_OVERLAP_ATTEMPTS}) | 380 depthZ f32
  *   (the depth lift's z amount, `depth-lift.ts`; zero = off, the old pad's
  *   default)
  *   384 colorMin vec4f (raw authored XYZ minima; w = the depth lift's w
@@ -103,8 +103,8 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   system and its 4D lift render different objects.
  *   368 emitterFlag u32 | 372 emitterPartCount u32 | 376
  *   emitterTotalWeight f32 | 380 emitterFallbackPart u32 | 384 emitterParts
- *   array<EmitterPart, {@link MAX_SHAPE_PARTS}> (768 B) — flame-gpu-wire.ts's
- *   Slot entry VERBATIM, `writeSlot4Emitter` calling `flame-gpu-emitters.ts`'s
+ *   array<EmitterPart, {@link MAX_SHAPE_PARTS}> (768 B) — chaos-gpu-wire.ts's
+ *   Slot entry VERBATIM, `writeSlot4Emitter` calling `chaos-gpu-emitters.ts`'s
  *   dimension-free `writeEmitterPart`/triangle-table builders/
  *   `emitterPartWeight` rather than restating them (the shape vocabulary
  *   is 3D always, and a shared `EmitterPart` layout is what lets this
@@ -127,7 +127,7 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  *   five of eight lanes, appended so the complete old 1232-byte Slot4 is
  *   unchanged.
  *   1296 SPARSE LANE BLOCK — the 3D Slot's block verbatim in shape and
- *   encoding (flame-gpu-lanes.ts's `writeSlotLanes` writes both), appended past
+ *   encoding (chaos-gpu-lanes.ts's `writeSlotLanes` writes both), appended past
  *   the complete legacy Slot4: 1296 laneCount u32 | 1300 preBlurWeight f32
  *   (the first pad word, zero = none) + pad | 1312 laneWeights
  *   array<vec4f, 4> | 1376 laneTypes array<vec4u, 4> (`type | paramOffset
@@ -178,12 +178,12 @@ export const KERNEL_COLOR_KIND: Record<FourDRenderColor["kind"], number> = {
  * balloon LUT is the separate echoColors table at binding 5.
  *
  * chaosRows: array<f32> at binding 6 — the graph-directed selection rows
- * (flame-gpu-pack.ts's `packChaosRowsTable` layout, the SAME helper: per-BASE-row
+ * (chaos-gpu-pack.ts's `packChaosRowsTable` layout, the SAME helper: per-BASE-row
  * totals, then one cumulative row per base over the EXPANDED slots), read
  * only when `chaosEnabled` is 1; a chi-free document aliases the binding to
  * `colors` exactly as an echo-less one aliases binding 5.
  *
- * emitterTriangleTable: array<f32> at binding 7 — flame-gpu.ts's SAME
+ * emitterTriangleTable: array<f32> at binding 7 — chaos-gpu.ts's SAME
  * gear/mesh area-CDF regions (this kernel's `writeSlot4Emitter` calls those
  * builders directly); a document with no triangulated emitter part aliases
  * the binding to `colors`, the same idiom.

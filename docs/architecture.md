@@ -1439,7 +1439,7 @@ is two compiled variants behind a `SURFACE_FOLDS` define — the
 affine-ladder body unchanged, or a fold-frontier body mirroring the oracle's
 `descendFold` — flipped by `setSurfaceSystem` in a rare, session-set-scale
 program rebuild, never per frame. It is the same
-CPU-oracle-to-GPU mirror discipline as `flame.ts` <-> `flame-gpu.ts`: the
+CPU-oracle-to-GPU mirror discipline as `flame.ts` <-> `chaos-gpu.ts`: the
 tested, dependency-free module is the source of truth, and the shader is a
 hand-kept-in-lockstep port, not an independent implementation. Unlike the
 flame/solid renders, there is no accumulation to converge, so the mode reuses
@@ -1798,7 +1798,7 @@ or a WebGPU compute-shader backend, chosen per render behind a
 validation passed), with CPU as the universal fallback and the ground truth
 the GPU path is measured against. The WGSL kernel and its pure packing/
 dispatch-planning/histogram-conversion layer live behind
-`src/chaos/flame-gpu.ts` and its `flame-gpu-*` parts (dependency-free and Vitest-tested); `src/flame/
+`src/chaos/chaos-gpu.ts` and its `chaos-gpu-*` parts (dependency-free and Vitest-tested); `src/flame/
 flame-gpu-backend.ts` drives it from inside the worker behind the
 `FlameAccumBackend` seam. The kernel is a line-for-line WGSL port of
 `accumulateFlame`'s inlined stepping logic (same transform pick, affine/
@@ -1855,7 +1855,7 @@ fallback once supersampling pushes the histogram past that ceiling
 (`flame-gpu-backend.ts`).
 
 The 4D flame render takes the same GPU path: `src/chaos/
-flame-gpu-4d.ts` lifts the kernel one dimension — 4x4+translation affines,
+chaos-gpu-4d.ts` lifts the kernel one dimension — 4x4+translation affines,
 the `variations4` registry, the 20-coefficient rotor+camera projection, the
 four `FourDRenderColor` modes, and the soft w-slice's fractional weights
 carried through the integer histogram as a x256 fixed-point factor —
@@ -2093,6 +2093,11 @@ the same way:
 On 30 December each part got its folder. Before that, `src/fractal/` held what is
 calculated and `src/app/` all the rest, so that each renderer lay in both.
 
+A file that renderers share does not carry the name of one. The chaos game on the
+graphics card was called `flame-gpu*`, and Glass took its kernels from there; it is
+`chaos-gpu*` now. The `surface-de*` files in `distance/` keep their name: the surface
+in it is the fractal's, not the renderer that is called after it.
+
 ### What holds for the whole project
 
 A change can be fine for what it is meant to do while the project as a whole gets
@@ -2263,12 +2268,12 @@ opened afterwards ([What holds for the whole project](#what-holds-for-the-whole-
 | `surface-de-4d.ts`                 |  5,731 |   181 |
 | `surface-compute.ts`               |  4,654 |   935 |
 | `surface-de.ts`                    |  4,591 |   187 |
-| `flame-gpu.ts`                     |  4,053 |   165 |
+| `chaos-gpu.ts`                     |  4,053 |   165 |
 | `surface-material-4d.ts`           |  3,968 |    28 |
 | `control-spec.ts`                  |  3,291 |    79 |
 | `persist.ts`                       |  3,201 |   485 |
 | `main.ts`                          |  2,868 |   978 |
-| `flame-gpu-4d.ts`                  |  2,844 |   220 |
+| `chaos-gpu-4d.ts`                  |  2,844 |   220 |
 | `mesh-shapes.ts`                   |  2,266 |    59 |
 | `variations.ts`                    |  2,196 |   656 |
 | `morph.ts`                         |  2,162 |    92 |

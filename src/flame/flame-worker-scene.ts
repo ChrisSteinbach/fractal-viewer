@@ -15,8 +15,8 @@ import { prepareChaosGame } from "../chaos/chaos-game-prepare";
 import type { PreparedChaosGame } from "../chaos/chaos-game-prepare";
 import { prepareChaosGame4 } from "../chaos/chaos-game-prepare-4d";
 import type { PreparedChaosGame4 } from "../chaos/chaos-game-prepare-4d";
-import { findSlotCapacityOverflow } from "../chaos/flame-gpu-lanes";
-import type { SlotCapacityOverflow } from "../chaos/flame-gpu-lanes";
+import { findSlotCapacityOverflow } from "../chaos/chaos-gpu-lanes";
+import type { SlotCapacityOverflow } from "../chaos/chaos-gpu-lanes";
 import {
   fourDColorNeedsAttribute,
   sameFourDRenderColorInputs,

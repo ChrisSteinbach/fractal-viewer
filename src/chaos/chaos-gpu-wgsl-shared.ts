@@ -1,5 +1,5 @@
 /**
- * The WGSL both Flame kernels emit identically: the `EmitterPart` struct, the
+ * The WGSL both kernels emit identically: the `EmitterPart` struct, the
  * emulated-u64 add, the PCG stream, the lane helpers and the map pick. None of
  * it depends on the dimension of a point, so it has one text; each dimension
  * writes its own comment above the items it introduces differently.

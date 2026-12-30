@@ -21,7 +21,7 @@ import type { Vec4 } from "../shape/vec";
  * the exactly-one-`rng()`-draw discipline are that function's, word for word
  * — see its doc.
  *
- * Exported so a future hand-inlined 4D hot loop (a `flame-gpu.ts`-style
+ * Exported so a future hand-inlined 4D hot loop (a `chaos-gpu.ts`-style
  * accumulator) can pick a transform the exact same way {@link stepOrbit4}
  * does, without paying for `stepOrbit4`'s per-call `OrbitStep4` allocation.
  */

@@ -249,7 +249,7 @@ export async function runSs1DisplayDownsampleCheck(): Promise<
 > {
   // The first 3D scenario's system: this check pins the SHARED downsample
   // kernel's scale-1 pass-through path (dimension-independent — the 4D
-  // programs drive the very same kernel; see flame-gpu-4d.ts's module doc),
+  // programs drive the very same kernel; see chaos-gpu-4d.ts's module doc),
   // so one dimension's system suffices.
   const def = SCENARIOS.find((s): s is ScenarioDef3D => s.kind === "3d");
   if (!def) {

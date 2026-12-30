@@ -2,13 +2,13 @@
  * The 3D kernel's slot stage: one map's step (affine or emitter sample, the
  * variation blend, the post) and the pick of the next map.
  */
-import { pickSlotWgsl } from "./flame-gpu-wgsl-shared";
+import { pickSlotWgsl } from "./chaos-gpu-wgsl-shared";
 
 const NEEDLE_NOTE = `\
     // "needle", not "target": target is a WGSL reserved identifier.
 `;
 
-export const FLAME_GPU_SLOT_WGSL = /* wgsl */ `\
+export const CHAOS_GPU_SLOT_WGSL = /* wgsl */ `\
 // One slot's full map: affine, then the weighted variation blend (left to
 // right, so stochastic variations consume the RNG in list order), then the
 // symmetry post-rotation. Mirrors accumulateFlame's inlined stepOrbit body —

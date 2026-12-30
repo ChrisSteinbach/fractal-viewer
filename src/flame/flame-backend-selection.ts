@@ -7,7 +7,7 @@
  */
 import { accumulateFlame } from "./flame";
 import { clampSupersampleToBudget } from "./flame-histogram";
-import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "../chaos/flame-gpu-wire";
+import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "../chaos/chaos-gpu-wire";
 import {
   describeError,
   FlameGpuUnavailableError,

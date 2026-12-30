@@ -9,9 +9,9 @@ import {
   COLOR_FIXED_POINT_SCALE,
   WEIGHT_FIXED_POINT_SCALE,
   WORKGROUP_SIZE,
-} from "./flame-gpu-wire";
+} from "./chaos-gpu-wire";
 
-export const FLAME_GPU_ACCUMULATE_4D_WGSL = /* wgsl */ `\
+export const CHAOS_GPU_ACCUMULATE_4D_WGSL = /* wgsl */ `\
 @compute @workgroup_size(${WORKGROUP_SIZE})
 fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
   let chainIdx = gid.x;
@@ -30,7 +30,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
   var chiSub = chains[chainIdx].aux.w >> 16u;
 
   for (var n = 0u; n < params.itersPerInvocation; n++) {
-    // Sub-orbit re-fuse (chaos-game.ts's CHAOS_SUB_ORBIT_POINTS) —
+    // Sub-orbit re-fuse (chaos-game-orbit.ts's CHAOS_SUB_ORBIT_POINTS) —
     // accumulateFlame4's chi block, per chain, four coordinates: every K
     // PLOTTED points, reseed the orbit from the one stream, reset to the
     // entry pick, and warm the fresh orbit up unrecorded, or a
@@ -121,7 +121,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
     if (PLOT) {
       var pp = pos;
       // Scheduled-hybrid post-word — the 3D kernel's plot-time schedule
-      // stage verbatim, one dimension up (chaos-game-4d.ts's plotPoint4:
+      // stage verbatim, one dimension up (chaos-game-orbit-4d.ts's plotPoint4:
       // post-word THEN lens, one rand01 draw per level, applySlot on a B
       // slot is the plain 4D affine, adopt-only-if-finite with fallback to
       // the pre-word point). Zero draws and byte-identical at depth 0.
@@ -180,7 +180,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
       // Depth lift (depth-lift.ts): the PLOTTED point, after post-word and
       // lens, rises (c - 1/2) * depthZ in z and moves to its producing BASE
       // map's sheet in w — depthOffsetsW's amount * (spread - 1/2), the
-      // spread chaos-game.ts's derivedColorIndex (i / (n - 1), 1/2 alone).
+      // spread chaos-game-prepare.ts's derivedColorIndex (i / (n - 1), 1/2 alone).
       if (params.depthZ != 0.0) {
         pp.z = pp.z + params.depthZ * (colorCoord - 0.5);
       }

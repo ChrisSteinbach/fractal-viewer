@@ -351,7 +351,7 @@ export function buildQJuliaDE(
 /**
  * The quaternion Julia distance estimate (module doc) — the f64 oracle a
  * GLSL variant and WGSL core WOULD mirror line for line, under the
- * `flame-gpu.ts` discipline the rest of this family follows. Neither
+ * `chaos-gpu.ts` discipline the rest of this family follows. Neither
  * exists, and neither will: a renderer of this object's own is refused by
  * measurement (module doc). What DOES consume this module is the
  * escape-time CHAIN, which takes the exact `2|q|` derivative below for a

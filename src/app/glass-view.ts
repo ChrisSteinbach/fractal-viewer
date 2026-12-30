@@ -1,7 +1,7 @@
 /** The live Glass renderer's document inputs and moving quality policy.
  * Both dimensions share the skin and picture; only the 4D view supplies a
  * rotor and a slice. See docs/rounded-glass.md. */
-import { findSlotCapacityOverflow } from "../chaos/flame-gpu-lanes";
+import { findSlotCapacityOverflow } from "../chaos/chaos-gpu-lanes";
 import { glassGrid, glassMeasure, glassOrbitFrame } from "../glass/glass";
 import {
   glassTint,

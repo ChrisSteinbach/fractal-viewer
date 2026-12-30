@@ -35,7 +35,7 @@
  * {@link prepareChaosGame4}, {@link pickIndex4},
  * {@link stepOrbit4}, {@link plotPoint4} — the 4D twins of `chaos-game-prepare.ts`'s
  * `prepareChaosGame`/`pickIndex`/`stepOrbit`/`plotPoint`. This is what lets a
- * future 4D histogram accumulator (a `flame-gpu.ts`-style hand-inlined hot loop)
+ * future 4D histogram accumulator (a `chaos-gpu.ts`-style hand-inlined hot loop)
  * drive the exact same tested stepping logic {@link runChaosGame4} does, rather
  * than duplicating it a third time. `runChaosGame4` itself is refactored to call
  * these seams, but its RNG consumption order is unchanged bit-for-bit — see the

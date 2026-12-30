@@ -15,7 +15,7 @@ const VALID_VARIATION_TYPES = new Set<string>(VARIATION_TYPES);
  * Cap on variations per transform when decoding untrusted input: one entry per
  * distinct warp. Every producer treats a variation list as a type -> weight map
  * (see `types.ts`'s {@link Variation}), so a longer list is either redundant or
- * hand-crafted. The GPU flame Slot's sparse lanes (`flame-gpu-wire.ts`'s
+ * hand-crafted. The GPU flame Slot's sparse lanes (`chaos-gpu-wire.ts`'s
  * `MAX_SLOT_LANES`) are a separate, smaller budget: a decoded blend wider
  * than they hold renders on the CPU accumulator with a disclosed reason,
  * for that document only.

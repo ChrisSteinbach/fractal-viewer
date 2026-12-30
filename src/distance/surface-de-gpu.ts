@@ -30,7 +30,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  * (~672 bytes) spilling to scratch memory.
  *
  * This module carries the WGSL source generator and the buffer-packing
- * layer, following the `flame.ts` ↔ `flame-gpu.ts` oracle discipline one
+ * layer, following the `flame.ts` ↔ `chaos-gpu.ts` oracle discipline one
  * render mode over: the kernel mirrors `surface-de.ts`'s
  * {@link estimateDistance} — the `descendFold` refine=FALSE path, exactly
  * the estimator the fold GLSL marches (surface-de.ts MIRROR NOTE) — term

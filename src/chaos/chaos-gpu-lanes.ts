@@ -1,6 +1,6 @@
 /**
  * A Slot's sparse variation lanes: each variation's parameter tuple, the
- * capacity check, and the one writer both Flame packers use. Dimension-free:
+ * capacity check, and the one writer both packers use. Dimension-free:
  * `Variation[]` is shared by `Transform` and `Transform4`, and Slot and Slot4
  * differ only in where the lane block starts.
  */
@@ -60,12 +60,12 @@ import {
   KERNEL_VARIATION_INDEX,
   MAX_SLOT_LANES,
   MAX_SLOT_PARAM_FLOATS,
-} from "./flame-gpu-wire";
+} from "./chaos-gpu-wire";
 
 /**
  * Element offsets within the sparse lane block, shared by Slot and Slot4: each
  * packer knows where its own block starts and hands that to
- * {@link writeSlotLanes}. The layout itself is `flame-gpu-wire.ts`'s Slot doc:
+ * {@link writeSlotLanes}. The layout itself is `chaos-gpu-wire.ts`'s Slot doc:
  * `laneCount` + 3 pad words, then {@link MAX_SLOT_LANES} weights,
  * {@link MAX_SLOT_LANES} type codes, and the {@link MAX_SLOT_PARAM_FLOATS}-float
  * parameter pool.
@@ -328,7 +328,7 @@ export function findSlotCapacityOverflow(
 /** Thrown by {@link packVariations} for a list past the slot's capacity —
  * a `RangeError`, so callers that predate the sparse lanes still classify it
  * as an input-range failure. */
-export class FlameGpuSlotCapacityError extends RangeError {
+export class GpuSlotCapacityError extends RangeError {
   constructor(readonly demand: SlotLaneDemand) {
     super(
       `packGpuSystem: transform needs ${demand.lanes} variation lanes and ` +
@@ -336,7 +336,7 @@ export class FlameGpuSlotCapacityError extends RangeError {
         `MAX_SLOT_LANES (${MAX_SLOT_LANES}) and MAX_SLOT_PARAM_FLOATS ` +
         `(${MAX_SLOT_PARAM_FLOATS})`,
     );
-    this.name = "FlameGpuSlotCapacityError";
+    this.name = "GpuSlotCapacityError";
   }
 }
 
@@ -356,11 +356,11 @@ export interface PackedSlotLanes {
  * parameters packs both tuples, exactly as `composeVariations` resolves
  * each entry on its own.
  *
- * Throws {@link FlameGpuSlotCapacityError} past {@link MAX_SLOT_LANES} lanes
+ * Throws {@link GpuSlotCapacityError} past {@link MAX_SLOT_LANES} lanes
  * or {@link MAX_SLOT_PARAM_FLOATS} pool floats. Callers gate on
  * {@link findSlotCapacityOverflow} first; the throw is the backstop.
  *
- * Exported for `flame-gpu-4d.ts`, which writes the same packing at Slot4's
+ * Exported for `chaos-gpu-4d.ts`, which writes the same packing at Slot4's
  * own offsets.
  */
 export function packVariations(
@@ -377,7 +377,7 @@ export function packVariations(
     pool.push(...variationLaneParams(v));
   }
   const demand = { lanes: codes.length, paramFloats: pool.length };
-  if (!slotLaneDemandFits(demand)) throw new FlameGpuSlotCapacityError(demand);
+  if (!slotLaneDemandFits(demand)) throw new GpuSlotCapacityError(demand);
   return { codes, weights, pool };
 }
 

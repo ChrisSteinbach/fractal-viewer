@@ -3608,7 +3608,7 @@ describe("FlameWorkerSession GPU adaptive display", () => {
 // 4D session through the SAME unified runChunk/FlameAccumBackend seam as a 3D
 // one — there is no separate synchronous runChunk4 loop anymore.
 // `gpuPreference: "auto"` tries the `createGpuBackend4` factory
-// (`flame-gpu-4d.ts`'s WGSL kernel), falling back to Cpu4DFlameBackend on any
+// (`chaos-gpu-4d.ts`'s WGSL kernel), falling back to Cpu4DFlameBackend on any
 // failure and ratcheting `gpuFailed` exactly like the 3D path's
 // `createGpuBackend`/`CpuFlameBackend` does; a 4D session never calls the 3D
 // factory, and a 3D session never calls the 4D one (see `createBackend`'s

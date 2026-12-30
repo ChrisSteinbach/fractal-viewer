@@ -260,7 +260,7 @@ Measured on real commits:
 | `gpu-flame-bench.mjs`      | full            | full — agreement dependency      |
 | `gpu-bench-diagnostics.ts` | full            | full — agreement dependency      |
 | `gpu-ci-impact.ts`         | full            | full — selection's own machinery |
-| `src/chaos/flame-gpu.ts`   | full            | full — agreement dependency      |
+| `src/chaos/chaos-gpu.ts`   | full            | full — agreement dependency      |
 | `scripts/tsconfig.json`    | full            | full — unclassified (non-module) |
 
 On the stale-bundle change's own 39-file diff that collapsed 38 reasons to

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_EMITTER_TRIANGLE_TABLE_BYTES } from "./flame-gpu-emitters";
-import { buildFlameGpuPointTilingKernel } from "./flame-gpu";
+import { MAX_EMITTER_TRIANGLE_TABLE_BYTES } from "./chaos-gpu-emitters";
+import { buildChaosGpuPointTilingKernel } from "./chaos-gpu";
 import {
   POINT_TILING_GPU_AUX_MAX_BYTES,
   POINT_TILING_GPU_F32_ROUNDING_REL_EPS,
@@ -316,7 +316,7 @@ describe("point tiling GPU packing", () => {
 
   it("generates binding-8 state only for the active kernel source", () => {
     const packed = packGpuPointTiling(finitePlan("a3"), null, 1);
-    const source = buildFlameGpuPointTilingKernel(pointTilingGpuWgsl(packed));
+    const source = buildChaosGpuPointTilingKernel(pointTilingGpuWgsl(packed));
     expect(source).toContain("@group(0) @binding(8)");
     expect(source).toContain("vec4f(pp, 0.0), pointTilingState, chainIdx");
     expect(source).toContain("pointTilingAuxU(record + 3u)");

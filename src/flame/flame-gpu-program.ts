@@ -4,17 +4,17 @@
  * `flame-gpu-resources.ts` builds GPU objects from. Packing only — no device.
  */
 import {
-  FLAME_GPU_KERNEL_WGSL,
-  buildFlameGpuPointTilingKernel,
-} from "../chaos/flame-gpu";
-import { PARAMS_ITERS_OFFSET_BYTES } from "../chaos/flame-gpu-wire";
+  CHAOS_GPU_KERNEL_WGSL,
+  buildChaosGpuPointTilingKernel,
+} from "../chaos/chaos-gpu";
+import { PARAMS_ITERS_OFFSET_BYTES } from "../chaos/chaos-gpu-wire";
 import { WARMUP_ITERATIONS } from "../chaos/chaos-game-orbit";
 import {
   packGpuChains,
   packGpuColorLUT,
   packGpuParams,
   packGpuSystem,
-} from "../chaos/flame-gpu-pack";
+} from "../chaos/chaos-gpu-pack";
 import {
   convertGpuDisplayHistogram,
   convertGpuHistogram,
@@ -27,15 +27,15 @@ import {
   pointTilingGpuWgsl,
 } from "../chaos/point-tiling-gpu";
 import {
-  FLAME_GPU_KERNEL_4D_WGSL,
-  buildFlameGpuPointTilingKernel4,
-} from "../chaos/flame-gpu-4d";
-import { PARAMS4_ITERS_OFFSET_BYTES } from "../chaos/flame-gpu-4d-wire";
+  CHAOS_GPU_KERNEL_4D_WGSL,
+  buildChaosGpuPointTilingKernel4,
+} from "../chaos/chaos-gpu-4d";
+import { PARAMS4_ITERS_OFFSET_BYTES } from "../chaos/chaos-gpu-4d-wire";
 import {
   packGpuChains4,
   packGpuParams4,
   packGpuSystem4,
-} from "../chaos/flame-gpu-4d-pack";
+} from "../chaos/chaos-gpu-4d-pack";
 import type { FlameHistogram } from "./flame-histogram";
 import type {
   GpuBackendRequest,
@@ -110,7 +110,7 @@ export interface GpuProgramSpec {
    * allocation/upload for the chi-free common case. */
   chaosRows?: ArrayBuffer;
   /** Every triangulated shape-emitter part's CDF/vertex table (gear or
-   * catalog mesh; flame-gpu.ts's binding-7 `emitterTriangleTable`). The
+   * catalog mesh; chaos-gpu.ts's binding-7 `emitterTriangleTable`). The
    * historical packer field remains `gearTable`; absent aliases binding 7
    * to `colors`, and each slot's own flag/kind gates shader reads. */
   gearTable?: ArrayBuffer;
@@ -130,7 +130,7 @@ export interface GpuProgramSpec {
   progressiveFilterRadius: number;
 }
 
-/** Pack `request` into the 3D program (`flame-gpu.ts`). Throws what the
+/** Pack `request` into the 3D program (`chaos-gpu.ts`). Throws what the
  * packers throw, so a factory awaiting a backend rejects with it. */
 export function flameGpuProgram(request: GpuBackendRequest): GpuProgramSpec {
   if (request.pointTilingPlan) {
@@ -165,8 +165,8 @@ export function flameGpuProgram(request: GpuBackendRequest): GpuProgramSpec {
   return {
     label: "3D kernel",
     kernel: pointTiling
-      ? buildFlameGpuPointTilingKernel(pointTilingGpuWgsl(pointTiling))
-      : FLAME_GPU_KERNEL_WGSL,
+      ? buildChaosGpuPointTilingKernel(pointTilingGpuWgsl(pointTiling))
+      : CHAOS_GPU_KERNEL_WGSL,
     multiPartEmitters: packed.multiPartEmitters,
     params: packGpuParams({
       projection: request.projection,
@@ -209,7 +209,7 @@ export function flameGpuProgram(request: GpuBackendRequest): GpuProgramSpec {
   };
 }
 
-/** The 4D twin of {@link flameGpuProgram}: `flame-gpu-4d.ts`'s program, the
+/** The 4D twin of {@link flameGpuProgram}: `chaos-gpu-4d.ts`'s program, the
  * kernel pinned against `accumulateFlame4`. Note the 4D dimension-named
  * readback converters over the shared x256 weighted layout. */
 export function flameGpuProgram4(request: GpuBackendRequest4): GpuProgramSpec {
@@ -242,8 +242,8 @@ export function flameGpuProgram4(request: GpuBackendRequest4): GpuProgramSpec {
   return {
     label: "4D kernel",
     kernel: pointTiling
-      ? buildFlameGpuPointTilingKernel4(pointTiling)
-      : FLAME_GPU_KERNEL_4D_WGSL,
+      ? buildChaosGpuPointTilingKernel4(pointTiling)
+      : CHAOS_GPU_KERNEL_4D_WGSL,
     multiPartEmitters: packed.multiPartEmitters,
     params: packGpuParams4({
       projection: request.projection,

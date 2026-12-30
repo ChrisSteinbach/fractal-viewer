@@ -2989,7 +2989,7 @@ export const SCENARIOS: ScenarioDef[] = [
     // default-equivalent 1.0.
     maeThreshold: 1.0,
     // Uniquely pins: the 4D kernel's chi lane — pickSlot's row draw over
-    // packGpuSystem4's transferred table (flame-gpu.ts's shared
+    // packGpuSystem4's transferred table (chaos-gpu.ts's shared
     // packChaosRowsTable), the selection state in the 4D chain's aux.w
     // (its one free lane), and chi COMPOSED with the kaleidoscope
     // expansion, which no other chi leg exercises.

@@ -1,7 +1,7 @@
 /**
  * flam3's density estimation: the finished frame's density-adaptive
  * downsample, in the linear accumulation domain. The class map here is the one
- * definition the CPU scatter and `flame-gpu.ts`'s gather both consume.
+ * definition the CPU scatter and `chaos-gpu.ts`'s gather both consume.
  */
 import { createFlameHistogram } from "./flame-histogram";
 import type { FlameHistogram } from "./flame-histogram";
@@ -38,7 +38,7 @@ const RADIUS_QUANTUM = 0.5;
 
 /**
  * Side length (source cells) of one occupancy tile in the GPU adaptive
- * port's occupied-footprint clip (`flame-gpu.ts`'s adaptive section). Small
+ * port's occupied-footprint clip (`flame-gpu-adaptive.ts`). Small
  * enough that a tile is a fine-grained emptiness probe and the occupied
  * bounding box hugs the content, large enough that the table stays small
  * (~1/16th of the histogram's cell count). Chosen by measurement on the
@@ -544,7 +544,7 @@ function runAdaptiveScatter(
  * leg B (every pair's MAD within 0.63 and lit coverage within 0.4 points).
  *
  * Every output cell is a pure function of the class map and the sources, so
- * the GPU port (`flame-gpu.ts`) computes the same sum as a GATHER — each
+ * the GPU port (`chaos-gpu.ts`) computes the same sum as a GATHER — each
  * output cell visits sources within the widest class's reach and weights
  * each by the source's own class — differing only in summation order and
  * f32 arithmetic, which `npm run bench:gpu`'s adaptive leg pins.

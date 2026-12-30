@@ -1120,7 +1120,7 @@ describe("snowCrystal", () => {
 });
 
 describe("the 4D flame presets", () => {
-  // The 4D flame path (CPU `flame-4d.ts` + WGSL `flame-gpu-4d.ts`) shipped
+  // The 4D flame path (CPU `flame-4d.ts` + WGSL `chaos-gpu-4d.ts`) shipped
   // with no preset reaching it — every flame-hinted preset is flat — so the
   // gate these three owe is the non-flatness one: a `w` block that silently
   // dropped would leave each of them a legal flat system that renders

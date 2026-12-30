@@ -76,7 +76,7 @@ export class FlameGpuAdaptiveAbortError extends Error {}
 
 /**
  * One accumulation run's engine — the seam a WebGPU accumulator
- * (`flame-gpu.ts`) plugs into alongside the CPU implementation below. The
+ * (`chaos-gpu.ts`) plugs into alongside the CPU implementation below. The
  * session (`FlameWorkerSession.runChunk`) drives whichever backend is current in chunks and
  * snapshots it on the redisplay cadence; nothing outside this interface
  * (and `FlameBackendSelection.createBackend`, which chooses an implementation) knows which engine
@@ -153,7 +153,7 @@ export interface FlameAccumBackend {
    * `displayWidth`/`displayHeight`, unconditionally overwritten exactly like
    * `snapshotDisplay`'s; `hist` is the full-resolution snapshot the caller
    * already holds (the class mapping is resolved from it CPU-side — see
-   * `flame-gpu.ts`'s adaptive section). `params` are the LIVE estimator
+   * `flame-gpu-adaptive.ts`). `params` are the LIVE estimator
    * params, re-read per call: this is the pass a finished-frame estimator
    * edit re-runs.
    *
@@ -256,7 +256,7 @@ export interface GpuBackendRequest {
 /**
  * Everything a `createGpuBackend4` factory needs to stand up one 4D
  * accumulation's worth of GPU state — the 4D twin of
- * {@link GpuBackendRequest}, carrying exactly what `flame-gpu-4d.ts`'s
+ * {@link GpuBackendRequest}, carrying exactly what `chaos-gpu-4d.ts`'s
  * packers consume. `projection`, `view`, and `color` are the SAME objects
  * the CPU oracle (`accumulateFlame4`, via `Cpu4DFlameBackend`) takes, so
  * the two engines cannot disagree on what is being rendered. There is no

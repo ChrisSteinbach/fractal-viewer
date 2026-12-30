@@ -225,7 +225,7 @@ describe("lerpSystem variations", () => {
 
     // The union is keyed by TYPE rather than concatenated, so no morph
     // sample can ever carry more variations than the vocabulary has types —
-    // the bound `flame-gpu.ts`'s fixed-count variation lanes rely on.
+    // the bound `chaos-gpu.ts`'s fixed-count variation lanes rely on.
     expect(types).toHaveLength(VARIATION_TYPES.length);
     expect(new Set(types).size).toBe(VARIATION_TYPES.length);
   });

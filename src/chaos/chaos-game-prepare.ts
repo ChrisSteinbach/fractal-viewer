@@ -177,7 +177,7 @@ export function compactPoints<T extends Float32Array | Uint8Array>(
  * of, and `0 / 0` would not be one). This is the ONE definition of that
  * derived slot — {@link prepareChaosGame}, `chaos-game-4d.ts`'s
  * {@link import("./chaos-game-prepare-4d").prepareChaosGame4}, both WGSL packers
- * (`flame-gpu.ts` / `flame-gpu-4d.ts`), `morph.ts`'s absent-side fallback and
+ * (`chaos-gpu.ts` / `chaos-gpu-4d.ts`), `morph.ts`'s absent-side fallback and
  * the transform editor's readout all resolve through it, so a flame's colors
  * cannot drift between the CPU oracle, the GPU kernel and the UI.
  *
@@ -457,8 +457,8 @@ export function effectiveSymmetryOrder(
  * kaleidoscope).
  *
  * The ONE table {@link prepareChaosGame}, `chaos-game-prepare-4d.ts`'s
- * `prepareChaosGame4` and both GPU flame packers (`flame-gpu.ts`,
- * `flame-gpu-4d.ts`) build, so a crossfading kaleidoscope (`morph.ts`'s
+ * `prepareChaosGame4` and both GPU flame packers (`chaos-gpu.ts`,
+ * `chaos-gpu-4d.ts`) build, so a crossfading kaleidoscope (`morph.ts`'s
  * symmetry rule) thins identically on every engine. At the default blend the
  * result is exactly the base weights (`x * 1 === x`), so a document without
  * a blend draws byte for byte as before; at 0 the copies' zero-width

@@ -4,7 +4,7 @@
  * fixed downsample and the adaptive gather both write. The dimension-named
  * pairs are the backend's seams; the arithmetic is the same because both
  * kernels share one bucket layout and both fixed-point scales
- * (`flame-gpu-wire.ts`).
+ * (`chaos-gpu-wire.ts`).
  */
 import { createFlameHistogram } from "./flame-histogram";
 import type { FlameHistogram } from "./flame-histogram";
@@ -12,7 +12,7 @@ import {
   COLOR_FIXED_POINT_SCALE,
   HIST_U32_PER_BUCKET,
   WEIGHT_FIXED_POINT_SCALE,
-} from "../chaos/flame-gpu-wire";
+} from "../chaos/chaos-gpu-wire";
 
 /**
  * Combine an emulated-u64 (lo, hi) word pair into a JS number — the inverse
@@ -200,7 +200,7 @@ export function convertGpuHistogram4(
  * (the kernel's own 1/256 color scale removes only the
  * `COLOR_FIXED_POINT_SCALE` half); this conversion divides that remaining
  * factor out of all four channels — which is the whole reason the downsample
- * WGSL needs no 4D variant (see `flame-gpu-4d.ts`'s module doc).
+ * WGSL needs no 4D variant (see `chaos-gpu-4d.ts`'s module doc).
  */
 export function convertGpuDisplayHistogram4(
   data: Float32Array,
