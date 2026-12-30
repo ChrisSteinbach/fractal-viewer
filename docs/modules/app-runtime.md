@@ -138,8 +138,9 @@ sessions, 4D view, and image/video export.
   cuts no undo checkpoint and cannot cancel itself. Flame lands at rest.
 - `frame-loop.ts` — one animation frame (tested): the logic phase that
   advances every tween and show, then the render phase that paints whichever
-  renderer is up. Offline export calls the two at virtual times; a timeline
-  clip takes the loop over while it is made.
+  renderer is up, then a look at the view it has shown (`address-view.ts`).
+  Offline export calls the first two at virtual times; a timeline clip takes the
+  loop over while it is made.
 - `cloud-arrival.ts` — what a generated cloud owes when it lands (tested): the
   upload, a fresh or saved view on a change of dimension, the framing, the
   renderer a load asked for and the flame backdrop.
@@ -286,10 +287,12 @@ sessions, 4D view, and image/video export.
   `compose-panel.ts` — wiring only, as `compose-shows.ts` is: the Surface
   renderer; the other renderers beside Points; editing and moving between
   documents; the panel's handlers.
-- `document-edits.ts` — the one choreography every edit goes through, the look
-  a replaced document owes the scene, and the selection and mesh pins that must
-  not outlive their maps (tested). `live-document.ts` is the document as it
-  stands on screen, camera and 4D view included (tested).
+- `document-edits.ts` — the one choreography every edit goes through, the undo
+  step first, for it is of the scene being left; the look a replaced document
+  owes the scene, and the selection and mesh pins that must not outlive their
+  maps (tested). `live-document.ts` is the document as it stands on screen,
+  camera and 4D view included, or without them while the scene is on its way and
+  will be framed when it lands (tested).
 - `panel-refresh.ts` — redrawing the panel after a change, and why Real light
   is off (tested). `software-renderer-note.ts` — the one CPU-rendering warning;
   the WebGL fact wins over a session's (tested).

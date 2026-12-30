@@ -152,9 +152,9 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   page used to go on showing the old scene under the new address. A NEW ENTRY IS
   WHAT ITS LINK SAYS, AN ENTRY GONE BACK TO IS WHAT IT SHOWED WHEN IT WAS LEFT,
   in the renderer it was left in:
-  the address of the latter lacks whatever was not saved (a camera turned by
-  hand), and that of a first visit or of a scene with local meshes names no scene
-  at all. The entry on screen again is its own link, opened once more, and gets
+  the address of the latter lacks whatever was not saved (what automatic motion
+  has turned, or a hand in the last moment), and that of a first visit or of a
+  scene with local meshes names no scene at all. The entry on screen again is its own link, opened once more, and gets
   what that says. The memory is per page and keyed by the browser's own key for
   the entry (Navigation API); without one, and after a reload, the address
   decides. `popstate` and not `hashchange`: it runs in the task that changes the
@@ -165,6 +165,20 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   the scene it had, and not the one that was still on screen. Pure, tested; in
   the browser:
   `scripts/scene-restore.verify.mjs`.
+- `address-view.ts` — the address has the view on screen, for whoever shares a
+  scene by copying it. ONCE THE VIEW HAS RESTED SOMEWHERE ELSE FOR 300 MS IT IS
+  WRITTEN AGAIN, however it got there: the flight to a chosen scene, a turn or a
+  zoom by hand, the 4D turn or slice. Only edits used to write it. A copy showed a
+  chosen scene as the one before had been seen (the pentatope from 4.00 away and
+  not from 2.23, so at little more than half its size; Sierpinski beside the
+  middle), and every move by hand was lost. AUTOMATIC MOTION IS NO MOVE: it never
+  rests, so the camera is compared less what that has turned it (`live-view.ts`'s
+  `circled`), and a page that was only opened writes nothing. A document whose
+  scene has not landed has no camera and no 4D view but what the scene brought
+  (`load-hints.ts`), so no address names one scene in the view of another. One
+  that is already another scene's, whose local meshes are still being read, is
+  left alone (`address-scenes.ts`'s `isAheadOf`). It is no edit and cuts no undo
+  step. Pure, tested; in the browser: `scripts/scene-restore.verify.mjs`.
 - `viewer-prefs.ts` — per-browser preferences under their own
   `fractal-viewer:prefs` localStorage key, deliberately OUTSIDE the scene
   document: a pref belongs to the person at this browser, so it
@@ -346,8 +360,9 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   slice, the speed of the motion, and the renderer. Its cloud lands as an edit
   does and not as a replaced scene, because a replaced landing is a fresh visit,
   which used to switch a 4D slice off, turn the shape and reset the speed. Only
-  a step over a replaced scene puts back the view that scene was left with, and
-  one over the edit that made a 4D scene flat its 4D view. Every load says how it
+  a step over a replaced scene puts back the view that scene was left with, or
+  frames it if it was left before it had landed, and one over the edit that made
+  a 4D scene flat puts back its 4D view. Every load says how it
   will land through `load-hints.ts`. A step that comes before that supersedes the
   landing and takes over all it still owed: the renderer, the 4D view, the
   framing. So two quick steps end where two slow ones do, and an edit undone

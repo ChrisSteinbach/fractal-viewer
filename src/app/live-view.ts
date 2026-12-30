@@ -50,6 +50,8 @@ export interface LiveViewDeps {
   save(checked: boolean): void;
   showMotion(checked: boolean): void;
   letGo(): void;
+  /** A hand moved the 4D view. */
+  viewMoved(): void;
   motionHeld(): boolean;
   stopClip(): void;
   releaseFlame(): void;
@@ -73,9 +75,12 @@ export function createLiveView(app: LiveViewDeps) {
   ui.setAutoMotionToggle(autoOrbitOn);
   // A saved first pose can arrive without a fresh-visit reset.
   fourDView.tumbleOn = autoOrbitOn;
+  let circled = 0;
   /** The camera goes around a flat scene for so many seconds. */
   function circleCamera(seconds: number): void {
-    orbit.spherical.theta -= seconds * AUTO_ORBIT_RATE * autoOrbitSpeed;
+    const angle = seconds * AUTO_ORBIT_RATE * autoOrbitSpeed;
+    orbit.spherical.theta -= angle;
+    circled += angle;
   }
 
   /** Push the live 4D view to the Surface slice tracer, unless a capture
@@ -192,6 +197,7 @@ export function createLiveView(app: LiveViewDeps) {
     // "user reached in" contract every chokepoint gives the exports.
     app.stopClip();
     app.letGo();
+    app.viewMoved();
     fourDTween.cancel();
     app.releaseFlame();
     app.releaseSurface();
@@ -454,6 +460,10 @@ export function createLiveView(app: LiveViewDeps) {
     fourDRenderSnapshot,
     fourDWorkerView,
     commitFourDWorkerView,
+    /** How far the camera has gone round by itself so far. */
+    get circled() {
+      return circled;
+    },
     get orbitOn() {
       return autoOrbitOn;
     },

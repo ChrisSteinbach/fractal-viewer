@@ -4,6 +4,7 @@
  */
 import { cloudIsNonFlat } from "./cloud-request";
 import type { FourDPose } from "../view/four-d-view";
+import type { CameraPose } from "../view/orbit";
 import type { ViewPose } from "./history";
 import type { PendingLoadHints } from "./load-hints";
 import { toSnapshot } from "./scene-snapshot";
@@ -13,10 +14,13 @@ import type { AppState } from "./state-model";
 export interface LiveDocumentDeps {
   state: () => AppState;
   // Built after this is, so asked for.
-  cameraPose: () => NonNullable<ViewPose["camera"]>;
+  cameraPose: () => CameraPose;
   cloudIs4D: () => boolean;
   fourDPose: () => FourDPose;
-  poseForDocument: PendingLoadHints["poseForDocument"];
+  loadHints: () => Pick<
+    PendingLoadHints,
+    "framesOnLanding" | "poseForDocument"
+  >;
 }
 
 export function createLiveDocument(deps: LiveDocumentDeps) {
@@ -27,14 +31,16 @@ export function createLiveDocument(deps: LiveDocumentDeps) {
    * document ({@link currentDocument}, whose `camera`/`fourD` fields this
    * deliberately mirrors) and the out-of-band capture onto each
    * undo-history entry (the EditSession `pose` dep). While the document's
-   * cloud is on its way, the 4D half is the document's, not the outgoing
-   * picture's: a flat one has none.
+   * cloud is on its way, both halves are the document's, not the outgoing
+   * picture's: no camera if the landing will frame it, and a flat one has no
+   * 4D half.
    */
   function viewPose(): ViewPose {
+    const hints = deps.loadHints();
     return {
-      camera: deps.cameraPose(),
+      camera: hints.framesOnLanding ? undefined : deps.cameraPose(),
       fourD: cloudIsNonFlat(deps.state())
-        ? deps.poseForDocument(deps.cloudIs4D() ? deps.fourDPose() : undefined)
+        ? hints.poseForDocument(deps.cloudIs4D() ? deps.fourDPose() : undefined)
         : undefined,
     };
   }

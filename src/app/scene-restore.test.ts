@@ -175,6 +175,17 @@ it("undoing a replacement restores its camera and 4D view and drops a still arri
     mode: null,
   });
 });
+it("undoing back to a scene that was left before it had landed frames it", () => {
+  const { app, restore } = setup();
+  const target = toSnapshot(presetLoadState(app.state(), "pentatope"));
+  restore.restoreSnapshot(encodeScene(target), true, {});
+  expect(app.applyCameraPose).not.toHaveBeenCalled();
+  expect(app.loadHints.owed).toMatchObject({
+    landing: "step",
+    pose: null,
+    fit: true,
+  });
+});
 it("a second undo takes over the first one's unfulfilled view and renderer", () => {
   const { app, restore } = setup();
   app.loadHints.clearAll();

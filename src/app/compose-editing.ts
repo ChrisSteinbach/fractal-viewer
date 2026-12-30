@@ -30,6 +30,7 @@ import { saveIsolationHandoff } from "./isolation-handoff";
 import type { Ui } from "./ui";
 import { pinCustomMeshAssets } from "../shape/mesh-registry";
 import { hydrateSceneCustomMeshes } from "./custom-mesh-hydrator";
+import { AddressView } from "./address-view";
 import { EditSession, SAVE_DEBOUNCE_MS } from "./edit-session";
 import type { OpenedLink } from "./opened-link";
 import { downloadBlob } from "./download";
@@ -126,7 +127,8 @@ export function composeEditing(deps: EditingDeps) {
   const { viewPose, currentDocument } = deps.liveDocument;
   const { cameraPose, applyCameraPose } = deps.camera;
   const { applyBackgroundNow, startBackgroundMorph } = deps.backdrop;
-  const { applyFourDPose } = deps.liveView;
+  const { liveView } = deps;
+  const { applyFourDPose } = liveView;
   const { markLandedPointCloudStale, recolor, applyFourDColor } = points;
   const { snapMorph, morphTween, regenerateReplaced, currentMorphSystem } =
     generation;
@@ -229,7 +231,7 @@ export function composeEditing(deps: EditingDeps) {
     snapshot: () => encodeScene(toSnapshot(state())),
     authority: () => evolutionLab.historyAuthority(),
     persist: () => {
-      saveScene({ scene: currentDocument(), renderMode: openedLink.asksFor });
+      writeAddress();
       legForecasts.sceneSettled();
     },
     prepareRestore: prepareHistoryRestore,
@@ -246,9 +248,22 @@ export function composeEditing(deps: EditingDeps) {
     },
   });
 
-  // saveScene (via editSession.persist) already handles SecurityError
-  // (sandboxed iframes) and private-mode localStorage failures without
-  // throwing.
+  // saveScene already handles SecurityError (sandboxed iframes) and
+  // private-mode localStorage failures without throwing.
+  function writeAddress(): void {
+    saveScene({ scene: currentDocument(), renderMode: openedLink.asksFor });
+    addressView.written();
+  }
+  const addressView = new AddressView({
+    camera: () => {
+      const pose = cameraPose();
+      return { ...pose, theta: pose.theta + liveView.circled };
+    },
+    arriving: () => loadHints.owed !== null || fourDTween.active,
+    write: () => {
+      if (!navigation.addressIsAhead()) writeAddress();
+    },
+  });
   flushOnPageHide(() => editSession.flush());
 
   const navigation = createSceneNavigation({
@@ -323,6 +338,7 @@ export function composeEditing(deps: EditingDeps) {
     loadSceneSnapshot,
     loadEncodedScene,
     editSession,
+    addressView,
     navigation,
     applyPresetView,
     enterLoadedRenderMode,

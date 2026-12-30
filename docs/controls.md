@@ -2517,12 +2517,13 @@ Surface or a map exceeds the generator's variation capacity.
 The scene — transforms, the optional final transform, point count and size,
 color mode, depth style, backdrop and atmosphere (fog, balloon, and floor
 included), and guide visibility — plus its optional **Saved view** camera or 4D
-rotor/slice framing is encoded into the page URL (`#v1=…`) as you edit and
-mirrored to `localStorage`. Explicit saves capture the view as it looks at that
-moment. So:
+rotor/slice framing is encoded into the page URL (`#v1=…`) and mirrored to
+`localStorage`: a moment after you edit, and a moment after the view has come to
+rest where you, or a newly chosen scene, moved it. Automatic motion alone writes
+nothing. Explicit saves capture the view as it looks at that moment. So:
 
 - **Copy the address bar to share a fractal.** Opening that link recreates the
-  exact system, in the view it was saved with, which stands still until somebody
+  exact system, in the view you last gave it, which stands still until somebody
   moves it. A pasted link takes priority over any locally saved scene.
 - **Let a link open in the renderer you are using.** 🔗 Copy link does that when
   you tick **Link opens in …** below it (see **Share** above).

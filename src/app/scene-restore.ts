@@ -239,10 +239,9 @@ export function createSceneRestore(app: RestoreDeps) {
    * way the gallery load's saved 4D pose does: armed as the pending pose
    * hint, so applyCloudResult lands it with the restored cloud where the
    * fresh-visit reset would otherwise fire — an immediate applyFourDPose
-   * here would just be stomped at arrival. A `replaced` step with no
-   * captured pose (defensive — the app always supplies one via the
-   * EditSession `pose` dep) falls back to auto-fitting the restored
-   * attractor.
+   * here would just be stomped at arrival. A `replaced` step to a scene that
+   * was left before its landing had framed it has no camera to restore: that
+   * scene is framed now.
    */
   let preparedHistoryRestore:
     { snapshot: string; authority?: string; release: () => void } | undefined;
@@ -335,10 +334,10 @@ export function createSceneRestore(app: RestoreDeps) {
       if (replaced) {
         applyDecodedSnapshot({
           snap,
-          refit: pose === undefined,
+          refit: pose?.camera === undefined,
           arrival: "step",
         });
-        if (pose) applyCameraPose(pose.camera);
+        if (pose?.camera) applyCameraPose(pose.camera);
         loadHints.armPose(pose?.fourD ?? null);
       } else if (owed && owed.landing !== "inPlace") {
         // The scene this edit was made in has not landed itself: the step

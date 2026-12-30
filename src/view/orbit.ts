@@ -71,6 +71,19 @@ export interface CameraPose {
   roll?: number;
 }
 
+/** Whether two poses look from the same place, the same way and through the same
+ * lens. What adding up a slow turn leaves behind in the angle is no difference. */
+export function sameCamera(a: CameraPose, b: CameraPose): boolean {
+  return (
+    a.radius === b.radius &&
+    Math.abs(a.theta - b.theta) < 1e-9 &&
+    a.phi === b.phi &&
+    a.fov === b.fov &&
+    a.roll === b.roll &&
+    a.target.every((v, i) => v === b.target[i])
+  );
+}
+
 /** A roll folded into (-π, π], so two windings of one view compare and
  * encode alike. A whole number of turns folds to exactly 0 (the fold's own
  * rounding residue would otherwise write a roll into an upright document). */

@@ -58,6 +58,7 @@ function harness(options: Options = {}) {
     drift: show,
     timelinePlayback: show,
     balloonInflate: { tick: () => {} },
+    addressView: { tick: note("look at the view") },
     timelineClip: { drives: options.clipDrives ?? false },
     focusPicker: { waiting: false, stop: () => {} },
     focusView: () => null,
@@ -110,6 +111,18 @@ describe("createFrameLoop", () => {
     expect(calls.indexOf("advance camera")).toBeLessThan(
       calls.indexOf("paint explorer"),
     );
+  });
+
+  it("looks at the view it has shown, and at none that a clip is made of", () => {
+    const { loop, calls } = harness();
+    loop.run();
+    expect(calls.indexOf("look at the view")).toBeGreaterThan(
+      calls.indexOf("paint explorer"),
+    );
+    calls.length = 0;
+    loop.logic(16);
+    loop.render(16, true);
+    expect(calls).not.toContain("look at the view");
   });
 
   it("paints nothing when nothing changed", () => {

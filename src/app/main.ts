@@ -211,7 +211,7 @@ async function main(): Promise<void> {
     cameraPose: () => cameraPose(),
     cloudIs4D: () => points.fourD,
     fourDPose: () => fourDPoseForDocument(),
-    poseForDocument: (pose) => loadHints.poseForDocument(pose),
+    loadHints: () => loadHints,
   });
   const { currentDocument } = liveDocument;
   // The still-export disclosure driver. A Save-PNG on a surface render can be
@@ -507,6 +507,7 @@ async function main(): Promise<void> {
     save: (checked) => updateViewerPrefs({ autoMotion: checked }),
     showMotion: (checked) => showcase.motionChosen(checked),
     letGo: () => openedLink.letGo(),
+    viewMoved: () => addressView.moved(),
     motionHeld: () => ui.mutationsOpen() || still.holdsBackdrop || viewWaits(),
     stopClip: () => motionClip.stop(),
     releaseFlame: () => flameMotion.releaseFourD(),
@@ -891,6 +892,7 @@ async function main(): Promise<void> {
     loadSceneSnapshot,
     loadEncodedScene,
     editSession,
+    addressView,
     navigation,
     applyPresetView,
     enterLoadedRenderMode,
@@ -1134,6 +1136,7 @@ async function main(): Promise<void> {
     drift,
     timelinePlayback,
     balloonInflate,
+    addressView,
     timelineClip,
     focusPicker: surfaceFocus.picker,
     focusView: surfaceFocus.view,
