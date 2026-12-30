@@ -699,7 +699,7 @@ export const W_SIDE_PALETTES: Record<
  * The diverging w-ramp's SHAPE constants — the single source of truth
  * for the ramp math that {@link wRampColor} runs on the CPU and that the GLSL
  * point shader (`points-scene-materials.ts`'s `FOUR_D_VERTEX`) and WGSL flame kernel
- * (`flame-gpu-4d.ts`) each interpolate into their shader strings, so the four
+ * (`chaos-gpu-4d.ts`) each interpolate into their shader strings, so the four
  * copies can no longer drift the way the hand-mirrored constants once did:
  *
  * - {@link W_RAMP_EXPONENT} — the magnitude curve `m = |s|^exp`; the sub-unity

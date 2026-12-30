@@ -1,7 +1,4 @@
-import {
-  packGpuSystem,
-  type GpuFlameSystemSpec,
-} from "../chaos/flame-gpu-pack";
+import { packGpuSystem, type GpuSystemSpec } from "../chaos/chaos-gpu-pack";
 import { lerpSystem, type MorphSystem } from "./morph";
 import {
   VARIATION_TYPES,
@@ -20,9 +17,7 @@ function makeTransforms(count: number): Transform[] {
 
 /** Default spec for tests that don't care about the specific system —
  * override just the field under test. */
-function baseSpec(
-  overrides: Partial<GpuFlameSystemSpec> = {},
-): GpuFlameSystemSpec {
+function baseSpec(overrides: Partial<GpuSystemSpec> = {}): GpuSystemSpec {
   return {
     transforms: makeTransforms(2),
     finalTransform: null,

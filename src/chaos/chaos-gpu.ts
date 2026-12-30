@@ -1,19 +1,21 @@
 /**
- * The WebGPU flame-accumulation backend's PURE side: the 3D WGSL kernel is
- * composed here from its stage modules
- * (`flame-gpu-wgsl-*.ts`), beside its point-tiling specialization. The
- * byte-layout contracts (`flame-gpu-wire.ts`), the packing/planning functions
- * that turn a plain-object system into the kernel's flat GPU buffers
- * (`flame-gpu-pack.ts`, `-lanes.ts`, `-emitters.ts`), the readback converters
- * (`-histogram.ts`) and the two display kernels (`-downsample.ts`,
- * `-adaptive.ts`) are their own modules.
+ * The chaos game on the graphics card, in 3D: the WGSL kernel that lands
+ * points and counts them per pixel, composed here from its stage modules
+ * (`chaos-gpu-wgsl-*.ts`), beside its point-tiling specialization. Flame
+ * draws with it; Glass and the finite tilings build theirs from its parts.
+ * The byte-layout contracts (`chaos-gpu-wire.ts`) and the packing/planning
+ * functions that turn a plain-object system into the kernel's flat GPU
+ * buffers (`chaos-gpu-pack.ts`, `-lanes.ts`, `-emitters.ts`) are their own
+ * modules. What Flame makes of the counts is Flame's: the readback converters
+ * (`flame-gpu-histogram.ts`) and the two display kernels
+ * (`flame-gpu-downsample.ts`, `flame-gpu-adaptive.ts`).
  *
  * All of them are dependency-free and browser-free — plain
  * data in, plain data out — so the layout rules, weight tables, chain
- * seeding, dispatch planning, and histogram conversion are all
- * Vitest-testable (`flame-gpu.test.ts`). The one thing that cannot run under Vitest is the WGSL
- * string itself; it is pinned instead by the statistical agreement harness
- * (`src/app/gpu-bench/`, the accumulation spike's equal-N methodology)
+ * seeding and dispatch planning are all Vitest-testable
+ * (`chaos-gpu.test.ts`). The one thing that cannot run under Vitest is the
+ * WGSL string itself; it is pinned instead by the statistical agreement
+ * harness (`src/app/gpu-bench/`, the accumulation spike's equal-N methodology)
  * against `accumulateFlame`, this kernel's line-for-line CPU reference.
  *
  * The kernel is that spike's kernel, productionized. For the blend-less
@@ -77,32 +79,32 @@
  *   legacy struct. A list past either bound is found before backend choice
  *   by {@link findSlotCapacityOverflow} and renders on the CPU, disclosed.
  */
-import { WEIGHT_FIXED_POINT_SCALE } from "./flame-gpu-wire";
+import { WEIGHT_FIXED_POINT_SCALE } from "./chaos-gpu-wire";
 import {
   EMITTER_WGSL_NOTES_3D,
   emitterSamplingWgsl,
-} from "./flame-gpu-wgsl-emitters";
-import { FLAME_GPU_ACCUMULATE_WGSL } from "./flame-gpu-wgsl-accumulate";
-import { FLAME_GPU_PRELUDE_WGSL } from "./flame-gpu-wgsl-prelude";
-import { LANE_HELPERS_WGSL } from "./flame-gpu-wgsl-shared";
-import { FLAME_GPU_SLOT_WGSL } from "./flame-gpu-wgsl-slot";
-import { FLAME_GPU_VARIATIONS_WGSL } from "./flame-gpu-wgsl-variations";
-import { FLAME_GPU_WARPS_WGSL } from "./flame-gpu-wgsl-warps";
+} from "./chaos-gpu-wgsl-emitters";
+import { CHAOS_GPU_ACCUMULATE_WGSL } from "./chaos-gpu-wgsl-accumulate";
+import { CHAOS_GPU_PRELUDE_WGSL } from "./chaos-gpu-wgsl-prelude";
+import { LANE_HELPERS_WGSL } from "./chaos-gpu-wgsl-shared";
+import { CHAOS_GPU_SLOT_WGSL } from "./chaos-gpu-wgsl-slot";
+import { CHAOS_GPU_VARIATIONS_WGSL } from "./chaos-gpu-wgsl-variations";
+import { CHAOS_GPU_WARPS_WGSL } from "./chaos-gpu-wgsl-warps";
 
-export const FLAME_GPU_KERNEL_WGSL =
-  FLAME_GPU_PRELUDE_WGSL +
+export const CHAOS_GPU_KERNEL_WGSL =
+  CHAOS_GPU_PRELUDE_WGSL +
   emitterSamplingWgsl(EMITTER_WGSL_NOTES_3D) +
   LANE_HELPERS_WGSL +
-  FLAME_GPU_VARIATIONS_WGSL +
-  FLAME_GPU_WARPS_WGSL +
-  FLAME_GPU_SLOT_WGSL +
-  FLAME_GPU_ACCUMULATE_WGSL;
+  CHAOS_GPU_VARIATIONS_WGSL +
+  CHAOS_GPU_WARPS_WGSL +
+  CHAOS_GPU_SLOT_WGSL +
+  CHAOS_GPU_ACCUMULATE_WGSL;
 
 /** Build the active point-tiling specialization without changing the
  * historical exported kernel. The backend calls this only when it also
  * installs the binding-7 plan tail and binding-8 chain-state buffer; absent
- * tiling continues to compile {@link FLAME_GPU_KERNEL_WGSL} literally. */
-export function buildFlameGpuPointTilingKernel(
+ * tiling continues to compile {@link CHAOS_GPU_KERNEL_WGSL} literally. */
+export function buildChaosGpuPointTilingKernel(
   pointTilingWgsl: string,
 ): string {
   const bindingMarker =
@@ -110,23 +112,23 @@ export function buildFlameGpuPointTilingKernel(
   const plotStartMarker = "      var ci = baseIdx;";
   const echoStartMarker = "      if (params.echoWeight > 0.0) {";
   const plotEndMarker = "    }\n  }\n\n  chains[chainIdx]";
-  const bindingAt = FLAME_GPU_KERNEL_WGSL.indexOf(bindingMarker);
-  const plotStart = FLAME_GPU_KERNEL_WGSL.indexOf(plotStartMarker);
-  const plotEnd = FLAME_GPU_KERNEL_WGSL.indexOf(plotEndMarker, plotStart);
-  const echoStart = FLAME_GPU_KERNEL_WGSL.indexOf(echoStartMarker, plotStart);
+  const bindingAt = CHAOS_GPU_KERNEL_WGSL.indexOf(bindingMarker);
+  const plotStart = CHAOS_GPU_KERNEL_WGSL.indexOf(plotStartMarker);
+  const plotEnd = CHAOS_GPU_KERNEL_WGSL.indexOf(plotEndMarker, plotStart);
+  const echoStart = CHAOS_GPU_KERNEL_WGSL.indexOf(echoStartMarker, plotStart);
   if (
     bindingAt < 0 ||
     plotStart < 0 ||
     echoStart < plotStart ||
     plotEnd < echoStart ||
-    FLAME_GPU_KERNEL_WGSL.indexOf(echoStartMarker, echoStart + 1) >= 0
+    CHAOS_GPU_KERNEL_WGSL.indexOf(echoStartMarker, echoStart + 1) >= 0
   ) {
     throw new Error("3D Flame point-tiling kernel markers drifted");
   }
   // Reuse the historical echo body verbatim apart from its source and
   // multiplicity. The absent-tiling export and its frozen wire stay exact,
   // while both paths keep one definition of inversion, LUT and tint.
-  const tiledEcho = FLAME_GPU_KERNEL_WGSL.slice(echoStart, plotEnd)
+  const tiledEcho = CHAOS_GPU_KERNEL_WGSL.slice(echoStart, plotEnd)
     .replace(/\bpp\b/g, "pointTilingImage.point.xyz")
     .replace(
       "params.echoWeight *",
@@ -134,11 +136,11 @@ export function buildFlameGpuPointTilingKernel(
     )
     .replace(/^ {6}/gm, "          ");
   const withBinding =
-    FLAME_GPU_KERNEL_WGSL.slice(0, bindingAt + bindingMarker.length) +
+    CHAOS_GPU_KERNEL_WGSL.slice(0, bindingAt + bindingMarker.length) +
     "\n" +
     pointTilingWgsl +
-    FLAME_GPU_KERNEL_WGSL.slice(bindingAt + bindingMarker.length);
-  const inserted = withBinding.length - FLAME_GPU_KERNEL_WGSL.length;
+    CHAOS_GPU_KERNEL_WGSL.slice(bindingAt + bindingMarker.length);
+  const inserted = withBinding.length - CHAOS_GPU_KERNEL_WGSL.length;
   const activePlot = /* wgsl */ `      var ci = baseIdx;
       if (params.colorMode == 1u) {
         ci = min(u32(plotColor * 256.0), 255u);

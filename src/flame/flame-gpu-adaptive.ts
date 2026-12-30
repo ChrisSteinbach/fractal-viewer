@@ -11,7 +11,7 @@ import {
 } from "./flame-adaptive";
 import type { DensityEstimatorParams } from "./flame-adaptive";
 import type { FlameHistogram } from "./flame-histogram";
-import { COLOR_FIXED_POINT_SCALE } from "../chaos/flame-gpu-wire";
+import { COLOR_FIXED_POINT_SCALE } from "../chaos/chaos-gpu-wire";
 
 // ---------------------------------------------------------------------------
 // Finished-frame adaptive density-estimate gather

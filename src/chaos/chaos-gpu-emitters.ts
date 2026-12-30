@@ -25,7 +25,7 @@ const EP_ROT2 = 20;
 // ------------------------------------------------------- shape emitters
 //
 // Everything below is DIMENSION-FREE (the shape vocabulary is 3D always —
-// shapes.ts's own parity statement): flame-gpu-4d-pack.ts's writeSlot4Emitter
+// shapes.ts's own parity statement): chaos-gpu-4d-pack.ts's writeSlot4Emitter
 // calls these directly rather than restating them, exactly like
 // packChaosRowsTable/packVariations/writeColorEntry above.
 

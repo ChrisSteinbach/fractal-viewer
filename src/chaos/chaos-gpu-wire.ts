@@ -1,10 +1,10 @@
 /**
- * The 3D Flame kernel's wire vocabulary: the constants, variation case
+ * The 3D kernel's wire vocabulary: the constants, variation case
  * indices, strides and byte layouts that the WGSL kernel, the packers and the
  * readback converters all have to agree on. The 4D kernel takes the
  * dimension-free half of it from here too (workgroup size, fixed-point scales,
  * lane bounds, the histogram bucket, the case indices); its own layouts are
- * `flame-gpu-4d-wire.ts`.
+ * `chaos-gpu-4d-wire.ts`.
  */
 import type { VariationType } from "../shape/types";
 
@@ -203,7 +203,7 @@ export const KERNEL_VARIATION_INDEX: Record<VariationType, number> = {
 
 /**
  * Byte-layout contracts (WGSL struct rules; the pack* functions below
- * write ArrayBuffers to match, and `flame-gpu.test.ts` pins them):
+ * write ArrayBuffers to match, and `chaos-gpu.test.ts` pins them):
  *
  * Params (uniform, {@link PARAMS_BYTES} = 160):
  *   0 projX vec4f | 16 projY vec4f | 32 projW vec4f
@@ -384,7 +384,7 @@ export const SLOT_STRIDE_BYTES = 1504;
 export const CHAIN_STRIDE_BYTES = 32;
 export const COLORS_BYTES = 256 * 16;
 /** One `EmitterPart`'s stride — 6 vec4f lanes (see the Slot layout doc's
- * `EmitterPart` entry). Exported for `flame-gpu-4d.ts`, which shares this
+ * `EmitterPart` entry). Exported for `chaos-gpu-4d.ts`, which shares this
  * exact part encoding (the shape vocabulary is dimension-free — 3D always
  * — so a 4D slot's emitter block is this module's layout verbatim). */
 export const EMITTER_PART_STRIDE_BYTES = 96;

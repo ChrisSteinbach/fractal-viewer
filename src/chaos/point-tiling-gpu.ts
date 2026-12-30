@@ -1,7 +1,7 @@
 import {
   MAX_EMITTER_TRIANGLE_TABLE_BYTES,
   writeEmitterPart,
-} from "./flame-gpu-emitters";
+} from "./chaos-gpu-emitters";
 import {
   POINT_TILING_ACCUMULATION_FANOUT_CAP,
   POINT_TILING_PLAN_MEMORY_CAP_BYTES,

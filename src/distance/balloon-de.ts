@@ -2,7 +2,7 @@
  * The balloon inverted-union DE — the production port of the spike wrapper
  * (scripts/balloon-inversion.harness.ts), the CPU oracle the GLSL/WGSL
  * balloon arms mirror under the house agreement discipline (the `flame.ts`
- * <-> `flame-gpu.ts` contract, one wrapper further out).
+ * <-> `chaos-gpu.ts` contract, one wrapper further out).
  *
  * THE SCENE. The attractor enclosed by its own sphere-inverted
  * echo: `I(p) = c + R²(p−c)/|p−c|²` through a balloon of radius `R`

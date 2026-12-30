@@ -32,7 +32,7 @@
  * Accumulation itself runs through a pluggable {@link FlameAccumBackend}:
  * CPU by default, or — when the `start` command's `gpuPreference` opts in
  * and the real worker wires up a `createGpuBackend` factory — a WebGPU
- * accumulator (`flame-gpu.ts`), which `runChunk` drives through the exact
+ * accumulator (`chaos-gpu.ts`), which `runChunk` drives through the exact
  * same chunk/redisplay loop. A GPU failure runs through
  * `FlameBackendSelection`'s recovery ladder — retry ON the GPU at a
  * smaller supersample, one fresh-device retry — before the permanent

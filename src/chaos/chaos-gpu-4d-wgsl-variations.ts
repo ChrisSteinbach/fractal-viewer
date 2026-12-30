@@ -1,14 +1,14 @@
 /**
  * The 4D kernel's variation evaluation: `applyVariation`'s signature and
  * dispatch with cases 0 to 63, lifted as `variations4.ts` lifts them. The
- * switch stays open here and `flame-gpu-4d-wgsl-warps.ts` carries its later
+ * switch stays open here and `chaos-gpu-4d-wgsl-warps.ts` carries its later
  * cases and closes it.
  */
 import { BIPOLAR_SAFE_TERM } from "../shape/variation-params";
 
-export const FLAME_GPU_VARIATIONS_4D_WGSL = /* wgsl */ `\
+export const CHAOS_GPU_VARIATIONS_4D_WGSL = /* wgsl */ `\
 // The 4D variation registry (variations4.ts's VARIATIONS4), case-indexed by
-// flame-gpu.ts's KERNEL_VARIATION_INDEX — the same table as the 3D kernel,
+// chaos-gpu-wire.ts's KERNEL_VARIATION_INDEX — the same table as the 3D kernel,
 // lifted per variations4.ts's own convention: radial warps (spherical,
 // bubble) and swirl use the FULL 4D radius, angular warps act in the
 // xy-plane and carry z AND w through, sinusoidal folds all four axes.

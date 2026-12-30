@@ -1,20 +1,20 @@
 /**
- * The 4D Flame kernel's declarations and primitives: constants, structs,
+ * The 4D kernel's declarations and primitives: constants, structs,
  * bindings, pipeline overrides, the two deposits and the RNG stream.
- * `flame-gpu-4d.ts` composes the kernel; this is its first part. The structs
- * mirror `flame-gpu-4d-wire.ts`'s byte layouts.
+ * `chaos-gpu-4d.ts` composes the kernel; this is its first part. The structs
+ * mirror `chaos-gpu-4d-wire.ts`'s byte layouts.
  */
 import { SLICE_GHOST_FLOOR } from "../shape/project4";
-import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "./flame-gpu-wire";
+import { MAX_SLOT_LANES, MAX_SLOT_PARAM_FLOATS } from "./chaos-gpu-wire";
 import { MAX_SHAPE_PARTS } from "../shape/shapes";
 import {
   ADD_U64_WGSL,
   EMITTER_PART_STRUCT_WGSL,
   PCG_NEXT_WGSL,
   RAND01_WGSL,
-} from "./flame-gpu-wgsl-shared";
+} from "./chaos-gpu-wgsl-shared";
 
-export const FLAME_GPU_PRELUDE_4D_WGSL = /* wgsl */ `
+export const CHAOS_GPU_PRELUDE_4D_WGSL = /* wgsl */ `
 const ESCAPE_LIMIT: f32 = 50.0;
 const PI: f32 = 3.14159265358979;
 const EPS: f32 = 1e-12;
@@ -79,7 +79,7 @@ struct Params {
   uniformColor: vec4f,
 }
 
-// flame-gpu.ts's EmitterPart verbatim — the shape vocabulary is 3D always,
+// chaos-gpu.ts's EmitterPart verbatim — the shape vocabulary is 3D always,
 // so a slot's condensation-part data needs no dimensional lift.
 ${EMITTER_PART_STRUCT_WGSL}
 
@@ -158,7 +158,7 @@ struct Chain {
 @group(0) @binding(3) var<storage, read_write> chains: array<Chain>;
 @group(0) @binding(4) var<storage, read_write> hist: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read> echoColors: array<vec4u, 256>;
-// Graph-directed selection rows (flame-gpu.ts's packChaosRowsTable layout),
+// Graph-directed selection rows (chaos-gpu-pack.ts's packChaosRowsTable layout),
 // read only when params.chaosEnabled is 1; a chi-free document aliases this
 // binding to colors exactly as an echo-less one aliases binding 5.
 @group(0) @binding(6) var<storage, read> chaosRows: array<f32>;

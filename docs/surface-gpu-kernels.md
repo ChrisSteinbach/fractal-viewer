@@ -19,7 +19,7 @@ the repeatable checks.
 `surface-de-gpu.ts` is the WGSL fold-DE compute kernel — a spike, gated in
 by the beam-width occupancy verdict and integrated as the app's compute
 surface path. It mirrors `estimateDistance`'s `refine=false` fold path term
-for term (the estimator the fold GLSL marches) under the `flame-gpu.ts`
+for term (the estimator the fold GLSL marches) under the `chaos-gpu.ts`
 oracle discipline. It is source-generated per config: frontier width,
 workgroup-SHARED (banked, transposed) vs private frontier storage, and
 stage-2 branch-and-bound on/off (WGSL has no Mesa link cliff, so there's no

@@ -60,7 +60,7 @@ estimator files.
 | `app/state.test.ts`                | 2,713 |     0.0 | By reducer domain, as `state-*.ts`                  |
 | `app/surface-eligibility.test.ts`  | 2,703 |     1.0 | By route, as `surface-eligibility-*.ts`             |
 | `shape/variations.test.ts`         | 2,652 |     0.1 | Catalog apart from parameters and folds             |
-| `chaos/flame-gpu.test.ts`          | 2,585 |     0.7 | Wire and packing apart from the kernels             |
+| `chaos/chaos-gpu.test.ts`          | 2,585 |     0.7 | Wire and packing apart from the kernels             |
 
 The 29 other test files are between 1,000 and 2,500 lines, each about one
 module. Split one when work on its module makes the file hard to use.

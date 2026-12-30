@@ -234,7 +234,7 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   the first sketch of the change proposed the wrong one).
   Byte-identity at the defaults is by CONSTRUCTION — at the classic
   lengths every expression reduces to the literal that shipped. Oracle
-  for `surface-material.ts`, the `flame.ts` <-> `flame-gpu.ts`
+  for `surface-material.ts`, the `flame.ts` <-> `chaos-gpu.ts`
   discipline one render mode over — and EVERY GPU MIRROR NOW READS THE
   AUTHORED LENGTHS, so the CPU/GPU divergence is closed and the feature
   is reachable: `ui.ts` gives each fold variation the lengths that fold

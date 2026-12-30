@@ -4,7 +4,7 @@
  * camera drag does not generate another cloud. See docs/rounded-glass.md.
  */
 import { WARMUP_ITERATIONS } from "../chaos/chaos-game-orbit";
-import { WORKGROUP_SIZE } from "../chaos/flame-gpu-wire";
+import { WORKGROUP_SIZE } from "../chaos/chaos-gpu-wire";
 import { glassCloud, glassGrid, glassPalette } from "./glass";
 import { GLASS_SAMPLES } from "../look/glass-settings";
 import type {

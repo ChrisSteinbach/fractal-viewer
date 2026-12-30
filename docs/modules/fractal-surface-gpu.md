@@ -43,7 +43,7 @@ The suffixes below all follow `surface-de-gpu-`.
 
 - `surface-de-gpu.ts` — WGSL fold-DE compute kernel, the app's compute
   surface path: mirrors `estimateDistance`'s refine=false fold path term
-  for term (the estimator the fold GLSL marches) under the `flame-gpu.ts`
+  for term (the estimator the fold GLSL marches) under the `chaos-gpu.ts`
   oracle discipline, source-generated per config — the measured config
   stays private frontier, stage 2 OFF. Both map layouts keep the authored
   fold lane and append per-map post tails (`GpuMap` 10 vec4, `GpuMap4`

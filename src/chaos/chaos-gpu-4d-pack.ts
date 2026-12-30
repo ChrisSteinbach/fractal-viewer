@@ -1,7 +1,7 @@
 /**
- * Per-system packing for the 4D Flame kernel: a plain-object 4D system into
+ * Per-system packing for the 4D kernel: a plain-object 4D system into
  * the Slot4, colors, chaos-row, chain and Params4 buffers. Byte layouts are
- * `flame-gpu-4d-wire.ts`'s; `flame-gpu-4d.test.ts` pins them. The lane,
+ * `chaos-gpu-4d-wire.ts`'s; `chaos-gpu-4d.test.ts` pins them. The lane,
  * emitter and table writers are the 3D packer's own.
  */
 import type { Rng } from "../shape/rng";
@@ -40,8 +40,8 @@ import { prepareEmitters } from "./chaos-game-emitters";
 import {
   EMITTER_OVERLAP_ATTEMPTS,
   EMITTER_PART_STRIDE_BYTES,
-} from "./flame-gpu-wire";
-import { writeSlotLanes } from "./flame-gpu-lanes";
+} from "./chaos-gpu-wire";
+import { writeSlotLanes } from "./chaos-gpu-lanes";
 import {
   buildGearTriangleTable,
   buildMeshTriangleTable,
@@ -49,10 +49,10 @@ import {
   emitterPartWeight,
   finishGearTableBuilder,
   writeEmitterPart,
-} from "./flame-gpu-emitters";
-import type { GearTableBuilder, GearTableRegion } from "./flame-gpu-emitters";
-import { packChaosRowsTable, writeColorEntry } from "./flame-gpu-pack";
-import type { GpuFlameBalloonEchoFields } from "./flame-gpu-pack";
+} from "./chaos-gpu-emitters";
+import type { GearTableBuilder, GearTableRegion } from "./chaos-gpu-emitters";
+import { packChaosRowsTable, writeColorEntry } from "./chaos-gpu-pack";
+import type { GpuBalloonEchoFields } from "./chaos-gpu-pack";
 import {
   depthLiftPinsW,
   pinAffine4W,
@@ -67,13 +67,13 @@ import {
   PARAMS4_BYTES,
   PARAMS4_ITERS_OFFSET_BYTES,
   SLOT4_STRIDE_BYTES,
-} from "./flame-gpu-4d-wire";
+} from "./chaos-gpu-4d-wire";
 
 /**
  * Byte-layout element offsets — 4-byte units into each buffer's combined
  * `Float32Array`/`Uint32Array` view, restating the byte-layout doc comment
  * above (divide any byte offset there by 4). Kept unexported for the same
- * reason flame-gpu.ts keeps its own: `flame-gpu-4d.test.ts` pins the
+ * reason chaos-gpu.ts keeps its own: `chaos-gpu-4d.test.ts` pins the
  * CONTRACT with its own literal offsets, so a mistake here cannot
  * coincidentally agree with a matching mistake in the test.
  */
@@ -116,7 +116,7 @@ const SLOT4_PLOT_HIDE = 81;
  * positive-measure fallback index) then `{@link MAX_SHAPE_PARTS}`
  * contiguous `EmitterPart`
  * blocks, part `i` at `SLOT4_EMITTER_PARTS + i * F32_PER_EMITTER_PART` —
- * `F32_PER_EMITTER_PART` and every `EP_*` field offset are flame-gpu.ts's
+ * `F32_PER_EMITTER_PART` and every `EP_*` field offset are chaos-gpu.ts's
  * own (imported), since the part layout is dimension-free. */
 const SLOT4_EMITTER_FLAG = 96;
 const SLOT4_EMITTER_PART_COUNT = 97;
@@ -134,7 +134,7 @@ const SLOT4_POST_TRANS = 304;
 // frozen, zero, unread.
 /** The sparse lane block appended at byte 1296 (element 324), past the
  * complete legacy Slot4 — the 3D Slot's block verbatim in shape, written by
- * flame-gpu-lanes.ts's shared `writeSlotLanes` (which owns the in-block offsets),
+ * chaos-gpu-lanes.ts's shared `writeSlotLanes` (which owns the in-block offsets),
  * so the two kernels cannot disagree about a lane's encoding. */
 const SLOT4_LANE_BLOCK = 324;
 
@@ -164,7 +164,7 @@ const PARAMS4_TRANSFORM_COUNT = 34;
 const PARAMS4_BASE_TRANSFORM_COUNT = 35;
 // Reuse the exported byte offset (rather than a fresh literal) so the two
 // can never silently drift apart — the one field the driver rewrites
-// mid-session, same discipline as flame-gpu.ts.
+// mid-session, same discipline as chaos-gpu.ts.
 const PARAMS4_ITERS_PER_INVOCATION = PARAMS4_ITERS_OFFSET_BYTES / 4;
 const PARAMS4_COLOR_KIND = 37;
 const PARAMS4_WEIGHTED = 38;
@@ -213,7 +213,7 @@ const PARAMS4_UNIFORM_COLOR = 116;
  * so the packer consumes THAT, rather than restating its palette/LUT
  * dispatch and risking drift).
  */
-export interface GpuFlameSystemSpec4 {
+export interface GpuSystemSpec4 {
   transforms4: Transform4[];
   finalTransform4: Transform4 | null;
   /** Kaleidoscope symmetry — see `chaos-game-prepare-4d.ts`'s
@@ -237,7 +237,7 @@ export interface GpuFlameSystemSpec4 {
 /**
  * {@link packGpuSystem4}'s result: the packed GPU buffers plus the scalar
  * fields {@link packGpuParams4} needs to describe them — the 4D counterpart
- * of flame-gpu-pack.ts's `PackedGpuSystem`, minus its `colorMode` (the color
+ * of chaos-gpu-pack.ts's `PackedGpuSystem`, minus its `colorMode` (the color
  * dispatch here is {@link KERNEL_COLOR_KIND}, derived from the
  * {@link FourDRenderColor} both packers consume).
  */
@@ -246,7 +246,7 @@ export interface PackedGpuSystem4 {
    * per expanded (copy, base transform) pair, plus the final-transform lens
    * slot, plus the schedule's B slots (see the byte-layout doc). */
   slots: ArrayBuffer;
-  /** flame-gpu-wire.ts's `COLORS_BYTES` — always the full 256-entry table,
+  /** chaos-gpu-wire.ts's `COLORS_BYTES` — always the full 256-entry table,
    * however many entries are actually meaningful (zeros for wRamp). */
   colors: ArrayBuffer;
   /** Expanded slot count feeding the kernel's pick — `order *
@@ -263,7 +263,7 @@ export interface PackedGpuSystem4 {
    * overlap path only in pipelines that can actually reach it. */
   multiPartEmitters: boolean;
   hasFinal: boolean;
-  /** The post-word's scalar four — flame-gpu-pack.ts's `PackedGpuSystem` fields
+  /** The post-word's scalar four — chaos-gpu-pack.ts's `PackedGpuSystem` fields
    * of the same names, through the same shared
    * `resolveScheduleDepth`/`buildScheduleTable` definitions. */
   scheduleCount: number;
@@ -273,19 +273,19 @@ export interface PackedGpuSystem4 {
   /** The depth lift's resolved amounts (`depth-lift.ts`; 0 = off). */
   depthZ: number;
   depthW: number;
-  /** The graph-directed selection rows — flame-gpu-pack.ts's
+  /** The graph-directed selection rows — chaos-gpu-pack.ts's
    * `packChaosRowsTable` layout through the SAME helper, or `null` for a
    * system with no non-trivial chi row (the kernel's chi branch never
    * engages and the backend aliases binding 6, the echoColors idiom). */
   chaosRows: ArrayBuffer | null;
-  /** Every gear/mesh emitter part's triangulated table — flame-gpu.ts's
+  /** Every gear/mesh emitter part's triangulated table — chaos-gpu.ts's
    * historically named `gearTable` field and SAME finalizer, or `null`
    * when the system has no triangulated emitter part. */
   gearTable: ArrayBuffer | null;
 }
 
 /** Entries in the `colors` table — same 256 x vec4u shape as the 3D
- * kernel's (see flame-gpu-wire.ts's `COLORS_BYTES`, which sizes the buffer). */
+ * kernel's (see chaos-gpu-wire.ts's `COLORS_BYTES`, which sizes the buffer). */
 const COLOR_LUT_ENTRIES = 256;
 const COLORS4_BYTES = COLOR_LUT_ENTRIES * 16;
 
@@ -296,7 +296,7 @@ const COLORS4_BYTES = COLOR_LUT_ENTRIES * 16;
 const FALLBACK_COLOR: readonly [number, number, number] = [1, 1, 1];
 
 /**
- * Pack a {@link GpuFlameSystemSpec4} into the kernel's Slot4 storage buffer
+ * Pack a {@link GpuSystemSpec4} into the kernel's Slot4 storage buffer
  * and 256-entry colors buffer — the flat-buffer restatement of
  * `chaos-game-prepare-4d.ts`'s `prepareChaosGame4` composition and `flame-4d.ts`'s
  * `accumulateFlame4` weight/color handling.
@@ -308,7 +308,7 @@ const FALLBACK_COLOR: readonly [number, number, number] = [1, 1, 1];
  * effectiveSymmetryOrder(symmetry.order, baseTransformCount)`, then slot `k *
  * baseTransformCount + i` (copy-major: every copy's base maps together, copy
  * 0 first) holds base map `i`'s affine rows + translation and its OWN
- * variation lanes (flame-gpu-lanes.ts's `packVariations` filter — `Variation[]` is
+ * variation lanes (chaos-gpu-lanes.ts's `packVariations` filter — `Variation[]` is
  * dimension-free data), plus copy `k`'s post-rotation: zeroed for `k = 0`,
  * `affine4.ts`'s `symmetryRotation4(symmetry.plane, 2π·k / order,
  * symmetry.twist)` otherwise — the very generator `prepareChaosGame4` rotates
@@ -350,7 +350,7 @@ const FALLBACK_COLOR: readonly [number, number, number] = [1, 1, 1];
  * color is computed in-shader from the projected s). Every channel goes
  * through `writeColorEntry`'s fixed-point scale.
  */
-export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
+export function packGpuSystem4(spec: GpuSystemSpec4): PackedGpuSystem4 {
   const { symmetry, color } = spec;
   const finalTransform4 = inflateFinal4(spec.finalTransform4, spec.depthLift);
   // The depth lift's inflate tilts — the CPU preparer's own definition.
@@ -399,7 +399,7 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
   // this packer just summed, exactly as prepareChaosGame4 builds them (a
   // Transform4's chi rows ride the 3D → 4D lift verbatim, so the builder
   // is the same one; null for an all-trivial system) — transferred through
-  // flame-gpu-pack.ts's packChaosRowsTable rather than recomputed.
+  // chaos-gpu-pack.ts's packChaosRowsTable rather than recomputed.
   const chaos = buildChaosSelection(transforms4, weights, baseTransformCount);
 
   // Flame structural-coloring pair per BASE map, resolved through
@@ -415,7 +415,7 @@ export function packGpuSystem4(spec: GpuFlameSystemSpec4): PackedGpuSystem4 {
   // Plot opacity per BASE map, through the CPU oracle's one definition.
   const plotWeights = transforms4.map((t) => resolvePlotWeight(t.opacity));
 
-  // Shape emitters (condensation): flame-gpu-pack.ts's writeSlotEmitter doc —
+  // Shape emitters (condensation): chaos-gpu-pack.ts's writeSlotEmitter doc —
   // prepareEmitters is the ONE definition of which BASE transforms are
   // (samplable) emitters (a Transform4's emitter rides the 3D -> 4D lift
   // verbatim, so it takes the same transforms4 list directly), and
@@ -604,7 +604,7 @@ function writeSlot4Affine(
 
 /**
  * Write a slot's POST stage rows + translation and set `hasPost` — the 4D
- * twin of flame-gpu-pack.ts's `writeSlotPost`, with four FULL rows (no spare
+ * twin of chaos-gpu-pack.ts's `writeSlotPost`, with four FULL rows (no spare
  * lane) and the composed translation riding the APPENDED `SLOT4_POST_TRANS`
  * vec4. `post === null` (no post stage) leaves postX/Y/Z/W, the translation
  * and `hasPost` at the `ArrayBuffer`'s zero default — exactly the kernel's
@@ -632,9 +632,9 @@ function writeSlot4Post(
 }
 
 /**
- * Write one slot's emitter block one dimension up — `flame-gpu-pack.ts`'s
+ * Write one slot's emitter block one dimension up — `chaos-gpu-pack.ts`'s
  * `writeSlotEmitter` verbatim in shape, at this module's `SLOT4_EMITTER_*`
- * offsets, calling `flame-gpu-emitters.ts`'s dimension-free triangle-table
+ * offsets, calling `chaos-gpu-emitters.ts`'s dimension-free triangle-table
  * builders/`emitterPartWeight`/`writeEmitterPart` directly rather than
  * restating them: the shape vocabulary has no 4D form to restate.
  * `spec` is `undefined` for every transform `prepareEmitters` did not
@@ -696,7 +696,7 @@ function writeSlot4Emitter(
 
 /**
  * Seed `numChains` independent 4D GPU orbits from `mulberry32(seed)` — the
- * 4D twin of flame-gpu-pack.ts's `packGpuChains`, one deterministic sequence
+ * 4D twin of chaos-gpu-pack.ts's `packGpuChains`, one deterministic sequence
  * across the whole buffer. Per chain, in order: `pos.xyzw` from `rng() -
  * 0.5` each (`accumulateFlame4`'s fresh-orbit convention — four draws, one
  * more than 3D), the color coordinate set to `0.5` directly (flam3's
@@ -755,7 +755,7 @@ export interface GpuParams4Fields {
   /** Optional second splat into the same histogram. When present, the two
    * uncomposed projection stages below are required because inversion sits
    * between them (project 4D to visible 3D, invert, then camera-project). */
-  echo?: GpuFlameBalloonEchoFields;
+  echo?: GpuBalloonEchoFields;
   rotorProjection?: RotorProjection4;
   cameraProjection?: Mat4;
   /** Whether binding 5 carries an independent echo-only LUT. */

@@ -1,13 +1,13 @@
 /**
- * The 4D WebGPU flame-accumulation backend's PURE side: the 4D WGSL kernel is
- * composed here from its stage modules
- * (`flame-gpu-4d-wgsl-*.ts`, with the dimension-free text in
- * `flame-gpu-wgsl-shared.ts` and `-emitters.ts`), beside its point-tiling
- * specialization. Its byte-layout contracts (`flame-gpu-4d-wire.ts`), the
+ * The chaos game on the graphics card, in 4D: the WGSL kernel is composed here
+ * from its stage modules
+ * (`chaos-gpu-4d-wgsl-*.ts`, with the dimension-free text in
+ * `chaos-gpu-wgsl-shared.ts` and `-emitters.ts`), beside its point-tiling
+ * specialization. Its byte-layout contracts (`chaos-gpu-4d-wire.ts`), the
  * packing functions that turn a plain-object 4D system into the kernel's flat
- * GPU buffers (`flame-gpu-4d-pack.ts`) and the readback converters
+ * GPU buffers (`chaos-gpu-4d-pack.ts`) and the readback converters
  * (`flame-gpu-histogram.ts`) are their own modules. The 4D
- * twin of `flame-gpu.ts`, in the house per-dimension style
+ * twin of `chaos-gpu.ts`, in the house per-dimension style
  * (`chaos-game-4d.ts`, `flame-4d.ts`, `variations4.ts`): a dedicated,
  * hand-unrolled 4D path that mirrors the 3D module's SHAPE without
  * generalizing it — the genuinely dimension-free pieces ARE imported from
@@ -17,7 +17,7 @@
  *
  * All of them are dependency-free and browser-free — plain data
  * in, plain data out — so the layout rules, weight tables, chain seeding,
- * and histogram conversion are all Vitest-testable (`flame-gpu-4d.test.ts`).
+ * and histogram conversion are all Vitest-testable (`chaos-gpu-4d.test.ts`).
  * The WGSL string itself cannot run under Vitest; it is pinned instead by
  * the statistical agreement harness (`src/app/gpu-bench/`, the same equal-N
  * methodology that pins the 3D kernel) against `accumulateFlame4`
@@ -33,7 +33,7 @@
  * takes verbatim) — same 4x4+t affine →
  * blended-`variations4` → kaleidoscope post-rotation step (the 4D
  * symmetry expansion `prepareChaosGame4` performs, packed here exactly as
- * `flame-gpu.ts` packs the 3D one: copy-major slots `k · baseTransformCount +
+ * `chaos-gpu.ts` packs the 3D one: copy-major slots `k · baseTransformCount +
  * i`, each carrying its copy's 4x4 rotation and a `hasPost` flag), same
  * escape-reseed
  * limit over all four coordinates (NaN-robust for f32, like the 3D kernel),
@@ -87,26 +87,26 @@ import type { PackedGpuPointTiling } from "./point-tiling-gpu";
 import {
   COLOR_FIXED_POINT_SCALE,
   WEIGHT_FIXED_POINT_SCALE,
-} from "./flame-gpu-wire";
+} from "./chaos-gpu-wire";
 import {
   EMITTER_WGSL_NOTES_4D,
   emitterSamplingWgsl,
-} from "./flame-gpu-wgsl-emitters";
-import { LANE_HELPERS_WGSL } from "./flame-gpu-wgsl-shared";
-import { FLAME_GPU_ACCUMULATE_4D_WGSL } from "./flame-gpu-4d-wgsl-accumulate";
-import { FLAME_GPU_PRELUDE_4D_WGSL } from "./flame-gpu-4d-wgsl-prelude";
-import { FLAME_GPU_SLOT_4D_WGSL } from "./flame-gpu-4d-wgsl-slot";
-import { FLAME_GPU_VARIATIONS_4D_WGSL } from "./flame-gpu-4d-wgsl-variations";
-import { FLAME_GPU_WARPS_4D_WGSL } from "./flame-gpu-4d-wgsl-warps";
+} from "./chaos-gpu-wgsl-emitters";
+import { LANE_HELPERS_WGSL } from "./chaos-gpu-wgsl-shared";
+import { CHAOS_GPU_ACCUMULATE_4D_WGSL } from "./chaos-gpu-4d-wgsl-accumulate";
+import { CHAOS_GPU_PRELUDE_4D_WGSL } from "./chaos-gpu-4d-wgsl-prelude";
+import { CHAOS_GPU_SLOT_4D_WGSL } from "./chaos-gpu-4d-wgsl-slot";
+import { CHAOS_GPU_VARIATIONS_4D_WGSL } from "./chaos-gpu-4d-wgsl-variations";
+import { CHAOS_GPU_WARPS_4D_WGSL } from "./chaos-gpu-4d-wgsl-warps";
 
-export const FLAME_GPU_KERNEL_4D_WGSL =
-  FLAME_GPU_PRELUDE_4D_WGSL +
+export const CHAOS_GPU_KERNEL_4D_WGSL =
+  CHAOS_GPU_PRELUDE_4D_WGSL +
   emitterSamplingWgsl(EMITTER_WGSL_NOTES_4D) +
   LANE_HELPERS_WGSL +
-  FLAME_GPU_VARIATIONS_4D_WGSL +
-  FLAME_GPU_WARPS_4D_WGSL +
-  FLAME_GPU_SLOT_4D_WGSL +
-  FLAME_GPU_ACCUMULATE_4D_WGSL;
+  CHAOS_GPU_VARIATIONS_4D_WGSL +
+  CHAOS_GPU_WARPS_4D_WGSL +
+  CHAOS_GPU_SLOT_4D_WGSL +
+  CHAOS_GPU_ACCUMULATE_4D_WGSL;
 
 function uniqueKernelMarker(
   source: string,
@@ -123,8 +123,8 @@ function uniqueKernelMarker(
 /** Build the active point-tiling specialization without changing the
  * historical exported kernel. The backend calls this only when it also
  * installs the binding-7 plan tail and binding-8 chain-state buffer; absent
- * tiling continues to compile {@link FLAME_GPU_KERNEL_4D_WGSL} literally. */
-export function buildFlameGpuPointTilingKernel4(
+ * tiling continues to compile {@link CHAOS_GPU_KERNEL_4D_WGSL} literally. */
+export function buildChaosGpuPointTilingKernel4(
   packed: PackedGpuPointTiling,
 ): string {
   if (packed.dimension !== 4) {
@@ -136,22 +136,22 @@ export function buildFlameGpuPointTilingKernel4(
     "      // Color and slice weight belong to the PLOTTED source point";
   const plotEndMarker = "    }\n  }\n\n  chains[chainIdx]";
   const bindingAt = uniqueKernelMarker(
-    FLAME_GPU_KERNEL_4D_WGSL,
+    CHAOS_GPU_KERNEL_4D_WGSL,
     bindingMarker,
     "binding",
   );
   const plotStart = uniqueKernelMarker(
-    FLAME_GPU_KERNEL_4D_WGSL,
+    CHAOS_GPU_KERNEL_4D_WGSL,
     plotStartMarker,
     "plot start",
   );
   const plotEnd = uniqueKernelMarker(
-    FLAME_GPU_KERNEL_4D_WGSL,
+    CHAOS_GPU_KERNEL_4D_WGSL,
     plotEndMarker,
     "plot end",
   );
   const echoStart = uniqueKernelMarker(
-    FLAME_GPU_KERNEL_4D_WGSL,
+    CHAOS_GPU_KERNEL_4D_WGSL,
     "      if (params.echoWeight > 0.0) {",
     "echo start",
   );
@@ -165,7 +165,7 @@ export function buildFlameGpuPointTilingKernel4(
   // The same PROJECT THEN INVERT body now receives the selected raw image.
   // Reuse its LUT/tint/floor and floating weight product before rounding;
   // passing rounded primary weight would change the slice/echo contract.
-  const tiledEcho = FLAME_GPU_KERNEL_4D_WGSL.slice(echoStart, plotEnd)
+  const tiledEcho = CHAOS_GPU_KERNEL_4D_WGSL.slice(echoStart, plotEnd)
     .replace(/\bpp\b/g, "pointTilingImage.point")
     .replace(/\brgb\b/g, "pointTilingRgb")
     .replace(
@@ -278,9 +278,9 @@ ${tiledEcho}
       }
 `;
   const withPlot =
-    FLAME_GPU_KERNEL_4D_WGSL.slice(0, plotStart) +
+    CHAOS_GPU_KERNEL_4D_WGSL.slice(0, plotStart) +
     activePlot +
-    FLAME_GPU_KERNEL_4D_WGSL.slice(plotEnd);
+    CHAOS_GPU_KERNEL_4D_WGSL.slice(plotEnd);
   const pointTilingWgsl = pointTilingGpuWgsl(packed);
   const bindingEnd = bindingAt + bindingMarker.length;
   return (

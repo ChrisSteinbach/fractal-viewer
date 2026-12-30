@@ -162,7 +162,7 @@ export function composeFlameProjection4(
  * outside the Gaussian slice window a point still contributes this fraction,
  * so the rest of the cloud reads as faint ghost context rather than
  * vanishing. The single source of truth for the `0.06` the GLSL point
- * shader (`scene.ts`), the WGSL flame kernel (`flame-gpu-4d.ts`), and
+ * shader (`scene.ts`), the WGSL flame kernel (`chaos-gpu-4d.ts`), and
  * `flame-4d.ts`'s CPU accumulator all pass as {@link sliceWeight}'s `floor`.
  *
  * The solid (voxel) render deliberately passes `0` instead — an
@@ -254,7 +254,7 @@ export const SLICE_COLOR_SPAN = 2;
  * bit-identical to the raw `s` when it's off (`s` is already clamped).
  *
  * The ONE definition of both the gate and the mapping: the CPU accumulators
- * (`flame-4d.ts`, `voxel-4d.ts`), the GPU params packer (`flame-gpu-4d.ts`),
+ * (`flame-4d.ts`, `voxel-4d.ts`), the GPU params packer (`chaos-gpu-4d.ts`),
  * and the live point-cloud shader's uniforms (`scene.ts`'s `setFourDSlice`)
  * all call this, so the four coloring paths can never drift on when or how
  * the remap applies — only the trivial `clamp((s - shift) * invScale)`

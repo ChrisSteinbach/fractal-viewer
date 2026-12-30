@@ -558,7 +558,7 @@ describe("mutateSystemSeeded wildcard structural kick", () => {
     // Two nonlinear warps per map, so the swap has a same-map type it could
     // land on. It must not: two `swirl` entries are just swirl at the summed
     // weight, so such a "structural kick" changes nothing structural — and
-    // one entry per type is the lane budget `flame-gpu.ts`'s Slot assumes.
+    // one entry per type is the lane budget `chaos-gpu.ts`'s Slot assumes.
     const twoWarps = (
       id: number,
       position: Transform["position"],

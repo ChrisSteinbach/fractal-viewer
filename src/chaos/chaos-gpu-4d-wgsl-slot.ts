@@ -7,9 +7,9 @@ import {
   W_RAMP_EXPONENT,
   W_RAMP_GRAY,
 } from "../look/color";
-import { pickSlotWgsl } from "./flame-gpu-wgsl-shared";
+import { pickSlotWgsl } from "./chaos-gpu-wgsl-shared";
 
-export const FLAME_GPU_SLOT_4D_WGSL = /* wgsl */ `\
+export const CHAOS_GPU_SLOT_4D_WGSL = /* wgsl */ `\
 // One slot's full map: 4x4 affine + translation, then the weighted variation
 // blend (left to right, so stochastic variations consume the RNG in list
 // order), then the kaleidoscope post-rotation. Mirrors accumulateFlame4's

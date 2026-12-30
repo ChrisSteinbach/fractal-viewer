@@ -1,9 +1,9 @@
 /**
- * Shape-emitter (condensation) sampling in WGSL, for both Flame kernels: the
+ * Shape-emitter (condensation) sampling in WGSL, for both kernels: the
  * derived RNG stream, the bounded primitive, gear and mesh samplers, the
  * part test and the slot's min-index acceptance. The shape vocabulary is 3D
  * always, so the code is one text; only the comments differ, and both sets
- * sit here. `flame-gpu-emitters.ts` packs what this reads.
+ * sit here. `chaos-gpu-emitters.ts` packs what this reads.
  */
 
 /** The comment blocks one dimension writes over the shared code, in order. */
@@ -41,7 +41,7 @@ export const EMITTER_WGSL_NOTES_3D: EmitterWgslNotes = {
 // render, not a byte-identical one" contract one layer further in.
 `,
   next: `\
-// chaos-game.ts's createEmitterStream (mulberry32), restated for a single
+// chaos-game-emitters.ts's createEmitterStream (mulberry32), restated for a single
 // u32 state — the DERIVED stream, kept separate from the primary PCG
 // stream (pcgNext/rand01) above. Output normalization mirrors rand01's own
 // top-24-bit convention (guaranteeing strictly < 1) rather than
@@ -109,7 +109,7 @@ export const EMITTER_WGSL_NOTES_4D: EmitterWgslNotes = {
 // it (stepOrbit4's own emitter branch).
 `,
   next: `\
-// chaos-game.ts's createEmitterStream (mulberry32), restated for the
+// chaos-game-emitters.ts's createEmitterStream (mulberry32), restated for the
 // DERIVED stream — kept separate from the primary PCG stream (pcgNext/
 // rand01) above; see this section's own doc for the output-normalization
 // note (rand01's top-24-bit convention, not mulberry32's raw division).
@@ -129,7 +129,7 @@ export const EMITTER_WGSL_NOTES_4D: EmitterWgslNotes = {
 // re-derived on device from (a, b).
 `,
   gear: `\
-// (flame-gpu.ts's buildGearTriangleTable, this module's binding-7 entry).
+// (chaos-gpu-emitters.ts's buildGearTriangleTable, this module's binding-7 entry).
 `,
   mesh: "",
   part: `\

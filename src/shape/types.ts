@@ -115,7 +115,7 @@ export const VARIATION_TYPES = [
   "bubble",
   "julia",
   // The Mandelbox fold family — append-only from here: the GPU kernels'
-  // numeric ids (`KERNEL_VARIATION_INDEX` in `flame-gpu.ts`) follow this
+  // numeric ids (`KERNEL_VARIATION_INDEX` in `chaos-gpu.ts`) follow this
   // order, so new types go at the END and existing entries never move.
   "boxfold",
   "spherefold",
@@ -343,7 +343,7 @@ export type VariationFn4 = (
  * XML attribute name, `morph.ts` folds a union by type, and `persist.ts`
  * caps untrusted input at {@link VARIATION_TYPES}`.length`. That
  * makes the type vocabulary itself the bound on a blend's length. The GPU
- * flame kernels' sparse lanes (`flame-gpu-wire.ts`'s `MAX_SLOT_LANES`) are sized
+ * flame kernels' sparse lanes (`chaos-gpu-wire.ts`'s `MAX_SLOT_LANES`) are sized
  * from the measured flam3 corpus instead, far below that bound; a longer
  * blend renders on the CPU with a disclosed reason. Readers don't
  * depend on it — a repeated type simply adds, both on the CPU

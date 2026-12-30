@@ -5203,7 +5203,7 @@ export async function runSurfaceDeSection(
                 ? "exact — sliceHalfW 0 makes segmentRadius4(q, 0) length(q) bit for bit"
                 : withinTolerance
                   ? "sub-tolerance mismatches (fma/contraction noise)"
-                  : "MISMATCH — slabExt true/false must agree at sliceHalfW 0 (surface-de-gpu.ts's slabExt doc)",
+                  : "MISMATCH — slabExt true/false must agree at sliceHalfW 0 (surface-de-gpu-options.ts's slabExt doc)",
           });
           if (!withinTolerance) {
             fold4SlabExtFailed = true;
@@ -5797,7 +5797,7 @@ export async function runSurfaceDeSection(
                       ? "exact — the cover's h=0 branch is the point body bit for bit"
                       : withinTolerance
                         ? "sub-tolerance mismatches (fma/contraction noise)"
-                        : "MISMATCH — the cover's h=0 branch must be the point body (surface-de-gpu.ts's slabCover doc)",
+                        : "MISMATCH — the cover's h=0 branch must be the point body (surface-de-gpu-options.ts's slabCover doc)",
               });
               if (!withinTolerance) {
                 cover4IdentityFailed = true;
@@ -6516,7 +6516,7 @@ export async function runSurfaceDeSection(
     // f64 oracle (`estimateEscape4Composed`: the kernel's own
     // `rotorInv · vec4f(p, w0)` lift in f64, then the estimator). Without
     // this leg that kernel is unverified code, which is the whole reason
-    // the oracle-discipline pattern exists (`flame.ts` <-> `flame-gpu.ts`,
+    // the oracle-discipline pattern exists (`flame.ts` <-> `chaos-gpu.ts`,
     // one render mode over).
     //
     // Structurally it is M2's leg exactly — one pipeline for every system

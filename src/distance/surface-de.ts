@@ -20,7 +20,7 @@ import type { Vec3 } from "../shape/vec";
  * "dr *= scale" bookkeeping generalised to maps that are not folds of each
  * other. This module is the dependency-free CPU oracle the GLSL sphere-tracer
  * mirrors (`src/surface/surface-material.ts`), the same oracle discipline as
- * `flame.ts` <-> `flame-gpu.ts`.
+ * `flame.ts` <-> `chaos-gpu.ts`.
  *
  * VALIDITY. For an invertible affine `f` with linear part `M`,
  *

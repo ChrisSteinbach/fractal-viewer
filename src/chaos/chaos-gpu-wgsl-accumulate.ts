@@ -8,9 +8,9 @@ import {
   COLOR_FIXED_POINT_SCALE,
   WEIGHT_FIXED_POINT_SCALE,
   WORKGROUP_SIZE,
-} from "./flame-gpu-wire";
+} from "./chaos-gpu-wire";
 
-export const FLAME_GPU_ACCUMULATE_WGSL = /* wgsl */ `\
+export const CHAOS_GPU_ACCUMULATE_WGSL = /* wgsl */ `\
 @compute @workgroup_size(${WORKGROUP_SIZE})
 fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
   let chainIdx = gid.x;
@@ -28,7 +28,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
   var chiSub = chains[chainIdx].aux.z >> 16u;
 
   for (var n = 0u; n < params.itersPerInvocation; n++) {
-    // Sub-orbit re-fuse (chaos-game.ts's CHAOS_SUB_ORBIT_POINTS) —
+    // Sub-orbit re-fuse (chaos-game-orbit.ts's CHAOS_SUB_ORBIT_POINTS) —
     // accumulateFlame's chi block, per chain: every K PLOTTED points,
     // reseed the orbit from the one stream, reset to the entry pick, and
     // warm the fresh orbit up unrecorded, or a block-diagonal chi would
@@ -106,7 +106,7 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3u) {
 
     if (PLOT) {
       var pp = pos;
-      // Scheduled-hybrid post-word (chaos-game.ts's plotPoint, post-word
+      // Scheduled-hybrid post-word (chaos-game-orbit.ts's plotPoint, post-word
       // THEN lens): scheduleDepth B-picks — each ONE rand01 draw, exactly
       // the CPU's primary-stream rigidity — bending the plotted point
       // through the B slots appended after the lens slot. applySlot on a B

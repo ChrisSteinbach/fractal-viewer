@@ -17,7 +17,7 @@ they say more.
   `highlightPower`: absent is the per-channel clip, `>= 0` the
   hue-preserving one — `docs/flame-interop.md` "Highlight power"; the
   tone-map is CPU-only, so it has no WGSL mirror and serves 3D and 4D
-  alike). CPU oracle for `flame-gpu.ts`.
+  alike). CPU oracle for `chaos-gpu.ts`.
   The tone-map anchor is the MEAN deposited density (`hitMass`/buckets,
   `log1p(h/mean)/log1p(32)`), never the hottest bucket — a ratio, so
   exposure is invariant under budget, pooling and deposit weights;
@@ -40,19 +40,18 @@ they say more.
   that SAME histogram — no separate compositing, conformal magnification
   or radial fade (`scripts/flame-balloon.harness.ts`).
 - `flame-4d.ts` — 4D twin (`accumulateFlame4`), CPU oracle for
-  `flame-gpu-4d.ts`; slices with `0.06` ghost floor (not solid's `0`). Its
+  `chaos-gpu-4d.ts`; slices with `0.06` ghost floor (not solid's `0`). Its
   balloon path reduces through the worker's current settled rotor first,
   inverts the visible
   3D point, then applies the camera — never a 4D inversion. The worker
   re-derives the balloon sphere on a live system edit and re-poses its
   centre on a view edit (`balloon-ball.ts`).
-- `flame-gpu.ts` — WebGPU kernels, CPU-oracle pinned by `npm run bench:gpu`.
-  It composes the 3D kernel, specializes it for point tiling and is the public
-  door of what lands points; importers outside it name `flame-gpu.ts` or
-  `flame-gpu-4d.ts` for that. Glass and the finite tilings land points with the
-  same kernels, so all of this is shared (`chaos` in `scripts/parts.ts`). What
-  makes a flame's picture of the counts is Flame's own and is imported by its own
-  name: `-histogram`, `-downsample` and `-adaptive`.
+- `chaos-gpu.ts` — the chaos game on the graphics card, CPU-oracle pinned by
+  `npm run bench:gpu`. It composes the 3D kernel and specializes it for point
+  tiling. Flame draws with it, and Glass and the finite tilings build theirs from
+  its parts, so it is in `src/chaos/` and carries no renderer's name. What makes a
+  flame's picture of the counts is Flame's own: `flame-gpu-histogram.ts`,
+  `flame-gpu-downsample.ts` and `flame-gpu-adaptive.ts`.
   `-wire` holds the constants, case indices, strides and byte layouts (and the
   4D half's dimension-free ones); `-lanes` the sparse variation lanes and
   their capacity check; `-emitters` the triangle tables and `EmitterPart`
@@ -129,7 +128,7 @@ they say more.
   variations on one transform for GPU"), `gpuFailed` is untouched, and the
   next fitting document goes back to GPU. Import is not refused: the CPU
   path renders the blend exactly, and the corpus never reaches the bound.
-  The packer's `FlameGpuSlotCapacityError` is the backstop. Bench rows
+  The packer's `GpuSlotCapacityError` is the backstop. Bench rows
   `variation-pool`/`-4d` pin the pool round trip (repeated julian with two
   tuples, a seven-float pdj/curl/bipolar slice); on the RX 7900 XTX
   (`--display=:0`, quiet-certified) they read density TV 0.0104/0.0075
@@ -299,17 +298,17 @@ they say more.
   XTX, `--display=:0`, quiet-certified, 2026-12-02): TV 0.0076 / maeRGB
   0.052. A packer that skipped the map inflation measured TV 0.87, one
   that skipped the lens pass-through 0.81; both failed.
-- `flame-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
+- `chaos-gpu-4d.ts` — 4D WGSL kernel (4x4+t affines, `variations4`,
   rotor+camera projection, four `FourDRenderColor` modes). Same agreement
   harness, all old offsets frozen. Its strides and layouts are
-  `flame-gpu-4d-wire.ts`, its per-system buffers `flame-gpu-4d-pack.ts`,
+  `chaos-gpu-4d-wire.ts`, its per-system buffers `chaos-gpu-4d-pack.ts`,
   which calls the 3D lane, emitter, color and chaos-row writers, and its
-  kernel `flame-gpu-4d-wgsl-{prelude,variations,warps,slot,accumulate}.ts`
+  kernel `chaos-gpu-4d-wgsl-{prelude,variations,warps,slot,accumulate}.ts`
   plus the 3D family's `-shared` and `-emitters` text.
   `SLOT4_STRIDE_BYTES` 1296 -> 1568: the
   3D Slot's sparse lane block appends at 1296 (its legacy lanes, like the
   3D Slot's, written zero and unread; `postTrans` remains at 1216), written
-  by `flame-gpu-lanes.ts`'s shared `writeSlotLanes` so the two kernels cannot
+  by `chaos-gpu-lanes.ts`'s shared `writeSlotLanes` so the two kernels cannot
   disagree about a lane's encoding.
   DEPTH LIFT: Params4 byte 380 (the old pad) is `depthZ`, and the unused
   `colorMin.w` lane (byte 396) is the w amount; zeros pack

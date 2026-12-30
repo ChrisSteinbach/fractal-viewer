@@ -307,7 +307,7 @@ function variationInfo(
  * Keying the union by TYPE (rather than concatenating the two lists) is also
  * what bounds a sample's blend LENGTH at the two sides' combined size (plus
  * the one implicit linear lane). The
- * GPU flame Slot's sparse lanes (`flame-gpu-wire.ts`'s `MAX_SLOT_LANES`) are
+ * GPU flame Slot's sparse lanes (`chaos-gpu-wire.ts`'s `MAX_SLOT_LANES`) are
  * sized to hold a morph between two corpus-maximum transforms; a wider
  * sample routes that render to the CPU accumulator with a disclosed reason
  * (`findSlotCapacityOverflow`), never a silently dropped term. */

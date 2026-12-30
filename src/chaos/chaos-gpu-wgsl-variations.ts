@@ -1,13 +1,13 @@
 /**
  * The 3D kernel's variation evaluation: `applyVariation`'s signature and
  * dispatch with cases 0 to 63. The switch stays open here and
- * `flame-gpu-wgsl-warps.ts` carries its later cases and closes it, so the two
+ * `chaos-gpu-wgsl-warps.ts` carries its later cases and closes it, so the two
  * are only ever emitted together and in that order. Case numbers are
- * `flame-gpu-wire.ts`'s `KERNEL_VARIATION_INDEX`.
+ * `chaos-gpu-wire.ts`'s `KERNEL_VARIATION_INDEX`.
  */
 import { BIPOLAR_SAFE_TERM } from "../shape/variation-params";
 
-export const FLAME_GPU_VARIATIONS_WGSL = /* wgsl */ `\
+export const CHAOS_GPU_VARIATIONS_WGSL = /* wgsl */ `\
 // The variation registry (variations.ts's VARIATIONS), case-indexed by
 // KERNEL_VARIATION_INDEX. Same 3-D generalization: radial warps use the
 // full 3-D radius, angular warps act in the xy-plane and carry z through.

@@ -1,5 +1,5 @@
-import { FLAME_GPU_KERNEL_WGSL } from "../chaos/flame-gpu";
-import { FLAME_GPU_KERNEL_4D_WGSL } from "../chaos/flame-gpu-4d";
+import { CHAOS_GPU_KERNEL_WGSL } from "../chaos/chaos-gpu";
+import { CHAOS_GPU_KERNEL_4D_WGSL } from "../chaos/chaos-gpu-4d";
 import { surfaceDeKernelWgsl } from "./surface-de-gpu";
 
 // ---------------------------------------------------------------------------
@@ -33,8 +33,8 @@ describe("the flame kernels' triplexPow8 (case 16u)", () => {
   }
 
   it("is the same text in the 3D and 4D kernels, which differ in the RETURN alone", () => {
-    const three = bulbArithmetic(FLAME_GPU_KERNEL_WGSL);
-    expect(three).toBe(bulbArithmetic(FLAME_GPU_KERNEL_4D_WGSL));
+    const three = bulbArithmetic(CHAOS_GPU_KERNEL_WGSL);
+    expect(three).toBe(bulbArithmetic(CHAOS_GPU_KERNEL_4D_WGSL));
     // The extracted text is the whole power, not a prefix any two shaders
     // declaring a `let a` would match.
     expect(three).toContain("let a = p.x * p.x + p.y * p.y;");
@@ -42,10 +42,10 @@ describe("the flame kernels' triplexPow8 (case 16u)", () => {
     expect(three).toContain("let v8 = 2.0 * u4 * v4;");
     // The one difference, stated: the 4D kernel carries w through untouched
     // (variations4.ts's rule for a map with no fourth component).
-    expect(FLAME_GPU_KERNEL_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_WGSL).toContain(
       "      return vec3f(rho * s * u8, rho * s * v8, zOut);",
     );
-    expect(FLAME_GPU_KERNEL_4D_WGSL).toContain(
+    expect(CHAOS_GPU_KERNEL_4D_WGSL).toContain(
       "      return vec4f(rho * s * u8, rho * s * v8, zOut, p.w);",
     );
   });
@@ -80,7 +80,7 @@ describe("the flame kernels' triplexPow8 (case 16u)", () => {
     // Both lines found, in one copy — an empty or half filter would make
     // the equalities below vacuous.
     expect(frozen.length).toBe(2);
-    expect(chebyshev(FLAME_GPU_KERNEL_WGSL)).toEqual(frozen);
-    expect(chebyshev(FLAME_GPU_KERNEL_4D_WGSL)).toEqual(frozen);
+    expect(chebyshev(CHAOS_GPU_KERNEL_WGSL)).toEqual(frozen);
+    expect(chebyshev(CHAOS_GPU_KERNEL_4D_WGSL)).toEqual(frozen);
   });
 });

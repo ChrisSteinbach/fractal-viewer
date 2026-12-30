@@ -11,19 +11,19 @@ import {
   backgroundShapeCode,
   backgroundShapeSource,
 } from "../look/background-shape";
-import { FLAME_GPU_KERNEL_WGSL } from "../chaos/flame-gpu";
+import { CHAOS_GPU_KERNEL_WGSL } from "../chaos/chaos-gpu";
 import { WARMUP_ITERATIONS } from "../chaos/chaos-game-orbit";
 import {
   packGpuChains,
   packGpuParams,
   packGpuSystem,
-} from "../chaos/flame-gpu-pack";
-import { FLAME_GPU_KERNEL_4D_WGSL } from "../chaos/flame-gpu-4d";
+} from "../chaos/chaos-gpu-pack";
+import { CHAOS_GPU_KERNEL_4D_WGSL } from "../chaos/chaos-gpu-4d";
 import {
   packGpuChains4,
   packGpuParams4,
   packGpuSystem4,
-} from "../chaos/flame-gpu-4d-pack";
+} from "../chaos/chaos-gpu-4d-pack";
 import {
   GLASS_LABEL_BITS,
   GLASS_LABEL_MASK,
@@ -376,7 +376,7 @@ function marker(source: string, match: string): number {
  * literal. The four projection rows here contain the bare rotor, with no
  * camera, so projW is the third visible row and projS is true signed w. */
 export function glassPointKernel(fourD: boolean, sealed = false): string {
-  const source = fourD ? FLAME_GPU_KERNEL_4D_WGSL : FLAME_GPU_KERNEL_WGSL;
+  const source = fourD ? CHAOS_GPU_KERNEL_4D_WGSL : CHAOS_GPU_KERNEL_WGSL;
   const begin = marker(
     source,
     "      let plotVis = 1.0 - slots[idx].plotHide;",

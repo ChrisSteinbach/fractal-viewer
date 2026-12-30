@@ -23,7 +23,7 @@
  * The GLSL `surfaceDE` mirrors `estimateDistanceRefined` in
  * `surface-de.ts` line for line (the `refine === true` path of its shared
  * descent body) — the tested CPU oracle, the same discipline as `flame.ts`
- * <-> `flame-gpu.ts`. That is TWO compiled variants behind the
+ * <-> `chaos-gpu.ts`. That is TWO compiled variants behind the
  * `SURFACE_FOLDS` define, flipped by `setSurfaceSystem` when the DE's
  * fold-ness changes (a session-set-scale program rebuild): `0` compiles
  * the affine ladder bodies above byte-for-byte as they shipped, `1`

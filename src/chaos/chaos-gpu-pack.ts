@@ -1,7 +1,7 @@
 /**
- * Per-system packing for the 3D Flame kernel: a plain-object system into the
+ * Per-system packing for the 3D kernel: a plain-object system into the
  * Slot, colors, chaos-row, chain and Params buffers, and the dispatch plan.
- * Byte layouts are `flame-gpu-wire.ts`'s; `flame-gpu.test.ts` pins them. The
+ * Byte layouts are `chaos-gpu-wire.ts`'s; `chaos-gpu.test.ts` pins them. The
  * table writers both dimensions share (colors, chaos rows) are here too.
  */
 import type { Rng } from "../shape/rng";
@@ -49,8 +49,8 @@ import {
   PARAMS_BYTES,
   PARAMS_ITERS_OFFSET_BYTES,
   SLOT_STRIDE_BYTES,
-} from "./flame-gpu-wire";
-import { writeSlotLanes } from "./flame-gpu-lanes";
+} from "./chaos-gpu-wire";
+import { writeSlotLanes } from "./chaos-gpu-lanes";
 import {
   buildGearTriangleTable,
   buildMeshTriangleTable,
@@ -58,13 +58,13 @@ import {
   emitterPartWeight,
   finishGearTableBuilder,
   writeEmitterPart,
-} from "./flame-gpu-emitters";
-import type { GearTableBuilder, GearTableRegion } from "./flame-gpu-emitters";
+} from "./chaos-gpu-emitters";
+import type { GearTableBuilder, GearTableRegion } from "./chaos-gpu-emitters";
 
 /**
  * Byte-layout element offsets — 4-byte units into each buffer's combined
  * `Float32Array`/`Uint32Array` view, restating the byte-layout doc comment
- * above (divide any byte offset there by 4). Kept unexported: `flame-gpu.
+ * above (divide any byte offset there by 4). Kept unexported: `chaos-gpu.
  * test.ts` pins the CONTRACT (the byte-layout comment) with its own literal
  * offsets rather than importing these, so a mistake here could not
  * coincidentally agree with a matching mistake in the test.
@@ -305,7 +305,7 @@ function writeSlotEmitter(
  * for the inverse on readback). The w lane is left at the `ArrayBuffer`'s
  * zero default (unused padding).
  *
- * Exported for `flame-gpu-4d.ts`: the `colors` table's entry layout
+ * Exported for `chaos-gpu-4d.ts`: the `colors` table's entry layout
  * (and its fixed-point scale) is identical one dimension up, so the 4D
  * packer writes its LUT/palette entries through this same helper.
  */
@@ -344,7 +344,7 @@ export function packGpuColorLUT(lut: Float32Array): ArrayBuffer {
  * `finalTransform`, `symmetry`) and `accumulateFlame` (`palette`/`colorLUT`,
  * folded here into one `palette`) take.
  */
-export interface GpuFlameSystemSpec {
+export interface GpuSystemSpec {
   transforms: Transform[];
   finalTransform: Transform | null;
   symmetry: SymmetryParams;
@@ -416,12 +416,12 @@ export interface PackedGpuSystem {
 }
 
 /**
- * Pack a {@link GpuFlameSystemSpec} into the kernel's Slot storage buffer and
+ * Pack a {@link GpuSystemSpec} into the kernel's Slot storage buffer and
  * 256-entry colors buffer — the flat-buffer restatement of `chaos-game-prepare.ts`'s
  * `prepareChaosGame` expansion and `flame.ts`'s `accumulateFlame` weight/
  * color handling (the spike's packing, ported to this module's
  * sparse-variation-lane, 64-bit-histogram Slot layout —
- * see `flame-gpu.ts`'s module doc for what changed and why).
+ * see `chaos-gpu.ts`'s module doc for what changed and why).
  *
  * Throws `RangeError` if `transforms.length` exceeds `MAX_TRANSFORMS` — same
  * check and message shape as `prepareChaosGame`.
@@ -474,7 +474,7 @@ export interface PackedGpuSystem {
  * `buildPaletteLUT(palette)` gradient (`colorMode = 1`). Either way each
  * channel goes through {@link writeColorEntry}'s fixed-point scale.
  */
-export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
+export function packGpuSystem(spec: GpuSystemSpec): PackedGpuSystem {
   const { symmetry, palette } = spec;
   const finalTransform = inflateFinal(spec.finalTransform, spec.depthLift);
   // The depth lift's inflate tilt — the CPU preparer's own definition.
@@ -727,7 +727,7 @@ export function packGpuSystem(spec: GpuFlameSystemSpec): PackedGpuSystem {
  * see) also stores 0, falling back to the global table — the conservative
  * direction `pickIndex` already takes for a row it cannot trust.
  *
- * Exported for `flame-gpu-4d.ts`: selection has no dimension
+ * Exported for `chaos-gpu-4d.ts`: selection has no dimension
  * (`buildChaosSelection`'s own reasoning), so the 4D packer writes its
  * table through this same helper — and for the packing tests, which pin
  * the transfer against the oracle's arrays on a fixture.
@@ -806,7 +806,7 @@ export function packGpuChains(numChains: number, seed: number): ArrayBuffer {
 /** The GPU packer's structural view of `flame.ts`'s balloon-echo option.
  * Kept as a plain data interface so the browser driver can pass the CPU
  * option through without adapting it or duplicating any semantics. */
-export interface GpuFlameBalloonEchoFields {
+export interface GpuBalloonEchoFields {
   balloon: Balloon;
   tint: Vec3;
   tintStrength: number;
@@ -834,7 +834,7 @@ export interface GpuParamsFields {
   numChains: number;
   /** Omitted is the byte-identical one-splat path. Tint affects only the
    * optional second splat; the primary color table is never rewritten. */
-  echo?: GpuFlameBalloonEchoFields;
+  echo?: GpuBalloonEchoFields;
   /** Whether binding 5 carries an independent echo-only LUT. */
   echoPalette: boolean;
   /** The scheduled-hybrid post-word's scalar four, straight off

@@ -7,7 +7,7 @@
  *
  * - SLOT CAPACITY. The GPU flame Slot carries `MAX_SLOT_LANES` sparse
  *   variation lanes and a `MAX_SLOT_PARAM_FLOATS`-float parameter pool
- *   (`flame-gpu.ts`), sized from this corpus's per-xform active-variation
+ *   (`chaos-gpu.ts`), sized from this corpus's per-xform active-variation
  *   count and the parameter floats those variations declare. Every flam3
  *   variation batch adds parameters, so each one re-asks: does the corpus
  *   still fit? Leg 1 answers with the constants IMPORTED, never restated.
@@ -56,7 +56,7 @@ import { join } from "node:path";
 import {
   MAX_SLOT_LANES,
   MAX_SLOT_PARAM_FLOATS,
-} from "../src/chaos/flame-gpu-wire";
+} from "../src/chaos/chaos-gpu-wire";
 import { VARIATION_TYPES } from "../src/shape/types";
 
 const CORPUS_DIR =

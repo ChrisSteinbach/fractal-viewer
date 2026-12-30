@@ -154,7 +154,7 @@ export type FlameWorkerCommand =
        * `finalTransform` above still arrive either way (the main thread
        * always sends both), but are simply unused when this is present.
        * `gpuPreference` applies to 4D sessions too: `"auto"` tries
-       * the `createGpuBackend4` factory (`flame-gpu-4d.ts`'s WGSL kernel)
+       * the `createGpuBackend4` factory (`chaos-gpu-4d.ts`'s WGSL kernel)
        * with the same recovery-ladder-then-CPU discipline as the 3D path
        * (see `FlameBackendSelection.handleGpuFailure`).
        */

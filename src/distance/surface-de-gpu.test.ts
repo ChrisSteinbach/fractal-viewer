@@ -322,7 +322,7 @@ function qsquareLink(): Transform {
 }
 
 /** Default kernel-generator options, overridable per test — mirrors
- * flame-gpu.test.ts's baseSpec() convention. */
+ * chaos-gpu.test.ts's baseSpec() convention. */
 function kernelOpts(
   overrides: Partial<SurfaceGpuKernelOptions> = {},
 ): SurfaceGpuKernelOptions {

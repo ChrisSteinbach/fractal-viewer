@@ -188,7 +188,7 @@ downshifting a 64/48/32 ladder, and buys 8–13%. That is the tell that the
 structure is too coarse, not that the idea is weak — a 32^3 grid over a fractal is
 almost no information.
 
-- The project already has WebGPU kernels (`flame-gpu.ts`, `flame-gpu-4d.ts`) and
+- The project already has WebGPU kernels (`chaos-gpu.ts`, `chaos-gpu-4d.ts`) and
   a device-acquisition/fallback ladder in `flame-backend-selection.ts`. Reuse it.
 - Evaluating the DE at 256^3 cell centres is embarrassingly parallel: seconds of
   CPU becomes milliseconds of GPU, and `pickSurfaceGridResolution`'s pilot-slab
