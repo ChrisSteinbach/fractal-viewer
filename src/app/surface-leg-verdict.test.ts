@@ -1,7 +1,7 @@
-import { PRESET_FINALS, PRESET_SYMMETRIES } from "../fractal/presets-tables";
-import { presetTransforms } from "../fractal/presets-catalog";
-import type { Preset } from "../fractal/presets-catalog";
-import type { Transform } from "../fractal/types";
+import { PRESET_FINALS, PRESET_SYMMETRIES } from "../examples/presets-tables";
+import { presetTransforms } from "../examples/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
+import type { Transform } from "../shape/types";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
 import type { SurfaceBlockLegFlatCrossing } from "./surface-block-leg";

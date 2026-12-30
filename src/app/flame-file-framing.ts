@@ -3,9 +3,9 @@
  * orbit camera, its brightness against our exposure, and the probe that
  * frames an export with no flam3 view. See `docs/flame-interop.md`.
  */
-import { runChaosGame } from "../fractal/chaos-game";
-import { mulberry32 } from "../fractal/rng";
-import type { SymmetryParams } from "../fractal/types";
+import { runChaosGame } from "../chaos/chaos-game";
+import { mulberry32 } from "../shape/rng";
+import type { SymmetryParams } from "../shape/types";
 import {
   DEFAULT_CAMERA_FOV,
   MAX_CAMERA_FOV,
@@ -15,7 +15,7 @@ import {
   normalizeRoll,
   sphericalToCartesian,
   type CameraPose,
-} from "./orbit";
+} from "../view/orbit";
 import { CAMERA_TARGET_LIMIT } from "./persist-view";
 import type { SceneSnapshot } from "./scene-snapshot";
 import { attrNumber } from "./flame-file-xml";

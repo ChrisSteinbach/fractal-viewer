@@ -5,8 +5,8 @@
  * The asymmetries are deliberate: import accepts more spellings than export
  * writes, and `docs/flame-interop.md` records what does not cross.
  */
-import { VARIATION_TYPES } from "../fractal/types";
-import type { Transform, Variation, VariationType } from "../fractal/types";
+import { VARIATION_TYPES } from "../shape/types";
+import type { Transform, Variation, VariationType } from "../shape/types";
 import {
   CLASSIC_BIPOLAR_SHIFT,
   CLASSIC_PDJ_PARAMS,
@@ -86,12 +86,12 @@ import {
   resolveWedgeJuliaParams,
   resolveAugerParams,
   resolveMobiusParams,
-} from "../fractal/variation-params";
+} from "../shape/variation-params";
 import {
   isParametricVariationType,
   isActiveVariation,
-} from "../fractal/variation-families";
-import type { ParametricVariationType } from "../fractal/variation-families";
+} from "../shape/variation-families";
+import type { ParametricVariationType } from "../shape/variation-families";
 import { attrNumber, fmt } from "./flame-file-xml";
 
 /** Our variation names — flam3's attribute names for the classic and exact

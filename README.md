@@ -7,8 +7,8 @@ between presets, and recolor the cloud in real time. Built with TypeScript,
 Three.js, and Vite, and packaged as an installable, offline-capable PWA.
 
 > Started life as a single standalone HTML file; this repo restructures it into a
-> tested, linted, deployable project. The pure fractal math lives in `src/fractal/`
-> and is fully unit-tested; Three.js and the DOM are confined to `src/app/`.
+> tested, linted, deployable project. Its parts are folders of `src/`, each with its
+> tests: the math, the five renderers, and the app around them.
 
 ## Features
 
@@ -98,26 +98,27 @@ modes. See [docs/controls.md](docs/controls.md) for details.
 
 ```
 src/
-├── fractal/   # Pure IFS core — no Three.js, no DOM, fully unit-tested
-│   ├── affine.ts        # Euler-XYZ rotation + TRS matrix compose/apply
-│   ├── chaos-game.ts    # the IFS iterator (the "chaos game")
-│   ├── color.ts         # HSL→RGB and the five color modes
-│   ├── presets-*.ts     # default + named systems (Sierpinski, Menger, flakes…)
-│   ├── rng.ts           # seedable PRNG for reproducible output
-│   └── …                # flame/voxel/surface render math, 4D twins, morphs
-└── app/       # The app: tested modules wired to Three.js and the DOM
-    ├── scene.ts         # Three.js scene wrapper (point cloud, guides, fog)
-    ├── orbit.ts         # spherical orbit-camera math (pure, tested)
-    ├── state-*.ts       # app state + reducers (pure, tested)
-    ├── ui.ts            # control panel + transform list (createElement)
-    ├── interactions.ts  # pointer / touch / wheel handling
-    ├── main.ts          # entry point — wires everything together
-    └── …                # render workers, persistence, collection/timeline
+├── shape/     # what a scene is made of: maps, variations, bodies, tilings
+├── look/      # colors, palettes, finishes, patterns, light, backdrop
+├── view/      # the camera and the turn in 4D
+├── chaos/     # the "chaos game", on the processor and on the graphics card
+├── bounds/    # how strongly the maps shrink, and the ball around the points
+├── distance/  # how far a point is from the shape
+├── browser/   # what a renderer gets from the browser
+├── points/    # the renderers, none of which uses another
+├── flame/
+├── solid/
+├── glass/
+├── surface/
+├── examples/  # the ready-made scenes
+├── remix/     # blends, varies and invents scenes
+└── app/       # the app around them: document, panel, timeline, main.ts
 ```
 
-The tree above is the load-bearing sample, not the full listing — see
-[docs/architecture.md](docs/architecture.md) for the algorithm and data flow,
-and [AGENTS.md](AGENTS.md) for the complete module map.
+The parts calculate, and are tested without a browser; only the files that draw, and
+the app, need one. See [docs/architecture.md](docs/architecture.md) for the algorithm,
+the data flow and why the parts are cut this way, and [AGENTS.md](AGENTS.md) for the
+module map.
 
 ## Testing & quality
 

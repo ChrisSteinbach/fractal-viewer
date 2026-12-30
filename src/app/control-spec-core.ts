@@ -1,12 +1,12 @@
 /** Scalar binding contract, model-domain numeric adapters and input dispatch. */
-import type { ShapeTrap } from "../fractal/types";
-import type { FlameWorkerCommand } from "./flame-worker-protocol";
-import type { VoxelWorkerCommand } from "./voxel-worker-core";
+import type { ShapeTrap } from "../shape/types";
+import type { FlameWorkerCommand } from "../flame/flame-worker-protocol";
+import type { VoxelWorkerCommand } from "../solid/voxel-worker-core";
 import { MAX_COLOR_GAMMA } from "./state-params";
 import type { AppState } from "./state-model";
-import type { SurfaceParams } from "./surface-params";
-import type { SolidParams } from "./solid-params";
-import type { RenderStyle } from "./points-style";
+import type { SurfaceParams } from "../surface/surface-params";
+import type { SolidParams } from "../solid/solid-params";
+import type { RenderStyle } from "../points/points-style";
 
 /**
  * Log-scale mapping for the color-contrast slider: position `v` in `[-1, 1]`

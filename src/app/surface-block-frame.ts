@@ -35,34 +35,34 @@ import {
   balloonBall,
   balloonBall4,
   balloonEnclosure,
-} from "../fractal/balloon-ball";
-import { buildBulbDE } from "../fractal/bulb-de";
-import type { BulbDE } from "../fractal/bulb-de";
-import { buildEscapeDE } from "../fractal/escape-de";
-import type { EscapeDE } from "../fractal/escape-de";
-import { buildEscapeDE4 } from "../fractal/escape-de-4d";
-import type { EscapeDE4 } from "../fractal/escape-de-4d";
-import { buildMengerDE } from "../fractal/menger-de";
-import type { MengerDE } from "../fractal/menger-de";
-import { buildMengerDE4 } from "../fractal/menger-de-4d";
-import type { MengerDE4 } from "../fractal/menger-de-4d";
-import { resolveMengerTwist } from "../fractal/menger-twist";
-import type { MorphSystem } from "../fractal/morph";
-import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
-import { resolveShapeTrap } from "../fractal/shape-trap";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import type { SurfaceDE } from "../fractal/surface-de-state";
-import type { Ball, HybridSchedule, ShapeTrap } from "../fractal/types";
-import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
-import type { SurfaceDE4 } from "../fractal/surface-de-state-4d";
-import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
-import type { TwistAuthored } from "../fractal/twist";
-import type { Vec3 } from "../fractal/vec";
+} from "../bounds/balloon-ball";
+import { buildBulbDE } from "../distance/bulb-de";
+import type { BulbDE } from "../distance/bulb-de";
+import { buildEscapeDE } from "../distance/escape-de";
+import type { EscapeDE } from "../distance/escape-de";
+import { buildEscapeDE4 } from "../distance/escape-de-4d";
+import type { EscapeDE4 } from "../distance/escape-de-4d";
+import { buildMengerDE } from "../shape/menger-de";
+import type { MengerDE } from "../shape/menger-de";
+import { buildMengerDE4 } from "../shape/menger-de-4d";
+import type { MengerDE4 } from "../shape/menger-de-4d";
+import { resolveMengerTwist } from "../shape/menger-twist";
+import type { MorphSystem } from "../remix/morph";
+import type { SetAdmissibleEnds } from "../remix/morph-set-path";
+import { resolveShapeTrap } from "../shape/shape-trap";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import type { SurfaceDE } from "../bounds/surface-de-state";
+import type { Ball, HybridSchedule, ShapeTrap } from "../shape/types";
+import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
+import type { SurfaceDE4 } from "../bounds/surface-de-state-4d";
+import type { SurfaceMaterialSlots } from "../distance/surface-material-wire";
+import type { TwistAuthored } from "../shape/twist";
+import type { Vec3 } from "../shape/vec";
 import type {
   MengerComputeTarget,
   SurfaceComputeTarget,
-} from "./surface-compute-target";
-import type { SurfaceComputeSessionSystem } from "./surface-compute-plan";
+} from "../surface/surface-compute-target";
+import type { SurfaceComputeSessionSystem } from "../surface/surface-compute-plan";
 import { chainTwistGate } from "./surface-eligibility-twist";
 import {
   ifsShadeSlots,
@@ -70,8 +70,8 @@ import {
   surfaceSlotColors,
   surfaceSlotMaterials,
   surfaceTrapIndices,
-} from "./surface-slots";
-import type { SurfaceSlot } from "./surface-slots";
+} from "../distance/surface-slots";
+import type { SurfaceSlot } from "../distance/surface-slots";
 
 /** The route kinds a block swaps in place: the compute renderer's
  * `SURFACE_COMPUTE_SWAP_KINDS`, and the WebGL retarget family's kinds. */

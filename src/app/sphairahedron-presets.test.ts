@@ -17,9 +17,9 @@ import {
   PRESET_SPHAIRAHEDRONS,
   PRESET_RENDER_HINTS,
   PRESET_VIEWS,
-} from "../fractal/presets-tables";
-import { PRESET_NAMES } from "../fractal/presets-catalog";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
+} from "../examples/presets-tables";
+import { PRESET_NAMES } from "../examples/presets-catalog";
+import { resolveSphairahedron } from "../shape/sphairahedron";
 import { authoredPickerInversion } from "./sphairahedron-authoring";
 
 const SPHAIRA_PRESETS = PRESET_NAMES.filter(

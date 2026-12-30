@@ -40,18 +40,18 @@
  *
  * Run: npx vitest run --config scripts/vitest.harness.config.ts scripts/erosion-repro.harness.ts
  */
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { buildSurfaceGrid } from "../src/fractal/surface-grid";
-import type { SurfaceGrid } from "../src/fractal/surface-grid";
-import { runChaosGame } from "../src/fractal/chaos-game";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { buildSurfaceGrid } from "../src/distance/surface-grid";
+import type { SurfaceGrid } from "../src/distance/surface-grid";
+import { runChaosGame } from "../src/chaos/chaos-game";
 import {
   mengerSponge,
   sierpinskiTetrahedron,
-} from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import type { Vec3 } from "../src/shape/vec";
 
 const FULL_HIT_FLOOR = 1.0e-5; // SURFACE_FULL_HIT_FLOOR
 const FULL_MARCH_STEPS = 96; // SURFACE_FULL_MARCH_STEPS

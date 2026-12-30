@@ -172,21 +172,21 @@
  * so the refusal is real and (A) is the only arm that can draw anything at
  * all.
  */
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { deHasFolds4 } from "../src/fractal/surface-de-query-4d";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { deHasFolds4 } from "../src/distance/surface-de-query-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
   slabExact4,
-} from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import type { ChaosGame4Result } from "../src/fractal/chaos-game-4d";
-import { toTransform4 } from "../src/fractal/affine4";
-import { mulberry32 } from "../src/fractal/rng";
-import { sixteenCellFlake } from "../src/fractal/presets-flakes";
-import type { Transform } from "../src/fractal/types";
-import type { Vec4 } from "../src/fractal/vec";
+} from "../src/distance/surface-de-4d";
+import type { SurfaceDE4 } from "../src/bounds/surface-de-state-4d";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import type { ChaosGame4Result } from "../src/chaos/chaos-game-4d";
+import { toTransform4 } from "../src/shape/affine4";
+import { mulberry32 } from "../src/shape/rng";
+import { sixteenCellFlake } from "../src/examples/presets-flakes";
+import type { Transform } from "../src/shape/types";
+import type { Vec4 } from "../src/shape/vec";
 import { PREVIEW_HIT, renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 

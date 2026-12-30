@@ -34,20 +34,20 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { rotationMatrix4 } from "../src/fractal/affine4";
-import { inversionBallScale } from "../src/fractal/inversion";
-import { pentatope, sixteenCellFlake } from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+import { rotationMatrix4 } from "../src/shape/affine4";
+import { inversionBallScale } from "../src/shape/inversion";
+import { pentatope, sixteenCellFlake } from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
   slabExact4,
   SLAB_COVER_PIECES,
-} from "../src/fractal/surface-de-4d";
-import { deHasFolds4 } from "../src/fractal/surface-de-query-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
-import { estimateDistance4RefinedTiled } from "../src/fractal/tiling-de";
+} from "../src/distance/surface-de-4d";
+import { deHasFolds4 } from "../src/distance/surface-de-query-4d";
+import type { SurfaceDE4 } from "../src/bounds/surface-de-state-4d";
+import { estimateDistance4RefinedTiled } from "../src/distance/tiling-de";
 import {
   enumerateOrbit,
   foldToChamber,
@@ -56,10 +56,10 @@ import {
   TILING_GROUPS,
   tilingReflectionWalls,
   tilingSlabPieces,
-} from "../src/fractal/tiling";
-import type { TilingGroupInfo } from "../src/fractal/tiling";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/shape/tiling";
+import type { TilingGroupInfo } from "../src/shape/tiling";
+import type { Transform } from "../src/shape/types";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 import {
   PREVIEW_HIT,
   renderPreview,

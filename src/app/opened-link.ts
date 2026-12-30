@@ -20,7 +20,7 @@
  *
  * Both end when another scene takes the link's place. Pure and DOM-free.
  */
-import type { CameraPose } from "./orbit";
+import type { CameraPose } from "../view/orbit";
 import type { RenderMode } from "./state-model";
 
 export class OpenedLink {

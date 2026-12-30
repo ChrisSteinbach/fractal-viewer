@@ -1,23 +1,23 @@
-import { balloonBall, balloonBall4 } from "../fractal/balloon-ball";
-import { buildEscapeDE } from "../fractal/escape-de";
-import { lerpSystem } from "../fractal/morph";
-import { setAdmissibleEnds } from "../fractal/morph-set-path";
+import { balloonBall, balloonBall4 } from "../bounds/balloon-ball";
+import { buildEscapeDE } from "../distance/escape-de";
+import { lerpSystem } from "../remix/morph";
+import { setAdmissibleEnds } from "../remix/morph-set-path";
 import { appendTransform } from "./append-transform";
-import { defaultTransforms, pentatope } from "../fractal/presets-flakes";
+import { defaultTransforms, pentatope } from "../examples/presets-flakes";
 import {
   foldChain,
   mandelbulbClassic,
   mandelboxBrick,
-} from "../fractal/presets-escape";
-import { PRESET_SCHEDULES, PRESET_TRAPS } from "../fractal/presets-tables";
-import { presetTransforms } from "../fractal/presets-catalog";
-import { buildBulbDE } from "../fractal/bulb-de";
-import { buildMengerDE } from "../fractal/menger-de";
-import { resolveMengerTwist } from "../fractal/menger-twist";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import type { Vec3 } from "../fractal/vec";
-import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
-import type { Transform } from "../fractal/types";
+} from "../examples/presets-escape";
+import { PRESET_SCHEDULES, PRESET_TRAPS } from "../examples/presets-tables";
+import { presetTransforms } from "../examples/presets-catalog";
+import { buildBulbDE } from "../distance/bulb-de";
+import { buildMengerDE } from "../shape/menger-de";
+import { resolveMengerTwist } from "../shape/menger-twist";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import type { Vec3 } from "../shape/vec";
+import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
+import type { Transform } from "../shape/types";
 import {
   buildSurfaceBlockFrame,
   surfaceBlockEntryBall,
@@ -33,7 +33,7 @@ import {
   surfaceSlotColors,
   surfaceSlotMaterials,
   surfaceTrapIndices,
-} from "./surface-slots";
+} from "../distance/surface-slots";
 
 const XZ = { order: 1, plane: "xz" } as const;
 

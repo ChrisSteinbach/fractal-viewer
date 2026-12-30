@@ -3,14 +3,14 @@
  * second splat and its gradient, and the gradient the other renderers draw it
  * with. All read one state decision.
  */
-import { symmetryIsNonFlat } from "../fractal/affine4";
-import { buildBalloonFromBall } from "../fractal/balloon";
-import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../fractal/flame";
-import type { FlameBalloonEcho } from "../fractal/flame";
-import { buildPaletteLUT } from "../fractal/palette";
-import { resolvePointTilingSession } from "../fractal/point-tiling-session";
-import { isLatticeTilingSpec } from "../fractal/tiling";
-import { hexToRgb01 } from "../fractal/color";
+import { symmetryIsNonFlat } from "../shape/affine4";
+import { buildBalloonFromBall } from "../shape/balloon";
+import { DEFAULT_FLAME_BALLOON_ECHO_WEIGHT } from "../flame/flame";
+import type { FlameBalloonEcho } from "../flame/flame";
+import { buildPaletteLUT } from "../look/palette";
+import { resolvePointTilingSession } from "../bounds/point-tiling-session";
+import { isLatticeTilingSpec } from "../shape/tiling";
+import { hexToRgb01 } from "../look/color";
 import type { FractalScene } from "./scene";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";

@@ -3,7 +3,7 @@ import { initialState } from "./state-initial";
 import { displayedIsNonFlat } from "./on-screen";
 import type { AppState, RenderMode } from "./state-model";
 import type { LegendPaletteControl } from "./legend-spec";
-import { mulberry32 } from "../fractal/rng";
+import { mulberry32 } from "../shape/rng";
 import {
   PRESET_GLASS,
   PRESET_FINALS,
@@ -14,11 +14,11 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-} from "../fractal/presets-tables";
-import { PRESET_NAMES, presetTransforms } from "../fractal/presets-catalog";
-import type { Preset } from "../fractal/presets-catalog";
-import type { TilingSpec } from "../fractal/tiling";
-import type { Transform, VariationType } from "../fractal/types";
+} from "../examples/presets-tables";
+import { PRESET_NAMES, presetTransforms } from "../examples/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
+import type { TilingSpec } from "../shape/tiling";
+import type { Transform, VariationType } from "../shape/types";
 
 /** A palette-name stub: the ids the tests use are not index.html options,
  * so the lookup always answers with a fixed phrase — the one input the

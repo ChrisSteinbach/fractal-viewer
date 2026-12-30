@@ -8,46 +8,46 @@
  * finished picture, and the generated image of a Flame backdrop, which has its
  * dark placeholder. Sphere inversions have no picture: nothing asks for one.
  */
-import { backgroundRadialScale } from "../fractal/background-shape";
-import { balloonMarch } from "../fractal/balloon";
-import { BULB_ITERATIONS } from "../fractal/bulb-de";
+import { backgroundRadialScale } from "../look/background-shape";
+import { balloonMarch } from "../shape/balloon";
+import { BULB_ITERATIONS } from "../distance/bulb-de";
 import {
   chamberContentFit,
   poseTilingForContent,
-} from "../fractal/chamber-content";
-import { condensationTraversalDepth } from "../fractal/condensation-de";
-import { ESCAPE_TIME_ITERATIONS } from "../fractal/escape-de";
-import { buildPaletteLUT } from "../fractal/palette";
-import { presentationFloorSpec } from "../fractal/presentation-floor";
-import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
-import { buildSphairahedronDE } from "../fractal/sphairahedron-de";
-import { buildSphairahedronDE4 } from "../fractal/sphairahedron-de-4d";
-import { surfaceOriginVisibleRadius } from "../fractal/surface-de-state";
-import type { Ball, ShapeTrap } from "../fractal/types";
-import { slabSupported4 } from "../fractal/surface-de-4d";
+} from "../chaos/chamber-content";
+import { condensationTraversalDepth } from "../shape/condensation-de";
+import { ESCAPE_TIME_ITERATIONS } from "../distance/escape-de";
+import { buildPaletteLUT } from "../look/palette";
+import { presentationFloorSpec } from "../look/presentation-floor";
+import { realLightLensBlur, realLightLensOpen } from "../surface/real-light";
+import { resolveSphairahedron } from "../shape/sphairahedron";
+import { buildSphairahedronDE } from "../distance/sphairahedron-de";
+import { buildSphairahedronDE4 } from "../distance/sphairahedron-de-4d";
+import { surfaceOriginVisibleRadius } from "../bounds/surface-de-state";
+import type { Ball, ShapeTrap } from "../shape/types";
+import { slabSupported4 } from "../distance/surface-de-4d";
 import {
   surfaceLightingAmbientLevel,
   surfaceLightingRuntime,
-} from "../fractal/surface-lighting";
+} from "../look/surface-lighting";
 import {
   surfaceMaterialsNeedAo,
   surfaceMaterialsNeedShadow,
-} from "../fractal/surface-material-wire";
+} from "../distance/surface-material-wire";
 import {
   isLatticeTilingSpec,
   isResolvedLatticeTiling,
   resolveTiling,
   type ResolvedTiling,
-} from "../fractal/tiling";
-import type { Vec3 } from "../fractal/vec";
-import { clamp, lightDirection } from "../fractal/vec";
+} from "../shape/tiling";
+import type { Vec3 } from "../shape/vec";
+import { clamp, lightDirection } from "../shape/vec";
 import { documentCloudParams } from "./cloud-request";
-import { cloudHalfExtents4, generateCloud } from "./cloud-worker-core";
-import { hexToRgb01 } from "../fractal/color";
+import { cloudHalfExtents4, generateCloud } from "../points/cloud-worker-core";
+import { hexToRgb01 } from "../look/color";
 import { surfaceColorLUT } from "./control-spec-color";
-import { FourDView } from "./four-d-view";
-import { adaptiveSurfaceDetail } from "./orbit";
+import { FourDView } from "../view/four-d-view";
+import { adaptiveSurfaceDetail } from "../view/orbit";
 import type { SceneSnapshot } from "./scene-snapshot";
 import {
   openingPose,
@@ -55,12 +55,12 @@ import {
   pictureOnCanvas,
   type PictureCamera,
   type PictureView,
-} from "./picture-view";
-import { rotatedW, wSupport } from "./rotor4";
+} from "../view/picture-view";
+import { rotatedW, wSupport } from "../view/rotor4";
 import { morphSystemOf } from "./state-composition";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";
-import { SURFACE_COLOR_SOURCES } from "./surface-params";
+import { SURFACE_COLOR_SOURCES } from "../surface/surface-params";
 import { resolveFloorPaletteAlbedo, resolveSceneBackground } from "./on-screen";
 import {
   buildSurfaceBlockFrame,
@@ -69,8 +69,8 @@ import {
   surfaceComputeSwapTarget,
   type SurfaceBlockBuiltDE,
 } from "./surface-block-frame";
-import type { SurfaceComputeFrameSpec } from "./surface-compute-types";
-import type { SurfaceComputeSessionSystem } from "./surface-compute-plan";
+import type { SurfaceComputeFrameSpec } from "../surface/surface-compute-types";
+import type { SurfaceComputeSessionSystem } from "../surface/surface-compute-plan";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 import type {
   SurfaceEligibilityDocument,
@@ -81,8 +81,8 @@ import {
   SURFACE_FULL_HIT_FLOOR,
   SURFACE_FULL_MARCH_STEPS,
   SURFACE_FULL_SHADOW_STEPS,
-} from "./surface-material-limits";
-import { sphairahedronShadeSlots } from "./surface-slots";
+} from "../surface/surface-material-limits";
+import { sphairahedronShadeSlots } from "../distance/surface-slots";
 
 /** Points that tell how far a 4D cloud reaches. */
 const REACH_POINTS = 20_000;

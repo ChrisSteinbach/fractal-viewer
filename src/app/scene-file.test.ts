@@ -13,12 +13,12 @@ import type { SavedScene } from "./collection";
 import type { SampledSolidStatus } from "./solid-render-status";
 import { TIMELINE_CAP } from "./timeline";
 import { encodePortableMeshManifest } from "./portable-mesh-manifest";
-import { prepareCustomMeshObj } from "../fractal/custom-mesh";
+import { prepareCustomMeshObj } from "../shape/custom-mesh";
 import {
   serializePreparedCustomMeshAsset,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-registry";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+} from "../shape/mesh-registry";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import {
   DEFAULT_COLOR_GAMMA,
   DEFAULT_ESTIMATOR_CURVE,
@@ -45,7 +45,7 @@ import {
   DEFAULT_SYMMETRY_PLANE,
   DEFAULT_SYMMETRY_ORDER,
 } from "./state-params";
-import { DEFAULT_SURFACE_ANTIALIAS_SAMPLES } from "./surface-sampling";
+import { DEFAULT_SURFACE_ANTIALIAS_SAMPLES } from "../surface/surface-sampling";
 import { initialState } from "./state-initial";
 
 /** A minimal valid snapshot used to build real `encodeScene` wire strings —

@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildVoxelMaxHierarchy,
   voxelMaxHierarchyByteLength,
-} from "../src/fractal/voxel-max-hierarchy";
+} from "../src/solid/voxel-max-hierarchy";
 
 const SIZES = [64, 128, 192] as const;
 

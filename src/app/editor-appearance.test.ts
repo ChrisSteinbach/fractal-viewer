@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Transform } from "../fractal/types";
+import type { Transform } from "../shape/types";
 import { Ui } from "./ui";
 import { editorNumber, noopHandlers, usePanelMarkup } from "./ui-panel.fixture";
 

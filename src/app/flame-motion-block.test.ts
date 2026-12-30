@@ -1,11 +1,11 @@
-import { toTransform4 } from "../fractal/affine4";
-import type { Preset } from "../fractal/presets-catalog";
-import type { ShapeSpec } from "../fractal/types";
+import { toTransform4 } from "../shape/affine4";
+import type { Preset } from "../examples/presets-catalog";
+import type { ShapeSpec } from "../shape/types";
 import { BlockView, type SavedBlockView } from "./block-view";
 import { FlameMotionBlock, flameLookOf } from "./flame-motion-block";
-import type { FlameWorkerCommand } from "./flame-worker-protocol";
-import { FourDView } from "./four-d-view";
-import { OrbitCamera } from "./orbit";
+import type { FlameWorkerCommand } from "../flame/flame-worker-protocol";
+import { FourDView } from "../view/four-d-view";
+import { OrbitCamera } from "../view/orbit";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import { setRenderMode, systemIsNonFlat } from "./state-view";

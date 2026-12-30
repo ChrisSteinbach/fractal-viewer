@@ -1,4 +1,4 @@
-# `src/app/` — the WebGPU compute Surface path and Surface routing
+# The WebGPU compute Surface path and Surface routing
 
 The WebGPU compute Surface renderer and its routing, per-slot shading inputs, eligibility, the force-frame memo key, the grid worker, and the software-renderer detector.
 
@@ -103,8 +103,8 @@ they say more.
   `meshSdfTexture`), lit backdrop and sampler, and what of them each frame
   uploads.
 - `surface-compute-uniforms.ts` — the host fields of the params and shade
-  blocks from a frame spec and the session's gates; the wire packers stay in
-  `src/fractal/`.
+  blocks from a frame spec and the session's gates; the wire packers are
+  `surface-de-gpu-pack*.ts`.
 - `surface-compute-samples.ts` — from samples to a picture: the sub-pixel
   sequence, the linear and layer means, the mix of ordinary and real light,
   HDR encoding and the resample that seeds a new raster. Pure.
@@ -729,7 +729,7 @@ they say more.
   which took the chunk from 1.2 MB. It is precached with every other
   asset: absent offline, verdicts would fall back to the page and stall it.
 - `real-light-compute.ts` — draws pictures in real light
-  (`fractal/real-light.ts`): a finished one (`render`), which has the scene's
+  (`surface/real-light.ts`): a finished one (`render`), which has the scene's
   copy made and then alternates camera and light passes; one of a view that
   moves (`move`); one of a clip (`film`). All hand back linear light with the
   same layers a classic frame has, the last two in half floats.
@@ -767,7 +767,7 @@ they say more.
   finer copies until others would do much better (`keepLevels`), or they would
   change back and forth. Pure and unit-tested.
 - `real-light-lit.ts` — lights a picture from cells that keep their light
-  (`fractal/real-light-cells.ts`): the table and when it starts over, the work
+  (`surface/real-light-cells.ts`): the table and when it starts over, the work
   handed over for new cells before their number is known, more light for old
   ones in the time left. A clip has a table of its own, so that nothing drawn
   before it shows in it. Its frames see a place from several camera positions,
@@ -777,7 +777,7 @@ they say more.
   its air once (`air`), from its first camera position, in the table that the
   moving view is not using.
 - `real-light-blur.ts` — runs the passes of the lens
-  (`fractal/real-light-lens.ts`) for one picture: `sort` after every camera
+  (`surface/real-light-lens.ts`) for one picture: `sort` after every camera
   position, `blend` at the end. `rowsForBlur` says which more rows a band of a
   saved picture has to be traced with, so that it comes out as in one piece, and
   `tileRows` leaves room for them. PICTURES IN EXACT LIGHT DO NOT

@@ -5,12 +5,12 @@
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute-types";
+} from "../../surface/surface-compute-types";
 import type { BenchAdapterInfo, SkippedResult } from "./page";
 import type { SphereInversionBenchResults } from "./sphere-inversion-legs";
 
 //
-// Pins `src/fractal/surface-de-gpu.ts`'s fold-DE compute kernel against
+// Pins `src/distance/surface-de-gpu.ts`'s fold-DE compute kernel against
 // `estimateDistance` (surface-de.ts, refine=false — the exact estimator the
 // kernel mirrors) on real query points, then times the march kernel on
 // mandelboxKifs — the brief §3.7 measurement. The section also pins the

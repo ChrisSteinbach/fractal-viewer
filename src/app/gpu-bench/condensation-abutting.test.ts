@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
 import {
   condensationDistance3,
   condensationSignedDistance4,
-} from "../../fractal/condensation-de";
-import { SHAPE_MARCH_SAFETY } from "../../fractal/shapes";
-import type { Transform } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
-import { type DielectricMaterial } from "../../fractal/surface-dielectric";
+} from "../../shape/condensation-de";
+import { SHAPE_MARCH_SAFETY } from "../../shape/shapes";
+import type { Transform } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
+import { type DielectricMaterial } from "../../look/surface-dielectric";
 import {
   transportSolidBoundaryQueryCPU,
   transportTraceCPU,

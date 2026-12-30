@@ -7,22 +7,22 @@ import { type AxisControl } from "./editor-range";
 import {
   CLASSIC_SURFACE_FINISH,
   resolveSurfaceFinish,
-} from "../fractal/surface-finish";
+} from "../look/surface-finish";
 import {
   resolveSurfacePattern,
   SURFACE_PATTERN_DEFAULT_AXIS,
   SURFACE_PATTERN_DEFAULT_STRENGTH,
   SURFACE_PATTERN_SCALE_MAX,
   SURFACE_PATTERN_SCALE_MIN,
-} from "../fractal/surface-pattern";
-import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "../fractal/types";
+} from "../look/surface-pattern";
+import { SURFACE_PATTERN_AXES, SURFACE_PATTERN_KINDS } from "../shape/types";
 import type {
   SurfacePattern,
   SurfacePatternAxis,
   SurfacePatternKind,
   SurfaceFinish,
-} from "../fractal/types";
-import { REAL_LIGHT_SMOOTHEST, realLightGloss } from "../fractal/real-light";
+} from "../shape/types";
+import { REAL_LIGHT_SMOOTHEST, realLightGloss } from "../surface/real-light";
 
 import type {
   SurfaceEligibilityResult,

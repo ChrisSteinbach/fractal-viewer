@@ -32,30 +32,33 @@ describe("what crosses a border", () => {
     );
 
   it("is a renderer that uses another one, or the app", () => {
-    expect(link("app/flame-worker.ts", "app/surface-compute.ts")).toEqual([
-      "flame-worker <- surface-compute",
-    ]);
-    expect(link("app/voxel-material.ts", "app/state-model.ts")).toHaveLength(1);
-  });
-
-  it("is not a renderer that uses what the renderers share", () => {
-    expect(link("app/flame-worker.ts", "fractal/chaos-game.ts")).toEqual([]);
-    expect(link("app/state-model.ts", "app/surface-compute.ts")).toEqual([]);
-  });
-
-  it("is a test that needs more than the part it tests", () => {
-    expect(link("fractal/flame.test.ts", "fractal/voxel.ts")).toHaveLength(1);
-    expect(link("fractal/flame.test.ts", "fractal/presets-flakes.ts")).toEqual(
-      [],
+    expect(link("flame/flame-worker.ts", "surface/surface-compute.ts")).toEqual(
+      ["src/flame/flame-worker.ts <- src/surface/surface-compute.ts"],
     );
-    expect(link("fractal/flame.ts", "fractal/presets-flakes.ts")).toHaveLength(
+    expect(link("solid/voxel-material.ts", "app/state-model.ts")).toHaveLength(
       1,
     );
   });
 
-  it("knows a new file by its place, unless its name says otherwise", () => {
-    expect(partOf("src/fractal/something-new.ts")).toBe("shape");
-    expect(partOf("src/app/something-new.ts")).toBe("app");
-    expect(partOf("src/app/flame-something-new.ts")).toBe("flame");
+  it("is not a renderer that uses what the renderers share", () => {
+    expect(link("flame/flame-worker.ts", "chaos/chaos-game.ts")).toEqual([]);
+    expect(link("app/state-model.ts", "surface/surface-compute.ts")).toEqual(
+      [],
+    );
+  });
+
+  it("is a test that needs more than the part it tests", () => {
+    expect(link("flame/flame.test.ts", "solid/voxel.ts")).toHaveLength(1);
+    expect(link("flame/flame.test.ts", "examples/presets-flakes.ts")).toEqual(
+      [],
+    );
+    expect(link("flame/flame.ts", "examples/presets-flakes.ts")).toHaveLength(
+      1,
+    );
+  });
+
+  it("is not a file in a folder that nobody named a part", () => {
+    expect(partOf("src/flame/something-new.ts")).toBe("flame");
+    expect(() => partOf("src/something-new/a.ts")).toThrow("something-new");
   });
 });

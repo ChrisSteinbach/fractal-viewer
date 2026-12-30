@@ -9,25 +9,25 @@
  * clock here (render-tier.ts), and both give way to whatever has the tracer to
  * itself: a saved PNG, a clip, or the look-up of a place that was clicked.
  */
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import type { SceneVeil } from "./picture-scene-veil";
-import type { Vec3 } from "../fractal/vec";
-import type { ExportRun } from "./export-progress";
+import type { Vec3 } from "../shape/vec";
+import type { ExportRun } from "../browser/export-progress";
 import type { GlassPanel } from "./glass-panel";
-import { createRenderTierScheduler } from "./render-tier";
-import type { ExportImage } from "./scene-image";
+import { createRenderTierScheduler } from "../surface/render-tier";
+import type { ExportImage } from "../browser/scene-image";
 import type { FractalScene } from "./scene";
-import type { SurfaceParams } from "./surface-params";
+import type { SurfaceParams } from "../surface/surface-params";
 import {
   SurfaceComputeFrames,
   type SurfaceComputeFramesDeps,
-} from "./surface-compute-frames";
+} from "../surface/surface-compute-frames";
 import {
   glassComputeProgress,
   surfaceComputeRow,
   surfaceWebglRow,
-} from "./surface-progress";
-import { SurfaceSettle } from "./surface-settle";
+} from "../surface/surface-progress";
+import { SurfaceSettle } from "../surface/surface-settle";
 import type { SurfaceSessionFacts } from "./surface-session-facts";
 import type { Ui } from "./ui";
 

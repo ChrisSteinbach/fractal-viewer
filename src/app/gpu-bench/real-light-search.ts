@@ -12,40 +12,40 @@
  * The color lookups skip pieces the same way. They have no CPU version, so
  * they are held to today's, from the same generator.
  */
-import { estimateBalloonDistance } from "../../fractal/balloon-de";
-import { buildBalloon } from "../../fractal/balloon-ball";
+import { estimateBalloonDistance } from "../../distance/balloon-de";
+import { buildBalloon } from "../../bounds/balloon-ball";
 import {
   blockTree,
   estimateBlockDistance,
   packBlocks,
-} from "../../fractal/block-de";
-import { PRESET_FINALS } from "../../fractal/presets-tables";
-import { presetTransforms } from "../../fractal/presets-catalog";
-import { mulberry32 } from "../../fractal/rng";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { deHasFolds } from "../../fractal/surface-de-query";
+} from "../../distance/block-de";
+import { PRESET_FINALS } from "../../examples/presets-tables";
+import { presetTransforms } from "../../examples/presets-catalog";
+import { mulberry32 } from "../../shape/rng";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { deHasFolds } from "../../distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../../fractal/surface-de";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+} from "../../distance/surface-de";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
-} from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
-import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
-import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
-import { SURFACE_GPU_BLOCKS_BINDING } from "../../fractal/surface-de-gpu-layout";
-import type { Transform } from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../distance/surface-de-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
+import { packSurface4GpuParams } from "../../distance/surface-de-gpu-pack4";
+import { packSurfaceGpuParams } from "../../distance/surface-de-gpu-pack";
+import { SURFACE_GPU_BLOCKS_BINDING } from "../../distance/surface-de-gpu-layout";
+import type { Transform } from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
 import {
   surfaceComputeSessionPlan,
   type SurfaceComputeSessionPlan,
-} from "../surface-compute-plan";
-import type { SurfaceComputeTarget } from "../surface-compute-target";
+} from "../../surface/surface-compute-plan";
+import type { SurfaceComputeTarget } from "../../surface/surface-compute-target";
 
 /** One job per shape. */
 const POINTS = 64;

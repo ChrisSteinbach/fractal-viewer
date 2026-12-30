@@ -6,18 +6,18 @@
  * a renderer can draw: Glass takes Surface's palette and dimension for a scene
  * that it draws from its formula. The settings themselves know no renderer.
  */
-import { resolvePalette } from "../fractal/palette";
-import type { PaletteSpec } from "../fractal/palette";
-import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
-import type { Vec3 } from "../fractal/vec";
+import { resolvePalette } from "../look/palette";
+import type { PaletteSpec } from "../look/palette";
+import { scenePartsAreNonFlat } from "../shape/scene-dimension";
+import type { Vec3 } from "../shape/vec";
 import {
   autoFloorAlbedo,
   DARK_GRADIENT,
   HAZE_GRADIENT,
   resolveBackground,
   stopFloorAlbedo,
-} from "./background";
-import type { BackgroundGradient, BackgroundMode } from "./background";
+} from "../look/background";
+import type { BackgroundGradient, BackgroundMode } from "../look/background";
 import { resolveFlameBackdropPalette } from "./state-look";
 import { sceneIsNonFlat, systemIsNonFlat } from "./state-view";
 import type { AppState } from "./state-model";

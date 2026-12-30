@@ -1,6 +1,6 @@
 /** Wire form of palettes, position colors, background and symmetry. */
 
-import type { PositionAxisColors } from "../fractal/color";
+import type { PositionAxisColors } from "../look/color";
 import {
   CUSTOM_PALETTE_ID,
   MAX_CUSTOM_PALETTE_STOPS,
@@ -9,33 +9,33 @@ import {
   hexToRgb,
   rgbToHex,
   FLAME_PALETTE_IDS,
-} from "../fractal/palette";
+} from "../look/palette";
 import type {
   CustomPalette,
   PaletteSelection,
   RampPalette,
   RgbStop,
-} from "../fractal/palette";
-import { SYMMETRY_PLANES } from "../fractal/types";
-import type { SymmetryParams, SymmetryPlane } from "../fractal/types";
+} from "../look/palette";
+import { SYMMETRY_PLANES } from "../shape/types";
+import type { SymmetryParams, SymmetryPlane } from "../shape/types";
 import {
   DEFAULT_FLAME_PALETTE,
   DEFAULT_SYMMETRY_PLANE,
   PARAM,
   clampToSpec,
 } from "./state-params";
-import type { RenderStyle } from "./points-style";
-import { BACKGROUND_MODES } from "./background";
+import type { RenderStyle } from "../points/points-style";
+import { BACKGROUND_MODES } from "../look/background";
 import type {
   BackgroundGradient,
   BackgroundMode,
   BackgroundParams,
-} from "./background";
-import type { BackgroundShape } from "../fractal/background-shape";
+} from "../look/background";
+import type { BackgroundShape } from "../look/background-shape";
 import {
   BACKGROUND_SHAPES,
   DEFAULT_BACKGROUND_SHAPE,
-} from "../fractal/background-shape";
+} from "../look/background-shape";
 
 /**
  * Exact set of valid BUILT-IN palette ids (see `palette.ts`'s

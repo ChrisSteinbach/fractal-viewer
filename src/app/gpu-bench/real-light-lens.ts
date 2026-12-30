@@ -1,5 +1,5 @@
 /**
- * Focus blur against its CPU version (`fractal/real-light-lens-reference.ts`),
+ * Focus blur against its CPU version (`surface/real-light-lens-reference.ts`),
  * on the copy that the check of the finished picture has made and compared.
  *
  * WHAT EACH CAMERA POSITION SAW IS TAKEN DOWN just before it is sorted into
@@ -11,19 +11,19 @@
  * the scenes of this check everything has something like it next to it, so that
  * hardly any of a disc's edges show.
  */
-import type { RealLightBlur } from "../../fractal/real-light";
+import type { RealLightBlur } from "../../surface/real-light";
 import {
   REAL_LIGHT_LENS_SHARP,
   REAL_LIGHT_LENS_STRONG,
-} from "../../fractal/real-light-lens";
+} from "../../surface/real-light-lens";
 import {
   blurAt,
   lensRay,
   throughLens,
-} from "../../fractal/real-light-lens-reference";
-import { dot, scaled } from "../../fractal/real-light-reference";
-import { mulberry32 } from "../../fractal/rng";
-import { blurOf } from "../real-light-view";
+} from "../../surface/real-light-lens-reference";
+import { dot, scaled } from "../../surface/real-light-reference";
+import { mulberry32 } from "../../shape/rng";
+import { blurOf } from "../../surface/real-light-view";
 import { unpackHalves } from "./glass";
 import { CellsCheck, HOW, type CellsCase } from "./real-light-cells";
 import {

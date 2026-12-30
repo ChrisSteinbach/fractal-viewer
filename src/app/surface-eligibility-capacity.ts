@@ -2,28 +2,28 @@
  * What a document costs a tracer: authored shape source, records and chain
  * links against each engine's ceilings.
  */
-import { dedupeScheduleTransforms } from "../fractal/surface-de-transforms";
+import { dedupeScheduleTransforms } from "../bounds/surface-de-transforms";
 import {
   buildScheduleTable,
   effectiveSymmetryOrder,
   resolveScheduleDepth,
-} from "../fractal/chaos-game-prepare";
-import { transformHasEmitter } from "../fractal/chaos-game-emitters";
-import { shapeSdfSource } from "../fractal/shapes";
+} from "../chaos/chaos-game-prepare";
+import { transformHasEmitter } from "../chaos/chaos-game-emitters";
+import { shapeSdfSource } from "../shape/shapes";
 import type {
   ShapeSpec,
   HybridSchedule,
   SymmetryParams,
   Transform,
-} from "../fractal/types";
-import type { TilingSpec } from "../fractal/tiling";
+} from "../shape/types";
+import type { TilingSpec } from "../shape/tiling";
 import { MAX_AUTHORED_SHAPE_SOURCE_BYTES } from "./authored-shape";
 import {
   SURFACE_MAX_MAPS,
   SURFACE_MAX_RECORDS,
-} from "./surface-system-program";
-import { SURFACE4_MAX_MAPS } from "./surface-system-program-4d";
-import { SURFACE_COMPUTE_MAX_MAPS } from "../fractal/surface-de-gpu-layout";
+} from "../surface/surface-system-program";
+import { SURFACE4_MAX_MAPS } from "../surface/surface-system-program-4d";
+import { SURFACE_COMPUTE_MAX_MAPS } from "../distance/surface-de-gpu-layout";
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 
 /**

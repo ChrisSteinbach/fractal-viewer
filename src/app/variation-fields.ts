@@ -1,5 +1,5 @@
 /** Authoring domains for variation rows. Catalog examples stay preview-only. */
-import type { Transform, Variation, VariationType } from "../fractal/types";
+import type { Transform, Variation, VariationType } from "../shape/types";
 import {
   CLASSIC_BIPOLAR_SHIFT,
   CLASSIC_CURL_PARAMS,
@@ -41,11 +41,11 @@ import {
   CLASSIC_WEDGE_JULIA_PARAMS,
   CLASSIC_AUGER_PARAMS,
   CLASSIC_MOBIUS_PARAMS,
-} from "../fractal/variation-params";
+} from "../shape/variation-params";
 import {
   CLASSIC_FOLD_RADII,
   isFoldVariationType,
-} from "../fractal/variation-folds";
+} from "../shape/variation-folds";
 
 /** The fold family's three authored lengths. */
 type FoldRadiusKey = "minRadius" | "fixedRadius" | "boxLimit";

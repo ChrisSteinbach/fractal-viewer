@@ -1,7 +1,8 @@
 /**
  * Shared UI/interaction constants.
  *
- * These are UI and interaction concerns — they do NOT belong in src/fractal/.
+ * These are UI and interaction concerns — they do NOT belong in a part that
+ * a renderer uses.
  */
 
 /** Below this viewport width the panel starts closed and floats over a scrim. */

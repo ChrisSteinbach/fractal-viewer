@@ -9,7 +9,7 @@ import type { SampledSolidStatus } from "./solid-render-status";
 import { encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { initialState } from "./state-initial";
-import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
+import { PEACE_SIGN_SHAPE } from "../shape/shapes";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const store: Record<string, string> = { ...initial };

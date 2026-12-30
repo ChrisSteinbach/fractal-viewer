@@ -135,11 +135,11 @@
  * Like surprise-residual.harness.ts, this file lives outside the main
  * vitest include and the tsc program: it only runs via the harness config.
  */
-import { runChaosGame } from "../src/fractal/chaos-game";
-import type { ChaosGameResult } from "../src/fractal/chaos-game";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import type { ChaosGame4Result } from "../src/fractal/chaos-game-4d";
-import { toTransform4 } from "../src/fractal/affine4";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import type { ChaosGameResult } from "../src/chaos/chaos-game";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import type { ChaosGame4Result } from "../src/chaos/chaos-game-4d";
+import { toTransform4 } from "../src/shape/affine4";
 import {
   chiralLace,
   defaultTransforms,
@@ -155,30 +155,30 @@ import {
   sixteenCellFlake,
   spiral,
   tesseract,
-} from "../src/fractal/presets-flakes";
-import { mandelboxKifs } from "../src/fractal/presets-surface";
-import { radiolarian } from "../src/fractal/presets-flame";
-import { mulberry32 } from "../src/fractal/rng";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { deHasFolds } from "../src/fractal/surface-de-query";
+} from "../src/examples/presets-flakes";
+import { mandelboxKifs } from "../src/examples/presets-surface";
+import { radiolarian } from "../src/examples/presets-flame";
+import { mulberry32 } from "../src/shape/rng";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { deHasFolds } from "../src/distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../src/fractal/surface-de";
-import { SURFACE_FOLD_BEAM_WIDTH } from "../src/fractal/surface-de-state";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
+} from "../src/distance/surface-de";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../src/bounds/surface-de-state";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
 import {
   estimateDistance4,
   estimateDistance4Refined,
-} from "../src/fractal/surface-de-4d";
+} from "../src/distance/surface-de-4d";
 import type {
   SurfaceDE4,
   SurfaceDE4Map,
-} from "../src/fractal/surface-de-state-4d";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/bounds/surface-de-state-4d";
+import type { SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 import {
   countingDE,
   foldBoxfoldNegPlusAffine,

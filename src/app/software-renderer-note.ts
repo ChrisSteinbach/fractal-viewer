@@ -4,7 +4,10 @@
  * permanent, so it wins) and the live Surface compute session's adapter
  * (session-scoped; its row token also carries "(software)").
  */
-import { isSoftwareRendererLabel, softwareWarningText } from "./render-backend";
+import {
+  isSoftwareRendererLabel,
+  softwareWarningText,
+} from "../browser/render-backend";
 import type { Ui } from "./ui";
 
 export interface SoftwareRendererNoteDeps {

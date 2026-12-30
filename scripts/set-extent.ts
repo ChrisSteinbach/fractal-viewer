@@ -48,7 +48,7 @@
  * rays. `probeEscapeFill`'s doc carries the full warning; it applies verbatim
  * to everything below.
  */
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 import type { Vec3 } from "./de-preview";
 
 /** Sample count the sheets measure at. Large because the thin rows are the

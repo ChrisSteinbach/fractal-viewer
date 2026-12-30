@@ -8,9 +8,9 @@ import type {
   WExtension,
   WPostExtension,
   Affine,
-} from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import { clone3 } from "../fractal/vec";
+} from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import { clone3 } from "../shape/vec";
 
 /** The geometry (and weight/variations) a transform editor edits. `w` is the
  * optional 4D extension (see `types.ts`'s `WExtension`) — included here so

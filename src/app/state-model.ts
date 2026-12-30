@@ -6,7 +6,7 @@ import {
   CUSTOM_PALETTE_ID,
   type CustomPalette,
   type RampPalette,
-} from "../fractal/palette";
+} from "../look/palette";
 import type {
   Transform,
   HybridSchedule,
@@ -15,20 +15,20 @@ import type {
   ColorMode,
   FourDColorMode,
   SymmetryParams,
-} from "../fractal/types";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
-import type { TilingSpec } from "../fractal/tiling";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import type { GlassSettings } from "../fractal/glass-settings";
-import type { TwistAuthored } from "../fractal/twist";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { PositionAxisColors } from "../fractal/color";
-import type { BackgroundParams } from "./background";
-import type { SolidParams } from "./solid-params";
-import type { SurfaceParams } from "./surface-params";
-import type { MorphDetail } from "./morph-budget";
-import type { RenderStyle } from "./points-style";
+} from "../shape/types";
+import type { CondensationDepthBand } from "../shape/condensation-de";
+import type { TilingSpec } from "../shape/tiling";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import type { GlassSettings } from "../look/glass-settings";
+import type { TwistAuthored } from "../shape/twist";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { PositionAxisColors } from "../look/color";
+import type { BackgroundParams } from "../look/background";
+import type { SolidParams } from "../solid/solid-params";
+import type { SurfaceParams } from "../surface/surface-params";
+import type { MorphDetail } from "../remix/morph-budget";
+import type { RenderStyle } from "../points/points-style";
 
 /**
  * Balloon-only palette sentinel: keep each renderer's existing balloon color
@@ -104,7 +104,7 @@ export const EXPORT_SCALES = [1, 2, 4] as const;
 export type ExportScale = (typeof EXPORT_SCALES)[number];
 
 /**
- * Render-current-view settings for the flame renderer (`src/fractal/flame.ts`).
+ * Render-current-view settings for the flame renderer (`src/flame/flame.ts`).
  * Persists as a render setting like `colorMode` / `renderStyle`, independent
  * of which render mode is currently active (see {@link AppState.renderMode}).
  */
@@ -226,7 +226,7 @@ export interface AppState {
    */
   shapeTrap?: ShapeTrap;
   /**
-   * Optional space-tiling block (`fractal/tiling.ts`'s {@link TilingSpec}):
+   * Optional space-tiling block (`shape/tiling.ts`'s {@link TilingSpec}):
    * either the finite-reflection group or the mirrored affine-A1 lattice
    * whose orbit of the attractor ∩ chamber/ball (∩ optional clip) Surface
    * renders — `docs/tiling-contract.md` is the frozen record. Omitted ⇒ off
@@ -243,10 +243,10 @@ export interface AppState {
    */
   tiling?: TilingSpec;
   /**
-   * Optional sphere-inversion block (`fractal/sphere-inversion.ts`'s
+   * Optional sphere-inversion block (`shape/sphere-inversion.ts`'s
    * authored form). When present it REPLACES the transform system as the
    * scene's Surface subject, and its arrangement's dimension decides the
-   * scene's dimensionality (`fractal/scene-dimension.ts`). The transforms
+   * scene's dimensionality (`shape/scene-dimension.ts`). The transforms
    * stay untouched, so clearing the block restores the IFS scene. Stored
    * EXACTLY as authored or decoded — a block the resolver refuses (an
    * unknown arrangement, an out-of-domain value, a field from a newer
@@ -260,7 +260,7 @@ export interface AppState {
   /** One coating for the whole subject. Omitted while all controls are at defaults. */
   glass?: GlassSettings;
   /**
-   * Optional chain-twist block (`fractal/twist.ts`'s shared authored form).
+   * Optional chain-twist block (`shape/twist.ts`'s shared authored form).
    * Applies a fixed rigid twist — `v <- R(f(v) + q + off)` at every link —
    * to the escape-time chain Surface renders from this document's
    * transforms, and its `w` extension (a non-trivial one) makes the
@@ -303,7 +303,7 @@ export interface AppState {
    */
   mengerTwist?: MengerTwistAuthored;
   /**
-   * Optional sphairahedron block (`fractal/sphairahedron.ts`'s authored
+   * Optional sphairahedron block (`shape/sphairahedron.ts`'s authored
    * form). When present the block REPLACES the transform system as the
    * scene's subject — the sphereInversion/mengerTwist blocks' shape, the
    * third of them — and Surface renders the construction's limit set
@@ -333,7 +333,7 @@ export interface AppState {
   colorMode: ColorMode;
   /**
    * How the 4D projection view colors points: a diverging signed-w
-   * palette or a baked structural mode — see `fractal/types.ts`'s
+   * palette or a baked structural mode — see `shape/types.ts`'s
    * {@link FourDColorMode} and `color.ts`'s `buildColors4`. Persists like
    * `colorMode` / `renderStyle` as authored look, distinct from the optional
    * Saved-view FourDPose that carries rotor/slice framing, and is simply inert
@@ -397,8 +397,8 @@ export interface AppState {
   /**
    * Whether the explorer's "Balloon echo" is showing: a second
    * point cloud sharing the main cloud's own geometry, sphere-inverted
-   * about the one sphere every renderer shares (`fractal/balloon-ball.ts`)
-   * — see `scene.ts`'s `syncBalloonEchoUniforms` and `fractal/balloon.ts` for the inversion math.
+   * about the one sphere every renderer shares (`bounds/balloon-ball.ts`)
+   * — see `scene.ts`'s `syncBalloonEchoUniforms` and `shape/balloon.ts` for the inversion math.
    * Persisted scene content (the balloon epic's "mode
    * persists" acceptance) — the same treatment as {@link background}/
    * {@link renderStyle}, NOT session-only like {@link adaptiveResolution}:
@@ -411,7 +411,7 @@ export interface AppState {
   /**
    * The balloon echo's radius, as a NORMALIZED multiple of the cloud's own
    * enclosing-ball radius (`rMult = 1` touches the attractor's extent —
-   * see `fractal/balloon-ball.ts`'s `buildBalloon`, whose `rMult` carries the
+   * see `bounds/balloon-ball.ts`'s `buildBalloon`, whose `rMult` carries the
    * same meaning). Persisted alongside {@link balloonEcho}
    * — a shared link carries the cave at the size it was authored — and
    * still live per-frame-updatable exactly as before: the "Inflate" replay
@@ -451,8 +451,8 @@ export interface AppState {
    * `#rrggbb` hex string paired with {@link balloonTintStrength} — ONE
    * setting across BOTH balloon arms, the explorer's {@link balloonEcho}
    * Points echo (`points-scene-materials.ts`'s `BALLOON_ECHO_VERTEX`) and the surface
-   * inverted-union shell (`fractal/balloon-de.ts`, `surface-material.ts`/
-   * `-4d.ts`, `fractal/surface-de-gpu.ts`). Every arm computes
+   * inverted-union shell (`distance/balloon-de.ts`, `surface-material.ts`/
+   * `-4d.ts`, `distance/surface-de-gpu.ts`). Every arm computes
    * `mix(base, balloonTint, balloonTintStrength)` on the shell's BASE
    * COLOUR, before lighting/intensity — see `DEFAULT_BALLOON_TINT` for
    * why black — so the shell still shades as geometry instead of
@@ -506,7 +506,7 @@ export interface AppState {
   renderMode: RenderMode;
   /**
    * Rotational/mirror symmetry: replicate `transforms` into rotated
-   * copies for every render — see `fractal/types.ts`'s `SymmetryParams`.
+   * copies for every render — see `shape/types.ts`'s `SymmetryParams`.
    * Unlike {@link renderMode} this is NOT session-only:
    * it persists like `colorMode` / `renderStyle`, and it shapes the live
    * explorer's point cloud too, not just the flame/solid renders — `main.ts`'s
@@ -572,7 +572,7 @@ export interface AppState {
    * both the point explorer's depthFade/aerial styles (`scene.ts`'s
    * `updateFog`, a plain `THREE.Fog`), every surface tracer (GLSL
    * `uFogDensity` in `surface-material.ts`/`surface-material-4d.ts`, WGSL
-   * `params.fogDensity` in `fractal/surface-de-gpu.ts`), and the solid
+   * `params.fogDensity` in `distance/surface-de-gpu.ts`), and the solid
    * render's voxel raymarcher (`voxel-material.ts`'s own `uFogDensity`) —
    * plus the balloon echo's own radial fade, which shares the same
    * distance-unit intuition (see `scene.ts`'s `syncBalloonEchoUniforms`).

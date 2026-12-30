@@ -1,6 +1,6 @@
 /**
  * CPU reference for finite disk lights: the oracle of the production
- * transport in `src/fractal/surface-lighting-shader.ts`, term for term.
+ * transport in `src/distance/surface-lighting-shader.ts`, term for term.
  * Geometry, including a rotor-posed 4D slice, arrives as ONE displayed-space
  * DE. This does not upgrade a heuristic DE to a certificate.
  *

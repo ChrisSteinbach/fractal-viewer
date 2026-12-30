@@ -11,22 +11,22 @@
  * or changes a session asks anew or cancels here, and the scene's own ticket
  * turns away a grid whose system has been swapped since.
  */
-import type { SurfaceCalls } from "./surface-scene";
-import { buildBalloon } from "../fractal/balloon-ball";
-import type { SerializedMeshSdfBake } from "../fractal/mesh-bake";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
-import type { SurfaceDE } from "../fractal/surface-de-state";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import { buildBalloon } from "../bounds/balloon-ball";
+import type { SerializedMeshSdfBake } from "../shape/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../shape/mesh-registry";
+import type { SurfaceDE } from "../bounds/surface-de-state";
 import {
   balloonClearsGridBox,
   surfaceGridSpec,
   type SurfaceGrid,
-} from "../fractal/surface-grid";
+} from "../distance/surface-grid";
 import type { FractalScene } from "./scene";
 import {
   SurfaceGridClient,
   type SurfaceGridClientDeps,
-} from "./surface-grid-client";
-import type { SurfaceGridOverride } from "./surface-grid-pin";
+} from "../surface/surface-grid-client";
+import type { SurfaceGridOverride } from "../surface/surface-grid-pin";
 
 export interface SurfaceGridRequestsDeps {
   readonly scene: Pick<FractalScene, "invalidate"> & {

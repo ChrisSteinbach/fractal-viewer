@@ -1,4 +1,4 @@
-import { MENGER_TWIST_DEFAULTS } from "../fractal/menger-twist";
+import { MENGER_TWIST_DEFAULTS } from "../shape/menger-twist";
 import { applyScalarControl } from "./control-spec-core";
 import { SCALAR_CONTROLS } from "./control-spec";
 import { initialState } from "./state-initial";

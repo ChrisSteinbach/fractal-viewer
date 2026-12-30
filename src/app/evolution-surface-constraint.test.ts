@@ -1,4 +1,4 @@
-import { presetTransforms } from "../fractal/presets-catalog";
+import { presetTransforms } from "../examples/presets-catalog";
 import { deriveSurfaceDocumentEligibility } from "./surface-eligibility";
 import type { SurfaceEligibilityDocument } from "./surface-eligibility-types";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";

@@ -5,7 +5,7 @@
  * declared side effects. What one control does (worker forwards, restarts,
  * live tone maps) lives on its SCALAR_CONTROLS entry in control-spec.ts.
  */
-import { emitterOnlySurfaceBandRefusal } from "../fractal/surface-de-transforms";
+import { emitterOnlySurfaceBandRefusal } from "../bounds/surface-de-transforms";
 import { applyScalarControl, type ControlEffects } from "./control-spec-core";
 import type { Guides } from "./guides";
 import type { LightGuides } from "./light-guides";

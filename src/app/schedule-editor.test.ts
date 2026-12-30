@@ -7,7 +7,7 @@ import {
 } from "./schedule-editor";
 import { initialState } from "./state-initial";
 import { systemIsNonFlat } from "./state-view";
-import { NO_DEPTH_LIFT } from "../fractal/depth-lift";
+import { NO_DEPTH_LIFT } from "../shape/depth-lift";
 import { presetLoadState } from "./preset-load";
 
 function setup() {

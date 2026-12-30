@@ -52,26 +52,27 @@ knows why it is the way it is, and no longer sees what that costs.
 
 ## Results
 
-| What was counted                                     | 29 Dec 2026 `71806fe7` |
-| ---------------------------------------------------- | ---------------------: |
-| Pull requests merged since the one before            |                      – |
-| Lines of code in the app and the fractal core        |                197,401 |
-| Files with 900 lines of code or more                 |                      9 |
-| Files that import each other in a circle             |                      8 |
-| Code in functions of more than 200 lines             |                  19.8% |
-| Code that stands in two places                       |                   8.3% |
-| Exports that only tests use                          |                     63 |
-| Most things that one module is handed                |                     52 |
-| Modules that are handed more than 20 things          |                     15 |
-| Files that take the whole of a big class             |                     15 |
-| Of the fractal core, the unit tests run              |                    95% |
-| Of the app                                           |                    85% |
-| Of the files with Three.js                           |                    68% |
-| Planted mistakes that the unit tests notice          |               43 of 59 |
-| Browser checks that pass on a graphics card          |               39 of 39 |
-| Runs on main that were green                         |             346 of 350 |
-| Minutes that a pull request waits for its checks     |                     30 |
-| Security updates that wait, and in what visitors get |                8 and 0 |
+| What was counted                                      | 29 Dec 2026 `71806fe7` |
+| ----------------------------------------------------- | ---------------------: |
+| Pull requests merged since the one before             |                      – |
+| Lines of code in all parts                            |                197,401 |
+| Files with 900 lines of code or more                  |                      9 |
+| Files that import each other in a circle              |                      8 |
+| Code in functions of more than 200 lines              |                  19.8% |
+| Code that stands in two places                        |                   8.3% |
+| Exports that only tests use                           |                     63 |
+| Most things that one module is handed                 |                     52 |
+| Modules that are handed more than 20 things           |                     15 |
+| Files that take the whole of a big class              |                     15 |
+| Of the parts that renderers share, the unit tests run |                    96% |
+| Of the renderers                                      |                    84% |
+| Of the app and its scenes                             |                    87% |
+| Of the files with Three.js                            |                    68% |
+| Planted mistakes that the unit tests notice           |               43 of 59 |
+| Browser checks that pass on a graphics card           |               39 of 39 |
+| Runs on main that were green                          |             346 of 350 |
+| Minutes that a pull request waits for its checks      |                     30 |
+| Security updates that wait, and in what visitors get  |                8 and 0 |
 
 What some of them mean:
 
@@ -93,7 +94,9 @@ the other numbers come from.
 **29 December 2026** was no health check. It is the state after the project got its
 limits and the browser checks were sorted out, before the first health check and
 before the backlog of open issues. An evaluation after the backlog compares with it.
-Its runs on `main` are those since 14 November.
+Its runs on `main` are those since 14 November. How much the unit tests run was
+sorted anew on 30 December, when [the parts](architecture.md#the-parts) got their
+folders: from the same report, by the folder that each file is in now.
 
 ## Accepted
 

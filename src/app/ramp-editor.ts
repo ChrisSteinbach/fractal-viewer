@@ -3,7 +3,7 @@
  * (the five primary selects plus Solid's ramp row share the document's
  * `customPalette`; Balloon mounts its own instance over
  * `balloonCustomPalette`). It authors a full-resolution {@link RampPalette}
- * by operations (`fractal/palette-ramp.ts`) instead of placing 2–8 stops:
+ * by operations (`look/palette-ramp.ts`) instead of placing 2–8 stops:
  *
  * - **Start from** a named palette (a 256-entry seed of its LUT).
  * - **Paste** an Apophysis hex block or a flam3 `<color index rgb>` list.
@@ -40,7 +40,7 @@ import {
   type CustomPalette,
   type FlamePaletteId,
   type RampPalette,
-} from "../fractal/palette";
+} from "../look/palette";
 import {
   adjustRamp,
   editableRamp,
@@ -52,7 +52,7 @@ import {
   seedRamp,
   setRampBlend,
   type RampAdjust,
-} from "../fractal/palette-ramp";
+} from "../look/palette-ramp";
 
 /** Visible names for the "Start from" options, matching the palette
  * selects' own option text. `"legacy"` has no gradient and is not offered. */

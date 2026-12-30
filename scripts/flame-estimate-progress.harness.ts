@@ -48,11 +48,11 @@
 import {
   adaptiveDownsampleFlame,
   createAdaptiveDownsampleJob,
-} from "../src/fractal/flame-adaptive";
-import { createFlameHistogram } from "../src/fractal/flame-histogram";
-import type { DensityEstimatorParams } from "../src/fractal/flame-adaptive";
-import type { FlameHistogram } from "../src/fractal/flame-histogram";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/flame/flame-adaptive";
+import { createFlameHistogram } from "../src/flame/flame-histogram";
+import type { DensityEstimatorParams } from "../src/flame/flame-adaptive";
+import type { FlameHistogram } from "../src/flame/flame-histogram";
+import { mulberry32 } from "../src/shape/rng";
 
 const OUT_W = 400;
 const OUT_H = 225;

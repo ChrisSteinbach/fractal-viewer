@@ -35,8 +35,8 @@ import { PINNED_GRID, pollSurfaceState } from "./surface-browser-runner.mjs";
 export async function loadSiPresets({ glass = false } = {}) {
   const result = await build({
     stdin: {
-      contents: `import { PRESET_SPHERE_INVERSIONS } from "./src/fractal/presets-tables.ts";
-import { resolveSphereInversion, sphereInversionAuthoredDimension, sphereInversionAuthorsOptics } from "./src/fractal/sphere-inversion.ts";
+      contents: `import { PRESET_SPHERE_INVERSIONS } from "./src/examples/presets-tables.ts";
+import { resolveSphereInversion, sphereInversionAuthoredDimension, sphereInversionAuthorsOptics } from "./src/shape/sphere-inversion.ts";
 import { sphereInversionComputeOnlySubject } from "./src/app/surface-eligibility-subjects.ts";
 export default Object.entries(PRESET_SPHERE_INVERSIONS).map(([key, make]) => {
   const block = make();

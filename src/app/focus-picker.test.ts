@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Vec3 } from "../fractal/vec";
+import type { Vec3 } from "../shape/vec";
 import { FocusPicker, type FocusView } from "./focus-picker";
 import type { FocusPicking } from "./surface-focus-controls";
 

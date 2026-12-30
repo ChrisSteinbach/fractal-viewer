@@ -32,8 +32,8 @@
  * Space adds; Escape closes and returns focus to the toggle.
  */
 
-import type { VariationType } from "../fractal/types";
-import { VARIATION_TYPES } from "../fractal/types";
+import type { VariationType } from "../shape/types";
+import { VARIATION_TYPES } from "../shape/types";
 import {
   VARIATION_CATALOG,
   VARIATION_GROUPS,
@@ -42,12 +42,12 @@ import {
   previewPlane,
   previewUsesExample,
   previewVariations,
-} from "../fractal/variation-catalog";
+} from "../shape/variation-catalog";
 import {
   framePreview,
   rasterizeVariationPreview,
   sampleVariationPreview,
-} from "../fractal/variation-preview";
+} from "../shape/variation-preview";
 import type {
   SurfaceKeep,
   VariationSurfaceOutlook,

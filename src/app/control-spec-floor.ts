@@ -8,10 +8,10 @@ import {
   type FloorPentagrid,
   type PentagridColorRule,
   type PentagridPalette,
-} from "../fractal/pentagrid-floor";
+} from "../look/pentagrid-floor";
 import { PARAM } from "./state-params";
 import { sceneFloor, setSceneFloor } from "./state-floor";
-import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
+import { PRESENTATION_FLOOR_PATTERNS } from "../look/presentation-floor";
 import type { AppState } from "./state-model";
 import {
   type ControlEffect,
@@ -42,7 +42,7 @@ import {
 // in the document only once its own control moves, and it drops again when
 // dragged back to its default, so absence stays byte-identically the
 // resolver's defaults. Domains are never re-clamped here: the resolver
-// (fractal/pentagrid-floor.ts's `resolveFloorPentagrid`) owns them, and the
+// (look/pentagrid-floor.ts's `resolveFloorPentagrid`) owns them, and the
 // sliders present exactly those spans so a readout is never a value the
 // resolver would silently move.
 

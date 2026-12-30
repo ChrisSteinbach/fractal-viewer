@@ -34,7 +34,7 @@
  * the scene document, applying a restored snapshot, reflecting undo/redo
  * availability in the UI, and the debounce timer itself) is injected via
  * `EditSessionDeps`, so this policy is unit-tested with a fake clock and no
- * browser — like the rest of `src/app/history.ts` and `src/fractal/`.
+ * browser, like `history.ts`.
  */
 import { SceneHistory } from "./history";
 import type { ViewPose } from "./history";

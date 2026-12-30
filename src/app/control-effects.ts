@@ -7,7 +7,7 @@ import type { createFlameSession } from "./flame-session";
 import type { createSolidSession } from "./solid-session";
 import { systemIsNonFlat } from "./state-view";
 import type { AppState } from "./state-model";
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import type { SurfaceFrames } from "./surface-frames";
 import type { SurfaceSession } from "./surface-session";
 

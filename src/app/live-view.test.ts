@@ -1,10 +1,10 @@
-import { FourDTween, FourDView } from "./four-d-view";
+import { FourDTween, FourDView } from "../view/four-d-view";
 import { createLiveView } from "./live-view";
-import { OrbitCamera } from "./orbit";
+import { OrbitCamera } from "../view/orbit";
 import { initialState } from "./state-initial";
 import { presetLoadState } from "./preset-load";
 import { documentCloudParams } from "./cloud-request";
-import { generateCloud } from "./cloud-worker-core";
+import { generateCloud } from "../points/cloud-worker-core";
 function setup() {
   const state = presetLoadState(initialState(false), "pentatope");
   const fourDView = new FourDView();

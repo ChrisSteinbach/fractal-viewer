@@ -28,7 +28,7 @@ import {
   PATTERN_EFFECT_THRESHOLDS,
   patternEffectEligibilityMask,
   patternEffectObjectMask,
-} from "../src/fractal/pattern-effect-metrics.ts";
+} from "../src/remix/pattern-effect-metrics.ts";
 import {
   buildCompatibilityFixtures,
   buildHeroCalibrationPreflight,

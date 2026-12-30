@@ -1,6 +1,6 @@
 /** Number and vector rules every part of the scene wire shares. */
 
-import type { Vec3 } from "../fractal/vec";
+import type { Vec3 } from "../shape/vec";
 
 /** Round to 4 decimal places to keep encoded URLs compact. */
 export function round4(n: number): number {

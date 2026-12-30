@@ -89,7 +89,7 @@
  * | fences                 |    138 / 138 / 138 |      93 / 95 / 95 |
  * | Chrome LIT, 640x360    |    892 / 880 / 867 |   893 / 848 / 858 |
  *
- * SINCE THEN FIREFOX ANSWERS WHEN ASKED (`src/app/gpu-wait.ts`; the record is
+ * SINCE THEN FIREFOX ANSWERS WHEN ASKED (`src/browser/gpu-wait.ts`; the record is
  * docs/surface-compute-renderer.md). Its round-trip is 4.1-4.9 ms, and this
  * gate fails when a wait costs more than 25 again. The Firefox figures above
  * are from before that, when it did not settle this fixture at 1280x720 inside
@@ -200,10 +200,10 @@ const [vw, vh] = String(args.viewport ?? "1280x720")
   .split("x")
   .map(Number);
 const VIEWPORT = { width: vw || 1280, height: vh || 720 };
-/** src/app/surface-compute-batches.ts's SURFACE_COMPUTE_WORKGROUP_SIZE — the floor
+/** src/surface/surface-compute-batches.ts's SURFACE_COMPUTE_WORKGROUP_SIZE — the floor
  * the pinned ladder walks to, transcribed (plain Node, no TS loader). */
 const WORKGROUP = 64;
-/** src/app/surface-compute.ts's SHIPPED-BEFORE lit ladder ceiling, kept as
+/** src/surface/surface-compute.ts's SHIPPED-BEFORE lit ladder ceiling, kept as
  * the climb's PROOF FLOOR: the ceiling is now the device's own
  * (surfaceComputeMaxDispatchRays), so the gate asserts the ladder reaches
  * AT LEAST the old fixed 4096 — the lift's own signature — rather than
@@ -561,7 +561,7 @@ async function main() {
   const TS_FENCE_COST_MS = 25; // SURFACE_COMPUTE_FENCE_GROUP_MS / 12
   if (t.fenceMs > TS_FENCE_COST_MS) {
     log(
-      `FAIL: a fence costs ${t.fenceMs.toFixed(2)} ms — waits are paying the browser's polling tick again (src/app/gpu-wait.ts)`,
+      `FAIL: a fence costs ${t.fenceMs.toFixed(2)} ms — waits are paying the browser's polling tick again (src/browser/gpu-wait.ts)`,
     );
     return 3;
   }

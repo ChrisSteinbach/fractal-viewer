@@ -57,7 +57,7 @@ import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,
 } from "./scene-mesh-assets";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 
 /**
  * Original asset-free format version. Asset-free export remains byte-compatible

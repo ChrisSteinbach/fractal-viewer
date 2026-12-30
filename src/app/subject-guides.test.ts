@@ -4,9 +4,9 @@ import {
   specToScaffold,
   SUBJECT_GUIDE_CIRCLE_SEGMENTS,
 } from "./subject-guides";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
-import { transformColors } from "../fractal/color";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
+import { resolveSphairahedron } from "../shape/sphairahedron";
+import { transformColors } from "../look/color";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
 
 describe("subject-guides: the sphaira block's guide spec", () => {
   it("is null without a block and for a refused one", () => {

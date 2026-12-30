@@ -1,4 +1,4 @@
-# `src/fractal/surface-de-gpu.ts` — the WGSL Surface kernels
+# `src/distance/surface-de-gpu.ts` — the WGSL Surface kernels
 
 The WGSL compute kernels behind the compute Surface path, including the frozen params-wire layout. The full kernel record is `docs/surface-gpu-kernels.md`.
 
@@ -187,7 +187,7 @@ The suffixes below all follow `surface-de-gpu-`.
   source pinned against the PRE-CHANGE module — a compile gate, not a
   defaults claim. Forward cores' slot 0 is their whole wire; the floor
   stays matte.
-  Consumed by `src/app/surface-compute.ts` and pinned by `npm run
+  Consumed by `src/surface/surface-compute.ts` and pinned by `npm run
 bench:surface` (`--display=:0` for real-driver rows;
   `--surface-shade-width=N` reruns the probe-width A/B). Full record —
   every core in full, measured verdicts, bench legs and classifier
@@ -210,7 +210,7 @@ bench:surface` (`--display=:0` for real-driver rows;
   so a tile goes on from the ones it has had.
   THIS LIBRARY'S SEARCHES LOOK ONLY SO FAR. `realLightReach` is an argument
   kept in a variable: set it before every search, in that search's units. The
-  classic kernels never see it. `real-light-gpu.test.ts` follows every call,
+  classic kernels never see it. `surface-de-gpu-real-light.test.ts` follows every call,
   and the bench compares the answers with the CPU estimators.
   A SHAPE MADE OF BLOCKS IS SEARCHED BY ITS BOXES here (`block-de.ts`). The
   `affine` and `affine4` kernels of this library, and no classic one, branch on

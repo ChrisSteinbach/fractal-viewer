@@ -1,8 +1,8 @@
 /** Use the production Surface owner and live host getters without opening
  * a WebGL context. Each test supplies just its camera, renderer and targets. */
-import { PointsScene } from "./points-scene";
-import { PointsSceneViews } from "./points-scene-views";
-import type { PointsSceneMaterials } from "./points-scene-materials";
+import { PointsScene } from "../points/points-scene";
+import { PointsSceneViews } from "../points/points-scene-views";
+import type { PointsSceneMaterials } from "../points/points-scene-materials";
 import * as THREE from "three";
 import { PictureScene } from "./picture-scene";
 import { SceneVeil } from "./picture-scene-veil";

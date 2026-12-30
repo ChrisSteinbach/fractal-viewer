@@ -2,7 +2,7 @@
 import {
   MENGER_TWIST_DEFAULTS,
   MENGER_TWIST_MAX_LEVELS,
-} from "../fractal/menger-twist";
+} from "../shape/menger-twist";
 import {
   setChainTwistField,
   setMengerTwist,

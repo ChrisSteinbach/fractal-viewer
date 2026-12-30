@@ -9,9 +9,9 @@ import {
   DEFAULT_COLOR_SPEED,
   derivedColorIndex,
   resolveFinalColor,
-} from "../fractal/chaos-game-prepare";
+} from "../chaos/chaos-game-prepare";
 import { type AxisControl } from "./editor-range";
-import type { ShapeSpec, Transform } from "../fractal/types";
+import type { ShapeSpec, Transform } from "../shape/types";
 
 import {
   BUNDLED_EMITTER_SHAPES,

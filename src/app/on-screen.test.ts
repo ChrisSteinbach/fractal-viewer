@@ -1,5 +1,5 @@
-import type { GlassColorSource } from "../fractal/glass-settings";
-import type { Preset } from "../fractal/presets-catalog";
+import type { GlassColorSource } from "../look/glass-settings";
+import type { Preset } from "../examples/presets-catalog";
 import {
   autoBackground,
   autoFloorAlbedo,
@@ -7,8 +7,8 @@ import {
   HAZE_GRADIENT,
   resolveBackground,
   stopFloorAlbedo,
-} from "./background";
-import type { BackgroundGradient } from "./background";
+} from "../look/background";
+import type { BackgroundGradient } from "../look/background";
 import {
   activeScenePalette,
   displayedIsNonFlat,
@@ -32,7 +32,7 @@ import { setRenderMode } from "./state-view";
 import { setSceneFloor } from "./state-floor";
 import { setSphereInversion } from "./state-subjects";
 import type { AppState } from "./state-model";
-import type { SurfaceColorSource } from "./surface-params";
+import type { SurfaceColorSource } from "../surface/surface-params";
 
 describe("displayedIsNonFlat", () => {
   it("uses the scene dimension in Surface, Points and Glass", () => {

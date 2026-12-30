@@ -1,22 +1,22 @@
 /** Trap, tiling and authored subject blocks, including the 4D twist extensions. */
 import type { AppState } from "./state-model";
-import type { ShapeTrap, ShapeTrapMode } from "../fractal/types";
+import type { ShapeTrap, ShapeTrapMode } from "../shape/types";
 import {
   resolveShapeTrap,
   SHAPE_TRAP_GEOMETRY_LEVEL_MAX,
-} from "../fractal/shape-trap";
-import type { TilingSpec } from "../fractal/tiling";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
+} from "../shape/shape-trap";
+import type { TilingSpec } from "../shape/tiling";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
 import {
   type TwistAuthored,
   resolveTwist,
   twistIsTrivial,
-} from "../fractal/twist";
+} from "../shape/twist";
 import {
   type MengerTwistAuthored,
   MENGER_TWIST_DEFAULTS,
-} from "../fractal/menger-twist";
-import { type SphairahedronAuthored } from "../fractal/sphairahedron";
+} from "../shape/menger-twist";
+import { type SphairahedronAuthored } from "../shape/sphairahedron";
 
 /**
  * Install/replace the shape-trap color/geometry block, or clear it with `null` —

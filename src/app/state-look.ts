@@ -4,8 +4,8 @@ import {
   type BalloonPaletteSelection,
   BALLOON_PALETTE_INHERIT,
 } from "./state-model";
-import { type RenderStyle } from "./points-style";
-import type { ColorMode, FourDColorMode } from "../fractal/types";
+import { type RenderStyle } from "../points/points-style";
+import type { ColorMode, FourDColorMode } from "../shape/types";
 import { clampToSpec, PARAM, DEFAULT_FLAME_PALETTE } from "./state-params";
 import {
   type PaletteSelection,
@@ -16,15 +16,15 @@ import {
   type RgbStop,
   type PaletteSpec,
   resolvePalette,
-} from "../fractal/palette";
-import { seedRamp } from "../fractal/palette-ramp";
+} from "../look/palette";
+import { seedRamp } from "../look/palette-ramp";
 import {
   type PositionAxisColors,
   isLegacyPositionAxisColors,
-} from "../fractal/color";
-import { clamp } from "../fractal/vec";
-import type { BackgroundGradient } from "./background";
-import type { BackgroundShape } from "../fractal/background-shape";
+} from "../look/color";
+import { clamp } from "../shape/vec";
+import type { BackgroundGradient } from "../look/background";
+import type { BackgroundShape } from "../look/background-shape";
 
 export function setColorMode(state: AppState, colorMode: ColorMode): AppState {
   return { ...state, colorMode };
@@ -32,7 +32,7 @@ export function setColorMode(state: AppState, colorMode: ColorMode): AppState {
 
 /**
  * Set how the 4D projection colors points. Not clamped — it is an
- * enum (see `fractal/types.ts`'s `FourDColorMode`), and the UI only offers
+ * enum (see `shape/types.ts`'s `FourDColorMode`), and the UI only offers
  * valid values (persistence validates untrusted input in `decodeScene`), like
  * `setSymmetryPlane`.
  */

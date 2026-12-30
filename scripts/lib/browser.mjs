@@ -14,7 +14,7 @@
  * itself.
  */
 import { chromium as chrome, firefox as fox } from "playwright-core";
-import { SOFTWARE_RENDERER_RE } from "../../src/app/render-backend.ts";
+import { SOFTWARE_RENDERER_RE } from "../../src/browser/render-backend.ts";
 
 export const UNSAFE_FLAG = "--unsafe-4d-webgl";
 export const REFUSAL =

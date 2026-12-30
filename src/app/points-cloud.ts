@@ -6,16 +6,16 @@ import {
   buildColors4,
   fourDColorNeedsAttribute,
   W_SIDE_PALETTES,
-} from "../fractal/color";
-import { resolvePalette } from "../fractal/palette";
-import { isLatticeTilingSpec } from "../fractal/tiling";
-import type { Bounds } from "../fractal/types";
-import { fourDFramingBounds } from "./camera-tween";
+} from "../look/color";
+import { resolvePalette } from "../look/palette";
+import { isLatticeTilingSpec } from "../shape/tiling";
+import type { Bounds } from "../shape/types";
+import { fourDFramingBounds } from "../view/camera-tween";
 import {
   cloudColorSlots,
   type CloudResult,
   type CloudRequest,
-} from "./cloud-worker-core";
+} from "../points/cloud-worker-core";
 import { cloudShapeEdited } from "./transform-edit-effects";
 import type { Ui } from "./ui";
 import type { FractalScene } from "./scene";

@@ -1,4 +1,4 @@
-# `src/app/` — the WebGL Surface path
+# The WebGL Surface path
 
 The WebGL Surface tracer: the interaction tier, the strip pump that bounds every trace, and the GLSL tracers (3D and 4D).
 

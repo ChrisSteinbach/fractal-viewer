@@ -1,4 +1,4 @@
-import { PRESET_SPHERE_INVERSIONS } from "../fractal/presets-tables";
+import { PRESET_SPHERE_INVERSIONS } from "../examples/presets-tables";
 import { createRendererEligibility } from "./renderer-eligibility";
 import { initialState } from "./state-initial";
 import type { AppState, RenderMode } from "./state-model";

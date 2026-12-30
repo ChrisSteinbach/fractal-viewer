@@ -44,18 +44,18 @@ import {
   escapeSetContains,
   estimateEscapeDistance,
   foldQueryIntoSector,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import { resolveShapeTrap, shapeTrapPosedSdf } from "../src/fractal/shape-trap";
-import type { ResolvedShapeTrap } from "../src/fractal/shape-trap";
-import { foldChain, mandelboxClassic } from "../src/fractal/presets-escape";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import { resolveShapeTrap, shapeTrapPosedSdf } from "../src/shape/shape-trap";
+import type { ResolvedShapeTrap } from "../src/shape/shape-trap";
+import { foldChain, mandelboxClassic } from "../src/examples/presets-escape";
+import { mulberry32 } from "../src/shape/rng";
 import {
   GEAR_SHAPE,
   PEACE_SIGN_SHAPE,
   SHAPE_MARCH_SAFETY,
-} from "../src/fractal/shapes";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/shape/shapes";
+import type { Vec3 } from "../src/shape/vec";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats } from "./de-preview";
 

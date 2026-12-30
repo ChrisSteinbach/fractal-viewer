@@ -1,14 +1,14 @@
-import { estimateBalloonDistance } from "../fractal/balloon-de";
-import { buildBalloon } from "../fractal/balloon-ball";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import { estimateDistanceRefined } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
-import { estimateDistance4Refined } from "../fractal/surface-de-4d";
-import type { Vec3, Vec4 } from "../fractal/vec";
-import { sphericalToCartesian, type CameraPose } from "./orbit";
+import { estimateBalloonDistance } from "../distance/balloon-de";
+import { buildBalloon } from "../bounds/balloon-ball";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import { estimateDistanceRefined } from "../distance/surface-de";
+import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
+import { estimateDistance4Refined } from "../distance/surface-de-4d";
+import type { Vec3, Vec4 } from "../shape/vec";
+import { sphericalToCartesian, type CameraPose } from "../view/orbit";
 import { decodeScene, encodeScene } from "./persist";
 import { fromSnapshot } from "./scene-snapshot";
-import { rotorMatrix } from "./rotor4";
+import { rotorMatrix } from "../view/rotor4";
 import { initialState } from "./state-initial";
 import { sceneIsNonFlat } from "./state-view";
 import {

@@ -561,7 +561,7 @@ sheet's panels, idle workers are unref'd so the persistent pool never holds
 the host event loop, and a fresh process re-bundles. That last point is the
 staleness guarantee, not a waste: re-bundling re-reads the transitive
 closure every run (~0.4s measured, bundle + spawn), so an edit to the
-factory module, to `de-preview.ts` or to `src/fractal/` can never leave a
+factory module, to `de-preview.ts` or to anything in `src/` can never leave a
 stale worker rendering old math.
 
 Two supporting pieces landed with it, both following the repo's one-

@@ -38,36 +38,36 @@
  * `q = rotorInv · (p, w0)` ({@link liftSphereInversionQuery}, the packer's
  * row convention); the CPU lifts the same point in f64.
  */
-import { rotationMatrix4 } from "../../fractal/affine4";
-import { resolveSphereInversion } from "../../fractal/sphere-inversion";
+import { rotationMatrix4 } from "../../shape/affine4";
+import { resolveSphereInversion } from "../../shape/sphere-inversion";
 import type {
   SphereInversionAuthored,
   SphereInversionConstruction,
   SphereInversionDE,
   SphereInversionHit,
-} from "../../fractal/sphere-inversion";
+} from "../../shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   estimateSphereInversionDistance,
   sphereInversionHitInfo,
-} from "../../fractal/sphere-inversion-de";
+} from "../../distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   estimateSphereInversionDistance4,
   sphereInversionHitInfo4,
-} from "../../fractal/sphere-inversion-de-4d";
-import { mulberry32 } from "../../fractal/rng";
+} from "../../distance/sphere-inversion-de-4d";
+import { mulberry32 } from "../../shape/rng";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_EXHAUSTED,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
-} from "../../fractal/surface-de-gpu-layout";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
-import { SPHERE_INVERSION_GPU_SLACK } from "../../fractal/surface-sphere-inversion-gpu";
-import type { Rotation4 } from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../distance/surface-de-gpu-layout";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { SurfaceGpuPose } from "../../distance/surface-de-gpu-options";
+import { SPHERE_INVERSION_GPU_SLACK } from "../../distance/surface-sphere-inversion-gpu";
+import type { Rotation4 } from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
 
 /** Queries per eval row, by class (module doc). */
 export const SI_BENCH_UNIFORM_QUERIES = 300;

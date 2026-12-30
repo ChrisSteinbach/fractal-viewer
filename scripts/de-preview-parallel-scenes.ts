@@ -18,9 +18,9 @@ import {
   ESCAPE_STEP_SCALE,
   buildEscapeDE,
   estimateEscapeDistance,
-} from "../src/fractal/escape-de";
+} from "../src/distance/escape-de";
 import type { DistanceEstimator, PreviewScene } from "./de-preview";
-import type { Transform } from "../src/fractal/types";
+import type { Transform } from "../src/shape/types";
 
 export interface ParallelTestSceneSpec {
   scene: "sphere" | "mandelbox" | "ray" | "throwing";

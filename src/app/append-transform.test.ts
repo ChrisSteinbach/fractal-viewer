@@ -1,5 +1,5 @@
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { mulberry32 } from "../fractal/rng";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { mulberry32 } from "../shape/rng";
 import { appendTransform, nextId } from "./append-transform";
 
 describe("nextId", () => {

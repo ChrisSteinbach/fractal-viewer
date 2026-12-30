@@ -3,19 +3,19 @@ import {
   hasMeshSdfBake,
   prepareSerializedMeshSdfBake,
   serializeMeshSdfBake,
-} from "../fractal/mesh-bake";
+} from "../shape/mesh-bake";
 import {
   hasMeshAsset,
   installCustomMeshAsset,
   prepareSerializedCustomMeshAsset,
   serializePreparedCustomMeshAsset,
   uninstallCustomMeshAsset,
-} from "../fractal/mesh-registry";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+} from "../shape/mesh-registry";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
   prepareCustomMeshObj,
-} from "../fractal/custom-mesh";
+} from "../shape/custom-mesh";
 import {
   CustomMeshAssetResolutionError,
   hydrateCustomMeshIds,

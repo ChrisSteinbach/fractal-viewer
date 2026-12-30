@@ -1,49 +1,46 @@
 /**
  * Whole marches by Surface's kernels, timed, and ray by ray against the CPU's.
  */
-import {
-  BALLOON_FAR_CAP_RHO,
-  buildBalloonFromBall,
-} from "../../fractal/balloon";
+import { BALLOON_FAR_CAP_RHO, buildBalloonFromBall } from "../../shape/balloon";
 import {
   balloonBall,
   balloonBall4,
   buildBalloon,
   buildBalloon4,
-} from "../../fractal/balloon-ball";
+} from "../../bounds/balloon-ball";
 import {
   SURFACE_FOLD_BEAM_WIDTH,
   surfaceOriginVisibleRadius,
-} from "../../fractal/surface-de-state";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+} from "../../bounds/surface-de-state";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
 import {
   SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_RAY_EXHAUSTED,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_SHADE_BYTES,
-} from "../../fractal/surface-de-gpu-layout";
-import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-gpu-layout";
+import { packSurface4GpuParams } from "../../distance/surface-de-gpu-pack4";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-} from "../../fractal/surface-de-gpu-maps";
-import { packSurfaceGpuParams } from "../../fractal/surface-de-gpu-pack";
-import { packSurfaceGpuShade } from "../../fractal/surface-de-gpu-shade";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
+} from "../../distance/surface-de-gpu-maps";
+import { packSurfaceGpuParams } from "../../distance/surface-de-gpu-pack";
+import { packSurfaceGpuShade } from "../../distance/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
 import type {
   SurfaceGpuPose,
   SurfaceGpuRunParams,
-} from "../../fractal/surface-de-gpu-options";
-import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
-import type { ResolvedFiniteTiling } from "../../fractal/tiling";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../distance/surface-de-gpu-options";
+import { surfaceHasRootOpacity } from "../../look/surface-opacity";
+import type { ResolvedFiniteTiling } from "../../shape/tiling";
+import type { Vec3 } from "../../shape/vec";
 import {
   SURFACE_COMPUTE_INITIAL_RAY_STEP_US,
   SURFACE_COMPUTE_WORKGROUP_SIZE,
-} from "../surface-compute-batches";
-import type { SurfaceComputeFrameSpec } from "../surface-compute-types";
+} from "../../surface/surface-compute-batches";
+import type { SurfaceComputeFrameSpec } from "../../surface/surface-compute-types";
 import { surfaceChaosKernelSpec, surfaceChaosStateBounds } from "./chaos";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import type { ActivityBadge } from "./page";

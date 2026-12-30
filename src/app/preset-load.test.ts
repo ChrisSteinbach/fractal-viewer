@@ -1,6 +1,6 @@
-import { PRESET_RENDER_HINTS } from "../fractal/presets-tables";
-import { presetTransforms } from "../fractal/presets-catalog";
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
+import { PRESET_RENDER_HINTS } from "../examples/presets-tables";
+import { presetTransforms } from "../examples/presets-catalog";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import {
   clearCompositionBlocks,

@@ -11,27 +11,27 @@
  * also perturbed in each coordinate to keep chaotic boundary flips out of
  * this compact ABI/composition leg; the full orbit agreement legs own those.
  */
-import { rotationMatrix4 } from "../../fractal/affine4";
-import { buildEscapeDE } from "../../fractal/escape-de";
-import { buildEscapeDE4 } from "../../fractal/escape-de-4d";
-import { mulberry32 } from "../../fractal/rng";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
+import { rotationMatrix4 } from "../../shape/affine4";
+import { buildEscapeDE } from "../../distance/escape-de";
+import { buildEscapeDE4 } from "../../distance/escape-de-4d";
+import { mulberry32 } from "../../shape/rng";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
 import {
   packEscape4GpuMaps,
   packEscape4GpuParams,
   packSurface4GpuParams,
-} from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-gpu-pack4";
 import {
   packEscapeGpuMaps,
   packEscapeGpuParams,
   packSurfaceGpuParams,
-} from "../../fractal/surface-de-gpu-pack";
+} from "../../distance/surface-de-gpu-pack";
 import {
   packSurfaceGpuMaps,
   packSurfaceGpuMaps4,
-} from "../../fractal/surface-de-gpu-maps";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-gpu-maps";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
 import {
   estimateDistance4RefinedTiled,
   estimateDistance4Tiled,
@@ -39,15 +39,15 @@ import {
   estimateDistanceTiled,
   estimateEscapeDistance4Tiled,
   estimateEscapeDistanceTiled,
-} from "../../fractal/tiling-de";
+} from "../../distance/tiling-de";
 import {
   isInChamber,
   isResolvedLatticeTiling,
   resolveTiling,
-} from "../../fractal/tiling";
-import type { ResolvedTiling } from "../../fractal/tiling";
-import type { SymmetryParams, Transform } from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
+} from "../../shape/tiling";
+import type { ResolvedTiling } from "../../shape/tiling";
+import type { SymmetryParams, Transform } from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
 
 type Core = "affine" | "fold" | "escape" | "affine4" | "fold4" | "escape4";
 type SurfaceEvalTolerance = (cpu: number, radius: number) => number;

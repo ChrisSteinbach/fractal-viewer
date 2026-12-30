@@ -40,7 +40,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats, PreviewScene, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

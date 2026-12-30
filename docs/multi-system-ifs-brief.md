@@ -73,7 +73,7 @@ Three constructions do what the questions actually ask:
   reindexes rows and columns around dropped unsupported xforms, omits unity rows, and excludes the final
   xform from selection. The old “Xaos … was ignored” warning is retired; the detailed codec contract is
   in [flame-interop.md](flame-interop.md#xaos-per-transform-chaos-rows).
-- `src/fractal/chaos-game.ts` prepares cumulative rows over base transforms, including the global-table
+- `src/chaos/chaos-game.ts` prepares cumulative rows over base transforms, including the global-table
   fallback for an all-zero row. Kaleidoscope copies inherit their base map's row, and long xaos runs
   periodically re-fuse a new sub-orbit so every isolated block receives samples.
 
@@ -114,7 +114,7 @@ Three constructions do what the questions actually ask:
   a probe-fit centre — onto `SurfaceDEMap.stateBoundCenter`/`stateBoundRadius` (4D twins are a
   `Vec4` centre). A 4D centre follows the module's projection rule (order 1 keeps the fit; a twist
   zeroes it; a plain rotation zeroes the rotation plane's in-plane coordinates), and the flat 3D/4D
-  alignment invariant is pinned at 1e-6 (`surface-chaos.test.ts`). The descents read the state ball
+  alignment invariant is pinned at 1e-6 (`surface-de-chaos.test.ts`). The descents read the state ball
   wherever the union ball stood: the candidate `key`/`cert` radius, the promotion escape thresholds,
   the rank-3/4 in-sphere tests, the condensation certificate gates and pre-band subtree terminals
   (lifted to per-state in 3D to match 4D — the certificate itself is per-state, so its gate is too),
@@ -163,7 +163,7 @@ maps → "sponge (3 levels deep) of ferns."
 
 ### Surface mode (landed)
 
-`src/fractal/surface-de.ts` descends inverse maps with per-map σ_min certificates. A schedule is a
+`src/distance/surface-de.ts` descends inverse maps with per-map σ_min certificates. A schedule is a
 _level-dependent alphabet_: levels < k descend only B's inverse maps, deeper levels only A's. Certificates
 are per-map, so validity is untouched; the implementation carries a certified bounding ball for every
 remaining B suffix, disables A's symmetry and condensation terms during the B prefix, and starts A's
@@ -257,7 +257,7 @@ The public estimator already contains the full condensation term and its invaria
 wrapper composes in both dimensions. Grid build/sampling stays on the 3D affine system's refined price
 path; balloon applies the same public-estimator union proof one wrapper farther out.
 
-GLSL gear SDF for the mirror in `src/app/surface-material.ts` (2D profile, then extrude):
+GLSL gear SDF for the mirror in `src/surface/surface-material.ts` (2D profile, then extrude):
 
 ```glsl
 float sdBox2(vec2 p, vec2 b){ vec2 d = abs(p)-b; return length(max(d,0.0)) + min(max(d.x,d.y),0.0); }
@@ -388,7 +388,7 @@ left for a separate design.
 ## Validation strategy
 
 Keep the existing oracle discipline: every GPU/GLSL change mirrors a dependency-free CPU implementation
-under `src/fractal/` with property tests (`surface-de.ts` ↔ `surface-material.ts`, `flame.ts` ↔
+with property tests (`surface-de.ts` ↔ `surface-material.ts`, `flame.ts` ↔
 `flame-gpu.ts`). New properties: transition-matrix histograms (A), k=0 identity and finite-word inverse
 order (B), certified-lower-bound checks against scheduled point clouds (B), and the same bound with the
 shape term folded in (C) — sampled `dist(p, pointCloud)` must never be _below_ the estimator's claim.

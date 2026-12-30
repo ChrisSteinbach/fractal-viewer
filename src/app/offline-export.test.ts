@@ -1,4 +1,4 @@
-import { SurfaceCaptureCostError } from "./capture-cost";
+import { SurfaceCaptureCostError } from "../browser/capture-cost";
 import {
   ClipMaker,
   runOfflineExport,

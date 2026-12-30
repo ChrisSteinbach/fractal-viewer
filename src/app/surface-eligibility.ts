@@ -22,29 +22,29 @@
  * re-classifying.
  */
 
-import { systemPartsAreNonFlat } from "../fractal/affine4";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { TwistAuthored } from "../fractal/twist";
-import { analyzeSurfaceSystem } from "../fractal/surface-de-prepare";
+import { systemPartsAreNonFlat } from "../shape/affine4";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { TwistAuthored } from "../shape/twist";
+import { analyzeSurfaceSystem } from "../bounds/surface-de-prepare";
 import {
   emitterOnlySurfaceBandRefusal,
   surfaceAllHiddenRefusal,
-} from "../fractal/surface-de-transforms";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
-import { analyzeSurfaceSystem4 } from "../fractal/surface-de-prepare-4d";
-import { systemFoldShaped4 } from "../fractal/surface-de-transforms-4d";
-import { systemHasChaos } from "../fractal/chaos-game-prepare";
-import { shapeMeshIds } from "../fractal/shapes";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { TILING_GROUP_INFO, isLatticeTilingSpec } from "../fractal/tiling";
-import type { TilingSpec } from "../fractal/tiling";
+} from "../bounds/surface-de-transforms";
+import type { CondensationDepthBand } from "../shape/condensation-de";
+import { analyzeSurfaceSystem4 } from "../bounds/surface-de-prepare-4d";
+import { systemFoldShaped4 } from "../bounds/surface-de-transforms-4d";
+import { systemHasChaos } from "../chaos/chaos-game-prepare";
+import { shapeMeshIds } from "../shape/shapes";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import { TILING_GROUP_INFO, isLatticeTilingSpec } from "../shape/tiling";
+import type { TilingSpec } from "../shape/tiling";
 import type {
   HybridSchedule,
   ShapeTrap,
   SymmetryParams,
   Transform,
-} from "../fractal/types";
+} from "../shape/types";
 import type { AppState } from "./state-model";
 import type {
   SurfaceEligibilityResult,

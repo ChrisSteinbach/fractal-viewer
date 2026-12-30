@@ -1,11 +1,11 @@
 import { sceneWithSurface } from "./scene-surface.fixture";
 import * as THREE from "three";
 import type { FractalScene } from "./scene";
-import { BALLOON_ECHO_VERTEX } from "./points-scene-materials";
-import { BALLOON_RHO_MARGIN } from "../fractal/balloon";
-import { projectedOrigin4 } from "../fractal/project4";
-import type { Ball } from "../fractal/types";
-import type { Vec3, Vec4 } from "../fractal/vec";
+import { BALLOON_ECHO_VERTEX } from "../points/points-scene-materials";
+import { BALLOON_RHO_MARGIN } from "../shape/balloon";
+import { projectedOrigin4 } from "../shape/project4";
+import type { Ball } from "../shape/types";
+import type { Vec3, Vec4 } from "../shape/vec";
 
 type TestUniform = { value: unknown };
 

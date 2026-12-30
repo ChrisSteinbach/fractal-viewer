@@ -4,21 +4,21 @@ import {
   CLASSIC_SURFACE_FINISH,
   isClassicSurfaceFinish,
   resolveSurfaceFinish,
-} from "../fractal/surface-finish";
-import type { ResolvedSurfaceFinish } from "../fractal/surface-finish";
+} from "../look/surface-finish";
+import type { ResolvedSurfaceFinish } from "../look/surface-finish";
 import {
   PATTERN_DEFAULT_SCALE,
   resolveSurfacePattern,
   SURFACE_PATTERN_DEFAULT_AXIS,
   SURFACE_PATTERN_DEFAULT_STRENGTH,
-} from "../fractal/surface-pattern";
-import type { ResolvedSurfacePattern } from "../fractal/surface-pattern";
+} from "../look/surface-pattern";
+import type { ResolvedSurfacePattern } from "../look/surface-pattern";
 import type {
   SurfacePattern,
   SurfacePatternAxis,
   SurfacePatternKind,
-} from "../fractal/types";
-import type { SurfaceFinish, Transform } from "../fractal/types";
+} from "../shape/types";
+import type { SurfaceFinish, Transform } from "../shape/types";
 
 /** The surface finish's six authored fields, in row order. */
 export type FinishKey = keyof ResolvedSurfaceFinish;

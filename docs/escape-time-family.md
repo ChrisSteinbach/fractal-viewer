@@ -1,6 +1,6 @@
 # The escape-time family (`escape-de.ts` / `escape-de-4d.ts`)
 
-This is the full measurement record behind `src/fractal/escape-de.ts`. CLAUDE.md's
+This is the full measurement record behind `src/distance/escape-de.ts`. CLAUDE.md's
 `escape-de.ts` bullet points here for the evidence; this document carries every
 measured number, every table and every refuted claim.
 

@@ -99,19 +99,19 @@ even though the coverage run includes the same tests:
 
 ```bash
 npx vitest run \
-  src/fractal/nonlinear-solid.fixture.test.ts \
+  src/solid/nonlinear-solid.fixture.test.ts \
   src/app/renderer-regression-contracts.test.ts \
-  src/fractal/voxel.test.ts \
-  src/fractal/voxel-4d.test.ts \
-  src/fractal/voxel-max-hierarchy.test.ts \
-  src/fractal/voxel-raymarch.test.ts \
-  src/fractal/voxel-raymarch-accelerated.test.ts \
-  src/app/voxel-material.test.ts \
-  src/app/voxel-worker-core.test.ts \
+  src/solid/voxel.test.ts \
+  src/solid/voxel-4d.test.ts \
+  src/solid/voxel-max-hierarchy.test.ts \
+  src/solid/voxel-raymarch.test.ts \
+  src/solid/voxel-raymarch-accelerated.test.ts \
+  src/solid/voxel-material.test.ts \
+  src/solid/voxel-worker-core.test.ts \
   src/app/render-session.test.ts \
   src/app/export-wait.test.ts \
   src/app/solid-render-status.test.ts \
-  src/fractal/presentation-floor.test.ts \
+  src/look/presentation-floor.test.ts \
   src/app/persist.test.ts \
   src/app/collection.test.ts \
   src/app/timeline.test.ts \

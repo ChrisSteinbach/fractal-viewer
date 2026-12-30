@@ -15,11 +15,11 @@
  * newer snapshot was requested, the interrupted snapshot itself is parked for
  * one clean rerender after the hold.
  */
-import { resolveBackground } from "./background";
+import { resolveBackground } from "../look/background";
 import type {
   FlameWorkerCommand,
   FlameWorkerEvent,
-} from "./flame-worker-protocol";
+} from "../flame/flame-worker-protocol";
 
 type FlameStartCommand = Extract<FlameWorkerCommand, { type: "start" }>;
 

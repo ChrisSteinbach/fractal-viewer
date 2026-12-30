@@ -6,8 +6,8 @@ import type { AppState, RenderMode } from "./state-model";
 import type { SceneSnapshot } from "./scene-snapshot";
 import type { PendingLoadHints } from "./load-hints";
 import type { OpenedLink } from "./opened-link";
-import type { CameraPose } from "./orbit";
-import type { FourDPose } from "./four-d-view";
+import type { CameraPose } from "../view/orbit";
+import type { FourDPose } from "../view/four-d-view";
 import type { SurfaceSession } from "./surface-session";
 import type { EditSession } from "./edit-session";
 
@@ -21,9 +21,9 @@ import {
   PRESET_RENDER_HINTS,
   PRESET_VIEWS,
   type PresetView,
-} from "../fractal/presets-tables";
+} from "../examples/presets-tables";
 import { presetCameraPose, presetFourDPose } from "./preset-view";
-import type { RandomSystem } from "../fractal/random-system";
+import type { RandomSystem } from "../remix/random-system";
 import { presetLoadState, rolledSystemState } from "./preset-load";
 export interface NavigationDeps {
   state: () => AppState;

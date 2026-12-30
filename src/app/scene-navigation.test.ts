@@ -6,7 +6,7 @@ import { OpenedLink } from "./opened-link";
 import { initialState } from "./state-initial";
 import { encodeLink } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
-import type { CameraPose } from "./orbit";
+import type { CameraPose } from "../view/orbit";
 function setup() {
   let state = initialState(false);
   const camera: CameraPose = { target: [0, 0, 0], radius: 7, phi: 1, theta: 2 };

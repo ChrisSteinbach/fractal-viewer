@@ -1,9 +1,9 @@
 /** Sparse W pre- and post-affine controls for maps and final lenses. */
-import { meanContraction } from "../fractal/affine4";
+import { meanContraction } from "../shape/affine4";
 
 import { type AxisControl, syncLinearEditorValue } from "./editor-range";
 
-import type { WExtension, WPostExtension } from "../fractal/types";
+import type { WExtension, WPostExtension } from "../shape/types";
 import {
   MAX_W_ANGLE,
   MAX_W_POSITION,

@@ -7,29 +7,29 @@
  */
 import { registerHooks } from "node:module";
 import { performance } from "node:perf_hooks";
-import { mulberry32 } from "../src/fractal/rng.ts";
-import type { Vec3 } from "../src/fractal/vec.ts";
+import { mulberry32 } from "../src/shape/rng.ts";
+import type { Vec3 } from "../src/shape/vec.ts";
 
 // The app's modules import each other without extensions, as its bundler
 // resolves them. Plain Node needs telling, before the mesh modules load.
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    const sibling =
-      specifier.startsWith("./") &&
+    const own =
+      specifier.startsWith(".") &&
       !specifier.endsWith(".ts") &&
-      context.parentURL?.includes("/src/fractal/");
-    return nextResolve(sibling ? `${specifier}.ts` : specifier, context);
+      context.parentURL?.includes("/src/");
+    return nextResolve(own ? `${specifier}.ts` : specifier, context);
   },
 });
 const { MESH_SDF_BAKE_VERSION, bakeMeshSdf, sampleMeshSdf } =
-  await import("../src/fractal/mesh-bake.ts");
+  await import("../src/shape/mesh-bake.ts");
 const {
   meshContainsPoint,
   meshContainsPointExact,
   meshUnsignedDistance,
   meshUnsignedDistanceExact,
-} = await import("../src/fractal/mesh-query.ts");
-const { meshAsset } = await import("../src/fractal/mesh-registry.ts");
+} = await import("../src/shape/mesh-query.ts");
+const { meshAsset } = await import("../src/shape/mesh-registry.ts");
 
 const COLD_BAKE_BUDGET_MS = 2_000;
 const RESOLUTION = 64;

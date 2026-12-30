@@ -15,9 +15,9 @@
  * after an Undo, a preset or an opened link: whoever changes one of the three
  * asks for {@link Guides.refresh}. The light's markers are `light-guides.ts`.
  */
-import { polytopeOf } from "../fractal/polytopes";
-import type { Ball } from "../fractal/types";
-import type { Vec4 } from "../fractal/vec";
+import { polytopeOf } from "../shape/polytopes";
+import type { Ball } from "../shape/types";
+import type { Vec4 } from "../shape/vec";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state-model";
 import {

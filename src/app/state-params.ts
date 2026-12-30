@@ -1,13 +1,13 @@
 /** Shared parameter domains, defaults, detents and clamping for editors and codecs. */
-import type { FlamePaletteId } from "../fractal/palette";
-import type { PresentationFloorPattern } from "../fractal/presentation-floor";
-import type { SymmetryPlane, FourDColorMode } from "../fractal/types";
-import { clamp } from "../fractal/vec";
-import { VOXEL_RESOLUTION_STEP } from "../fractal/voxel";
+import type { FlamePaletteId } from "../look/palette";
+import type { PresentationFloorPattern } from "../look/presentation-floor";
+import type { SymmetryPlane, FourDColorMode } from "../shape/types";
+import { clamp } from "../shape/vec";
+import { VOXEL_RESOLUTION_STEP } from "../solid/voxel";
 import {
   REAL_LIGHT_LENS_MOST_BLUR,
   REAL_LIGHT_LENS_BLUR,
-} from "../fractal/real-light";
+} from "../surface/real-light";
 
 /** An IFS needs at least one map. */
 export const MIN_TRANSFORMS = 1;
@@ -436,7 +436,7 @@ export const MAX_COLOR_GAMMA = 5;
 export const DEFAULT_FOUR_D_COLOR: FourDColorMode = "wBlueOrange";
 
 /**
- * 4D per-map extension ranges — see `fractal/types.ts`'s
+ * 4D per-map extension ranges — see `shape/types.ts`'s
  * `WExtension`. The editor's sliders span these, and `persist.ts` clamps the
  * angles, shears and the scale CEILING to them on decode.
  *
@@ -483,7 +483,7 @@ export const MAX_W_SHEAR = 2;
  * extent (`rMult = 1` touches it) — the "rest" pose the Inflate replay
  * (`main.ts`) sweeps toward. The floor (0.05) is a visibly crumpled
  * near-center ball; the ceiling (2.5) keeps the echo's shell comfortably
- * inside `BALLOON_FAR_CAP_RHO`'s march cap (`fractal/balloon.ts`) at
+ * inside `BALLOON_FAR_CAP_RHO`'s march cap (`shape/balloon.ts`) at
  * every slider position.
  */
 export const DEFAULT_BALLOON_RADIUS = 1.6;

@@ -3,14 +3,14 @@
  * histogram: the downsample, its passage at scale 1, and the adaptive density
  * estimate. These are checks of exactness but for f32 rounding, not of statistics.
  */
-import { adaptiveDownsampleFlame } from "../../fractal/flame-adaptive";
-import { createFlameHistogram } from "../../fractal/flame-histogram";
-import { downsampleFlame } from "../../fractal/flame-downsample";
-import type { DensityEstimatorParams } from "../../fractal/flame-adaptive";
-import type { FlameHistogram } from "../../fractal/flame-histogram";
-import { createGpuFlameBackend } from "../flame-gpu-backend";
-import { FLAME_FILTER_RADIUS } from "../flame-accum-backend";
-import type { FlameAccumBackend } from "../flame-accum-backend";
+import { adaptiveDownsampleFlame } from "../../flame/flame-adaptive";
+import { createFlameHistogram } from "../../flame/flame-histogram";
+import { downsampleFlame } from "../../flame/flame-downsample";
+import type { DensityEstimatorParams } from "../../flame/flame-adaptive";
+import type { FlameHistogram } from "../../flame/flame-histogram";
+import { createGpuFlameBackend } from "../../flame/flame-gpu-backend";
+import { FLAME_FILTER_RADIUS } from "../../flame/flame-accum-backend";
+import type { FlameAccumBackend } from "../../flame/flame-accum-backend";
 import {
   DISPLAY_HEIGHT,
   DISPLAY_WIDTH,

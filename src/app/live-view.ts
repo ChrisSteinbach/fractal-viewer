@@ -1,16 +1,16 @@
 /** Live orbit and 4D view. A single browser preference controls both kinds
  * of motion. Poses, gesture endpoints and entry support have separate lives. */
-import type { SurfaceCalls } from "./surface-scene";
-import { toTransform4 } from "../fractal/affine4";
-import { resolvePalette } from "../fractal/palette";
-import type { Vec4 } from "../fractal/vec";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import { toTransform4 } from "../shape/affine4";
+import { resolvePalette } from "../look/palette";
+import type { Vec4 } from "../shape/vec";
 import { AUTO_ORBIT_RATE } from "./block-motion";
-import type { CloudResult4D } from "./cloud-worker-core";
-import type { FlameWorkerCommand } from "./flame-worker-protocol";
-import type { FourDView, FourDTween, FourDPose } from "./four-d-view";
-import type { OrbitCamera } from "./orbit";
-import { FOUR_D_SLICE_WIDTH } from "./points-look";
-import { wSupport } from "./rotor4";
+import type { CloudResult4D } from "../points/cloud-worker-core";
+import type { FlameWorkerCommand } from "../flame/flame-worker-protocol";
+import type { FourDView, FourDTween, FourDPose } from "../view/four-d-view";
+import type { OrbitCamera } from "../view/orbit";
+import { FOUR_D_SLICE_WIDTH } from "../points/points-look";
+import { wSupport } from "../view/rotor4";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state-model";
 import type { Ui } from "./ui";

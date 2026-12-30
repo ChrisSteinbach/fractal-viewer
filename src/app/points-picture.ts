@@ -15,26 +15,26 @@ import {
   backgroundMeanColor,
   backgroundRadialScale,
   type BackgroundShapeSpec,
-} from "../fractal/background-shape";
+} from "../look/background-shape";
 import {
   buildColors4,
   fourDColorNeedsAttribute,
   W_SIDE_PALETTES,
   wRampColor,
   hexToRgb01,
-} from "../fractal/color";
-import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
+} from "../look/color";
+import { buildPaletteLUT, resolvePalette } from "../look/palette";
 import {
   composeRotorProjection4,
   projectedOrigin4,
   SLICE_GHOST_FLOOR,
   sliceColorRemap,
   sliceWeight,
-} from "../fractal/project4";
-import type { Ball, Bounds } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import { clamp } from "../fractal/vec";
-import { fourDFramingBounds } from "./camera-tween";
+} from "../shape/project4";
+import type { Ball, Bounds } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import { clamp } from "../shape/vec";
+import { fourDFramingBounds } from "../view/camera-tween";
 import { documentCloudParams } from "./cloud-request";
 import {
   cloudColorSlots,
@@ -43,9 +43,9 @@ import {
   type CloudResult,
   type CloudResult3D,
   type CloudResult4D,
-} from "./cloud-worker-core";
+} from "../points/cloud-worker-core";
 import { glowExposure } from "./exposure";
-import { FourDView, type FourDPose } from "./four-d-view";
+import { FourDView, type FourDPose } from "../view/four-d-view";
 import { fromSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import {
   openingPose,
@@ -53,8 +53,13 @@ import {
   pictureOnCanvas,
   type PictureCamera,
   type PictureView,
-} from "./picture-view";
-import { glowDot, PointRaster, softDot, type Spot } from "./point-raster";
+} from "../view/picture-view";
+import {
+  glowDot,
+  PointRaster,
+  softDot,
+  type Spot,
+} from "../points/point-raster";
 import {
   BALLOON_ECHO_DIM,
   BALLOON_ECHO_POINT_SIZE,
@@ -71,8 +76,8 @@ import {
   GLOW_BASE_OPACITY,
   GLOW_POINT_SIZE,
   pointsFogColor,
-} from "./points-look";
-import { wSupport } from "./rotor4";
+} from "../points/points-look";
+import { wSupport } from "../view/rotor4";
 import { initialState } from "./state-initial";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";

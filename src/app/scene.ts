@@ -1,33 +1,33 @@
 import {
   packSurfaceBalloonPalette,
   packSurfaceBalloonTint,
-} from "./surface-material-scene";
-import { PointsScene, type PointsHost } from "./points-scene";
-import { PointsSceneViews, type ViewHost } from "./points-scene-views";
+} from "../surface/surface-material-scene";
+import { PointsScene, type PointsHost } from "../points/points-scene";
+import { PointsSceneViews, type ViewHost } from "../points/points-scene-views";
 import { GuideScene } from "./guide-scene";
 import { SceneVeil } from "./picture-scene-veil";
 import { PictureScene, type PictureHost } from "./picture-scene";
-import { SolidScene } from "./solid-scene";
-import { SurfaceScene } from "./surface-scene";
-import { exportImageFrom, type ExportImage } from "./scene-image";
+import { SolidScene } from "../solid/solid-scene";
+import { SurfaceScene } from "../surface/surface-scene";
+import { exportImageFrom, type ExportImage } from "../browser/scene-image";
 import * as THREE from "three";
-import { buildBalloonFromBall } from "../fractal/balloon";
-import type { Balloon } from "../fractal/balloon";
-import { clamp } from "../fractal/vec";
-import type { Vec3, Mat4 } from "../fractal/vec";
-import { type PresentationFloorSpec } from "../fractal/presentation-floor";
+import { buildBalloonFromBall } from "../shape/balloon";
+import type { Balloon } from "../shape/balloon";
+import { clamp } from "../shape/vec";
+import type { Vec3, Mat4 } from "../shape/vec";
+import { type PresentationFloorSpec } from "../look/presentation-floor";
 
-import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "./orbit";
+import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "../view/orbit";
 import { contextAntialias } from "./constants";
-import { SurfaceCaptureCostError } from "./capture-cost";
-import type { BackgroundGradient } from "./background";
+import { SurfaceCaptureCostError } from "../browser/capture-cost";
+import type { BackgroundGradient } from "../look/background";
 import type {
   BackgroundShape,
   TraceBackgroundImage,
-} from "../fractal/background-shape";
-import type { SolidParams } from "./solid-params";
-import type { SurfaceGroundPlaneSpec } from "./surface-material-scene";
-import { unmaskedWebglRenderer } from "./render-backend";
+} from "../look/background-shape";
+import type { SolidParams } from "../solid/solid-params";
+import type { SurfaceGroundPlaneSpec } from "../surface/surface-material-scene";
+import { unmaskedWebglRenderer } from "../browser/render-backend";
 import type { FlameBackdropImage } from "./flame-backdrop-generator";
 
 // Authored point/guide colors are already sRGB, so render them verbatim
@@ -806,8 +806,8 @@ export class FractalScene {
   /**
    * The current camera's combined `projection * view` matrix, row-major and
    * flattened to plain numbers (see `vec.ts`'s `Mat4`) — the boundary
-   * across which the camera crosses from the Three.js layer into the
-   * dependency-free `src/fractal/` core. Snapshotting this once and not
+   * across which the camera crosses from the Three.js layer into
+   * the code that knows no Three.js. Snapshotting this once and not
    * calling {@link applyCamera} again is what "freezes the camera" for a
    * flame render.
    *

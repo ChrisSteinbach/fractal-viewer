@@ -75,42 +75,42 @@ import {
   surfaceComputeSessionPlan,
   surfaceComputeSessionShape,
   surfaceComputeSessionShapeMismatch,
-} from "../src/app/surface-compute-plan";
-import type { SurfaceComputeAnyTarget } from "../src/app/surface-compute-target";
+} from "../src/surface/surface-compute-plan";
+import type { SurfaceComputeAnyTarget } from "../src/surface/surface-compute-target";
 import type {
   SurfaceComputeSessionSettings,
   SurfaceComputeSessionShape,
-} from "../src/app/surface-compute-plan";
+} from "../src/surface/surface-compute-plan";
 import { deriveSurfaceEligibility } from "../src/app/surface-eligibility";
 import type { SurfaceRouteKind } from "../src/app/surface-eligibility-types";
-import { createSurfaceMaterial } from "../src/app/surface-material";
+import { createSurfaceMaterial } from "../src/surface/surface-material";
 import {
   retargetBulbSystem,
   retargetEscapeSystem,
   setBulbSystem,
   setEscapeSystem,
-} from "../src/app/surface-material-escape-system";
+} from "../src/surface/surface-material-escape-system";
 import {
   retargetSurfaceSystem,
   setSurfaceSystem,
-} from "../src/app/surface-material-ifs-system";
-import { createSurfaceMaterial4 } from "../src/app/surface-material-4d";
+} from "../src/surface/surface-material-ifs-system";
+import { createSurfaceMaterial4 } from "../src/surface/surface-material-4d";
 import {
   retargetSurfaceSystem4,
   setSurfaceSystem4,
-} from "../src/app/surface-material-4d-system";
+} from "../src/surface/surface-material-4d-system";
 import {
   ifsShadeSlots,
   surfaceSlotColors,
   surfaceTrapIndices,
-} from "../src/app/surface-slots";
-import { buildBulbDE } from "../src/fractal/bulb-de";
-import type { BulbDE } from "../src/fractal/bulb-de";
-import { buildEscapeDE } from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import { buildEscapeDE4 } from "../src/fractal/escape-de-4d";
-import type { EscapeDE4 } from "../src/fractal/escape-de-4d";
-import type { SetAdmissibleEnds } from "../src/fractal/morph-set-path";
+} from "../src/distance/surface-slots";
+import { buildBulbDE } from "../src/distance/bulb-de";
+import type { BulbDE } from "../src/distance/bulb-de";
+import { buildEscapeDE } from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import { buildEscapeDE4 } from "../src/distance/escape-de-4d";
+import type { EscapeDE4 } from "../src/distance/escape-de-4d";
+import type { SetAdmissibleEnds } from "../src/remix/morph-set-path";
 import {
   PRESET_FINALS,
   PRESET_MENGER_TWISTS,
@@ -120,21 +120,24 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-} from "../src/fractal/presets-tables";
-import { PRESET_NAMES, presetTransforms } from "../src/fractal/presets-catalog";
-import type { Preset } from "../src/fractal/presets-catalog";
-import { mulberry32 } from "../src/fractal/rng";
+} from "../src/examples/presets-tables";
+import {
+  PRESET_NAMES,
+  presetTransforms,
+} from "../src/examples/presets-catalog";
+import type { Preset } from "../src/examples/presets-catalog";
+import { mulberry32 } from "../src/shape/rng";
 import {
   balloonBall,
   balloonBall4,
   balloonEnclosure,
-} from "../src/fractal/balloon-ball";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import type { Ball, Transform } from "../src/fractal/types";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/bounds/balloon-ball";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import type { Ball, Transform } from "../src/shape/types";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import type { SurfaceDE4 } from "../src/bounds/surface-de-state-4d";
+import type { Vec3 } from "../src/shape/vec";
 
 const OUT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

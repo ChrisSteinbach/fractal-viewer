@@ -105,18 +105,18 @@
  * Usage:
  *   npx vitest run --config scripts/vitest.harness.config.ts scripts/lens-branch-cost.harness.ts
  */
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_MANDELBOX,
   SURFACE_FOLD_NONE,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { defaultTransforms } from "../src/fractal/presets-flakes";
-import type { Transform } from "../src/fractal/types";
-import type { Vec3 } from "../src/fractal/vec";
+} from "../src/bounds/surface-de-state";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { defaultTransforms } from "../src/examples/presets-flakes";
+import type { Transform } from "../src/shape/types";
+import type { Vec3 } from "../src/shape/vec";
 import { countingDEFine } from "./harness-profiles";
 
 // ---------------------------------------------------------------------
@@ -126,9 +126,9 @@ import { countingDEFine } from "./harness-profiles";
 // construction this CPU harness has no reason to load.
 // ---------------------------------------------------------------------
 
-/** `SURFACE_FULL_MARCH_STEPS`, `src/app/surface-material-limits.ts`. */
+/** `SURFACE_FULL_MARCH_STEPS`, `src/surface/surface-material-limits.ts`. */
 const SURFACE_FULL_MARCH_STEPS = 160;
-/** `SURFACE_FULL_HIT_FLOOR`, `src/app/surface-material-limits.ts`. */
+/** `SURFACE_FULL_HIT_FLOOR`, `src/surface/surface-material-limits.ts`. */
 const SURFACE_FULL_HIT_FLOOR = 1.0e-5;
 /** Full-resolution frame height the app derives `uAcceptPixelEps` from at
  * the settle frame — `fold-phantom.harness.ts`'s `ACCEPT_NATIVE_H`. */

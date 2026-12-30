@@ -13,13 +13,13 @@ import {
   DEFAULT_COLOR_SPEED,
   MAX_SCHEDULE_DEPTH,
   MAX_TRANSFORMS,
-} from "../fractal/chaos-game-prepare";
+} from "../chaos/chaos-game-prepare";
 import {
   MAX_CUSTOM_PALETTE_STOPS,
   MIN_CUSTOM_PALETTE_STOPS,
-} from "../fractal/palette";
-import { PRESET_VIEWS } from "../fractal/presets-tables";
-import { woodGrain } from "../fractal/presets-surface";
+} from "../look/palette";
+import { PRESET_VIEWS } from "../examples/presets-tables";
+import { woodGrain } from "../examples/presets-surface";
 import { presetFourDPose } from "./preset-view";
 import {
   CRESCENT_MOON_SHAPE,
@@ -30,18 +30,18 @@ import {
   SNOWFLAKE_PRISM_SHAPE,
   STAR_PRISM_SHAPE,
   TREFOIL_KNOT_SHAPE,
-} from "../fractal/shapes";
-import type { ShapeSpec, Transform } from "../fractal/types";
-import { VARIATION_TYPES } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import { buildSurfaceDE } from "../fractal/surface-de-build";
-import { estimateDistanceRefined } from "../fractal/surface-de";
-import { buildSurfaceDE4 } from "../fractal/surface-de-build-4d";
-import { estimateDistance4Refined } from "../fractal/surface-de-4d";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
-import { VOXEL_RESOLUTION_STEP } from "../fractal/voxel";
-import { MAX_PHI, MAX_RADIUS, MIN_PHI, MIN_RADIUS } from "./orbit";
-import type { CameraPose } from "./orbit";
+} from "../shape/shapes";
+import type { ShapeSpec, Transform } from "../shape/types";
+import { VARIATION_TYPES } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import { buildSurfaceDE } from "../distance/surface-de-build";
+import { estimateDistanceRefined } from "../distance/surface-de";
+import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
+import { estimateDistance4Refined } from "../distance/surface-de-4d";
+import { SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
+import { VOXEL_RESOLUTION_STEP } from "../solid/voxel";
+import { MAX_PHI, MAX_RADIUS, MIN_PHI, MIN_RADIUS } from "../view/orbit";
+import type { CameraPose } from "../view/orbit";
 import { bundledEmitterForShape } from "./bundled-shapes";
 import {
   BALLOON_PALETTE_INHERIT,
@@ -122,7 +122,7 @@ import {
   MIN_SYMMETRY_ORDER,
   PARAM,
 } from "./state-params";
-import { DEFAULT_SURFACE_ANTIALIAS_SAMPLES } from "./surface-sampling";
+import { DEFAULT_SURFACE_ANTIALIAS_SAMPLES } from "../surface/surface-sampling";
 import { initialState } from "./state-initial";
 import { setSymmetryOrder, setSymmetryTwist } from "./state-composition";
 import type { AppState } from "./state-model";
@@ -2448,7 +2448,7 @@ describe("swirl final radius persistence", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Per-transform w (optional 4D extension — see fractal/types.ts's
+// Per-transform w (optional 4D extension — see shape/types.ts's
 // WExtension). Follows the weight/shear/variations discipline: absent stays
 // quietly flat, present-but-malformed rejects the whole scene, finite values
 // clamp into range, and an all-identity block is canonicalized away on encode
@@ -2762,8 +2762,8 @@ describe("decodeScene transform w (4D extension)", () => {
 
 // ---------------------------------------------------------------------------
 // Per-transform colorIndex / colorSpeed (flam3 xform color parity;
-// see fractal/types.ts's Transform.colorIndex/colorSpeed doc comments and
-// fractal/chaos-game-prepare.ts's DEFAULT_COLOR_SPEED/derivedColorIndex). colorSpeed
+// see shape/types.ts's Transform.colorIndex/colorSpeed doc comments and
+// chaos/chaos-game-prepare.ts's DEFAULT_COLOR_SPEED/derivedColorIndex). colorSpeed
 // follows the weight/shear discipline (omit-the-default on encode); colorIndex
 // deliberately does NOT omit a default on encode — see encodeTransform's own
 // doc comment for why there is nothing to compare against. Both fields diverge

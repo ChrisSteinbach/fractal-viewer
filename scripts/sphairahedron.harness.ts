@@ -32,7 +32,7 @@
  * `SPHAIRA_SERIAL=1` forces the in-thread renderer.
  */
 import { writeFileSync } from "node:fs";
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 import {
   renderPreview,
   writeLabeledContactSheet,

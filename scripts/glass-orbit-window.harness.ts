@@ -21,13 +21,13 @@ import {
   glassOrbitCoordinates,
   glassOrbitFrame,
   type GlassOrbit,
-} from "../src/fractal/glass";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { evaluateSurfaceNativeCarriers } from "../src/fractal/surface-de-carriers";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { surfaceNativeCarriers4 } from "../src/fractal/surface-de-carriers-4d";
-import type { Preset } from "../src/fractal/presets-catalog";
-import type { Vec4 } from "../src/fractal/vec";
+} from "../src/glass/glass";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { evaluateSurfaceNativeCarriers } from "../src/distance/surface-de-carriers";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { surfaceNativeCarriers4 } from "../src/distance/surface-de-carriers-4d";
+import type { Preset } from "../src/examples/presets-catalog";
+import type { Vec4 } from "../src/shape/vec";
 import { presetLoadState } from "../src/app/preset-load";
 import { glassSystem } from "../src/app/glass-view";
 import { initialState } from "../src/app/state-initial";

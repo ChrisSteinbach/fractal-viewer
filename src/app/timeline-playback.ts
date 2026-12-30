@@ -22,11 +22,11 @@
  * of sight, and it fades in when it is ready. Only then do its hold and the
  * motion begin.
  */
-import type { CameraTween } from "./camera-tween";
+import type { CameraTween } from "../view/camera-tween";
 import type { SavedSceneMode } from "./collection";
 import { DriftPolicy } from "./drift-policy";
 import type { FlameMotionBlock } from "./flame-motion-block";
-import type { FourDTween } from "./four-d-view";
+import type { FourDTween } from "../view/four-d-view";
 import { LegDip, type LegDipVeil } from "./leg-dip";
 import type { PendingLoadHints } from "./load-hints";
 import { decodeScene } from "./persist";

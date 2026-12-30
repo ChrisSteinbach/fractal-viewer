@@ -2,8 +2,8 @@
 import { decodeScene, encodeScene, saveScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
 import { initialState } from "./state-initial";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import type { ShapeTrap } from "../fractal/types";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import type { ShapeTrap } from "../shape/types";
 
 const ID: CustomMeshAssetId = `mesh-sha256-${"a".repeat(64)}`;
 

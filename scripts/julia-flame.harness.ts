@@ -80,32 +80,32 @@
  *        scripts/julia-flame.harness.ts
  * Writes: `scripts/out/julia-flame.png`
  */
-import { DARK_BACKDROP } from "../src/app/background";
-import { hexToRgb01 } from "../src/fractal/color";
+import { DARK_BACKDROP } from "../src/look/background";
+import { hexToRgb01 } from "../src/look/color";
 import {
   WARMUP_ITERATIONS,
   plotPoint,
   stepOrbit,
-} from "../src/fractal/chaos-game-orbit";
-import { prepareChaosGame } from "../src/fractal/chaos-game-prepare";
-import type { PreparedChaosGame } from "../src/fractal/chaos-game-prepare";
+} from "../src/chaos/chaos-game-orbit";
+import { prepareChaosGame } from "../src/chaos/chaos-game-prepare";
+import type { PreparedChaosGame } from "../src/chaos/chaos-game-prepare";
 import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
-} from "../src/fractal/flame-tonemap";
-import { accumulateFlame } from "../src/fractal/flame";
-import { adaptiveDownsampleFlame } from "../src/fractal/flame-adaptive";
-import type { Mat4, Vec3 } from "../src/fractal/vec";
-import { buildPaletteLUT } from "../src/fractal/palette";
-import type { FlamePaletteId } from "../src/fractal/palette";
+} from "../src/flame/flame-tonemap";
+import { accumulateFlame } from "../src/flame/flame";
+import { adaptiveDownsampleFlame } from "../src/flame/flame-adaptive";
+import type { Mat4, Vec3 } from "../src/shape/vec";
+import { buildPaletteLUT } from "../src/look/palette";
+import type { FlamePaletteId } from "../src/look/palette";
 import {
   juliaSet,
   radiolarian,
   swirlFlame,
-} from "../src/fractal/presets-flame";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Rng } from "../src/fractal/rng";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
+} from "../src/examples/presets-flame";
+import { mulberry32 } from "../src/shape/rng";
+import type { Rng } from "../src/shape/rng";
+import type { SymmetryParams, Transform } from "../src/shape/types";
 import { encodePng } from "./de-preview";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

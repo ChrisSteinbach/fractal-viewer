@@ -1,9 +1,9 @@
 import {
   canonicalColorSourceByteCeiling,
   MAX_CANONICAL_COLOR_SOURCE_BYTES,
-} from "./cloud-worker-core";
+} from "../points/cloud-worker-core";
 import { MAX_NUM_POINTS } from "./state-params";
-import { pentatope, sierpinskiTetrahedron } from "../fractal/presets-flakes";
+import { pentatope, sierpinskiTetrahedron } from "../examples/presets-flakes";
 import { cloudIsNonFlat, documentCloudParams } from "./cloud-request";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";

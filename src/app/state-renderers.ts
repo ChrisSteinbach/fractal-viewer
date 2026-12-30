@@ -1,20 +1,23 @@
 /** Points sampling, Flame, Solid, Surface and Glass renderer settings. */
 import type { AppState } from "./state-model";
-import type { SurfaceParams, SurfaceColorSource } from "./surface-params";
+import type {
+  SurfaceParams,
+  SurfaceColorSource,
+} from "../surface/surface-params";
 import {
   clampToSpec,
   PARAM,
   DEFAULT_FLAME_HIGHLIGHT_POWER,
 } from "./state-params";
-import { type GlassSettings, compactGlass } from "../fractal/glass-settings";
-import { cloneFloorPentagridBlock } from "../fractal/pentagrid-floor";
+import { type GlassSettings, compactGlass } from "../look/glass-settings";
+import { cloneFloorPentagridBlock } from "../look/pentagrid-floor";
 import {
   cloneSurfaceLighting,
   type SurfaceLighting,
-} from "../fractal/surface-lighting";
-import type { SurfaceRealLight } from "../fractal/real-light";
-import { nearestSurfaceAntialiasSamples } from "./surface-sampling";
-import type { Vec3 } from "../fractal/vec";
+} from "../look/surface-lighting";
+import type { SurfaceRealLight } from "../surface/real-light";
+import { nearestSurfaceAntialiasSamples } from "../surface/surface-sampling";
+import type { Vec3 } from "../shape/vec";
 
 export function setNumPoints(state: AppState, numPoints: number): AppState {
   return { ...state, numPoints: clampToSpec(PARAM.numPoints, numPoints) };

@@ -1,6 +1,6 @@
 /** One more map: the next free id, and where the "+ Add" button puts it. */
-import type { Rng } from "../fractal/rng";
-import type { Transform } from "../fractal/types";
+import type { Rng } from "../shape/rng";
+import type { Transform } from "../shape/types";
 
 /** Lowest unused id in a transform list (max existing id + 1, or 0 if empty). */
 export function nextId(transforms: Transform[]): number {

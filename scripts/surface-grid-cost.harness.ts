@@ -1,6 +1,6 @@
 /**
  * Grid-build cost harness: what does an empty-space-grid build
- * (`buildSurfaceGrid`, `src/fractal/surface-grid.ts`) actually cost on a
+ * (`buildSurfaceGrid`, `src/distance/surface-grid.ts`) actually cost on a
  * pure-fold system (boxfold/spherefold/mandelbox variations)?
  *
  * Every 3D surface-mode enter builds a 64^3-cell grid by calling
@@ -91,17 +91,17 @@
  * Like surface-beam.harness.ts, this file lives outside the main vitest
  * include and the tsc program: it only runs via the harness config.
  */
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { buildSurfaceGrid } from "../src/fractal/surface-grid";
-import type { SurfaceGridEstimator } from "../src/fractal/surface-grid";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { buildSurfaceGrid } from "../src/distance/surface-grid";
+import type { SurfaceGridEstimator } from "../src/distance/surface-grid";
 import {
   defaultTransforms,
   sierpinskiTetrahedron,
-} from "../src/fractal/presets-flakes";
-import { mandelboxKifs } from "../src/fractal/presets-surface";
-import type { Transform } from "../src/fractal/types";
+} from "../src/examples/presets-flakes";
+import { mandelboxKifs } from "../src/examples/presets-surface";
+import type { Transform } from "../src/shape/types";
 import {
   countingDE,
   foldBoxfoldNegPlusAffine,

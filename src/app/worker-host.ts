@@ -2,7 +2,7 @@ import type { RenderSessionHandle } from "./render-session";
 import type { createSceneAssets } from "./scene-assets";
 import type { RenderProgress } from "./render-progress";
 import type { Guides } from "./guides";
-import type { FlameWorkerCommand } from "./flame-worker-protocol";
+import type { FlameWorkerCommand } from "../flame/flame-worker-protocol";
 
 import type { SessionMode } from "./renderer-switch";
 import type { AppState } from "./state-model";

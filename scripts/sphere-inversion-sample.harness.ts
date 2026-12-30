@@ -1,6 +1,6 @@
 /**
  * The sphere-inversion Points sampler's COST: what a boundary sample of the
- * depth-D seed orbit (`src/fractal/sphere-inversion-sample.ts`) costs on the
+ * depth-D seed orbit (`src/chaos/sphere-inversion-sample.ts`) costs on the
  * family's subjects, so the Points budget is a measured policy rather than a
  * guess. The set-identity evidence is the unit tests'
  * (`sphere-inversion-sample.test.ts`); this sheet only times and counts.
@@ -16,14 +16,14 @@
  * core; the chaos game on the default preset is timed beside it as the
  * reference the Points budget already absorbs.
  */
-import { runChaosGame } from "../src/fractal/chaos-game";
-import { iterationRng, mulberry32 } from "../src/fractal/rng";
-import { resolveSphereInversion } from "../src/fractal/sphere-inversion";
-import type { SphereInversionAuthored } from "../src/fractal/sphere-inversion";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import { iterationRng, mulberry32 } from "../src/shape/rng";
+import { resolveSphereInversion } from "../src/shape/sphere-inversion";
+import type { SphereInversionAuthored } from "../src/shape/sphere-inversion";
 import {
   prepareSphereInversionSampler,
   sampleSphereInversionCloud,
-} from "../src/fractal/sphere-inversion-sample";
+} from "../src/chaos/sphere-inversion-sample";
 import { initialState } from "../src/app/state-initial";
 
 const POINTS = 200_000;

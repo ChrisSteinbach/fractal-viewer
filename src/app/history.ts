@@ -25,11 +25,10 @@
  * — the orbit camera plus, for a non-flat system, the 4D rotor/slice pose.
  * Both halves are type-only imports (from the pure `orbit.ts` and
  * `four-d-view.ts`), so this stays free of any DOM or runtime app-module
- * dependency and is unit-tested with no browser, like the rest of
- * `src/fractal/`.
+ * dependency and is unit-tested with no browser.
  */
-import type { FourDPose } from "./four-d-view";
-import type { CameraPose } from "./orbit";
+import type { FourDPose } from "../view/four-d-view";
+import type { CameraPose } from "../view/orbit";
 
 /**
  * The complete view framing captured out of band per history entry: the orbit

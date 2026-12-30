@@ -1,4 +1,4 @@
-import type { GLASS_SURROUNDINGS } from "../fractal/glass-settings";
+import type { GLASS_SURROUNDINGS } from "../look/glass-settings";
 import type { GlassSubject } from "./glass-source";
 import type { RenderMode } from "./state-model";
 

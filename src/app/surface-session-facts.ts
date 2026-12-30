@@ -10,9 +10,9 @@
  * spheres every later session still counted as glass, and a scene with placed
  * lights was compiled without them and never drew.
  */
-import type { ResolvedLatticePresentation } from "../fractal/lattice-march";
-import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
-import type { SphereInversionConstruction } from "../fractal/sphere-inversion";
+import type { ResolvedLatticePresentation } from "../shape/lattice-march";
+import type { SphairahedronConstruction } from "../shape/sphairahedron-geometry";
+import type { SphereInversionConstruction } from "../shape/sphere-inversion";
 import type { AppState } from "./state-model";
 import type { SurfaceBlockKind } from "./surface-block-frame";
 

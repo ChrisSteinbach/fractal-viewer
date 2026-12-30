@@ -548,8 +548,8 @@ import {
   BULB_POWER,
   buildBulbDE,
   estimateBulbDistance,
-} from "../src/fractal/bulb-de";
-import { analyzeBulbSystem } from "../src/fractal/bulb-system";
+} from "../src/distance/bulb-de";
+import { analyzeBulbSystem } from "../src/bounds/bulb-system";
 import {
   analyzeEscapeSystem,
   buildEscapeDE,
@@ -562,10 +562,10 @@ import {
   escapeSetContains,
   estimateEscapeDistance,
   probeEscapeFill,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import { composeAffine } from "../src/fractal/affine";
-import { meanContraction } from "../src/fractal/affine4";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import { composeAffine } from "../src/shape/affine";
+import { meanContraction } from "../src/shape/affine4";
 import {
   foldChain,
   hybridChainCraters,
@@ -573,11 +573,11 @@ import {
   hybridChainQuaternion,
   mandelboxClassic,
   mandelboxRings,
-} from "../src/fractal/presets-escape";
-import { mulberry32 } from "../src/fractal/rng";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { transformSigmas } from "../src/fractal/surface-de-transforms";
-import type { Transform, VariationType } from "../src/fractal/types";
+} from "../src/examples/presets-escape";
+import { mulberry32 } from "../src/shape/rng";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { transformSigmas } from "../src/bounds/surface-de-transforms";
+import type { Transform, VariationType } from "../src/shape/types";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

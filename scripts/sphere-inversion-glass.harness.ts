@@ -143,24 +143,24 @@ import {
   type SphereInversionAuthored,
   type SphereInversionConstruction,
   type SphereInversionDE,
-} from "../src/fractal/sphere-inversion";
+} from "../src/shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   sphereInversionContains,
   sphereInversionSignedDistance,
   sphereInversionSignedNormal,
-} from "../src/fractal/sphere-inversion-de";
+} from "../src/distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   sphereInversionContains4,
   sphereInversionSignedDistance4,
   sphereInversionSignedNormal4,
-} from "../src/fractal/sphere-inversion-de-4d";
+} from "../src/distance/sphere-inversion-de-4d";
 
 import {
   PRESET_SPHERE_INVERSIONS,
   PRESET_VIEWS,
-} from "../src/fractal/presets-tables";
+} from "../src/examples/presets-tables";
 
 const SIZE = Number(process.env.SIG_SIZE ?? 160);
 /** The 4D panels' own raster: the 600-cell's fold scans 120 generators per

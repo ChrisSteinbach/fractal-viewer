@@ -3,17 +3,17 @@ import {
   buildColorModeLUT,
   colorModeUsesRampPalette,
   fourDColorModeUsesRampPalette,
-} from "../fractal/color";
-import type { RenderColorInputs } from "../fractal/color";
+} from "../look/color";
+import type { RenderColorInputs } from "../look/color";
 import {
   buildPaletteLUT,
   CUSTOM_PALETTE_ID,
   resolvePalette,
-} from "../fractal/palette";
+} from "../look/palette";
 import { DEFAULT_SOLID_PALETTE } from "./state-params";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";
-import type { SurfaceColorSource } from "./surface-params";
+import type { SurfaceColorSource } from "../surface/surface-params";
 import type { ControlSceneEffects, ControlEffects } from "./control-spec-core";
 
 /** One definition of the Surface sources that sample `surface.paletteId`.

@@ -5,7 +5,7 @@
 import type { ColorPanel } from "./color-panel";
 import type { AppState } from "./state-model";
 import { sceneFloorsDiffer } from "./state-floor";
-import { realLightHasLamps } from "../fractal/real-light";
+import { realLightHasLamps } from "../surface/real-light";
 import { SCENE_FLOOR_CONTROL_IDS } from "./control-spec-floor";
 import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
 import { SPHAIRAHEDRON_DORMANT_REASON } from "./sphairahedron-controls";

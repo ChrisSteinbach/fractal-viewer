@@ -134,8 +134,11 @@ describe("GPU impact policy", () => {
     // refused idiom away from a forced full sweep on files most PRs touch.
     // Each spec resolves to a real worker module.
     for (const [path, workers] of [
-      ["src/app/main.ts", ["cloud-worker"]],
-      ["src/app/compose-renderers.ts", ["flame-worker", "voxel-worker"]],
+      ["src/app/main.ts", ["../points/cloud-worker.ts"]],
+      [
+        "src/app/compose-renderers.ts",
+        ["../flame/flame-worker.ts", "../solid/voxel-worker.ts"],
+      ],
     ] as const) {
       const source = readFileSync(
         new URL(`../${path}`, import.meta.url),
@@ -143,7 +146,7 @@ describe("GPU impact policy", () => {
       );
       const specs = imports(path, source);
       for (const worker of workers) {
-        expect(specs).toContain(`./${worker}.ts`);
+        expect(specs).toContain(worker);
       }
     }
   });

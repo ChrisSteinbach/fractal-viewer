@@ -45,38 +45,38 @@ import {
   composeFlameProjection4,
   composeRotorProjection4,
   type FourDView,
-} from "../src/fractal/project4";
-import { prepareChaosGame4 } from "../src/fractal/chaos-game-prepare-4d";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import { accumulateFlame4 } from "../src/fractal/flame-4d";
-import { createFlameHistogram } from "../src/fractal/flame-histogram";
-import { tonemapFlame } from "../src/fractal/flame-tonemap";
-import type { Mat4, Vec3 as FractalVec3, Vec4 } from "../src/fractal/vec";
+} from "../src/shape/project4";
+import { prepareChaosGame4 } from "../src/chaos/chaos-game-prepare-4d";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import { accumulateFlame4 } from "../src/flame/flame-4d";
+import { createFlameHistogram } from "../src/flame/flame-histogram";
+import { tonemapFlame } from "../src/flame/flame-tonemap";
+import type { Mat4, Vec3 as FractalVec3, Vec4 } from "../src/shape/vec";
 import { encodePng, renderPreview } from "./de-preview";
 import type { Vec3 } from "./de-preview";
-import { buildPaletteLUT, type FlamePaletteId } from "../src/fractal/palette";
-import { mulberry32 } from "../src/fractal/rng";
+import { buildPaletteLUT, type FlamePaletteId } from "../src/look/palette";
+import { mulberry32 } from "../src/shape/rng";
 import {
   buildEscapeDE4,
   estimateEscapeDistance4,
   escapeSetContains4,
   probeEscapeFill4,
-} from "../src/fractal/escape-de-4d";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { toTransform4 } from "../src/fractal/affine4";
-import type { Transform } from "../src/fractal/types";
+} from "../src/distance/escape-de-4d";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { toTransform4 } from "../src/shape/affine4";
+import type { Transform } from "../src/shape/types";
 import {
   brickRosette,
   mandelboxBrick,
   turnedShells,
-} from "../src/fractal/presets-escape";
+} from "../src/examples/presets-escape";
 import {
   hopfBloom,
   juliaStrata,
   pentatopePinwheel,
-} from "../src/fractal/presets-flame";
-import { hyperkifs } from "../src/fractal/presets-surface";
-import { pentatope } from "../src/fractal/presets-flakes";
+} from "../src/examples/presets-flame";
+import { hyperkifs } from "../src/examples/presets-surface";
+import { pentatope } from "../src/examples/presets-flakes";
 
 const OUT = join(import.meta.dirname, "out", "preset-4d-showcase");
 mkdirSync(OUT, { recursive: true });

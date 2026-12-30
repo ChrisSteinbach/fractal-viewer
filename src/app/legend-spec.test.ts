@@ -4,25 +4,25 @@ import { initialState } from "./state-initial";
 import { MAX_COLOR_GAMMA } from "./state-params";
 import type { AppState } from "./state-model";
 import { surfaceColorLUT, surfaceColorLUTFor } from "./control-spec-color";
-import { buildColorModeLUT, transformColors } from "../fractal/color";
-import { buildPaletteLUT } from "../fractal/palette";
+import { buildColorModeLUT, transformColors } from "../look/color";
+import { buildPaletteLUT } from "../look/palette";
 import {
   defaultTransforms,
   sierpinskiTetrahedron,
-} from "../fractal/presets-flakes";
-import { mandelboxClassic } from "../fractal/presets-escape";
+} from "../examples/presets-flakes";
+import { mandelboxClassic } from "../examples/presets-escape";
 import {
   PRESET_SPHERE_INVERSIONS,
   PRESET_SPHAIRAHEDRONS,
-} from "../fractal/presets-tables";
+} from "../examples/presets-tables";
 import { setGlass } from "./state-renderers";
 import { setRenderMode } from "./state-view";
 import { setSphereInversion, setSphairahedron } from "./state-subjects";
 import { presetLoadState } from "./preset-load";
-import type { Preset } from "../fractal/presets-catalog";
-import type { GlassSettings } from "../fractal/glass-settings";
-import { PEACE_SIGN_SHAPE } from "../fractal/shapes";
-import { to255 } from "../fractal/vec";
+import type { Preset } from "../examples/presets-catalog";
+import type { GlassSettings } from "../look/glass-settings";
+import { PEACE_SIGN_SHAPE } from "../shape/shapes";
+import { to255 } from "../shape/vec";
 
 /**
  * `deriveLegend` over `state` with the panel's three non-state inputs at

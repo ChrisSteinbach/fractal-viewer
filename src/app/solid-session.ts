@@ -3,16 +3,19 @@ import {
   fourDWorkerViewNeedsRebuild,
   sameFourDWorkerView,
   type FourDWorkerView,
-} from "./four-d-worker-view";
-import { fourDColorNeedsAttribute } from "../fractal/color";
-import { isResolvedLatticeTiling } from "../fractal/tiling";
+} from "../view/four-d-worker-view";
+import { fourDColorNeedsAttribute } from "../look/color";
+import { isResolvedLatticeTiling } from "../shape/tiling";
 import {
   resolveSolidTilingSession,
   type SolidTilingSessionResolution,
-} from "../fractal/solid-tiling-session";
-import { voxelAccumBudgetBytes } from "./voxel-worker-core";
-import type { VoxelWorkerCommand, VoxelWorkerEvent } from "./voxel-worker-core";
-import { resolvePalette } from "../fractal/palette";
+} from "../bounds/solid-tiling-session";
+import { voxelAccumBudgetBytes } from "../solid/voxel-worker-core";
+import type {
+  VoxelWorkerCommand,
+  VoxelWorkerEvent,
+} from "../solid/voxel-worker-core";
+import { resolvePalette } from "../look/palette";
 import type { FractalScene } from "./scene";
 import type { Ui } from "./ui";
 import {
@@ -28,7 +31,7 @@ import { RenderSession } from "./render-session";
 
 import type { TimelineClip } from "./timeline-clip";
 import { systemIsNonFlat } from "./state-view";
-import type { Vec4 } from "../fractal/vec";
+import type { Vec4 } from "../shape/vec";
 import {
   leaveSampledSession,
   createWorkerHost,

@@ -1,4 +1,4 @@
-# `src/app/` — document, persistence and panel UI
+# Document, persistence and panel UI
 
 App state, the scene document's persistence and libraries, timelines, import/export file formats, the control panel and its controls, and input handling.
 
@@ -29,7 +29,7 @@ they say more.
   leg's first push). Persists via `persist.ts`, whose decoder doubles as
   the legacy migration (absent field + aerial style → haze). Pure,
   tested. `BackgroundParams.shape` is ORTHOGONAL to the gradient modes —
-  the gradient SHAPE (`fractal/background-shape.ts`'s vocabulary) their
+  the gradient SHAPE (`look/background-shape.ts`'s vocabulary) their
   two stops paint through, absent means `"linear"` byte-identical
   to every document predating it. `scene.ts`'s Shape select
   (`setBackgroundShape`) and `pushBackground` read it the same way the
@@ -604,7 +604,7 @@ they say more.
 - `editor-range.ts` defines the paired slider and exact input used by the
   transform editor. It keeps both bounds in sync on external edits.
 - `variation-fields.ts` defines row order, display labels and edit ranges.
-  It imports classic values from the fractal core. The parameter and fold
+  It imports classic values from `variation-params.ts`. The parameter and fold
   keys also drive draft comparisons, including values hidden on a formula.
 - `variation-rows.ts` owns one transform's variation draft, picker and
   controls. The form reads a fresh copy for each geometry edit and owns

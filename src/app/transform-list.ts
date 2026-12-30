@@ -1,10 +1,10 @@
 /**
  * The list of edit targets: the camera, each map and the final lens.
  */
-import { transformColors } from "../fractal/color";
-import type { Transform } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import { to255 } from "../fractal/vec";
+import { transformColors } from "../look/color";
+import type { Transform } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import { to255 } from "../shape/vec";
 import { emitterSummary, colorSummary } from "./editor-appearance";
 import { finishSummary, patternSummary } from "./editor-material-values";
 import { variationSummary } from "./variation-fields";

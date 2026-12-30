@@ -11,15 +11,15 @@
 import {
   isCustomMeshAssetId,
   type CustomMeshAssetId,
-} from "../fractal/mesh-asset";
-import type { SerializedMeshSdfBake } from "../fractal/mesh-bake";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
+} from "../shape/mesh-asset";
+import type { SerializedMeshSdfBake } from "../shape/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../shape/mesh-registry";
 import {
   canonicalCustomMeshSourceBytes,
   customMeshContentIdFromBytes,
   MAX_CUSTOM_MESH_TRIANGLES,
   MAX_CUSTOM_MESH_VERTICES,
-} from "../fractal/custom-mesh";
+} from "../shape/custom-mesh";
 
 export const CUSTOM_MESH_DB_NAME = "fractal-viewer-assets";
 export const CUSTOM_MESH_DB_VERSION = 1;

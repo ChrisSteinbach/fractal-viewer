@@ -92,7 +92,7 @@
  * point.
  */
 import type { AppClock } from "./app-clock";
-import { SurfaceCaptureCostError } from "./capture-cost";
+import { SurfaceCaptureCostError } from "../browser/capture-cost";
 import type { downloadBlob } from "./download";
 import { recordingFileName } from "./recorder";
 import type { RenderProgress } from "./render-progress";

@@ -36,10 +36,10 @@ or existing implementation support, not a shipped capability.
 | Timeline and collection capacity                                                  | Timeline permits 20 steps with 30-second per-step limits; the collection keeps 60 entries and evicts older ones                              | Product/storage policies, not mathematical limits. Any relaxation should account for storage failure and explicit retention behavior.                                                                          |
 
 The governing code is in [Surface eligibility](../src/app/surface-eligibility.ts),
-[3D](../src/fractal/surface-de.ts) and [4D](../src/fractal/surface-de-4d.ts)
-estimators, [point tiling resolution](../src/fractal/point-tiling-session.ts),
-[Mandelbulb eligibility](../src/fractal/bulb-de.ts),
-[palette representation](../src/fractal/palette.ts),
+[3D](../src/distance/surface-de.ts) and [4D](../src/distance/surface-de-4d.ts)
+estimators, [point tiling resolution](../src/bounds/point-tiling-session.ts),
+[Mandelbulb eligibility](../src/distance/bulb-de.ts),
+[palette representation](../src/look/palette.ts),
 [timeline](../src/app/timeline.ts), [collection](../src/app/collection.ts),
 and the [control contract](controls.md).
 
@@ -78,7 +78,7 @@ remain separate work.
 Finite reflection images preserve the origin radius, so a finite tiled set
 can use the existing Balloon inequality with an origin-centred enclosing
 ball. This is more precise than treating all tiling as one incompatibility.
-The [Balloon oracle](../src/fractal/balloon-de.ts) already explains why a
+The [Balloon oracle](../src/distance/balloon-de.ts) already explains why a
 finite bound is sufficient.
 
 Balloon now wraps the complete tiled estimator in WGSL and GLSL. Both Flame

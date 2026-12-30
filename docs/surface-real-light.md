@@ -6,23 +6,23 @@ wall. 3D and 4D, WebGPU only. It stays on while the view moves, in recorded clip
 and on the Timeline. Those pictures cannot spend a second on their light, so they
 read it from cells of space that keep it ("Moving pictures" below).
 
-| Part                                                   | Where                                                          |
-| ------------------------------------------------------ | -------------------------------------------------------------- |
-| The recipe: every constant, the sun, sky and exposure  | `src/fractal/real-light.ts`                                    |
-| The shaders and their packers                          | `src/fractal/real-light-gpu.ts` and `-gpu-*.ts`                |
-| The plain CPU version they are held to                 | `src/fractal/real-light-reference.ts`                          |
-| Cells that keep their light, and their CPU version     | `real-light-cells.ts`, `real-light-cells-reference.ts` there   |
-| Mist, and its CPU version                              | `real-light-mist.ts`, `real-light-mist-reference.ts` there     |
-| Focus blur, and its CPU version                        | `real-light-lens.ts`, `real-light-lens-reference.ts` there     |
-| What draws a picture: finished, moving, or of a clip   | `src/app/real-light-compute.ts`                                |
-| What a moving picture can afford, and its cells        | `real-light-motion.ts`, `real-light-lit.ts`                    |
-| What makes the copy and traces camera rays             | `real-light-copy.ts`, `-levels.ts`, `-rays.ts`, `-floor.ts`    |
-| What blurs what is out of focus                        | `real-light-blur.ts`                                           |
-| What runs it all in short jobs                         | `real-light-jobs.ts`, `job-pacer.ts`, `gpu-wait.ts`            |
-| Distances, colors, normals and floor tiles it asks for | `src/fractal/surface-de-gpu.ts`, the `realLight` entry library |
-| The switch                                             | `src/app/surface-lighting-controls.ts`, `surface.realLight`    |
-| What is sharp, and picking it                          | `surface-focus.ts`, `-controls.ts`, `canvas-pick.ts`           |
-| The checks                                             | the last section                                               |
+| Part                                                   | Where                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------------- |
+| The recipe: every constant, the sun, sky and exposure  | `src/surface/real-light.ts`                                     |
+| The shaders and their packers                          | `src/surface/real-light-gpu.ts` and `-gpu-*.ts`                 |
+| The plain CPU version they are held to                 | `src/surface/real-light-reference.ts`                           |
+| Cells that keep their light, and their CPU version     | `real-light-cells.ts`, `real-light-cells-reference.ts` there    |
+| Mist, and its CPU version                              | `real-light-mist.ts`, `real-light-mist-reference.ts` there      |
+| Focus blur, and its CPU version                        | `real-light-lens.ts`, `real-light-lens-reference.ts` there      |
+| What draws a picture: finished, moving, or of a clip   | `src/surface/real-light-compute.ts`                             |
+| What a moving picture can afford, and its cells        | `real-light-motion.ts`, `real-light-lit.ts`                     |
+| What makes the copy and traces camera rays             | `real-light-copy.ts`, `-levels.ts`, `-rays.ts`, `-floor.ts`     |
+| What blurs what is out of focus                        | `real-light-blur.ts`                                            |
+| What runs it all in short jobs                         | `real-light-jobs.ts`, `job-pacer.ts`, `gpu-wait.ts`             |
+| Distances, colors, normals and floor tiles it asks for | `src/distance/surface-de-gpu.ts`, the `realLight` entry library |
+| The switch                                             | `src/app/surface-lighting-controls.ts`, `surface.realLight`     |
+| What is sharp, and picking it                          | `surface-focus.ts`, `-controls.ts`, `canvas-pick.ts`            |
+| The checks                                             | the last section                                                |
 
 ## Why it works this way
 
@@ -744,7 +744,7 @@ all behind the `realLight` option).
   the searches are nested: a final fold, a balloon, a tile and a thick slice
   each call the shape's own search and convert the limit into its units.
   Whoever calls a search sets it, every time; the call may change it.
-  `real-light-gpu.test.ts` follows every call in 140 generated libraries and
+  `surface-de-gpu-real-light.test.ts` follows every call in 140 generated libraries and
   fails on one that does not.
 - **Box folds, axis by axis.** A box fold sends a point to 27 places, 81 in 4D:
   three choices on each axis. A bound per axis rules most of them out before
@@ -919,7 +919,7 @@ searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
   lens. In two misty pictures it changes a pixel by 0.1 and 0.35 levels of 255 on
   average, and by 7 at most.
 
-- `real-light-gpu.test.ts`, `node scripts/surface-real-light.verify.mjs`, which
+- `surface-de-gpu-real-light.test.ts`, `node scripts/surface-real-light.verify.mjs`, which
   holds the built app to all of the above, and `node
 scripts/ready-made-scenes.verify.mjs` for the ready-made scenes
   (`docs/gates.md`).

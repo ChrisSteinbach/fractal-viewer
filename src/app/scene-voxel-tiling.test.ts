@@ -1,12 +1,12 @@
 import { installSolid } from "./scene-surface.fixture";
 import { describe, expect, it } from "vitest";
-import { resolveTiling } from "../fractal/tiling";
+import { resolveTiling } from "../shape/tiling";
 import { FractalScene } from "./scene";
 import {
   finiteTilingPresentationRadius,
   materialVoxelTiling,
   setVoxelBalloon,
-} from "./voxel-material";
+} from "../solid/voxel-material";
 
 describe("FractalScene Solid tiling lifecycle", () => {
   it("can invert finite Solid content when the held Points cloud was empty", () => {

@@ -4,8 +4,8 @@ import type {
   CustomMeshImportSuccess,
   CustomMeshWorkerRequest,
 } from "./custom-mesh-worker-core";
-import type { SerializedMeshSdfBake } from "../fractal/mesh-bake";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
+import type { SerializedMeshSdfBake } from "../shape/mesh-bake";
+import type { SerializedPreparedMeshAsset } from "../shape/mesh-registry";
 
 export interface CustomMeshWorkerLike {
   onmessage: ((event: MessageEvent<CustomMeshImportResponse>) => void) | null;

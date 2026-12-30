@@ -2,30 +2,30 @@
  * own floor, backdrop, light and fog, by the settings that Surface draws them
  * with. And the lens it is seen through. Exact glass runs a Surface session,
  * which reads the same settings itself. See docs/rounded-glass.md. */
-import { type GlassGrid } from "../fractal/glass";
-import { resolveGlass } from "../fractal/glass-settings";
+import { type GlassGrid } from "../glass/glass";
+import { resolveGlass } from "../look/glass-settings";
 import {
   GLASS_STUDIO,
   glassAdvance,
   type GlassCamera,
   type GlassLens,
   type GlassRoom,
-} from "../fractal/glass-optics";
-import type { GlassFrame } from "../fractal/glass-gpu";
+} from "../glass/glass-optics";
+import type { GlassFrame } from "../glass/glass-gpu";
 import {
   pentagridDerived,
   resolveFloorPentagrid,
-} from "../fractal/pentagrid-floor";
-import { realLightLensBlur, realLightLensOpen } from "../fractal/real-light";
-import type { Vec3 } from "../fractal/vec";
-import { lightFrom } from "../fractal/vec";
-import { hexToRgb01 } from "../fractal/color";
+} from "../look/pentagrid-floor";
+import { realLightLensBlur, realLightLensOpen } from "../surface/real-light";
+import type { Vec3 } from "../shape/vec";
+import { lightFrom } from "../shape/vec";
+import { hexToRgb01 } from "../look/color";
 import { createGlassStudioBackground } from "./preset-background";
 import { sceneFloor } from "./state-floor";
 import type { AppState } from "./state-model";
-import { PRESENTATION_FLOOR_PATTERNS } from "../fractal/presentation-floor";
+import { PRESENTATION_FLOOR_PATTERNS } from "../look/presentation-floor";
 import { resolveSceneBackground } from "./on-screen";
-import { focusMovedTo, type FocusInView } from "./surface-focus";
+import { focusMovedTo, type FocusInView } from "../view/surface-focus";
 
 const studioBackground = createGlassStudioBackground().custom!;
 

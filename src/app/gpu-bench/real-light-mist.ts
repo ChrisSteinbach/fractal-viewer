@@ -1,5 +1,5 @@
 /**
- * Mist against its CPU version (`fractal/real-light-mist-reference.ts`), on the
+ * Mist against its CPU version (`surface/real-light-mist-reference.ts`), on the
  * copy that the check of the finished picture has made and compared.
  *
  * A picture in mist is the one in clear air, dimmed, and the light of the mist.
@@ -8,12 +8,12 @@
  * GPU's own cells of the air: for a view that moves, and for a finished picture,
  * whose cells are others and whose passes stand for camera positions.
  */
-import { REAL_LIGHT_AIR_ACROSS } from "../../fractal/real-light";
-import { lightCell } from "../../fractal/real-light-cells-reference";
+import { REAL_LIGHT_AIR_ACROSS } from "../../surface/real-light";
+import { lightCell } from "../../surface/real-light-cells-reference";
 import {
   REAL_LIGHT_MIST_PLACES,
   REAL_LIGHT_MIST_PLACES_STILL,
-} from "../../fractal/real-light-mist";
+} from "../../surface/real-light-mist";
 import {
   airCells,
   inMist,
@@ -23,9 +23,9 @@ import {
   type MistCaught,
   type MistWay,
   type MistyAir,
-} from "../../fractal/real-light-mist-reference";
-import { realLightSky } from "../../fractal/real-light-reference";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../surface/real-light-mist-reference";
+import { realLightSky } from "../../surface/real-light-reference";
+import type { Vec3 } from "../../shape/vec";
 import {
   CellsCheck,
   HOW,

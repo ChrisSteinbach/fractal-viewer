@@ -18,7 +18,7 @@ import { type AxisControl, type EditorRangeOptions } from "./editor-range";
 import { VariationRows } from "./variation-rows";
 import type { VariationSurfaceOutlook } from "./variation-surface-probe";
 
-import type { Transform, VariationType } from "../fractal/types";
+import type { Transform, VariationType } from "../shape/types";
 
 import { AppearanceEditor, type EmitterHandlers } from "./editor-appearance";
 import { MaterialEditor, type MaterialContext } from "./editor-material";

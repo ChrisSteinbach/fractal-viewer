@@ -4,16 +4,16 @@ import {
   installSerializedMeshSdfBake,
   serializeMeshSdfBake,
   type SerializedMeshSdfBake,
-} from "../fractal/mesh-bake";
+} from "../shape/mesh-bake";
 import {
   installCustomMeshAsset,
   installSerializedCustomMeshAsset,
   serializeCustomMeshAsset,
   uninstallCustomMeshAsset,
   type SerializedPreparedMeshAsset,
-} from "../fractal/mesh-registry";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
-import { prepareCustomMeshObj } from "../fractal/custom-mesh";
+} from "../shape/mesh-registry";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
+import { prepareCustomMeshObj } from "../shape/custom-mesh";
 import {
   CUSTOM_MESH_BAKE_STORE,
   CUSTOM_MESH_DB_NAME,

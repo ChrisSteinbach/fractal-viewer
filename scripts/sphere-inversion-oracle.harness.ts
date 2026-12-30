@@ -1,8 +1,8 @@
 /**
  * The sphere-inversion estimators' INCREASED-DEPTH REFERENCE: the production
- * transported bound (`src/fractal/sphere-inversion-de.ts` and its 4D twin)
+ * transported bound (`src/distance/sphere-inversion-de.ts` and its 4D twin)
  * against the independent explicit-orbit oracle
- * (`src/fractal/sphere-inversion-oracle.ts`) at every depth the oracle can
+ * (`src/distance/sphere-inversion-oracle.ts`) at every depth the oracle can
  * afford, plus the stress fixtures where a conservative step is most likely
  * to fail: cusps at kissing tangency points, near-tangent generators, and
  * narrow openings in a perforated shell. The unit tests pin shallow depths
@@ -14,27 +14,27 @@
  * Failures of conservativeness are reported PER FIXTURE AND PER DEPTH, never
  * averaged: any violation fails the sheet.
  */
-import { mulberry32 } from "../src/fractal/rng";
-import { resolveSphereInversion } from "../src/fractal/sphere-inversion";
+import { mulberry32 } from "../src/shape/rng";
+import { resolveSphereInversion } from "../src/shape/sphere-inversion";
 import type {
   SphereInversionAuthored,
   SphereInversionConstruction,
-} from "../src/fractal/sphere-inversion";
+} from "../src/shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   estimateSphereInversionDistance,
-} from "../src/fractal/sphere-inversion-de";
+} from "../src/distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   estimateSphereInversionDistance4,
-} from "../src/fractal/sphere-inversion-de-4d";
+} from "../src/distance/sphere-inversion-de-4d";
 import {
   enumerateSeedOrbit,
   explicitOrbitDistance,
   nearestPointOnPiece,
-} from "../src/fractal/sphere-inversion-oracle";
-import type { OrbitPiece } from "../src/fractal/sphere-inversion-oracle";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/distance/sphere-inversion-oracle";
+import type { OrbitPiece } from "../src/distance/sphere-inversion-oracle";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 
 function construction(authored: SphereInversionAuthored) {
   const r = resolveSphereInversion(authored);

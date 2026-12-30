@@ -2,12 +2,12 @@
  * Projection deals only in typed values. The portable codec and the exact
  * parent validator decide independently which inputs to admit. The wire
  * helpers named below live in `persist-*.ts`. */
-import type { PositionAxisColors } from "../fractal/color";
+import type { PositionAxisColors } from "../look/color";
 import type {
   CustomPalette,
   PaletteSelection,
   RampPalette,
-} from "../fractal/palette";
+} from "../look/palette";
 import type {
   ColorMode,
   DepthLift,
@@ -16,7 +16,7 @@ import type {
   ShapeTrap,
   SymmetryParams,
   Transform,
-} from "../fractal/types";
+} from "../shape/types";
 import { DEFAULT_BALLOON_PALETTE } from "./state-model";
 import {
   DEFAULT_BALLOON_RADIUS,
@@ -32,19 +32,19 @@ import type {
   BalloonPaletteSelection,
   FlameParams,
 } from "./state-model";
-import type { SurfaceParams } from "./surface-params";
-import type { SolidParams } from "./solid-params";
-import type { RenderStyle } from "./points-style";
-import type { CameraPose } from "./orbit";
-import type { BackgroundParams } from "./background";
-import type { FourDPose } from "./four-d-view";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { compactGlass, type GlassSettings } from "../fractal/glass-settings";
-import type { TwistAuthored } from "../fractal/twist";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { TilingSpec } from "../fractal/tiling";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
+import type { SurfaceParams } from "../surface/surface-params";
+import type { SolidParams } from "../solid/solid-params";
+import type { RenderStyle } from "../points/points-style";
+import type { CameraPose } from "../view/orbit";
+import type { BackgroundParams } from "../look/background";
+import type { FourDPose } from "../view/four-d-view";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import { compactGlass, type GlassSettings } from "../look/glass-settings";
+import type { TwistAuthored } from "../shape/twist";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { TilingSpec } from "../shape/tiling";
+import type { CondensationDepthBand } from "../shape/condensation-de";
 
 /**
  * The persistable scene document carries authored settings and optional

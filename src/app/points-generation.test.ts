@@ -2,7 +2,7 @@ import {
   generateCloud,
   type CloudRequest,
   type CloudResult,
-} from "./cloud-worker-core";
+} from "../points/cloud-worker-core";
 import { createPointsGeneration } from "./points-generation";
 import { createPointsCloud } from "./points-cloud";
 import { initialState } from "./state-initial";

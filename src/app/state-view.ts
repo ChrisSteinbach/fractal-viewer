@@ -1,8 +1,8 @@
 /** Selection, session preferences, renderer choice and dimensionality of the displayed scene. */
 import type { AppState, ExportScale, RenderMode } from "./state-model";
-import type { MorphDetail } from "./morph-budget";
-import { systemPartsAreNonFlat } from "../fractal/affine4";
-import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
+import type { MorphDetail } from "../remix/morph-budget";
+import { systemPartsAreNonFlat } from "../shape/affine4";
+import { scenePartsAreNonFlat } from "../shape/scene-dimension";
 
 export function selectTransform(
   state: AppState,

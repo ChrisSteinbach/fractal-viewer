@@ -1,4 +1,4 @@
-# `src/fractal/` — Surface render CPU oracles
+# Surface's CPU oracles
 
 The Surface (sphere-traced) render's CPU oracles and the composable pieces that ride them: the IFS descent estimators (3D and 4D), the backdrop shape, the balloon, the empty-space grid, space tiling, finishes and fractal glass.
 
@@ -268,7 +268,7 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   says so on the record (`rootOpacity`), for `surface-opacity.ts` to draw.
   `surfaceAllHiddenRefusal` states why a document with every
   map hidden has nothing to draw. Ground truth is the chaos game split by
-  the map each point records (`surface-root-hidden.test.ts`, 3D and 4D),
+  the map each point records (`surface-de-root-hidden.test.ts`, 3D and 4D),
   beside a bit-for-bit twin: the hidden system IS a one-level schedule over
   its visible maps.
 - `surface-opacity.ts` — what `Transform.opacity` means to the renderers

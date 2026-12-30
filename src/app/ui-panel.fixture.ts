@@ -7,8 +7,8 @@ import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
 import { applyScalarControl } from "./control-spec-core";
 import type { ScalarControlSpec } from "./control-spec-core";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import type { Transform } from "../fractal/types";
+import { defaultTransforms } from "../examples/presets-flakes";
+import type { Transform } from "../shape/types";
 import indexHtml from "./index.html?raw";
 
 // Load the production markup itself so the Ui↔DOM contract has one source of

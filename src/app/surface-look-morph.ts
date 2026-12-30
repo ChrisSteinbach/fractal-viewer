@@ -5,7 +5,7 @@
  * the background tween already crossfades the backdrop on every morph leg,
  * and this module carries the rest: the light, the color ramp, the floor, the
  * fog and the balloon's look. The Surface sibling of
- * `src/fractal/flame-look-morph.ts`, on that module's rules:
+ * `src/flame/flame-look-morph.ts`, on that module's rules:
  *
  * - NUMBERS LERP. Periodic ones turn the nearest way round through
  *   morph-lerp.ts's `nearestAngle`: the light's azimuth (period 360°, wrapped back
@@ -66,28 +66,28 @@
  * restate. Every field here is live on both engines: uniforms on WebGL,
  * frame-spec fields (the LUTs versioned) on compute.
  */
-import { nearestAngle, lerpVec3 } from "../fractal/morph-lerp";
-import { lerp } from "../fractal/vec";
-import { buildPaletteLUT } from "../fractal/palette";
-import { resolveFloorPentagrid } from "../fractal/pentagrid-floor";
-import type { FloorPentagrid } from "../fractal/pentagrid-floor";
+import { nearestAngle, lerpVec3 } from "../remix/morph-lerp";
+import { lerp } from "../shape/vec";
+import { buildPaletteLUT } from "../look/palette";
+import { resolveFloorPentagrid } from "../look/pentagrid-floor";
+import type { FloorPentagrid } from "../look/pentagrid-floor";
 import {
   resolveSurfaceExposure,
   surfaceExposureBlend,
-} from "../fractal/surface-exposure";
-import type { SurfaceExposure } from "../fractal/surface-exposure";
-import { realLightLensBlur, surfaceExposureStops } from "../fractal/real-light";
-import { resolveSurfaceLighting } from "../fractal/surface-lighting";
+} from "../surface/surface-exposure";
+import type { SurfaceExposure } from "../surface/surface-exposure";
+import { realLightLensBlur, surfaceExposureStops } from "../surface/real-light";
+import { resolveSurfaceLighting } from "../look/surface-lighting";
 import type {
   SurfaceDiskLight,
   SurfaceLighting,
-} from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/vec";
-import { hexToRgb01 } from "../fractal/color";
+} from "../look/surface-lighting";
+import type { Vec3 } from "../shape/vec";
+import { hexToRgb01 } from "../look/color";
 import { surfaceColorLUT } from "./control-spec-color";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";
-import type { SurfaceParams } from "./surface-params";
+import type { SurfaceParams } from "../surface/surface-params";
 
 /** The non-geometry half of a Surface render that a block leg blends, in the
  * vocabulary of the scene setters that install it. */

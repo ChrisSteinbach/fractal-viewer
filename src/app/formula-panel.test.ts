@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { Preset } from "../fractal/presets-catalog";
-import { GEAR_SHAPE } from "../fractal/shapes";
-import type { TwistAuthored } from "../fractal/twist";
+import type { Preset } from "../examples/presets-catalog";
+import { GEAR_SHAPE } from "../shape/shapes";
+import type { TwistAuthored } from "../shape/twist";
 import { CHAIN_TWIST_CONTROL_IDS } from "./formula-panel";
 import indexHtml from "./index.html?raw";
 import { presetLoadState } from "./preset-load";
@@ -10,7 +10,7 @@ import { setChainTwist, setShapeTrap } from "./state-subjects";
 import { setGlass } from "./state-renderers";
 import { setRenderMode } from "./state-view";
 import type { AppState, RenderMode } from "./state-model";
-import { type SurfaceColorSource } from "./surface-params";
+import { type SurfaceColorSource } from "../surface/surface-params";
 import { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
 

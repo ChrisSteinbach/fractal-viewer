@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { fernSpongeIsolated } from "../fractal/presets-compositions";
-import { PRESET_NAMES } from "../fractal/presets-catalog";
-import type { Transform } from "../fractal/types";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { fernSpongeIsolated } from "../examples/presets-compositions";
+import { PRESET_NAMES } from "../examples/presets-catalog";
+import type { Transform } from "../shape/types";
 import { usePanelMarkup, noopHandlers } from "./ui-panel.fixture";
 
 usePanelMarkup();

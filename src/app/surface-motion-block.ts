@@ -18,12 +18,12 @@
  * step on the way, the session starts anew on the arrival, which the document
  * holds since the leg began, and the motion starts again there.
  */
-import type { SurfaceCalls } from "./surface-scene";
-import { canonicalJson } from "../fractal/morph-blocks";
-import type { MorphSystem } from "../fractal/morph";
-import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
-import type { SurfaceDE } from "../fractal/surface-de-state";
-import type { Ball } from "../fractal/types";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import { canonicalJson } from "../remix/morph-blocks";
+import type { MorphSystem } from "../remix/morph";
+import type { SetAdmissibleEnds } from "../remix/morph-set-path";
+import type { SurfaceDE } from "../bounds/surface-de-state";
+import type { Ball } from "../shape/types";
 import {
   blockSegments,
   MOTION_BLOCK_LIVE_COMMIT_MS,
@@ -32,7 +32,7 @@ import {
 } from "./block-motion";
 import type { BlockView, SavedBlockView } from "./block-view";
 import type { BlockViews } from "./block-views";
-import { smoothstep } from "../fractal/vec";
+import { smoothstep } from "../shape/vec";
 import type { FractalScene } from "./scene";
 import { morphSystemOf } from "./state-composition";
 import type { AppState } from "./state-model";
@@ -51,7 +51,7 @@ import {
   surfaceLegPlacementBall,
   surfaceLegPlacementCenter,
 } from "./surface-block-leg";
-import type { SurfaceComputeFrames } from "./surface-compute-frames";
+import type { SurfaceComputeFrames } from "../surface/surface-compute-frames";
 import type { SurfaceGridRequests } from "./surface-grid-requests";
 import {
   errorText,
@@ -69,7 +69,7 @@ import {
 import type { SurfaceSession } from "./surface-session";
 import type { TimelineStep } from "./timeline";
 import type { TimelinePlayer } from "./timeline-player";
-import type { WebgpuAccess } from "./webgpu-access";
+import type { WebgpuAccess } from "../browser/webgpu-access";
 
 export interface SurfaceMotionBlockDeps {
   readonly doc: () => AppState;

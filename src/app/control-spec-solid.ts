@@ -1,6 +1,6 @@
 /** Solid volume sampling, color and live lighting. */
-import { resolvePalette } from "../fractal/palette";
-import type { PaletteSelection } from "../fractal/palette";
+import { resolvePalette } from "../look/palette";
+import type { PaletteSelection } from "../look/palette";
 import {
   PARAM,
   nearestLogDetentIndex,

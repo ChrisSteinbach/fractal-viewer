@@ -1,9 +1,9 @@
 /** The chain twist's gate, shared by the escape-time, bulb, carve and
  * attractor routes. */
-import { resolveTwist, twistIsTrivial } from "../fractal/twist";
-import type { TwistAuthored, TwistConstruction } from "../fractal/twist";
-import type { TilingSpec } from "../fractal/tiling";
-import type { ShapeTrap } from "../fractal/types";
+import { resolveTwist, twistIsTrivial } from "../shape/twist";
+import type { TwistAuthored, TwistConstruction } from "../shape/twist";
+import type { TilingSpec } from "../shape/tiling";
+import type { ShapeTrap } from "../shape/types";
 
 /**
  * One chain-twist gate read shared by the three escape-family arms: is the

@@ -87,27 +87,24 @@
  * departure is what the live session holds.
  */
 
-import { resolveMengerTwist } from "../fractal/menger-twist";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import { canonicalJson } from "../fractal/morph-blocks";
-import { lerpSystem } from "../fractal/morph";
-import type {
-  SetAdmissibleEnds,
-  SetPathBounds,
-} from "../fractal/morph-set-path";
-import { setAdmissibleEnds } from "../fractal/morph-set-path";
-import type { MorphSystem } from "../fractal/morph";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { transformHasEmitter } from "../fractal/chaos-game-emitters";
-import { NEAR_SINGULAR_SIGMA } from "../fractal/surface-de-state";
+import { resolveMengerTwist } from "../shape/menger-twist";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import { canonicalJson } from "../remix/morph-blocks";
+import { lerpSystem } from "../remix/morph";
+import type { SetAdmissibleEnds, SetPathBounds } from "../remix/morph-set-path";
+import { setAdmissibleEnds } from "../remix/morph-set-path";
+import type { MorphSystem } from "../remix/morph";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import { transformHasEmitter } from "../chaos/chaos-game-emitters";
+import { NEAR_SINGULAR_SIGMA } from "../bounds/surface-de-state";
 import {
   pureFoldVariation,
   singularValues3,
-} from "../fractal/surface-de-transforms";
-import { pureSwirlFinal } from "../fractal/swirl-lens";
-import type { Ball, HybridSchedule } from "../fractal/types";
-import type { SurfaceLighting } from "../fractal/surface-lighting";
-import type { Vec3 } from "../fractal/vec";
+} from "../bounds/surface-de-transforms";
+import { pureSwirlFinal } from "../shape/swirl-lens";
+import type { Ball, HybridSchedule } from "../shape/types";
+import type { SurfaceLighting } from "../look/surface-lighting";
+import type { Vec3 } from "../shape/vec";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 import { MENGER_BALLOON_REFUSAL } from "./surface-eligibility-subjects";
 import { surfaceDescentRecordCount } from "./surface-eligibility-capacity";

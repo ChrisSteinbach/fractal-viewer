@@ -3,7 +3,7 @@
  * change: Surface's verdict, the subject blocks' Flame and Solid refusals,
  * and the session changes a new block owes.
  */
-import type { Transform } from "../fractal/types";
+import type { Transform } from "../shape/types";
 import type { RenderMode, AppState } from "./state-model";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 import {

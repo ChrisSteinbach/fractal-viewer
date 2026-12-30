@@ -4,8 +4,8 @@ import {
   VARIATION_TYPES,
   type Variation,
   type VariationType,
-} from "../fractal/types";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
+} from "../shape/types";
+import { SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
 import type { FinalSwirlRadiusControlAnalysis } from "./swirl-radius-control";
 import { MAX_VARIATION_WEIGHT } from "./persist-variations";
 import {

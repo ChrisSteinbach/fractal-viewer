@@ -33,7 +33,7 @@
  * `ROTATE_SPEED`, so orbiting and w-turning feel identical, which is the
  * point of mirroring the gestures.
  */
-import { ROTATE_SPEED } from "./orbit";
+import { ROTATE_SPEED } from "../view/orbit";
 
 /** Screen-pixels-of-drag equivalent applied per keypress (and per key
  * repeat) — the one feel constant both the orbit and rotor steps derive

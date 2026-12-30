@@ -3,12 +3,12 @@ import {
   composeAffine,
   decomposeAffine,
   isIdentityAffine,
-} from "../fractal/affine";
-import type { AffineParts } from "../fractal/affine";
+} from "../shape/affine";
+import type { AffineParts } from "../shape/affine";
 
 import { type AxisControl, syncLinearEditorValue } from "./editor-range";
 
-import type { Affine } from "../fractal/types";
+import type { Affine } from "../shape/types";
 
 import { MIN_GUIDE_SCALE, MAX_GUIDE_SCALE } from "./constants";
 import {

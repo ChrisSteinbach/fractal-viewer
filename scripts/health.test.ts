@@ -34,7 +34,8 @@ describe("withColumn", () => {
 describe("sourceNumbers", () => {
   const sources = new Map([
     ["src/app/scene.ts", 'import "three";\nexport const a = 1;'],
-    ["src/fractal/b.ts", "export const b = 1;"],
+    ["src/shape/b.ts", "export const b = 1;"],
+    ["src/flame/d.ts", "export const d = 1;"],
     ["src/app/gpu-bench/c.ts", "const c = 1;"],
   ]);
   const numbers = (report: string) =>
@@ -43,19 +44,22 @@ describe("sourceNumbers", () => {
     );
 
   it("says how much of each part the unit tests run", () => {
-    const { "Of the app": app, ...rest } = numbers(
-      "SF:src/app/scene.ts\nDA:1,0\nDA:2,0\nDA:3,1\n" +
-        "SF:src/fractal/b.ts\nDA:1,1\n" +
-        "SF:src/app/gpu-bench/c.ts\nDA:1,1\nDA:2,1\n",
-    );
-    expect(app).toBe("33%");
-    expect(rest).toMatchObject({
-      "Of the fractal core, the unit tests run": "100%",
+    expect(
+      numbers(
+        "SF:src/app/scene.ts\nDA:1,0\nDA:2,0\nDA:3,1\n" +
+          "SF:src/shape/b.ts\nDA:1,1\n" +
+          "SF:src/flame/d.ts\nDA:1,1\nDA:2,0\n" +
+          "SF:src/app/gpu-bench/c.ts\nDA:1,1\nDA:2,1\n",
+      ),
+    ).toMatchObject({
+      "Of the parts that renderers share, the unit tests run": "100%",
+      "Of the renderers": "50%",
+      "Of the app and its scenes": "33%",
     });
   });
 
   it("does not take a missing report for no tests", () => {
-    expect(numbers("")).toMatchObject({ "Of the app": "?" });
+    expect(numbers("")).toMatchObject({ "Of the app and its scenes": "?" });
   });
 });
 

@@ -1,9 +1,9 @@
-import { VARIATION_TYPES } from "../fractal/types";
-import type { SymmetryParams, Transform } from "../fractal/types";
-import { pentatope, sierpinskiTetrahedron } from "../fractal/presets-flakes";
+import { VARIATION_TYPES } from "../shape/types";
+import type { SymmetryParams, Transform } from "../shape/types";
+import { pentatope, sierpinskiTetrahedron } from "../examples/presets-flakes";
 import { deriveSurfaceEligibility } from "./surface-eligibility";
 import { prepareFinalSwirlRadiusEdit } from "./swirl-radius-control";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
+import { SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
 import { probeVariationSurface } from "./variation-surface-probe";
 import type { SurfaceDerive } from "./variation-surface-probe";
 

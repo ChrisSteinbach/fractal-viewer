@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import { ownEvolutionSceneSnapshot } from "./evolution-candidate";
 import {
   acquireEvolutionCollectionParent,

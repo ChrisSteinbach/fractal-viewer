@@ -3,7 +3,7 @@
  * scene link held while the dialog is open, and what a late short link may
  * still overwrite. `describe.ts` derives the words.
  */
-import { mulberry32 } from "../fractal/rng";
+import { mulberry32 } from "../shape/rng";
 import { describeScene } from "./describe";
 import type { PanelDialogsHandlers } from "./panel-dialogs";
 import type { ShortenOutcome } from "./shorten-url";

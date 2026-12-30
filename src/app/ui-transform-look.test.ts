@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
-import type { Transform } from "../fractal/types";
+import type { Transform } from "../shape/types";
 import {
   usePanelMarkup,
   editorGroup,
@@ -483,7 +483,7 @@ describe("Ui variation editor", () => {
 });
 
 // The "Finish" group: the single UI that can create or edit a transform's
-// optional surface `finish` (see fractal/types.ts's SurfaceFinish). The
+// optional surface `finish` (see shape/types.ts's SurfaceFinish). The
 // contract under test is the fold-length rows' one level up: a field is
 // written only once its own slider moves, a slider back on classic REMOVES
 // it, and the document a user explored and returned from is byte-identical
@@ -1073,7 +1073,7 @@ describe("Ui finish editor", () => {
 });
 
 // The "Pattern" group: the single UI that can create or edit a transform's
-// optional `surfacePattern` (see fractal/types.ts's SurfacePattern), the
+// optional `surfacePattern` (see shape/types.ts's SurfacePattern), the
 // finish group's sibling one feature over. The contract under test is the
 // finish's own: nothing is written until a control moves, a family pick
 // materializes the object, returning the family to none removes it, and

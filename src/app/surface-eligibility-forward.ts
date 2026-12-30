@@ -2,18 +2,18 @@
  * The forward-orbit routes: escape-time chains in both dimensions and the
  * Mandelbulb, tried when the attractor tracer refuses a document.
  */
-import { toTransform4 } from "../fractal/affine4";
-import { analyzeBulbSystem } from "../fractal/bulb-system";
-import { analyzeEscapeSystem, systemHasPowerLink } from "../fractal/escape-de";
-import { analyzeEscapeSystem4 } from "../fractal/escape-de-4d";
-import { twistWIsNonTrivial } from "../fractal/twist";
-import type { TwistAuthored } from "../fractal/twist";
-import { systemHasActiveQSquare } from "../fractal/qjulia-de";
-import { transformStageSigmas } from "../fractal/surface-de-transforms";
-import { transformStageSigmas4 } from "../fractal/surface-de-transforms-4d";
-import { resolvePlotWeight } from "../fractal/chaos-game-prepare";
-import type { TilingSpec } from "../fractal/tiling";
-import type { ShapeTrap, SymmetryParams, Transform } from "../fractal/types";
+import { toTransform4 } from "../shape/affine4";
+import { analyzeBulbSystem } from "../bounds/bulb-system";
+import { analyzeEscapeSystem, systemHasPowerLink } from "../distance/escape-de";
+import { analyzeEscapeSystem4 } from "../distance/escape-de-4d";
+import { twistWIsNonTrivial } from "../shape/twist";
+import type { TwistAuthored } from "../shape/twist";
+import { systemHasActiveQSquare } from "../distance/qjulia-de";
+import { transformStageSigmas } from "../bounds/surface-de-transforms";
+import { transformStageSigmas4 } from "../bounds/surface-de-transforms-4d";
+import { resolvePlotWeight } from "../chaos/chaos-game-prepare";
+import type { TilingSpec } from "../shape/tiling";
+import type { ShapeTrap, SymmetryParams, Transform } from "../shape/types";
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import {
   chainTwistGate,

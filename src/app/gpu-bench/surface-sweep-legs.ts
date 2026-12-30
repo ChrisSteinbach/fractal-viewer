@@ -2,21 +2,21 @@
  * What a query costs the 4D kernels for each order of the kaleidoscope. On request
  * only.
  */
-import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
-import { analyzeSurfaceSystem4 } from "../../fractal/surface-de-prepare-4d";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../bounds/surface-de-state";
+import { analyzeSurfaceSystem4 } from "../../bounds/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 import {
   SURFACE_GPU_MAP4_VEC4,
   SURFACE_GPU_UNIFORM_MAP_SLOTS,
-} from "../../fractal/surface-de-gpu-layout";
-import { packSurface4GpuParams } from "../../fractal/surface-de-gpu-pack4";
-import { packSurfaceGpuMaps4 } from "../../fractal/surface-de-gpu-maps";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { SymmetryParams } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
-import { clamp } from "../../fractal/vec";
+} from "../../distance/surface-de-gpu-layout";
+import { packSurface4GpuParams } from "../../distance/surface-de-gpu-pack4";
+import { packSurfaceGpuMaps4 } from "../../distance/surface-de-gpu-maps";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { SymmetryParams } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
+import { clamp } from "../../shape/vec";
 import type { ActivityBadge } from "./page";
 import { surfaceWgFor } from "./surface-config";
 import type { SurfaceSectionConfig } from "./surface-config";

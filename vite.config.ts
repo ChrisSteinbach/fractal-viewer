@@ -84,7 +84,7 @@ export default defineConfig({
         description:
           "Interactive 3D/4D IFS fractal explorer built with Three.js",
         // Both mirror the WebGL backdrop's top stop (DARK_BACKDROP.top in
-        // src/app/constants.ts) so the installed-PWA chrome tint and launch
+        // src/look/background.ts) so the installed-PWA chrome tint and launch
         // splash match the page top. Keep in sync with index.html's
         // <meta name="theme-color">.
         theme_color: "#0d0d18",

@@ -4,7 +4,7 @@
  * This is the executable argument for the forward-sampled tiling contract in
  * `docs/tiling-contract.md`. It deliberately lives ahead of the runtime
  * module: the local matrix/cell expansion is the exhaustive candidate whose
- * selected policy is implemented by `src/fractal/point-tiling.ts`.
+ * selected policy is implemented by `src/chaos/point-tiling.ts`.
  *
  * QUESTION. How can Points, Flame, the generated Flame backdrop and genuine
  * 4D Sampled Solid render
@@ -73,9 +73,9 @@
  *     scripts/point-tiling.harness.ts
  */
 
-import { mulberry32 } from "../src/fractal/rng";
-import { shapeSdf } from "../src/fractal/shapes";
-import type { ShapeSpec } from "../src/fractal/types";
+import { mulberry32 } from "../src/shape/rng";
+import { shapeSdf } from "../src/shape/shapes";
+import type { ShapeSpec } from "../src/shape/types";
 import {
   enumerateOrbit,
   FOLD_EPS,
@@ -83,13 +83,13 @@ import {
   isInChamber,
   reflectAcrossWall,
   TILING_GROUP_INFO,
-} from "../src/fractal/tiling";
-import type { TilingGroup, TilingGroupInfo } from "../src/fractal/tiling";
+} from "../src/shape/tiling";
+import type { TilingGroup, TilingGroupInfo } from "../src/shape/tiling";
 import {
   LATTICE_PRESENTATION_FADE_START_MULT,
   LATTICE_PRESENTATION_RADIUS_MULT,
   latticePresentationVisibility,
-} from "../src/fractal/lattice-march";
+} from "../src/shape/lattice-march";
 
 // ------------------------------------------------------------- frozen policy
 

@@ -27,30 +27,30 @@
  * radius fraction .99, D8 in 3D and D5 in 4D, so these rows sit beside the
  * probe's.
  */
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 import {
   SPHERE_INVERSION_ARRANGEMENTS,
   resolveSphereInversion,
-} from "../src/fractal/sphere-inversion";
+} from "../src/shape/sphere-inversion";
 import type {
   SphereInversionAuthored,
   SphereInversionAuthoredSeed,
-} from "../src/fractal/sphere-inversion";
+} from "../src/shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   estimateSphereInversionDistance,
-} from "../src/fractal/sphere-inversion-de";
+} from "../src/distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   estimateSphereInversionDistance4,
-} from "../src/fractal/sphere-inversion-de-4d";
+} from "../src/distance/sphere-inversion-de-4d";
 import {
   prepareSphereInversionSampler,
   sampleSphereInversionCloud,
   sampleSphereInversionPoint,
-} from "../src/fractal/sphere-inversion-sample";
-import { sphereInversionTableEntries } from "../src/fractal/surface-sphere-inversion-gpu";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/chaos/sphere-inversion-sample";
+import { sphereInversionTableEntries } from "../src/distance/surface-sphere-inversion-gpu";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 
 const QUERIES = 20_000;
 const POINTS = 200_000;

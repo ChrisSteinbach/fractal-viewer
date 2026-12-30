@@ -1,13 +1,13 @@
 import {
   CUSTOM_MESH_SDF_RESOLUTION,
   prepareCustomMeshObj,
-} from "../fractal/custom-mesh";
+} from "../shape/custom-mesh";
 import {
   hasMeshAsset,
   serializePreparedCustomMeshAsset,
   uninstallCustomMeshAsset,
-} from "../fractal/mesh-registry";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+} from "../shape/mesh-registry";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import { initialState } from "./state-initial";
 import { decodeScene, encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";

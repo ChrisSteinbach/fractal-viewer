@@ -1,20 +1,17 @@
 /** Flame entry, transport, tiling and event ownership across 3D and 4D. */
 import type { FlameMotionBlock } from "./flame-motion-block";
-import {
-  DEFAULT_GAMMA_THRESHOLD,
-  tonemapFlame,
-} from "../fractal/flame-tonemap";
-import { viewFlameHistogram } from "../fractal/flame-histogram";
-import type { FlameBalloonEcho } from "../fractal/flame";
-import { flameAccumBudgetBuckets } from "./flame-accum-budget";
+import { DEFAULT_GAMMA_THRESHOLD, tonemapFlame } from "../flame/flame-tonemap";
+import { viewFlameHistogram } from "../flame/flame-histogram";
+import type { FlameBalloonEcho } from "../flame/flame";
+import { flameAccumBudgetBuckets } from "../flame/flame-accum-budget";
 import type {
   FlameWorkerCommand,
   FlameWorkerEvent,
   SharedFrameBuffers,
-} from "./flame-worker-protocol";
+} from "../flame/flame-worker-protocol";
 import type { RenderSessionHandle } from "./render-session";
-import type { FlameTilingOutcome } from "./point-tiling-outcome";
-import { resolvePalette } from "../fractal/palette";
+import type { FlameTilingOutcome } from "../chaos/point-tiling-outcome";
+import { resolvePalette } from "../look/palette";
 import type { FractalScene } from "./scene";
 import type { Ui } from "./ui";
 import { RenderSession } from "./render-session";

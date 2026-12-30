@@ -2,48 +2,48 @@
  * Light through glass, step by step against the CPU's tracer
  * (`surface-transport-fixture.ts`).
  */
-import { mulberry32 } from "../../fractal/rng";
-import { resolveSphereInversion } from "../../fractal/sphere-inversion";
-import type { SphereInversionAuthored } from "../../fractal/sphere-inversion";
+import { mulberry32 } from "../../shape/rng";
+import { resolveSphereInversion } from "../../shape/sphere-inversion";
+import type { SphereInversionAuthored } from "../../shape/sphere-inversion";
 import {
   buildSphereInversionDE,
   sphereInversionContains,
   sphereInversionSignedDistance,
-} from "../../fractal/sphere-inversion-de";
+} from "../../distance/sphere-inversion-de";
 import {
   buildSphereInversionDE4,
   sphereInversionContains4,
   sphereInversionSignedDistance4,
-} from "../../fractal/sphere-inversion-de-4d";
+} from "../../distance/sphere-inversion-de-4d";
 import {
   SURFACE_GPU_TRANSPORT_COMPLETE,
   SURFACE_GPU_TRANSPORT_INVALID,
   SURFACE_GPU_TRANSPORT_PENDING,
   SURFACE_GPU_TRANSPORT_RESIDUAL,
   SURFACE_GPU_TRANSPORT_UNRESOLVED,
-} from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/surface-de-gpu-layout";
 import {
   packSphereInversion4GpuParams,
   packSphereInversionGpuParams,
-} from "../../fractal/surface-de-gpu-pack4";
-import { packSurfaceGpuOpticsMaps } from "../../fractal/surface-de-gpu-shade";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { SurfaceGpuKernelOptions } from "../../fractal/surface-de-gpu-options";
+} from "../../distance/surface-de-gpu-pack4";
+import { packSurfaceGpuOpticsMaps } from "../../distance/surface-de-gpu-shade";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { SurfaceGpuKernelOptions } from "../../distance/surface-de-gpu-options";
 import {
   DIELECTRIC_ABSORPTION,
   DIELECTRIC_CROSSING_EPS_REL,
   DIELECTRIC_DISTORTION_NORMAL_REL,
   DIELECTRIC_INITIAL_BRANCH_THETA,
   DIELECTRIC_IOR,
-} from "../../fractal/surface-dielectric";
-import { resolveSurfaceFinish } from "../../fractal/surface-finish";
-import { resolveSurfacePattern } from "../../fractal/surface-pattern";
+} from "../../look/surface-dielectric";
+import { resolveSurfaceFinish } from "../../look/surface-finish";
+import { resolveSurfacePattern } from "../../look/surface-pattern";
 import {
   SPHERE_INVERSION_GPU_SLACK,
   packSphereInversionGpuTables,
-} from "../../fractal/surface-sphere-inversion-gpu";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../distance/surface-sphere-inversion-gpu";
+import type { Vec3 } from "../../shape/vec";
 import type { ActivityBadge } from "./page";
 import { buildSurfacePipeline, createSurfaceBuffer } from "./surface-device";
 import type {

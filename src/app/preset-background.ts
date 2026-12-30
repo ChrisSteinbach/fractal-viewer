@@ -1,5 +1,5 @@
-import type { Preset } from "../fractal/presets-catalog";
-import type { BackgroundParams } from "./background";
+import type { Preset } from "../examples/presets-catalog";
+import type { BackgroundParams } from "../look/background";
 import type { AppState } from "./state-model";
 
 /** The glass compositions' bright studio gradient, inherited from the Glass

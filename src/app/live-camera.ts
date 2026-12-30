@@ -1,7 +1,7 @@
 /** Camera fit and tracking use the displayed cloud. Saved poses and a hand
  * on the camera take precedence over a late automatic fit. */
-import type { SurfaceCalls } from "./surface-scene";
-import type { Bounds } from "../fractal/types";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import type { Bounds } from "../shape/types";
 import {
   DEFAULT_CAMERA_FOV,
   MAX_DEEP_ZOOM_SURFACE_DEPTH,
@@ -9,8 +9,8 @@ import {
   normalizeRoll,
   type OrbitCamera,
   type CameraPose,
-} from "./orbit";
-import type { CameraTween } from "./camera-tween";
+} from "../view/orbit";
+import type { CameraTween } from "../view/camera-tween";
 import type { RenderMode } from "./state-model";
 import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";

@@ -1,8 +1,8 @@
 # Architecture
 
 Fractal Explorer renders an **Iterated Function System (IFS)** with the _chaos game_
-and draws the result as a Three.js point cloud. The code splits cleanly into a
-pure, dependency-free core (`src/fractal/`) and a rendering/UI layer (`src/app/`).
+and draws the result as a Three.js point cloud. Its parts are folders of `src/`:
+the shared maths, the five renderers and the app around them ([The parts](#the-parts)).
 
 ## The chaos game
 
@@ -20,7 +20,7 @@ close to — `A`. With four corner-contraction maps you get a Sierpinski
 tetrahedron; with the 20 edge maps of a subdivided cube you get a Menger sponge.
 
 `runChaosGame(transforms, numPoints, rng, finalTransform?)` in
-`src/fractal/chaos-game.ts` implements exactly this. It:
+`src/chaos/chaos-game.ts` implements exactly this. It:
 
 - composes each transform once into an `Affine` (see below),
 - iterates, writing interleaved `xyz` into a `Float32Array`,
@@ -328,7 +328,7 @@ the panel legend shows the live axis colors as X/Y/Z swatches.
 ## Data flow
 
 ```
-                 ┌──────────────── src/fractal (pure) ────────────────┐
+                 ┌──────────────── src/chaos, src/look ───────────────┐
  presets-*  ──▶ transforms ──▶ runChaosGame ──▶ result ──▶ buildColors ──▶ colors
                  └───────────────────┬───────────────────────┬─────────┘
                                      │ positions             │ colors
@@ -341,7 +341,7 @@ the panel legend shows the live axis colors as X/Y/Z swatches.
    (panel + list)      └───────────── user input ──────────────┘
 ```
 
-The boxed `src/fractal` segment above — `runChaosGame` through
+The boxed segment above — `runChaosGame` through
 `buildColors` — executes inside `cloud-worker.ts` (`cloud-worker-core.ts`'s
 `generateCloud`), reached by `cloud-generator.ts` posting a request from the
 main thread, not inline where this diagram might suggest. The worker
@@ -361,7 +361,7 @@ animation loop applies the orbit camera, retightens the fog, and renders.
 
 ## The 4D extension
 
-Every `Transform` can carry an optional `w?: WExtension` block (`fractal/types.ts`):
+Every `Transform` can carry an optional `w?: WExtension` block (`shape/types.ts`):
 a `w` position, an independent `w` scale, and the three rotation/shear planes that
 mix `w` into the other three coordinates (`xw`, `yw`, `zw`). A block that's absent,
 or present with every field absent or exactly `0`, means the map lives flat in the
@@ -1205,7 +1205,7 @@ DE runs the maps BACKWARD from an arbitrary query point, descending whichever
 inverse image lands nearest the origin and tracking the accumulated
 contraction so the final distance can be un-scaled once the descent bottoms
 out: the classic KIFS `dr *= scale` bookkeeping, generalized from a set of
-maps that fold onto themselves to an arbitrary IFS. `src/fractal/
+maps that fold onto themselves to an arbitrary IFS. `src/distance/
 surface-de-build.ts`'s `buildSurfaceDE` precomputes the inverse of every active base
 map plus the one-step symmetry pose swept around those maps, a seeded probe of
 the attractor's bounding radius and a pre-inverted final-transform lens;
@@ -1409,7 +1409,7 @@ for fold maps that have no attractor to descend onto, described in
 chain's 4D lift that complement holds in BOTH dimensions rather than only
 where the system happens to be flat: `escape-de.ts`'s `analyzeEscapeSystem`
 is the deliberate complement of `analyzeSurfaceSystem`, and
-`src/fractal/escape-de-4d.ts`'s `analyzeEscapeSystem4` the deliberate
+`src/distance/escape-de-4d.ts`'s `analyzeEscapeSystem4` the deliberate
 complement of `analyzeSurfaceSystem4`
 (the closing paragraphs of this section), so a fold that stops contracting has somewhere to go
 whichever hyperplane it lives in instead of falling out of the mode when it
@@ -1429,7 +1429,7 @@ into one round of root descents through the untouched cores
 each exactly one fold entry — is the pure-fold showcase, and its preset
 loads straight into Surface mode.
 
-`src/app/surface-material.ts` and the modules behind it are the GLSL
+`src/surface/surface-material.ts` and the modules behind it are the GLSL
 sphere-tracer, and it mirrors
 `surface-de.ts`'s `estimateDistanceRefined` line for line — the same
 symmetry-expanded inverse maps, sigma_min values, and bounding radii packed
@@ -1478,7 +1478,7 @@ near fold faces), rendering whole box-face shells as phantom geometry — a
 preview may coarsen sampling, never acceptance. And an
 **empty-space-skipping grid** (part 2): on every 3D surface-session enter, a
 dedicated worker runs
-`src/fractal/surface-grid.ts` — pricing each cell with a per-system estimator
+`src/distance/surface-grid.ts` — pricing each cell with a per-system estimator
 (`surfaceGridEstimator`: the PLAIN one for fold systems, matching
 what the fold GLSL tracer itself marches and measured ~1.5x cheaper with
 near-identical floor quality, REFINED for affine) at the centers of a 64-cube
@@ -1506,7 +1506,7 @@ Menger sponge, with grid-vs-gridless frame diffs statistically identical to
 run-to-run noise.
 
 The same picture carries one dimension up (built on the 4D surface DE
-spike's measured GO verdict). `src/fractal/surface-de-4d.ts` is
+spike's measured GO verdict). `src/distance/surface-de-4d.ts` is
 `surface-de.ts` with four coordinates: the sigma_min inequality is
 dimension-free, so the whole descent transfers verbatim; the singular values
 need a deterministic cyclic-Jacobi eigen-solve where 3D had a closed form;
@@ -1537,7 +1537,7 @@ bound reading as ghostly bulges near off-slice structure (structure close in
 certificates; `estimateDistance4Refined` spends one extra Hutchinson level
 on exactly those certificates at fold time, which measurably eliminated
 every ghost (0.0% ghost hits on all slices measured) while preserving
-validity. `src/app/surface-material-4d.ts` mirrors it under the same
+validity. `src/surface/surface-material-4d.ts` mirrors it under the same
 lockstep-oracle discipline, with one live-view difference from every other
 4D render: the SO(4) rotor and w-slice arrive as per-frame uniforms — a
 rotation is an isometry, so the marched field is just
@@ -1547,9 +1547,9 @@ Shift-drag, and slice sweeps all keep working inside the mode). Flame/Solid-4D
 instead hold the pose fixed within each accumulation because changing it
 invalidates accumulated content, then restart once at a settled manual endpoint.
 Since the 4D compute cut the same
-estimator ALSO lives in `src/fractal/surface-de-gpu.ts` as the compute
+estimator ALSO lives in `src/distance/surface-de-gpu.ts` as the compute
 kernel's fourth core (`core:"affine4"`), and PLAIN 4D surface sessions
-(symmetry order 1) prefer `src/app/surface-compute.ts`'s WebGPU
+(symmetry order 1) prefer `src/surface/surface-compute.ts`'s WebGPU
 renderer wherever an adapter exists — the rotor/slice ride every frame
 spec (`view4`, re-read from the same scene state `setSurface4View`
 maintains), so the live-pose discipline survives the seam — leaving
@@ -1582,7 +1582,7 @@ analytic detail with no grid ceiling, and the interesting regime is
 thin-to-medium.
 
 The escape-time complement carries up with it, and almost none of
-it is new algebra. `src/fractal/escape-de-4d.ts` is `escape-de.ts` over 4D
+it is new algebra. `src/distance/escape-de-4d.ts` is `escape-de.ts` over 4D
 points: everything structural about the chain — cycling rather than chaining,
 the per-link `+ p`, the bailout test after every link, the single shared
 scalar derivative with its `+ 1` floor, the choice between the linear `r/dr`
@@ -1798,7 +1798,7 @@ or a WebGPU compute-shader backend, chosen per render behind a
 validation passed), with CPU as the universal fallback and the ground truth
 the GPU path is measured against. The WGSL kernel and its pure packing/
 dispatch-planning/histogram-conversion layer live behind
-`src/fractal/flame-gpu.ts` and its `flame-gpu-*` parts (dependency-free and Vitest-tested, like the rest of `src/fractal/`); `src/app/
+`src/chaos/flame-gpu.ts` and its `flame-gpu-*` parts (dependency-free and Vitest-tested); `src/flame/
 flame-gpu-backend.ts` drives it from inside the worker behind the
 `FlameAccumBackend` seam. The kernel is a line-for-line WGSL port of
 `accumulateFlame`'s inlined stepping logic (same transform pick, affine/
@@ -1854,7 +1854,7 @@ path running _cooler_ than the CPU fallback it offloads, and — the device's
 fallback once supersampling pushes the histogram past that ceiling
 (`flame-gpu-backend.ts`).
 
-The 4D flame render takes the same GPU path: `src/fractal/
+The 4D flame render takes the same GPU path: `src/chaos/
 flame-gpu-4d.ts` lifts the kernel one dimension — 4x4+translation affines,
 the `variations4` registry, the 20-coefficient rotor+camera projection, the
 four `FourDRenderColor` modes, and the soft w-slice's fractional weights
@@ -2008,7 +2008,7 @@ does not wait for one.
 what it needs and passes on what each reports. That is wiring, and running the
 app is enough to check it. As soon as a piece of code decides something,
 remembers something from one call to the next, or keeps time, it goes into a
-module in `src/app/`:
+module of its own:
 
 - A class with private fields, or plain functions where there is nothing to
   remember.
@@ -2064,10 +2064,10 @@ code has to be written twice.
 | `remix`    | blends, varies and invents scenes                                                            |
 | `app`      | all around it: the saved scene, the panel, the timeline, and what ties each renderer to them |
 
-`scripts/parts.ts` says which files belong to each part and which others each may
-use, and `scripts/parts.test.ts` holds that, tests included. A new file in
-`src/app` belongs to the app and one in `src/fractal` to the shape, unless its name
-says otherwise.
+Each part is a folder of `src/`, and its tests are in there with it. `scripts/parts.ts`
+says which others each may use, and `scripts/parts.test.ts` holds that, tests
+included. A part calculates: it knows no package and no web page. The files that do
+need the browser, such as those that draw, are named in `eslint.config.mjs`.
 
 **How it came about.** On 29 December 2026 the owner asked why Flame needs things
 that belong to Surface. It did not need Surface: the distance estimate describes
@@ -2090,6 +2090,9 @@ the same way:
   say, and `chaos-game-presets.test.ts`, `surface-de-presets.test.ts` and
   `escape-de-presets.test.ts` at what each engine makes of them.
 
+On 30 December each part got its folder. Before that, `src/fractal/` held what is
+calculated and `src/app/` all the rest, so that each renderer lay in both.
+
 ### What holds for the whole project
 
 A change can be fine for what it is meant to do while the project as a whole gets
@@ -2103,7 +2106,7 @@ pull request, in the part it works on or in any other.
 | What                                                                     | On 29 December 2026 |    Limit | Held by                          |
 | ------------------------------------------------------------------------ | ------------------: | -------: | -------------------------------- |
 | Lines of code in a file                                                  |     996 at the most |    1,000 | `scripts/source-size.test.ts`    |
-| What the fractal core takes from the app, a package or the page          |                none |     none | `eslint.config.mjs`              |
+| Files of a part with a package or the page that are not listed there     |                none |     none | `eslint.config.mjs`              |
 | Files with Three.js that are not among the drawing files listed there    |                none |     none | `eslint.config.mjs`              |
 | Circles of files that load each other                                    |                none |     none | `scripts/project-limits.test.ts` |
 | Circles of files that import each other, types included                  |        one, 8 files | that one | `scripts/project-limits.test.ts` |
@@ -2128,7 +2131,7 @@ Mostly that was the file that passes on the parts of a module family
 parts imported it from there. So:
 
 - A type that several files share stands in the lowest of them, or in a file
-  below them all: `types.ts` for the core's vocabulary,
+  below them all: `types.ts` for the words that every part uses,
   `surface-de-gpu-context.ts` for what the kernel builders are given.
 - No file passes on names of another: an import names the file that defines the
   name. Until 30 December 2026, 156 lists passed on 629 names, so that a family

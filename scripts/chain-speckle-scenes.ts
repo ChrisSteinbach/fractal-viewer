@@ -21,9 +21,9 @@ import {
   buildEscapeDE,
   escapeSetContains,
   estimateEscapeDistance,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import type { Transform, VariationType } from "../src/fractal/types";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import type { Transform, VariationType } from "../src/shape/types";
 import type { DistanceEstimator, PreviewScene, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";
 

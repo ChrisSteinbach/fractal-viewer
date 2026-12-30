@@ -55,14 +55,14 @@ import {
   frameCachePut,
   hashBundleDir,
 } from "./frame-cache.mjs";
-import { SOFTWARE_RENDERER_RE } from "../../src/app/render-backend.ts";
+import { SOFTWARE_RENDERER_RE } from "../../src/browser/render-backend.ts";
 
 function isSoftwareRendererLabel(label) {
   return typeof label === "string" && SOFTWARE_RENDERER_RE.test(label);
 }
 
 /**
- * PURE over the same inputs `webgpuAdapterStatus` (src/app/render-backend.ts)
+ * PURE over the same inputs `webgpuAdapterStatus` (src/browser/render-backend.ts)
  * reads. Reproduces its label construction exactly — `vendor architecture`
  * joined from non-empty fields, " (software)" suffixed when software, the
  * "fallback adapter" stand-in when a software adapter has nothing to show —

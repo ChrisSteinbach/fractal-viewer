@@ -1,6 +1,6 @@
 /** Surface condensation and shape trap geometry, placement and color. */
-import type { ShapeTrapMode } from "../fractal/types";
-import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "../fractal/shape-trap";
+import type { ShapeTrapMode } from "../shape/types";
+import { DEFAULT_SHAPE_TRAP_THRESHOLD } from "../shape/shape-trap";
 import {
   authoredShapeComposerDraft,
   defaultAuthoredShape,

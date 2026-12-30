@@ -33,10 +33,10 @@ import {
   PRESET_SYMMETRIES,
   PRESET_TILINGS,
   PRESET_TRAPS,
-} from "../fractal/presets-tables";
-import { presetTransforms } from "../fractal/presets-catalog";
-import type { RandomSystem } from "../fractal/random-system";
-import type { Preset } from "../fractal/presets-catalog";
+} from "../examples/presets-tables";
+import { presetTransforms } from "../examples/presets-catalog";
+import type { RandomSystem } from "../remix/random-system";
+import type { Preset } from "../examples/presets-catalog";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import { applyPresetBackground } from "./preset-background";
 import {

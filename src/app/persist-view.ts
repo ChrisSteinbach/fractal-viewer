@@ -1,6 +1,6 @@
 /** Wire form of the saved framing: camera and 4D view. */
 
-import type { Vec4 } from "../fractal/vec";
+import type { Vec4 } from "../shape/vec";
 import {
   DEFAULT_CAMERA_FOV,
   clampCameraFov,
@@ -8,10 +8,10 @@ import {
   normalizeRoll,
   clampRadius,
   type CameraPose,
-} from "./orbit";
-import type { FourDPose } from "./four-d-view";
-import { normalizeRotorPair } from "./rotor4";
-import { clamp } from "../fractal/vec";
+} from "../view/orbit";
+import type { FourDPose } from "../view/four-d-view";
+import { normalizeRotorPair } from "../view/rotor4";
+import { clamp } from "../shape/vec";
 
 import { isVec3 } from "./persist-wire";
 

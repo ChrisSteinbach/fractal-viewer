@@ -3,27 +3,27 @@
  * subject (sphere inversion, Menger carve, sphairahedron), with their shared
  * wordings and their session and render-mode refusals.
  */
-import { resolveMengerTwist } from "../fractal/menger-twist";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
+import { resolveMengerTwist } from "../shape/menger-twist";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
 import {
   analyzeSphairahedronSystem,
   resolveSphairahedron,
-} from "../fractal/sphairahedron";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { SphairahedronConstruction } from "../fractal/sphairahedron-geometry";
-import type { TwistAuthored } from "../fractal/twist";
-import { resolveSphereInversion } from "../fractal/sphere-inversion";
+} from "../shape/sphairahedron";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { SphairahedronConstruction } from "../shape/sphairahedron-geometry";
+import type { TwistAuthored } from "../shape/twist";
+import { resolveSphereInversion } from "../shape/sphere-inversion";
 import type {
   SphereInversionAuthored,
   SphereInversionConstruction,
-} from "../fractal/sphere-inversion";
+} from "../shape/sphere-inversion";
 import {
   SPHERE_INVERSION_GLSL_MAX_GENERATORS,
   SPHERE_INVERSION_GLSL_MAX_SEED_MEMBERS,
   sphereInversionFragmentArmLimit,
-} from "../fractal/surface-sphere-inversion-gpu";
-import type { TilingSpec } from "../fractal/tiling";
-import type { ShapeTrap, SymmetryParams, Transform } from "../fractal/types";
+} from "../distance/surface-sphere-inversion-gpu";
+import type { TilingSpec } from "../shape/tiling";
+import type { ShapeTrap, SymmetryParams, Transform } from "../shape/types";
 import type { RenderMode } from "./state-model";
 import type {
   SurfaceEligibilityResult,

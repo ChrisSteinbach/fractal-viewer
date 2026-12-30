@@ -21,29 +21,29 @@ import {
   MUTATION_DOMAINS,
   type MutationDomain,
   type SeededMutationAlgorithmVersion,
-} from "../fractal/mutate-streams";
+} from "../remix/mutate-streams";
 import {
   mutateSystemSeeded,
   type SeededMutationProfile,
   type SeededMutationRequest,
-} from "../fractal/mutate-system";
+} from "../remix/mutate-system";
 import {
   MIN_OCCUPIED_CELLS,
   UNACCEPTABLE_BOUNDS_SCORE,
   scoreSystem,
-} from "../fractal/random-system";
-import { mulberry32 } from "../fractal/rng";
-import type { Rng } from "../fractal/rng";
-import { subjectIsWhole, subjectOf } from "../fractal/subject-variation";
-import { SWIRL_LENS_MAX_RADIUS } from "../fractal/swirl-lens";
+} from "../remix/random-system";
+import { mulberry32 } from "../shape/rng";
+import type { Rng } from "../shape/rng";
+import { subjectIsWhole, subjectOf } from "../shape/subject-variation";
+import { SWIRL_LENS_MAX_RADIUS } from "../shape/swirl-lens";
 import {
   analyzeSwirlLensRadius,
   setSwirlLensRadius,
-} from "../fractal/swirl-lens-edit";
-import type { MorphSystem } from "../fractal/morph";
-import type { HybridSchedule, Transform } from "../fractal/types";
+} from "../bounds/swirl-lens-edit";
+import type { MorphSystem } from "../remix/morph";
+import type { HybridSchedule, Transform } from "../shape/types";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import { evolutionSceneLooks } from "./evolution-identity";
 import { deriveEvolutionSeed } from "./evolution-seed";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";

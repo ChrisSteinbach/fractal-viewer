@@ -1,4 +1,4 @@
-import type { PointsViewLayout } from "./points-view-layout";
+import type { PointsViewLayout } from "../points/points-view-layout";
 import { setRenderMode } from "./state-view";
 import type { AppState, RenderMode } from "./state-model";
 import type { Opener, SurfaceSessionMode } from "./surface-door";

@@ -1,8 +1,8 @@
 /**
  * The space-tiling harness sheet — the go/no-go measurement for the
  * finite-reflection-group tiling feature (`docs/tiling-contract.md` is the
- * frozen contract; `src/fractal/tiling.ts` owns the groups and the fold,
- * `src/fractal/tiling-de.ts` the seven wrapper estimators).
+ * frozen contract; `src/shape/tiling.ts` owns the groups and the fold,
+ * `src/distance/tiling-de.ts` the seven wrapper estimators).
  *
  * WHAT IT SETTLES, in order:
  *
@@ -224,30 +224,30 @@
  *   (clipSdf(F(x)) = -0.092, 3366 in-clip points within 0.05R of F(x)).
  */
 
-import { toTransform4 } from "../src/fractal/affine4";
-import { runChaosGame } from "../src/fractal/chaos-game";
-import type { ChaosGameResult } from "../src/fractal/chaos-game";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import type { ChaosGame4Result } from "../src/fractal/chaos-game-4d";
+import { toTransform4 } from "../src/shape/affine4";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import type { ChaosGameResult } from "../src/chaos/chaos-game";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import type { ChaosGame4Result } from "../src/chaos/chaos-game-4d";
 import {
   icosahedronFlake,
   octahedronFlake,
   pentatope,
   sixteenCellFlake,
   twentyFourCellFlake,
-} from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Rng } from "../src/fractal/rng";
-import { shapeSdf } from "../src/fractal/shapes";
-import type { ShapeSpec, Transform } from "../src/fractal/types";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
-import type { SurfaceDE } from "../src/fractal/surface-de-state";
-import { analyzeSurfaceSystem4 } from "../src/fractal/surface-de-prepare-4d";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../src/fractal/surface-de-state-4d";
+} from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import type { Rng } from "../src/shape/rng";
+import { shapeSdf } from "../src/shape/shapes";
+import type { ShapeSpec, Transform } from "../src/shape/types";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
+import type { SurfaceDE } from "../src/bounds/surface-de-state";
+import { analyzeSurfaceSystem4 } from "../src/bounds/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/distance/surface-de-4d";
+import type { SurfaceDE4 } from "../src/bounds/surface-de-state-4d";
 import {
   enumerateOrbit,
   foldToChamber,
@@ -257,26 +257,26 @@ import {
   reflectAcrossWall,
   resolveTiling,
   TILING_GROUP_INFO,
-} from "../src/fractal/tiling";
-import type { TilingGroup, TilingGroupInfo } from "../src/fractal/tiling";
+} from "../src/shape/tiling";
+import type { TilingGroup, TilingGroupInfo } from "../src/shape/tiling";
 import {
   estimateDistance4RefinedTiled,
   estimateDistance4Tiled,
   estimateDistanceRefinedTiled,
-} from "../src/fractal/tiling-de";
-import type { Vec4 } from "../src/fractal/vec";
+} from "../src/distance/tiling-de";
+import type { Vec4 } from "../src/shape/vec";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";
 import {
   surfaceFragmentFor,
   surfaceFragmentResolvedFor,
-} from "../src/app/surface-material-assembler";
-import { SURFACE_GLSL_STRIP_BYTES } from "../src/app/surface-material-preprocess";
+} from "../src/surface/surface-material-assembler";
+import { SURFACE_GLSL_STRIP_BYTES } from "../src/surface/surface-material-preprocess";
 import {
   surface4FragmentFor,
   surface4FragmentResolvedFor,
-} from "../src/app/surface-material-4d-assembler";
+} from "../src/surface/surface-material-4d-assembler";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];

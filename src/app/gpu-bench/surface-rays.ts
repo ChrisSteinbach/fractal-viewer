@@ -1,42 +1,42 @@
 /**
  * The camera of Surface's legs, its rays, and the marches along them on the CPU.
  */
-import type { Balloon } from "../../fractal/balloon";
+import type { Balloon } from "../../shape/balloon";
 import {
   estimateBalloonDistance,
   estimateBalloonDistance4,
   estimateBalloonDistance4Sample,
   estimateBalloonDistanceSample,
-} from "../../fractal/balloon-de";
-import type { BalloonDistance } from "../../fractal/balloon-de";
-import { deHasFolds } from "../../fractal/surface-de-query";
+} from "../../distance/balloon-de";
+import type { BalloonDistance } from "../../distance/balloon-de";
+import { deHasFolds } from "../../distance/surface-de-query";
 import {
   estimateDistance,
   estimateDistanceRefined,
   estimateDistanceRefinedSample,
   estimateDistanceSample,
-} from "../../fractal/surface-de";
+} from "../../distance/surface-de";
 import type {
   SurfaceDE,
   SurfaceDistanceSample,
-} from "../../fractal/surface-de-state";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+} from "../../bounds/surface-de-state";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
 import {
   estimateDistance4RefinedSample,
   estimateDistance4Sample,
-} from "../../fractal/surface-de-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+} from "../../distance/surface-de-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_ACTIVE,
   SURFACE_GPU_RAY_EXHAUSTED,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
-} from "../../fractal/surface-de-gpu-layout";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
-import { surfaceSwirlAcceptanceScale } from "../../fractal/swirl-lens";
-import type { ResolvedFiniteTiling } from "../../fractal/tiling";
+} from "../../distance/surface-de-gpu-layout";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { SurfaceGpuPose } from "../../distance/surface-de-gpu-options";
+import { surfaceSwirlAcceptanceScale } from "../../shape/swirl-lens";
+import type { ResolvedFiniteTiling } from "../../shape/tiling";
 import {
   estimateDistance4RefinedSampleTiled,
   estimateDistance4RefinedTiled,
@@ -46,15 +46,15 @@ import {
   estimateDistanceRefinedTiled,
   estimateDistanceSampleTiled,
   estimateDistanceTiled,
-} from "../../fractal/tiling-de";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../distance/tiling-de";
+import type { Vec3 } from "../../shape/vec";
 import * as THREE from "three";
 import {
   estimateSurface4Composed,
   surface4ComposedQuery,
 } from "./surface-queries";
 
-/** `SURFACE_FULL_MARCH_STEPS` mirror (`src/app/surface-material-limits.ts`) — the
+/** `SURFACE_FULL_MARCH_STEPS` mirror (`src/surface/surface-material-limits.ts`) — the
  * full-tier whole-ray analytic budget the timing march replays. Duplicated
  * like the harness emulators do (fold-cost-split.harness.ts's convention)
  * rather than importing the three-laden material module. */

@@ -1,11 +1,11 @@
 import { AUTO_ORBIT_RATE } from "./block-motion";
 import { BlockView } from "./block-view";
-import { FourDView, tumbleRotor } from "./four-d-view";
-import type { FourDPose } from "./four-d-view";
-import { OrbitCamera } from "./orbit";
-import type { CameraPose } from "./orbit";
-import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
-import type { RotorPair } from "./rotor4";
+import { FourDView, tumbleRotor } from "../view/four-d-view";
+import type { FourDPose } from "../view/four-d-view";
+import { OrbitCamera } from "../view/orbit";
+import type { CameraPose } from "../view/orbit";
+import { identityRotorPair, rotateInPlane, rotorMatrix } from "../view/rotor4";
+import type { RotorPair } from "../view/rotor4";
 
 const NEAR: CameraPose = {
   target: [0, 0, 0],

@@ -1,12 +1,12 @@
 /** The viewed floor and edits that reconcile both persisted floor blocks. */
 import type { RenderMode, AppState } from "./state-model";
-import type { SurfaceParams } from "./surface-params";
-import type { PresentationFloorPattern } from "../fractal/presentation-floor";
+import type { SurfaceParams } from "../surface/surface-params";
+import type { PresentationFloorPattern } from "../look/presentation-floor";
 import {
   type FloorPentagrid,
   resolveFloorPentagrid,
   cloneFloorPentagridBlock,
-} from "../fractal/pentagrid-floor";
+} from "../look/pentagrid-floor";
 import { clampToSpec, PARAM } from "./state-params";
 
 /**

@@ -7,7 +7,7 @@
  * nothing else. `scripts/gpu-ci-impact.ts` reads from it which renderers a change
  * can reach, and CI compares those. So nothing here may import a renderer's code.
  */
-import { SOFTWARE_RENDERER_RE } from "../render-backend";
+import { SOFTWARE_RENDERER_RE } from "../../browser/render-backend";
 
 export interface BenchAdapterInfo {
   vendor: string;

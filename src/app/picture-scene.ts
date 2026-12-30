@@ -1,10 +1,10 @@
-import type { SolidScene } from "./solid-scene";
-import { DRAW_SIZE } from "./surface-scene-job";
+import type { SolidScene } from "../solid/solid-scene";
+import { DRAW_SIZE } from "../surface/surface-scene-job";
 import {
   repaintWhenEmptied,
   exportImageFrom,
   type ExportImage,
-} from "./scene-image";
+} from "../browser/scene-image";
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import {
@@ -13,21 +13,21 @@ import {
   backgroundMeanColor,
   backgroundRadialScale,
   DEFAULT_BACKGROUND_SHAPE_CENTER,
-} from "../fractal/background-shape";
+} from "../look/background-shape";
 import type {
   BackgroundShapeSpec,
   BackgroundShape,
   TraceBackgroundImage,
-} from "../fractal/background-shape";
-import { clamp } from "../fractal/vec";
+} from "../look/background-shape";
+import { clamp } from "../shape/vec";
 
 import {
   backgroundGradientsEqual,
   DEFAULT_BACKGROUND,
   resolveBackground,
-} from "./background";
-import type { BackgroundGradient } from "./background";
-import { rgbToHex } from "../fractal/palette";
+} from "../look/background";
+import type { BackgroundGradient } from "../look/background";
+import { rgbToHex } from "../look/palette";
 import { flameBackdropWindow } from "./flame-backdrop-generator";
 import type {
   FlameBackdropImage,

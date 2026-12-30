@@ -1,6 +1,6 @@
 # Surface strip pipeline
 
-Full evidence record for `src/app/strip-planner.ts` — the adaptive
+Full evidence record for `src/surface/strip-planner.ts` — the adaptive
 scissor-strip sizer behind every WebGL surface trace. The
 `strip-planner.ts` entry in `docs/modules/app-surface-webgl.md` is the
 condensed rules-and-invariants version;
@@ -386,7 +386,7 @@ bisect levers this investigation added — `?surfacegrid=0` (refuse the grid),
 `?surfacegridres=N` (pin the build's resolution explicit, skipping the
 pilot) and the built grid's `{resolution, halfExtent, enabled}` on the
 `?surfacestate` probe — are the grid's own, documented in
-`fractal/surface-grid.ts`'s module doc.
+`distance/surface-grid.ts`'s module doc.
 
 ## Cost ceilings, and why the interactive path has none
 
@@ -501,7 +501,7 @@ balloon scene): two 2.1s truncated floor previews resolving 5% of their
 disclosing coverage climbing 3.9% -> 97% as it did, while the settle
 behind it was still at only 48% after 179s — that completion pass supplied
 ~4% of the wall-clock time for the only whole image seen in the first
-several minutes. `src/app/surface-compute-frames.test.ts` holds this
+several minutes. `src/surface/surface-compute-frames.test.ts` holds this
 ("runs without a limit where none smaller is left, and tells how far"). No
 browser check can: whether a preview misses its budget is up to the device
 (slow adapters, software devices, big viewports), and one written around

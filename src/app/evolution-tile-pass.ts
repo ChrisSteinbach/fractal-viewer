@@ -6,8 +6,8 @@
 import {
   MUTATION_DOMAINS,
   SEEDED_MUTATION_ALGORITHM_VERSION,
-} from "../fractal/mutate-streams";
-import type { MutationDomain } from "../fractal/mutate-streams";
+} from "../remix/mutate-streams";
+import type { MutationDomain } from "../remix/mutate-streams";
 import {
   createEvolutionMutationCandidate,
   type EvolutionMutationCandidateResult,

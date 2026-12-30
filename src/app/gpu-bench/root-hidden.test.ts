@@ -1,11 +1,11 @@
-import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
-import { analyzeSurfaceSystem } from "../../fractal/surface-de-prepare";
-import { buildSurfaceDE } from "../../fractal/surface-de-build";
-import { deHasFolds } from "../../fractal/surface-de-query";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import { analyzeSurfaceSystem4 } from "../../fractal/surface-de-prepare-4d";
-import { buildSurfaceDE4 } from "../../fractal/surface-de-build-4d";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../bounds/surface-de-state";
+import { analyzeSurfaceSystem } from "../../bounds/surface-de-prepare";
+import { buildSurfaceDE } from "../../distance/surface-de-build";
+import { deHasFolds } from "../../distance/surface-de-query";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
+import { analyzeSurfaceSystem4 } from "../../bounds/surface-de-prepare-4d";
+import { buildSurfaceDE4 } from "../../distance/surface-de-build-4d";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
 import {
   surfaceRootHiddenEdgeFree,
   surfaceRootHiddenFixtures,

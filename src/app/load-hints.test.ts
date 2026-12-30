@@ -1,5 +1,5 @@
 import { PendingLoadHints } from "./load-hints";
-import type { FourDPose } from "./four-d-view";
+import type { FourDPose } from "../view/four-d-view";
 
 /** A distinguishable 4D pose — the tests only ever compare identity. */
 function pose(sliceCenter = 0): FourDPose {

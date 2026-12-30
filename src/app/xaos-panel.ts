@@ -2,11 +2,11 @@
 import {
   prepareChaosGame,
   resolveChaosEntry,
-} from "../fractal/chaos-game-prepare";
-import { transformColors } from "../fractal/color";
-import type { Transform } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import { to255 } from "../fractal/vec";
+} from "../chaos/chaos-game-prepare";
+import { transformColors } from "../look/color";
+import type { Transform } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import { to255 } from "../shape/vec";
 import { detectXaosBlocks, detectXaosLeaks, type XaosLeak } from "./state-xaos";
 import type { XaosHandlers } from "./xaos-editor";
 import type { RangeNumberBounds } from "./range-number-control";

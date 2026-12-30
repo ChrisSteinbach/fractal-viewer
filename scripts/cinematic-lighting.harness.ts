@@ -37,7 +37,7 @@ import { fileURLToPath } from "node:url";
 import {
   CLASSIC_SURFACE_FINISH,
   finishShadeTs,
-} from "../src/fractal/surface-finish";
+} from "../src/look/surface-finish";
 import {
   DEFAULT_FOG_DENSITY,
   DEFAULT_SOLID_AMBIENT,
@@ -45,7 +45,7 @@ import {
   DEFAULT_SOLID_LIGHT_ELEVATION,
   DEFAULT_SURFACE_ENV_LIGHT,
 } from "../src/app/state-params";
-import { lightDirection } from "../src/fractal/vec";
+import { lightDirection } from "../src/shape/vec";
 import {
   classicOcclusion,
   createCinematicLighting,

@@ -1,9 +1,9 @@
 /** Whole-value color inputs share the scalar controls' renderer effects.
  * EditSession owns burst history. The primary and Balloon ramps stay independent. */
-import type { PositionAxisColors } from "../fractal/color";
-import { CUSTOM_PALETTE_ID, type RampPalette } from "../fractal/palette";
-import type { BackgroundGradient } from "./background";
-import { hexToRgb01 } from "../fractal/color";
+import type { PositionAxisColors } from "../look/color";
+import { CUSTOM_PALETTE_ID, type RampPalette } from "../look/palette";
+import type { BackgroundGradient } from "../look/background";
+import { hexToRgb01 } from "../look/color";
 import {
   applyPrimaryCustomPaletteEffects,
   applyRenderColorInputEffects,

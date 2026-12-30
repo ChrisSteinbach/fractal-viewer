@@ -50,26 +50,26 @@
  * transport error <= 5.8e-16 over 48 probes per row. This qualifies the
  * composition's measured preservation, not a new proof of the core's DE.
  */
-import { runChaosGame } from "../src/fractal/chaos-game";
-import { symmetryRotation } from "../src/fractal/affine";
-import { runChaosGameTiledPoints } from "../src/fractal/chaos-game-tiled";
-import { runChaosGame4 } from "../src/fractal/chaos-game-4d";
-import { runChaosGame4TiledPoints } from "../src/fractal/chaos-game-tiled-4d";
-import { symmetryRotation4, toTransform4 } from "../src/fractal/affine4";
+import { runChaosGame } from "../src/chaos/chaos-game";
+import { symmetryRotation } from "../src/shape/affine";
+import { runChaosGameTiledPoints } from "../src/chaos/chaos-game-tiled";
+import { runChaosGame4 } from "../src/chaos/chaos-game-4d";
+import { runChaosGame4TiledPoints } from "../src/chaos/chaos-game-tiled-4d";
+import { symmetryRotation4, toTransform4 } from "../src/shape/affine4";
 import {
   pentatope,
   sierpinskiTetrahedron,
-} from "../src/fractal/presets-flakes";
-import { mulberry32 } from "../src/fractal/rng";
-import { buildSurfaceDE } from "../src/fractal/surface-de-build";
-import { estimateDistanceRefined } from "../src/fractal/surface-de";
-import { surfaceOriginVisibleRadius } from "../src/fractal/surface-de-state";
-import { buildSurfaceDE4 } from "../src/fractal/surface-de-build-4d";
-import { estimateDistance4Refined } from "../src/fractal/surface-de-4d";
+} from "../src/examples/presets-flakes";
+import { mulberry32 } from "../src/shape/rng";
+import { buildSurfaceDE } from "../src/distance/surface-de-build";
+import { estimateDistanceRefined } from "../src/distance/surface-de";
+import { surfaceOriginVisibleRadius } from "../src/bounds/surface-de-state";
+import { buildSurfaceDE4 } from "../src/distance/surface-de-build-4d";
+import { estimateDistance4Refined } from "../src/distance/surface-de-4d";
 import {
   estimateDistance4RefinedTiled,
   estimateDistanceRefinedTiled,
-} from "../src/fractal/tiling-de";
+} from "../src/distance/tiling-de";
 import {
   enumerateOrbit,
   foldLattice3,
@@ -78,11 +78,11 @@ import {
   isInChamber,
   isResolvedLatticeTiling,
   resolveTiling,
-} from "../src/fractal/tiling";
-import type { ResolvedTiling, TilingSpec } from "../src/fractal/tiling";
-import { resolvePointTilingPlan } from "../src/fractal/point-tiling-plan";
-import type { SymmetryParams, Transform } from "../src/fractal/types";
-import type { Vec3, Vec4 } from "../src/fractal/vec";
+} from "../src/shape/tiling";
+import type { ResolvedTiling, TilingSpec } from "../src/shape/tiling";
+import { resolvePointTilingPlan } from "../src/chaos/point-tiling-plan";
+import type { SymmetryParams, Transform } from "../src/shape/types";
+import type { Vec3, Vec4 } from "../src/shape/vec";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 

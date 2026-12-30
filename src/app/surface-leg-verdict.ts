@@ -36,10 +36,10 @@
  * and for a refusal the change that lets the leg morph in place.
  */
 
-import { canonicalJson } from "../fractal/morph-blocks";
-import type { MorphSystem } from "../fractal/morph";
-import type { SetAdmissibleEnds } from "../fractal/morph-set-path";
-import type { SurfaceMaterialSlots } from "../fractal/surface-material-wire";
+import { canonicalJson } from "../remix/morph-blocks";
+import type { MorphSystem } from "../remix/morph";
+import type { SetAdmissibleEnds } from "../remix/morph-set-path";
+import type { SurfaceMaterialSlots } from "../distance/surface-material-wire";
 import {
   admitSurfaceBlockLeg,
   surfaceBlockLegEntryEnd,
@@ -68,19 +68,19 @@ import {
   surfaceComputeSessionPlan,
   surfaceComputeSessionShape,
   surfaceComputeSessionShapeMismatch,
-} from "./surface-compute-plan";
-import type { SurfaceComputeSessionSettings } from "./surface-compute-plan";
+} from "../surface/surface-compute-plan";
+import type { SurfaceComputeSessionSettings } from "../surface/surface-compute-plan";
 import { surfaceComputePreferred } from "./surface-eligibility-engine";
 import type { SurfaceRouteKind } from "./surface-eligibility-types";
 import {
   escapeSystemWantPost,
   surfaceSystemProgramMismatch,
   surfaceSystemWants,
-} from "./surface-system-program";
+} from "../surface/surface-system-program";
 import {
   surface4SystemProgramMismatch,
   surface4SystemWants,
-} from "./surface-system-program-4d";
+} from "../surface/surface-system-program-4d";
 import { morphSystemOf } from "./state-composition";
 import type { AppState } from "./state-model";
 

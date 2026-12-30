@@ -4,13 +4,13 @@
  * realtime loop runs both back to back; a timeline clip and the offline
  * export call them at virtual times of their own.
  */
-import type { SurfaceCalls } from "./surface-scene";
+import type { SurfaceCalls } from "../surface/surface-scene";
 import type { SceneVeil } from "./picture-scene-veil";
-import type { CameraTween } from "./camera-tween";
+import type { CameraTween } from "../view/camera-tween";
 import { glowExposure } from "./exposure";
-import type { FourDTween, FourDView } from "./four-d-view";
+import type { FourDTween, FourDView } from "../view/four-d-view";
 import type { createPointsCloud } from "./points-cloud";
-import type { CameraPose, OrbitCamera } from "./orbit";
+import type { CameraPose, OrbitCamera } from "../view/orbit";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state-model";
 import type { Ui } from "./ui";

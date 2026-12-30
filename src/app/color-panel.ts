@@ -3,7 +3,7 @@
 import {
   LEGACY_POSITION_AXIS_COLORS,
   type PositionAxisColors,
-} from "../fractal/color";
+} from "../look/color";
 import {
   CUSTOM_PALETTE_ID,
   hexToRgb,
@@ -12,9 +12,9 @@ import {
   type CustomPalette,
   type PaletteSelection,
   type RampPalette,
-} from "../fractal/palette";
-import { resolveBackground, type BackgroundGradient } from "./background";
-import { backgroundStopLabels } from "../fractal/background-shape";
+} from "../look/palette";
+import { resolveBackground, type BackgroundGradient } from "../look/background";
+import { backgroundStopLabels } from "../look/background-shape";
 import { DEFAULT_FLAME_PALETTE } from "./state-params";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";

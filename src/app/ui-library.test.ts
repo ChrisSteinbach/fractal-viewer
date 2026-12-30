@@ -5,7 +5,7 @@ import {
   progressSampledSolidStatus,
   resolveSampledSolidResolution,
 } from "./solid-render-status";
-import { PRESET_NAMES } from "../fractal/presets-catalog";
+import { PRESET_NAMES } from "../examples/presets-catalog";
 import { SURFACE_LIGHTING_STARTERS } from "./surface-lighting-starters";
 import { usePanelMarkup, noopHandlers } from "./ui-panel.fixture";
 

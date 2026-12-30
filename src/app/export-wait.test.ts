@@ -4,7 +4,7 @@ import {
   EXPORT_SAVE_EARLY_LABEL,
 } from "./export-wait";
 import type { ExportWaitDeps, ExportWaitMode } from "./export-wait";
-import type { ExportRun, ExportStop } from "./export-progress";
+import type { ExportRun, ExportStop } from "../browser/export-progress";
 import { RenderSession } from "./render-session";
 
 /**

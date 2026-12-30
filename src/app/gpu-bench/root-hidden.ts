@@ -1,13 +1,13 @@
-import { PRESET_SCHEDULES } from "../../fractal/presets-tables";
-import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
+import { PRESET_SCHEDULES } from "../../examples/presets-tables";
+import { surfaceHasRootOpacity } from "../../look/surface-opacity";
 import type {
   SurfaceDE,
   SurfaceDEBuildOptions,
-} from "../../fractal/surface-de-state";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
-import type { SurfaceGpuKernelOptions } from "../../fractal/surface-de-gpu-options";
-import type { SymmetryParams, Transform } from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
+} from "../../bounds/surface-de-state";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
+import type { SurfaceGpuKernelOptions } from "../../distance/surface-de-gpu-options";
+import type { SymmetryParams, Transform } from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
 import { surfaceChaosKernelSpec, surfaceChaosStateBounds } from "./chaos";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import { surfaceScheduleKernelSpec } from "./schedule";

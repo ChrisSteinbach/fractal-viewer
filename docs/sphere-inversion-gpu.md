@@ -1,7 +1,7 @@
 # Sphere-inversion shader routes (scoping plan)
 
 The written plan for taking the sphere-inversion seed-orbit estimator
-(`docs/sphere-inversion-family.md`, CPU core in `src/fractal/sphere-inversion*.ts`)
+(`docs/sphere-inversion-family.md`, CPU core in the `sphere-inversion*.ts` files)
 onto the Surface tracers in both dimensions. It fixes the WGSL core identity,
 the frozen params wire growth, generator storage and the containing-ball search,
 the f32 soundness argument, hit attribution, the GLSL fallback decision, the
@@ -513,7 +513,7 @@ The WGSL route item lands first; the GLSL item consumes its emitter.
 1. **Pin the pre-change sources.** A test with SHA-256 digests of
    `surfaceDeKernelWgsl` over the seven cores × modes × legal option sweep,
    recorded before any core change. Commit.
-2. **Shared algebra, once.** A new `src/fractal/sphere-inversion-gpu.ts`:
+2. **Shared algebra, once.** A new `sphere-inversion-gpu.ts`:
    - the dialect- and dimension-parameterized emitter
      `sphereInversionShaderSource(dialect, dim)` (fold with radial reject and
      nearest centre, deduplicated cover, transport via
@@ -659,7 +659,7 @@ forward families' move) opened the oct6 pearls at a quarter of the pane.
 ball (the full radius in 4D), the ground-plane choice, no balloon, no trap and
 the construction depth as the preview clamp.
 
-**Slots** (`src/app/surface-slots.ts`, `sphereInversionShadeSlots`). One
+**Slots** (`src/distance/surface-slots.ts`, `sphereInversionShadeSlots`). One
 colour slot per generation, `sphereInversionGenerationSlots(D) = D + 3`,
 spread by `transformColors` exactly as the Points sample spreads them; trap
 coordinates `g / (D + 2)`. ONE material replicated into every slot. No block
@@ -739,7 +739,7 @@ a mid-session device loss fall back to the arm in 3D. 4D stays compute-only,
 refused and disclosed exactly as before.
 
 **What it mirrors.** The arm (`SURFACE_SPHERE_INVERSION` in
-`src/app/surface-material-glsl-sphere-inversion.ts`) is the WGSL `siEstimate`/`siGeneration`/
+`src/surface/surface-material-glsl-sphere-inversion.ts`) is the WGSL `siEstimate`/`siGeneration`/
 `siSeedMember` statement for statement. It is not a fresh transcription of the
 CPU oracle, so its only departures from the CPU estimator are the WGSL core's
 four recorded ones (radial reject + nearest centre, the `1e-6` slack, the
@@ -844,7 +844,7 @@ sentence is unchanged; a capacity refusal names the cap rather than the
 dimension, which in 3D would be a non-explanation. A session that
 loses WebGPU asks the same gate again, so the two moments cannot
 disagree about the reason. The capacity answer itself moved to
-`fractal/surface-sphere-inversion-gpu.ts` — beside the table wire that
+`distance/surface-sphere-inversion-gpu.ts` — beside the table wire that
 determines it, and pure, because the gate imports no Three.js — and returns
 WHICH limit bound (`"dimension" | "generators" | "seedMembers"`) so the
 caller that words the refusal switches exhaustively: a cap added without a

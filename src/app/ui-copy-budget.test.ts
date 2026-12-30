@@ -11,17 +11,20 @@ import {
 } from "./state-subjects";
 import { defaultSphairahedronBlock } from "./sphairahedron-controls";
 import type { AppState } from "./state-model";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { fernSpongeIsolated, gearworks } from "../fractal/presets-compositions";
+import { defaultTransforms } from "../examples/presets-flakes";
+import {
+  fernSpongeIsolated,
+  gearworks,
+} from "../examples/presets-compositions";
 import {
   foldChain,
   hybridChainCube,
   mandelboxClassic,
-} from "../fractal/presets-escape";
-import { mandelboxKifs, swirlPentatopeLens } from "../fractal/presets-surface";
-import { GEAR_SHAPE } from "../fractal/shapes";
-import { resolveTiling } from "../fractal/tiling";
-import type { Transform } from "../fractal/types";
+} from "../examples/presets-escape";
+import { mandelboxKifs, swirlPentatopeLens } from "../examples/presets-surface";
+import { GEAR_SHAPE } from "../shape/shapes";
+import { resolveTiling } from "../shape/tiling";
+import type { Transform } from "../shape/types";
 import { surfaceEligibilityOf } from "./surface-eligibility";
 import { presetMorphHintCopy } from "./preset-morph-marks";
 import { surfaceLegForecastCopy } from "./surface-leg-verdict";

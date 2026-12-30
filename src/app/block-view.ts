@@ -28,12 +28,12 @@
  * mutated in place, and the caller passes the times.
  */
 import { orbitThetaOffset } from "./block-motion";
-import { applyCameraPoseGlide, cameraPoseGlide } from "./camera-tween";
-import type { CameraPoseGlide } from "./camera-tween";
-import { lerpFourDPose, tumbleRotor } from "./four-d-view";
-import type { FourDPose, FourDView } from "./four-d-view";
-import type { CameraPose, OrbitCamera } from "./orbit";
-import type { RotorPair } from "./rotor4";
+import { applyCameraPoseGlide, cameraPoseGlide } from "../view/camera-tween";
+import type { CameraPoseGlide } from "../view/camera-tween";
+import { lerpFourDPose, tumbleRotor } from "../view/four-d-view";
+import type { FourDPose, FourDView } from "../view/four-d-view";
+import type { CameraPose, OrbitCamera } from "../view/orbit";
+import type { RotorPair } from "../view/rotor4";
 
 /** A keyframe's saved view. A document saved without one half keeps the
  * block's view there. */

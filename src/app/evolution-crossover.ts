@@ -9,19 +9,19 @@
  * primary's, and need not be as many. Nothing in this module consults
  * runtime capability, mutates an input, pins an asset, or adds a lineage node.
  */
-import { scenePartsAreNonFlat } from "../fractal/scene-dimension";
-import { mulberry32 } from "../fractal/rng";
+import { scenePartsAreNonFlat } from "../shape/scene-dimension";
+import { mulberry32 } from "../shape/rng";
 import {
   crossSubjects,
   kindOfShape,
   subjectOf,
-} from "../fractal/subject-variation";
+} from "../shape/subject-variation";
 import {
   type HybridSchedule,
   type SymmetryParams,
   type Transform,
-} from "../fractal/types";
-import type { CustomMeshAssetId } from "../fractal/mesh-asset";
+} from "../shape/types";
+import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import {
   assertSceneCustomMeshBudget,
   sceneCustomMeshIds,

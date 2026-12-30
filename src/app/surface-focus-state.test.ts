@@ -1,5 +1,5 @@
-import { pentatope } from "../fractal/presets-flakes";
-import type { Vec3 } from "../fractal/vec";
+import { pentatope } from "../examples/presets-flakes";
+import type { Vec3 } from "../shape/vec";
 import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validation";
 import { decodeScene, encodeScene } from "./persist";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";

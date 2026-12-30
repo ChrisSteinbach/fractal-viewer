@@ -1,5 +1,5 @@
-import { resolveGlass } from "../fractal/glass-settings";
-import { isActiveVariation } from "../fractal/variation-families";
+import { resolveGlass } from "../look/glass-settings";
+import { isActiveVariation } from "../shape/variation-families";
 /**
  * The scene description as PROSE: a short, share-ready paragraph describing
  * the current document — the subject (which family is at work), the object's
@@ -57,21 +57,21 @@ import { isActiveVariation } from "../fractal/variation-families";
 import type { LegendPaletteControl } from "./legend-spec";
 import type { AppState, RenderMode } from "./state-model";
 import { floorOwnerFor, sceneFloor } from "./state-floor";
-import type { PaletteSelection } from "../fractal/palette";
-import type { Transform } from "../fractal/types";
-import { analyzeBulbSystem } from "../fractal/bulb-system";
-import { analyzeEscapeSystem } from "../fractal/escape-de";
-import { analyzeEscapeSystem4 } from "../fractal/escape-de-4d";
+import type { PaletteSelection } from "../look/palette";
+import type { Transform } from "../shape/types";
+import { analyzeBulbSystem } from "../bounds/bulb-system";
+import { analyzeEscapeSystem } from "../distance/escape-de";
+import { analyzeEscapeSystem4 } from "../distance/escape-de-4d";
 import {
   MENGER_TWIST_DEFAULTS,
   resolveMengerTwist,
-} from "../fractal/menger-twist";
-import { isLatticeTilingSpec } from "../fractal/tiling";
+} from "../shape/menger-twist";
+import { isLatticeTilingSpec } from "../shape/tiling";
 import {
   isClassicSurfaceFinish,
   resolveSurfaceFinish,
-} from "../fractal/surface-finish";
-import { twistIsTrivial } from "../fractal/twist";
+} from "../look/surface-finish";
+import { twistIsTrivial } from "../shape/twist";
 
 /** Everything {@link describeScene} reads. The caller supplies the two
  * things a document cannot answer — the session's render mode (never

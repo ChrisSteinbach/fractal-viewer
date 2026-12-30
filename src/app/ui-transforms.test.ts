@@ -6,20 +6,20 @@ import { updateTransform } from "./state-composition";
 import type { AppState } from "./state-model";
 import { decodeScene, encodeScene } from "./persist";
 import { toSnapshot } from "./scene-snapshot";
-import { barnsleyFern } from "../fractal/presets-fern";
-import { defaultTransforms } from "../fractal/presets-flakes";
-import { fernSpongeIsolated } from "../fractal/presets-compositions";
-import { juliaSet } from "../fractal/presets-flame";
-import { mandelboxRings } from "../fractal/presets-escape";
+import { barnsleyFern } from "../examples/presets-fern";
+import { defaultTransforms } from "../examples/presets-flakes";
+import { fernSpongeIsolated } from "../examples/presets-compositions";
+import { juliaSet } from "../examples/presets-flame";
+import { mandelboxRings } from "../examples/presets-escape";
 import {
   swirlPentatopeLens,
   swirlTetrahedronLens,
   woodGrain,
-} from "../fractal/presets-surface";
-import type { Transform } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
+} from "../examples/presets-surface";
+import type { Transform } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
 import { bundledEmitterShape, BUNDLED_EMITTER_SHAPES } from "./bundled-shapes";
-import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../fractal/shapes";
+import { GEAR_SHAPE, STAR_PRISM_SHAPE } from "../shape/shapes";
 import {
   usePanelMarkup,
   editorGroup,

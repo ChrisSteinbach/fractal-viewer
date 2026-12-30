@@ -1,4 +1,4 @@
-import type { ShapeSpec, ShapeTrap } from "../fractal/types";
+import type { ShapeSpec, ShapeTrap } from "../shape/types";
 import { createSubjectEdits } from "./subject-edits";
 import type { AppState } from "./state-model";
 import { initialState } from "./state-initial";

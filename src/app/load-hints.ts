@@ -74,8 +74,8 @@
  * standing extraction discipline; main.ts keeps only the wiring.
  */
 import type { RenderMode } from "./state-model";
-import type { PresetView } from "../fractal/presets-tables";
-import type { FourDPose } from "./four-d-view";
+import type { PresetView } from "../examples/presets-tables";
+import type { FourDPose } from "../view/four-d-view";
 
 /** The two request fields consumption keys on — structurally satisfied by
  * `cloud-worker-core.ts`'s CloudRequest without importing its full wire. */

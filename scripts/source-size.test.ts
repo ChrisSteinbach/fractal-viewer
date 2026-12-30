@@ -7,7 +7,7 @@ import {
 } from "./source-measures.ts";
 
 /**
- * NO FILE OF THE APP OR OF THE FRACTAL CORE MAY OUTGROW ITS LIMIT. Each new
+ * NO FILE MAY OUTGROW ITS LIMIT. Each new
  * feature used to put its state and its rules straight into the biggest files,
  * where no test can reach: from 1 September to 25 December 2026 `main.ts` went
  * from 7,443 lines of code to 11,595, `ui.ts` from 7,074 to 10,308 and
@@ -115,7 +115,7 @@ describe("the size of the source files", () => {
  * Both installation paths set the placement of the active system. Live
  * jobs, previews, samples and retained pictures each have their own writer. */
 it("limits shared SurfaceScene writes to installation and real-light fallback", () => {
-  const surfaceScene = "src/app/surface-scene.ts";
+  const surfaceScene = "src/surface/surface-scene.ts";
   const declaration = parse(surfaceScene, read(surfaceScene)).statements.find(
     (node): node is ts.ClassDeclaration =>
       ts.isClassDeclaration(node) && node.name?.text === "SurfaceScene",
@@ -130,7 +130,7 @@ it("limits shared SurfaceScene writes to installation and real-light fallback", 
       writers.set(field.name.getText(), new Set());
   }
   for (const path of FILES.filter((path) =>
-    path.startsWith("src/app/surface-scene-"),
+    path.startsWith("src/surface/surface-scene-"),
   )) {
     const visit = (node: ts.Node): void => {
       const target =
@@ -170,8 +170,8 @@ it("limits shared SurfaceScene writes to installation and real-light fallback", 
       name + " written in " + [...paths].join(", "),
     ).toBe(true);
     expect([...paths].sort(), name).toEqual([
-      "src/app/surface-scene-compute.ts",
-      "src/app/surface-scene-systems.ts",
+      "src/surface/surface-scene-compute.ts",
+      "src/surface/surface-scene-systems.ts",
     ]);
   }
 });

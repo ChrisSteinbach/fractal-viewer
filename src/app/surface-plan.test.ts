@@ -1,4 +1,4 @@
-import { PRESET_NAMES, type Preset } from "../fractal/presets-catalog";
+import { PRESET_NAMES, type Preset } from "../examples/presets-catalog";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";

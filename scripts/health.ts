@@ -19,6 +19,7 @@ import {
   readResults,
   verdict,
 } from "./health-due.mjs";
+import { type Part, partOf, RENDERERS, SHARED } from "./parts.ts";
 import {
   LONG_FUNCTION,
   measureProject,
@@ -52,14 +53,17 @@ export function sourceNumbers(
   coverage: Coverage,
 ): Map<string, string> {
   const paths = [...files.keys()];
-  const under = (folder: string) =>
-    paths.filter((path) => path.startsWith(folder));
+  const run = (own: (part: Part) => boolean) =>
+    covered(
+      coverage,
+      paths.filter((path) => own(partOf(path))),
+    );
   const draws = (path: string) => /from "three["/]/.test(sources.get(path)!);
   const lines = [...files.values()].map((file) => file.lines);
   const count = (list: readonly unknown[]) => list.length.toLocaleString("en");
   return new Map([
     [
-      "Lines of code in the app and the fractal core",
+      "Lines of code in all parts",
       lines.reduce((sum, own) => sum + own, 0).toLocaleString("en"),
     ],
     [
@@ -89,10 +93,14 @@ export function sourceNumbers(
       count([...new Set([...rest.whole.values()].flat())]),
     ],
     [
-      "Of the fractal core, the unit tests run",
-      covered(coverage, under("src/fractal/")),
+      "Of the parts that renderers share, the unit tests run",
+      run((part) => SHARED.includes(part)),
     ],
-    ["Of the app", covered(coverage, under("src/app/"))],
+    ["Of the renderers", run((part) => RENDERERS.includes(part))],
+    [
+      "Of the app and its scenes",
+      run((part) => ![...SHARED, ...RENDERERS].includes(part)),
+    ],
     ["Of the files with Three.js", covered(coverage, paths.filter(draws))],
   ]);
 }

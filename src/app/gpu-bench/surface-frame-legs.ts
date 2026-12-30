@@ -1,39 +1,39 @@
 /**
  * Whole pictures by the shipped renderer, each held to a coarse march on the CPU.
  */
-import { symmetryRotation4 } from "../../fractal/affine4";
-import { balloonBall, balloonBall4 } from "../../fractal/balloon-ball";
+import { symmetryRotation4 } from "../../shape/affine4";
+import { balloonBall, balloonBall4 } from "../../bounds/balloon-ball";
 import {
   ESCAPE_STEP_SCALE,
   ESCAPE_TIME_ITERATIONS,
   estimateEscapeDistance,
-} from "../../fractal/escape-de";
+} from "../../distance/escape-de";
 import {
   LATTICE_PRESENTATION_RADIUS_MULT,
   intersectLatticePresentation3,
   intersectLatticePresentation4,
   latticeCameraCarrierRadius3,
   latticeCameraCarrierRadius4,
-} from "../../fractal/lattice-march";
-import type { LatticePresentation } from "../../fractal/lattice-march";
-import { deHasFolds } from "../../fractal/surface-de-query";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import { deHasFolds4 } from "../../fractal/surface-de-query-4d";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+} from "../../shape/lattice-march";
+import type { LatticePresentation } from "../../shape/lattice-march";
+import { deHasFolds } from "../../distance/surface-de-query";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import { deHasFolds4 } from "../../distance/surface-de-query-4d";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
   SURFACE_GPU_RAY_PLANE,
-} from "../../fractal/surface-de-gpu-layout";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import type { SurfaceGpuGroundPlane } from "../../fractal/surface-de-gpu-pack";
-import type { SurfaceGpuPose } from "../../fractal/surface-de-gpu-options";
-import { surfaceSwirlAcceptanceScale } from "../../fractal/swirl-lens";
+} from "../../distance/surface-de-gpu-layout";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import type { SurfaceGpuGroundPlane } from "../../distance/surface-de-gpu-pack";
+import type { SurfaceGpuPose } from "../../distance/surface-de-gpu-options";
+import { surfaceSwirlAcceptanceScale } from "../../shape/swirl-lens";
 import type {
   ResolvedFiniteTiling,
   ResolvedLatticeTiling,
-} from "../../fractal/tiling";
+} from "../../shape/tiling";
 import {
   estimateDistance4RefinedTiled,
   estimateDistance4Tiled,
@@ -41,21 +41,21 @@ import {
   estimateDistanceTiled,
   estimateEscapeDistance4Tiled,
   estimateEscapeDistanceTiled,
-} from "../../fractal/tiling-de";
-import type { Transform } from "../../fractal/types";
-import type { Vec3, Vec4 } from "../../fractal/vec";
-import { SurfaceComputeRenderer } from "../surface-compute";
+} from "../../distance/tiling-de";
+import type { Transform } from "../../shape/types";
+import type { Vec3, Vec4 } from "../../shape/vec";
+import { SurfaceComputeRenderer } from "../../surface/surface-compute";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute-types";
-import type { SurfaceComputeTarget } from "../surface-compute-target";
+} from "../../surface/surface-compute-types";
+import type { SurfaceComputeTarget } from "../../surface/surface-compute-target";
 import {
   ifsShadeSlots,
   surfaceSlotColors,
   surfaceSlotMaterials,
   surfaceTrapIndices,
-} from "../surface-slots";
+} from "../../distance/surface-slots";
 import type { ActivityBadge } from "./page";
 import {
   drawSurfaceComputeFrame,

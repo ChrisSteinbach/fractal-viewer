@@ -1,5 +1,5 @@
-import { MUTATION_DOMAINS } from "../fractal/mutate-streams";
-import type { Preset } from "../fractal/presets-catalog";
+import { MUTATION_DOMAINS } from "../remix/mutate-streams";
+import type { Preset } from "../examples/presets-catalog";
 import type { SavedScene } from "./collection";
 import { EvolutionLab } from "./evolution-lab";
 import type { EvolutionPicture } from "./evolution-pictures";
@@ -18,7 +18,7 @@ import type { EvolutionWorkspaceView } from "./evolution-panel";
 /** Custom shapes held right now, so that a scene which leaves the family
  * without letting go of its own shows. */
 const leases = vi.hoisted(() => ({ held: 0 }));
-vi.mock("../fractal/mesh-registry", async (original) => ({
+vi.mock("../shape/mesh-registry", async (original) => ({
   ...(await original<object>()),
   pinCustomMeshAssets: () => {
     let held = true;

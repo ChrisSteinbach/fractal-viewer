@@ -1,8 +1,8 @@
 import type { SavedBlockView } from "./block-view";
 import { BlockViews } from "./block-views";
-import { FourDView } from "./four-d-view";
-import { OrbitCamera } from "./orbit";
-import { identityRotorPair, rotateInPlane, rotorMatrix } from "./rotor4";
+import { FourDView } from "../view/four-d-view";
+import { OrbitCamera } from "../view/orbit";
+import { identityRotorPair, rotateInPlane, rotorMatrix } from "../view/rotor4";
 
 function setUp() {
   const orbit = new OrbitCamera([0, 0, 5]);

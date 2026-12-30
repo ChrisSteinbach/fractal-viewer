@@ -1,14 +1,14 @@
-import type { Vec3 } from "../fractal/vec";
-import type { ExportRun } from "./export-progress";
-import { TIER_SETTLE_MS } from "./render-tier";
+import type { Vec3 } from "../shape/vec";
+import type { ExportRun } from "../browser/export-progress";
+import { TIER_SETTLE_MS } from "../surface/render-tier";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "./surface-compute-types";
-import type { SurfaceComputeRenderer } from "./surface-compute";
+} from "../surface/surface-compute-types";
+import type { SurfaceComputeRenderer } from "../surface/surface-compute";
 import { SurfaceFrames, type SurfaceFramesDeps } from "./surface-frames";
 import { noSurfaceSession } from "./surface-session-facts";
-import type { SurfaceParams } from "./surface-params";
+import type { SurfaceParams } from "../surface/surface-params";
 
 const turn = () => new Promise<void>((resolve) => setTimeout(resolve));
 

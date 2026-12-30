@@ -77,19 +77,19 @@ import {
   escapeSetContains,
   estimateEscapeDistance,
   probeEscapeFill,
-} from "../src/fractal/escape-de";
-import type { EscapeDE } from "../src/fractal/escape-de";
-import { mulberry32 } from "../src/fractal/rng";
-import { analyzeSurfaceSystem } from "../src/fractal/surface-de-prepare";
+} from "../src/distance/escape-de";
+import type { EscapeDE } from "../src/distance/escape-de";
+import { mulberry32 } from "../src/shape/rng";
+import { analyzeSurfaceSystem } from "../src/bounds/surface-de-prepare";
 import {
   SURFACE_FOLD_BOXFOLD,
   SURFACE_FOLD_SPHEREFOLD,
-} from "../src/fractal/surface-de-state";
+} from "../src/bounds/surface-de-state";
 import type {
   SymmetryParams,
   Transform,
   VariationType,
-} from "../src/fractal/types";
+} from "../src/shape/types";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { DistanceEstimator, PanelStats, Vec3 } from "./de-preview";
 import { sampleSetExtent, SET_SAMPLE_POINTS } from "./set-extent";

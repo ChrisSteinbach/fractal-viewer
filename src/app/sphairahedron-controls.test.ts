@@ -1,8 +1,8 @@
 import {
   resolveSphairahedron,
   type SphairahedronAuthored,
-} from "../fractal/sphairahedron";
-import { SPHAIRAHEDRON_FAMILIES } from "../fractal/sphairahedron-geometry";
+} from "../shape/sphairahedron";
+import { SPHAIRAHEDRON_FAMILIES } from "../shape/sphairahedron-geometry";
 import {
   defaultSphairahedronBlock,
   sphairahedronControlNotes,

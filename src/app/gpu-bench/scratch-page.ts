@@ -2,65 +2,65 @@
  * The page behind `npm run gpu:scratch`: one scene, one picture, for whoever works
  * on one of Surface's kernels.
  */
-import { estimateBulbDistance } from "../../fractal/bulb-de";
-import type { BulbDE } from "../../fractal/bulb-de";
+import { estimateBulbDistance } from "../../distance/bulb-de";
+import type { BulbDE } from "../../distance/bulb-de";
 import {
   ESCAPE_TIME_ITERATIONS,
   estimateEscapeDistance,
-} from "../../fractal/escape-de";
-import type { EscapeDE } from "../../fractal/escape-de";
-import type { EscapeDE4 } from "../../fractal/escape-de-4d";
-import { estimateMengerDistance } from "../../fractal/menger-de";
-import type { MengerDE } from "../../fractal/menger-de";
-import type { MengerDE4 } from "../../fractal/menger-de-4d";
-import { sphereInversionGenerationSlots } from "../../fractal/sphere-inversion";
-import type { SphereInversionDE } from "../../fractal/sphere-inversion";
-import { SURFACE_FOLD_BEAM_WIDTH } from "../../fractal/surface-de-state";
+} from "../../distance/escape-de";
+import type { EscapeDE } from "../../distance/escape-de";
+import type { EscapeDE4 } from "../../distance/escape-de-4d";
+import { estimateMengerDistance } from "../../shape/menger-de";
+import type { MengerDE } from "../../shape/menger-de";
+import type { MengerDE4 } from "../../shape/menger-de-4d";
+import { sphereInversionGenerationSlots } from "../../shape/sphere-inversion";
+import type { SphereInversionDE } from "../../shape/sphere-inversion";
+import { SURFACE_FOLD_BEAM_WIDTH } from "../../bounds/surface-de-state";
 import {
   estimateDistance,
   estimateDistanceRefined,
-} from "../../fractal/surface-de";
-import type { SurfaceDE } from "../../fractal/surface-de-state";
-import type { SurfaceDE4 } from "../../fractal/surface-de-state-4d";
+} from "../../distance/surface-de";
+import type { SurfaceDE } from "../../bounds/surface-de-state";
+import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 import {
   SURFACE_GPU_HIT_FLOOR,
   SURFACE_GPU_MAP_VEC4,
-} from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/surface-de-gpu-layout";
 import {
   packBulbGpuParams,
   packEscapeGpuMaps,
   packEscapeGpuParams,
-} from "../../fractal/surface-de-gpu-pack";
+} from "../../distance/surface-de-gpu-pack";
 import {
   packEscape4GpuMaps,
   packEscape4GpuParams,
-} from "../../fractal/surface-de-gpu-pack4";
+} from "../../distance/surface-de-gpu-pack4";
 import {
   packMenger4GpuParams,
   packMengerGpuParams,
-} from "../../fractal/surface-de-gpu-pack-subjects";
-import { surfaceDeKernelWgsl } from "../../fractal/surface-de-gpu";
-import type { SurfaceGpu4View } from "../../fractal/surface-de-gpu-pack4";
-import { surfaceHasRootOpacity } from "../../fractal/surface-opacity";
+} from "../../distance/surface-de-gpu-pack-subjects";
+import { surfaceDeKernelWgsl } from "../../distance/surface-de-gpu";
+import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
+import { surfaceHasRootOpacity } from "../../look/surface-opacity";
 import type {
   HybridSchedule,
   SymmetryParams,
   Transform,
-} from "../../fractal/types";
-import type { Vec3 } from "../../fractal/vec";
-import { SURFACE_COMPUTE_WORKGROUP_SIZE } from "../surface-compute-batches";
-import { SurfaceComputeRenderer } from "../surface-compute";
-import type { SurfaceComputeAnyTarget } from "../surface-compute-target";
+} from "../../shape/types";
+import type { Vec3 } from "../../shape/vec";
+import { SURFACE_COMPUTE_WORKGROUP_SIZE } from "../../surface/surface-compute-batches";
+import { SurfaceComputeRenderer } from "../../surface/surface-compute";
+import type { SurfaceComputeAnyTarget } from "../../surface/surface-compute-target";
 import type {
   SurfaceComputeFrame,
   SurfaceComputeFrameSpec,
-} from "../surface-compute-types";
+} from "../../surface/surface-compute-types";
 import type { SurfaceRouteKind } from "../surface-eligibility-types";
 import {
   sphereInversionShadeSlots,
   surfaceSlotColors,
   surfaceTrapIndices,
-} from "../surface-slots";
+} from "../../distance/surface-slots";
 import { surfaceChaosKernelSpec, surfaceChaosStateBounds } from "./chaos";
 import { surfaceCondensationKernelSpec } from "./condensation";
 import { addActivityBadge, describeError, requireElement } from "./page";

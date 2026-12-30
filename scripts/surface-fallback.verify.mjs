@@ -41,9 +41,9 @@
  *      attractor), analyzeEscapeSystem accepts (the canonical Mandelbox
  *      escape-time set) -- the user's original repro class. No built-in
  *      preset qualifies (checked against every entry in
- *      src/fractal/presets-catalog.ts), so this is loaded via a minted `#v1=`
+ *      src/examples/presets-catalog.ts), so this is loaded via a minted `#v1=`
  *      hash.
- *   c. a fold IFS class: src/fractal/presets-surface.ts's `mandelboxKifs()`
+ *   c. a fold IFS class: src/examples/presets-surface.ts's `mandelboxKifs()`
  *      ("Mandelbox KIFS") — twelve maps, each exactly one fold-family
  *      variation, contracting -> analyzeSurfaceSystem eligible with
  *      `deHasFolds` true, i.e. the fold-descent GLSL variant, which links

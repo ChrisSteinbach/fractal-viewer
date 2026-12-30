@@ -1,5 +1,5 @@
 /** Symmetry and space tiling including the optional clipping shape. */
-import type { SymmetryPlane } from "../fractal/types";
+import type { SymmetryPlane } from "../shape/types";
 import {
   LATTICE_CELL_SCALE_DEFAULT,
   LATTICE_CELL_SCALE_MAX,
@@ -11,8 +11,8 @@ import {
   bundledShapeForShape,
   type BundledShapeKind,
 } from "./bundled-shapes";
-import { isLatticeTilingSpec, TILING_GROUPS } from "../fractal/tiling";
-import { clamp } from "../fractal/vec";
+import { isLatticeTilingSpec, TILING_GROUPS } from "../shape/tiling";
+import { clamp } from "../shape/vec";
 import { PARAM } from "./state-params";
 import { setTiling } from "./state-subjects";
 import { systemIsNonFlat } from "./state-view";

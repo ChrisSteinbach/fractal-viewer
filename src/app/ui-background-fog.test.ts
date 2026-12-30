@@ -4,10 +4,10 @@ import { initialState } from "./state-initial";
 import { setBackgroundFlamePaletteId, setBackgroundShape } from "./state-look";
 import { setBackgroundMode } from "./on-screen";
 import type { AppState } from "./state-model";
-import { BACKGROUND_MODES } from "./background";
-import { BACKGROUND_SHAPES } from "../fractal/background-shape";
-import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../fractal/palette";
-import type { RampPalette } from "../fractal/palette";
+import { BACKGROUND_MODES } from "../look/background";
+import { BACKGROUND_SHAPES } from "../look/background-shape";
+import { CUSTOM_PALETTE_ID, FLAME_PALETTE_IDS } from "../look/palette";
+import type { RampPalette } from "../look/palette";
 import {
   usePanelMarkup,
   nonFlatTransforms,
@@ -33,7 +33,7 @@ describe("background select menu", () => {
 
 describe("background shape select menu", () => {
   // Same discipline as the background mode menu above, pinned against
-  // BACKGROUND_SHAPES (fractal/background-shape.ts) rather than
+  // BACKGROUND_SHAPES (look/background-shape.ts) rather than
   // BACKGROUND_MODES — the shape is a separate, orthogonal vocabulary.
   it("offers exactly the registered background shapes, in order", () => {
     const values = Array.from(

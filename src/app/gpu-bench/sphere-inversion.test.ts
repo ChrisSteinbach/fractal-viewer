@@ -2,11 +2,11 @@ import {
   SPHERE_INVERSION_GPU_SLACK,
   packSphereInversionGpuTables,
   sphereInversionF32,
-} from "../../fractal/surface-sphere-inversion-gpu";
+} from "../../distance/surface-sphere-inversion-gpu";
 import {
   SURFACE_GPU_RAY_HIT,
   SURFACE_GPU_RAY_MISS,
-} from "../../fractal/surface-de-gpu-layout";
+} from "../../distance/surface-de-gpu-layout";
 import {
   SI_BENCH_DEEP_QUERIES,
   SI_BENCH_MARCH_QUERIES,

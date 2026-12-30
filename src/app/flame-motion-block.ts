@@ -16,10 +16,10 @@
  * was started with. A leg that changes one of them goes through the backdrop
  * instead (leg-dip.ts).
  */
-import { toTransform4 } from "../fractal/affine4";
-import { flameLookMorph, type FlameLook } from "../fractal/flame-look-morph";
-import { lerpSystem, type MorphSystem } from "../fractal/morph";
-import { resolvePalette } from "../fractal/palette";
+import { toTransform4 } from "../shape/affine4";
+import { flameLookMorph, type FlameLook } from "../flame/flame-look-morph";
+import { lerpSystem, type MorphSystem } from "../remix/morph";
+import { resolvePalette } from "../look/palette";
 import {
   blockSegments,
   MOTION_BLOCK_LIVE_COMMIT_MS,
@@ -28,8 +28,8 @@ import {
 } from "./block-motion";
 import type { BlockView, SavedBlockView } from "./block-view";
 import type { BlockViews } from "./block-views";
-import type { FlameWorkerCommand } from "./flame-worker-protocol";
-import { smoothstep } from "../fractal/vec";
+import type { FlameWorkerCommand } from "../flame/flame-worker-protocol";
+import { smoothstep } from "../shape/vec";
 import { toSnapshot } from "./scene-snapshot";
 import type { FractalScene } from "./scene";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";

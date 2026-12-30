@@ -1,12 +1,12 @@
-import { CUSTOM_PALETTE_ID, hexToRgb } from "../fractal/palette";
-import type { PaletteSelection } from "../fractal/palette";
-import { COLOR_MODES, FOUR_D_COLOR_MODES } from "../fractal/types";
+import { CUSTOM_PALETTE_ID, hexToRgb } from "../look/palette";
+import type { PaletteSelection } from "../look/palette";
+import { COLOR_MODES, FOUR_D_COLOR_MODES } from "../shape/types";
 import type {
   ColorMode,
   DepthLift,
   FourDColorMode,
   Transform,
-} from "../fractal/types";
+} from "../shape/types";
 import {
   BALLOON_PALETTE_IDS,
   BALLOON_PALETTE_INHERIT,
@@ -24,21 +24,18 @@ import {
   PARAM,
   clampToSpec,
 } from "./state-params";
-import { RENDER_STYLES } from "./points-style";
+import { RENDER_STYLES } from "../points/points-style";
 import type { BalloonPaletteSelection, RenderMode } from "./state-model";
-import type { RenderStyle } from "./points-style";
+import type { RenderStyle } from "../points/points-style";
 import { sanitizedMode } from "./collection";
-import {
-  MAX_TRANSFORMS,
-  resolveFinalColor,
-} from "../fractal/chaos-game-prepare";
-import type { SphereInversionAuthored } from "../fractal/sphere-inversion";
-import { compactGlass, type GlassSettings } from "../fractal/glass-settings";
-import type { TwistAuthored } from "../fractal/twist";
-import type { MengerTwistAuthored } from "../fractal/menger-twist";
-import type { SphairahedronAuthored } from "../fractal/sphairahedron";
-import type { CondensationDepthBand } from "../fractal/condensation-de";
-import { pureSwirlFinal } from "../fractal/swirl-lens";
+import { MAX_TRANSFORMS, resolveFinalColor } from "../chaos/chaos-game-prepare";
+import type { SphereInversionAuthored } from "../shape/sphere-inversion";
+import { compactGlass, type GlassSettings } from "../look/glass-settings";
+import type { TwistAuthored } from "../shape/twist";
+import type { MengerTwistAuthored } from "../shape/menger-twist";
+import type { SphairahedronAuthored } from "../shape/sphairahedron";
+import type { CondensationDepthBand } from "../shape/condensation-de";
+import { pureSwirlFinal } from "../shape/swirl-lens";
 import { sceneHasCustomMeshes } from "./scene-mesh-assets";
 import type { SceneSnapshot } from "./scene-snapshot";
 import { round4 } from "./persist-wire";

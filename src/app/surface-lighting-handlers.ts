@@ -2,10 +2,10 @@
  * The panel's lighting edits for Surface: the authored rig, Real light, the
  * ready-made starters, the light markers and the preview tier.
  */
-import type { SurfaceCalls } from "./surface-scene";
-import { surfaceExposureStops } from "../fractal/real-light";
-import { resolveSurfaceExposure } from "../fractal/surface-exposure";
-import { surfaceLightingEqual } from "../fractal/surface-lighting";
+import type { SurfaceCalls } from "../surface/surface-scene";
+import { surfaceExposureStops } from "../surface/real-light";
+import { resolveSurfaceExposure } from "../surface/surface-exposure";
+import { surfaceLightingEqual } from "../look/surface-lighting";
 import { setSurfaceLighting, setSurfaceRealLight } from "./state-renderers";
 import type { AppState } from "./state-model";
 import {

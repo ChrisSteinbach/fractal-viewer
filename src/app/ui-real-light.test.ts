@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { DEFAULT_SURFACE_LIGHTING } from "../fractal/surface-lighting";
-import type { SurfaceFinish } from "../fractal/types";
+import { DEFAULT_SURFACE_LIGHTING } from "../look/surface-lighting";
+import type { SurfaceFinish } from "../shape/types";
 import indexHtml from "./index.html?raw";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
-import type { SurfaceParams } from "./surface-params";
+import type { SurfaceParams } from "../surface/surface-params";
 import { Ui } from "./ui";
 
 const parsed = new DOMParser().parseFromString(indexHtml, "text/html");

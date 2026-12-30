@@ -7,7 +7,7 @@ of this page's lamps and camera exposure: `docs/surface-real-light.md`.
 
 **A lighting rig may carry a camera exposure. It replaces the last step, from
 averaged light to screen color, and nothing before it.** Module:
-`src/fractal/surface-exposure.ts`.
+`src/surface/surface-exposure.ts`.
 
 WHY. The classic last step clips: light brighter than white is white, the
 rest takes a 2.2 power. A fifth of Menger cathedral is then near black, and
@@ -812,7 +812,7 @@ integration or the final production-browser checks.
 
 ## Production transport and wire
 
-`src/fractal/surface-lighting.ts` owns the authored schema, render domains and
+`src/look/surface-lighting.ts` owns the authored schema, render domains and
 uniform lanes. `surface-lighting-shader.ts` emits one transport body in GLSL and
 WGSL. Its visibility callback evaluates the public displayed DE, including a
 posed 4D slice or supported slab, lens, Balloon union and tiling. A lattice clips

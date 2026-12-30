@@ -21,7 +21,7 @@ import {
   type HSphere,
   type SphScene,
 } from "./sphairahedron-orbit";
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 
 export interface SphPanelSpec {
   kind: "cube1" | "cube4" | "cube9" | "tetra333" | "prism2" | "tetra4";

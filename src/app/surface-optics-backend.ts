@@ -4,7 +4,7 @@ import {
   SPHERE_INVERSION_DEFAULTS,
   sphereInversionAuthorsOptics,
   type SphereInversionAuthored,
-} from "../fractal/sphere-inversion";
+} from "../shape/sphere-inversion";
 
 /** The seed kinds whose glass the look gate RENDERED (the pearls are balls,
  * the lace is a shell). The signed field is sound for a cut shell too — its

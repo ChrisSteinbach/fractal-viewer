@@ -4,8 +4,8 @@ import {
   PRESET_NAMES,
   presetTransforms,
   type Preset,
-} from "../fractal/presets-catalog";
-import type { Transform } from "../fractal/types";
+} from "../examples/presets-catalog";
+import type { Transform } from "../shape/types";
 import { decodeScene } from "./persist";
 import type { SceneSnapshot } from "./scene-snapshot";
 

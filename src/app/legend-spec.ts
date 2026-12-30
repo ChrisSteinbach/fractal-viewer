@@ -4,14 +4,14 @@ import {
   transformColors,
   W_SIDE_PALETTES,
   wRampColor,
-} from "../fractal/color";
-import { glassTint, resolveGlass } from "../fractal/glass-settings";
-import type { PositionAxisColors } from "../fractal/color";
-import { buildPaletteLUT, resolvePalette } from "../fractal/palette";
-import type { PaletteSelection, PaletteSpec } from "../fractal/palette";
-import type { Transform, WDepthColorMode } from "../fractal/types";
-import type { Vec3 } from "../fractal/vec";
-import { to255 } from "../fractal/vec";
+} from "../look/color";
+import { glassTint, resolveGlass } from "../look/glass-settings";
+import type { PositionAxisColors } from "../look/color";
+import { buildPaletteLUT, resolvePalette } from "../look/palette";
+import type { PaletteSelection, PaletteSpec } from "../look/palette";
+import type { Transform, WDepthColorMode } from "../shape/types";
+import type { Vec3 } from "../shape/vec";
+import { to255 } from "../shape/vec";
 import type { AppState } from "./state-model";
 import { surfaceColorLUT } from "./control-spec-color";
 import { glassColorRoute } from "./glass-source";
@@ -19,8 +19,8 @@ import { surfaceEligibilityOf } from "./surface-eligibility";
 import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
-} from "../fractal/sphere-inversion";
-import { resolveSphairahedron } from "../fractal/sphairahedron";
+} from "../shape/sphere-inversion";
+import { resolveSphairahedron } from "../shape/sphairahedron";
 
 /**
  * The color legend as DATA: what the panel's unobtrusive key for "what do the

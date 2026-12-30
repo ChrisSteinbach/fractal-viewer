@@ -1,8 +1,5 @@
 /** What the Evolution Lab's dialog shows and says, out of the Lab's state. */
-import {
-  MUTATION_DOMAINS,
-  type MutationDomain,
-} from "../fractal/mutate-streams";
+import { MUTATION_DOMAINS, type MutationDomain } from "../remix/mutate-streams";
 import { breedingObstacle } from "./evolution-breeding";
 import type { EvolutionChildRefusal } from "./evolution-candidate";
 import type {

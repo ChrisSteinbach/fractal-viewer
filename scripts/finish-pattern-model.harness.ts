@@ -10,7 +10,7 @@ import {
   patternDetailGate,
   patternMacroSample,
   type PatternKind,
-} from "../src/fractal/surface-pattern";
+} from "../src/look/surface-pattern";
 import type { Vec3 } from "./de-preview";
 
 const base: Vec3 = [0.78, 0.61, 0.42];

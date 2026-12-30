@@ -1,10 +1,10 @@
-import type { Preset } from "../fractal/presets-catalog";
+import type { Preset } from "../examples/presets-catalog";
 import {
   GEAR_SHAPE,
   ORBIT_RING_SHAPE,
   STAR_PRISM_SHAPE,
-} from "../fractal/shapes";
-import type { TwistAuthored } from "../fractal/twist";
+} from "../shape/shapes";
+import type { TwistAuthored } from "../shape/twist";
 import { glassDocumentRefusal } from "./glass-view";
 import { glassFamily, glassFormula } from "./glass-source";
 import { presetLoadState } from "./preset-load";

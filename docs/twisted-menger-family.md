@@ -5,7 +5,7 @@ The "Menger Sponge with rotation applied to point p" —
 `output/fractals/mengersponge1.png` — as a first-class render family: the
 classic mod-based carve SDF with a fixed rigid twist applied to the query
 point between carve levels. This page is the family's evidence record; the
-rules live in `AGENTS.md`, the vocabulary in `src/fractal/menger-twist.ts`,
+rules live in `AGENTS.md`, the vocabulary in `src/shape/menger-twist.ts`,
 and the estimators in `menger-de.ts`/`menger-de-4d.ts`.
 
 ## The construction, source-verified

@@ -18,12 +18,12 @@
  *
  * This file is deliberately not named `*.harness.ts`: it carries no
  * `describe`/`it` blocks of its own, so importing it (from either harness,
- * or from a `src/fractal/*.test.ts` regression test) never registers extra
+ * or from a regression test in `src/`) never registers extra
  * suites and never pulls the harness config's 900s timeout into a normal
  * `npm test` run.
  */
-import type { SurfaceDE, SurfaceDEMap } from "../src/fractal/surface-de-state";
-import type { Transform } from "../src/fractal/types";
+import type { SurfaceDE, SurfaceDEMap } from "../src/bounds/surface-de-state";
+import type { Transform } from "../src/shape/types";
 
 /** Wrap a DE's maps so every `invM` read (one per inverse-affine
  * application in the estimators) bumps a counter — cost measured on the

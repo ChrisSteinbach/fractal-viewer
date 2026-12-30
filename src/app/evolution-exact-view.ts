@@ -8,9 +8,9 @@ import {
   MIN_PHI,
   MIN_RADIUS,
   type CameraPose,
-} from "./orbit";
-import type { FourDPose } from "./four-d-view";
-import type { RotorPair } from "./rotor4";
+} from "../view/orbit";
+import type { FourDPose } from "../view/four-d-view";
+import type { RotorPair } from "../view/rotor4";
 import { CAMERA_TARGET_LIMIT } from "./persist-view";
 import {
   boolean,

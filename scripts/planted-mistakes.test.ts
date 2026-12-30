@@ -62,7 +62,7 @@ describe("plant", () => {
 });
 
 describe("sample", () => {
-  const places = ["src/app/a.ts", "src/fractal/b.ts"].flatMap((path) =>
+  const places = ["src/app/a.ts", "src/shape/b.ts"].flatMap((path) =>
     placesIn(path, "const f = (a, b) => a < b && a > 0 && a === b;"),
   );
   const names = (seed: number) =>
@@ -70,7 +70,7 @@ describe("sample", () => {
       ({ path, column }) => `${path}:${String(column)}`,
     );
 
-  it("takes half from the app and half from the core, none of them twice", () => {
+  it("takes half from the app and half from the rest, none of them twice", () => {
     expect(names(1).filter((name) => name.startsWith("src/app/"))).toHaveLength(
       3,
     );
@@ -86,22 +86,22 @@ describe("sample", () => {
 describe("ownTests", () => {
   const tests = [
     "src/app/ui.test.ts",
-    "src/fractal/surface-de.test.ts",
-    "src/fractal/surface-de-4d.test.ts",
-    "src/fractal/surface-density.test.ts",
-    "src/fractal/toast.test.ts",
+    "src/distance/surface-de.test.ts",
+    "src/distance/surface-de-4d.test.ts",
+    "src/distance/surface-density.test.ts",
+    "src/distance/toast.test.ts",
   ];
 
   it("takes the tests that carry the file's name", () => {
-    expect(ownTests("src/fractal/surface-de-4d.ts", tests)).toEqual([
-      "src/fractal/surface-de-4d.test.ts",
+    expect(ownTests("src/distance/surface-de-4d.ts", tests)).toEqual([
+      "src/distance/surface-de-4d.test.ts",
     ]);
   });
 
   it("takes those of the nearest family where a file has none", () => {
-    expect(ownTests("src/fractal/surface-de-stamps.ts", tests)).toEqual([
-      "src/fractal/surface-de.test.ts",
-      "src/fractal/surface-de-4d.test.ts",
+    expect(ownTests("src/distance/surface-de-stamps.ts", tests)).toEqual([
+      "src/distance/surface-de.test.ts",
+      "src/distance/surface-de-4d.test.ts",
     ]);
   });
 

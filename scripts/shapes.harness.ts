@@ -1,5 +1,5 @@
 /**
- * Visual + extent proof for the shape library (`src/fractal/shapes.ts`):
+ * Visual + extent proof for the shape library (`src/shape/shapes.ts`):
  * march the SDFs on the CPU and write the picture out, splat the samplers
  * beside them, and measure fill/reach with the shared instrument.
  *
@@ -70,13 +70,13 @@ import {
   prepareShapeSampler,
   shapeBoundingRadius,
   shapeSdf,
-} from "../src/fractal/shapes";
-import type { ShapeSpec } from "../src/fractal/types";
-import { meshAsset } from "../src/fractal/mesh-registry";
-import { meshContainsPoint } from "../src/fractal/mesh-query";
-import type { MeshAssetId } from "../src/fractal/mesh-asset";
-import { mulberry32 } from "../src/fractal/rng";
-import type { Rng } from "../src/fractal/rng";
+} from "../src/shape/shapes";
+import type { ShapeSpec } from "../src/shape/types";
+import { meshAsset } from "../src/shape/mesh-registry";
+import { meshContainsPoint } from "../src/shape/mesh-query";
+import type { MeshAssetId } from "../src/shape/mesh-asset";
+import { mulberry32 } from "../src/shape/rng";
+import type { Rng } from "../src/shape/rng";
 import { renderPreview, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 import { sampleSetExtent } from "./set-extent";

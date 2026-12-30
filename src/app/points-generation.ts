@@ -1,17 +1,21 @@
 /** The requested cloud, from discrete replacements and coalesced edits to
  * frame-by-frame morph samples. Only the terminal sample owns a load's fit.
  * The displayed picture stays in points-cloud until the worker replies. */
-import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../fractal/mesh-asset";
-import type { SerializedPreparedMeshAsset } from "../fractal/mesh-registry";
-import type { MorphSystem } from "../fractal/morph";
+import { MAX_CUSTOM_MESH_RUNTIME_ASSETS } from "../shape/mesh-asset";
+import type { SerializedPreparedMeshAsset } from "../shape/mesh-registry";
+import type { MorphSystem } from "../remix/morph";
 import {
   CloudGenerator,
   type CloudGeneratorDeps,
   type CloudParams,
-} from "./cloud-generator";
+} from "../points/cloud-generator";
 import { documentCloudParams } from "./cloud-request";
-import { MorphTween, MORPH_TWEEN_MS, type MorphSample } from "./morph-tween";
-import { MorphBudget } from "./morph-budget";
+import {
+  MorphTween,
+  MORPH_TWEEN_MS,
+  type MorphSample,
+} from "../remix/morph-tween";
+import { MorphBudget } from "../remix/morph-budget";
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import { createFrameCoalescer } from "./regen-scheduler";
 import { sceneCustomMeshIds } from "./scene-mesh-assets";

@@ -17,7 +17,7 @@
  * frames, with the piece and without it. The printed difference is what that
  * costs against A's recipe, which blends only where a ray meets the piece.
  */
-import { resolvePlotWeight } from "../src/fractal/chaos-game-prepare";
+import { resolvePlotWeight } from "../src/chaos/chaos-game-prepare";
 import { PREVIEW_HIT, writeLabeledContactSheet } from "./de-preview";
 import type { PanelStats } from "./de-preview";
 import {

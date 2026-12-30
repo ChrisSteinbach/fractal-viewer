@@ -252,7 +252,7 @@ Both tracers' `void main()` used to open with its own literal
 `mix(uBgBottom, uBgTop, clamp(vUv.y, 0.0, 1.0))`. That line is now
 `mix(uBgBottom, uBgTop, backgroundShapeT(vUv))`, where `backgroundShapeT`
 is spliced in verbatim (beside `envTint`, declared before both the
-ground-plane arm and `main()`) from `fractal/background-shape.ts` — the
+ground-plane arm and `main()`) from `look/background-shape.ts` — the
 one shape definition every mirror (these two GLSL tracers, the WGSL
 compute kernel, the voxel raymarcher, the canvas 2D backdrop, and the fog
 midpoint) now reads. `vUv` already IS the full-image UV for these
@@ -528,7 +528,7 @@ wrapper already computes) restricts the mix to the echo term alone, so a
 fractal-term hit is untouched at any strength.
 
 **`SURFACE_FINISH`**: `resolveVariantArms`' sixth JS-resolved key, the
-per-transform surface FINISH — `fractal/surface-finish.ts`'s five fields
+per-transform surface FINISH — `look/surface-finish.ts`'s five fields
 (specular, shininess, metalness, reflect, transmit) replacing the shading
 site's FIXED Blinn-Phong lines. It is the first arm that composes with
 EVERYTHING: `surfaceFragmentResolvedFor` refuses nothing new — escape,
@@ -913,7 +913,7 @@ it. A gate 855 B from firing would fail CI for a non-hazard.
 
 THE CONFLATION HAD SPREAD OUTSIDE THESE TWO MODULES, which a sweep for
 stale FIGURES would have missed and a sweep for the mistake found:
-`src/fractal/background-shape.ts` justified keeping one comment short
+`src/look/background-shape.ts` justified keeping one comment short
 because "`surface-material-4d.ts` has only ~2.8 KB of headroom under the
 `SURFACE_GLSL_STRIP_BYTES` 64 KB source-size cliff". The headroom is
 3,148 B, and the threshold is not a cliff — crossing it costs the 4D plain
@@ -1095,7 +1095,7 @@ second additively-independent arm measured across every pairing in both
 states: the same fifteen variants as the finish table, pattern off and
 on, against the previous table's figures. "Off" is byte-identical to
 the pre-pattern build — pinned by commit-hash baselines in
-`src/app/surface-pattern-baseline.ts`, generated from the pre-pattern
+`src/surface/surface-pattern-baseline.ts`, generated from the pre-pattern
 tree (8f5fb4d) — and "on" is what a document authors a pattern from then.
 
 | variant               | off resolved | off emitted | on resolved | on emitted | Δ resolved |
@@ -1119,7 +1119,7 @@ tree (8f5fb4d) — and "on" is what a document authors a pattern from then.
 Four things the table says.
 
 **(1) The off column is the pre-pattern tree to the byte.** Every row
-matches the hash baselines in `src/app/surface-pattern-baseline.ts` —
+matches the hash baselines in `src/surface/surface-pattern-baseline.ts` —
 generated from the actual pre-.5 tree (8f5fb4d) — resolved AND emitted,
 across every 3D pairing × finish and every 4D arm × finish. (The finish
 table above this one shows slightly smaller plane rows: those figures
@@ -1622,7 +1622,7 @@ verbatim:
 
 Both fragment tracers write the background sidecar's alpha on every terminal
 path. `uFocusPlane.xyz` is normalized camera-forward and `.w` is the projected
-depth of the active enclosing-ball centre. Covered fractal/balloon hits use the
+depth of the active enclosing-ball centre. Covered shape/balloon hits use the
 actual winning hit position; the analytic floor uses its plane intersection;
 miss, exhausted, and target-prefill paths use the far sentinel. The signed CoC
 is normalized by `uVisibleRadius`, so the focal region follows the active

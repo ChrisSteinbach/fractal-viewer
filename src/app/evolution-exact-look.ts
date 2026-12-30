@@ -1,6 +1,6 @@
 /** Exact crossover checks for the look blocks and their vocabulary: palettes,
  * axis colors, the background, tints and the kaleidoscope symmetry. */
-import { SYMMETRY_PLANES, type SymmetryParams } from "../fractal/types";
+import { SYMMETRY_PLANES, type SymmetryParams } from "../shape/types";
 import {
   CUSTOM_PALETTE_ID,
   FLAME_PALETTE_IDS,
@@ -11,14 +11,14 @@ import {
   type CustomPalette,
   type PaletteSelection,
   type RampPalette,
-} from "../fractal/palette";
-import type { PositionAxisColors } from "../fractal/color";
-import { BACKGROUND_SHAPES } from "../fractal/background-shape";
+} from "../look/palette";
+import type { PositionAxisColors } from "../look/color";
+import { BACKGROUND_SHAPES } from "../look/background-shape";
 import {
   BACKGROUND_MODES,
   type BackgroundGradient,
   type BackgroundParams,
-} from "./background";
+} from "../look/background";
 import { PARAM } from "./state-params";
 import {
   array,

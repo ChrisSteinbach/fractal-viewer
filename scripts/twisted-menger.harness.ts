@@ -30,13 +30,13 @@ import {
   estimateMengerDistance,
   MENGER_STEP_SCALE,
   mengerSetContains,
-} from "../src/fractal/menger-de";
-import type { MengerDE } from "../src/fractal/menger-de";
-import { resolveMengerTwist } from "../src/fractal/menger-twist";
-import type { MengerTwistAuthored } from "../src/fractal/menger-twist";
+} from "../src/shape/menger-de";
+import type { MengerDE } from "../src/shape/menger-de";
+import { resolveMengerTwist } from "../src/shape/menger-twist";
+import type { MengerTwistAuthored } from "../src/shape/menger-twist";
 import { renderPreview, writeContactSheet } from "./de-preview";
 import type { PanelStats, Vec3 } from "./de-preview";
-import { mulberry32 } from "../src/fractal/rng";
+import { mulberry32 } from "../src/shape/rng";
 
 const SIZE = 420;
 
