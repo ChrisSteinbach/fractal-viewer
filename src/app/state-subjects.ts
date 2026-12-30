@@ -18,6 +18,23 @@ import {
 } from "../shape/menger-twist";
 import { type SphairahedronAuthored } from "../shape/sphairahedron";
 
+/** The blocks that stand in for the maps, in the order in which every renderer
+ * takes them (`scenePartsAreNonFlat`, `deriveSurfaceEligibility`): of two that are
+ * present, the first is the scene. */
+const REPLACING_BLOCKS = [
+  "sphereInversion",
+  "mengerTwist",
+  "sphairahedron",
+] as const;
+export type ReplacingBlock = (typeof REPLACING_BLOCKS)[number];
+
+/** Which block the scene is drawn from, or null where the maps draw it. */
+export function replacingBlock(
+  state: Pick<AppState, ReplacingBlock>,
+): ReplacingBlock | null {
+  return REPLACING_BLOCKS.find((block) => state[block]) ?? null;
+}
+
 /**
  * Install/replace the shape-trap color/geometry block, or clear it with `null` —
  * `setSchedule`'s shape for the trap. THE NORMALIZATION RULE LIVES

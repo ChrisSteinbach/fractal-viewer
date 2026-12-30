@@ -20,6 +20,7 @@ import type { Ball } from "../shape/types";
 import type { Vec4 } from "../shape/vec";
 import type { FractalScene } from "./scene";
 import type { AppState } from "./state-model";
+import { replacingBlock } from "./state-subjects";
 import {
   deriveSphairaGuides,
   specToScaffold,
@@ -51,7 +52,7 @@ interface FourDLines {
 
 /** Whether the scene draws a construction of its own instead of its maps. */
 function mapsAreReplaced(doc: AppState): boolean {
-  return !!(doc.sphereInversion || doc.mengerTwist || doc.sphairahedron);
+  return replacingBlock(doc) !== null;
 }
 
 /** Whether the maps alone make the cloud: no lens bends it, and nothing repeats

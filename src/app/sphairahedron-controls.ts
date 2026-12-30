@@ -135,9 +135,6 @@ export const SPHAIRAHEDRON_AUTHORED_OPTION = "__authored";
 export const SPHAIRAHEDRON_CONTROLS_MODE_REASON =
   "Flame and Solid cannot draw a sphairahedron scene. Use Points or Surface.";
 
-/** The ONE canonical reason every sphairahedron dormancy row carries. */
-export const SPHAIRAHEDRON_DORMANT_REASON = "Turn off Sphairahedron to edit.";
-
 const CUBE_FAMILIES: readonly SphairahedronFamilyId[] = [
   "cube1",
   "cube4",

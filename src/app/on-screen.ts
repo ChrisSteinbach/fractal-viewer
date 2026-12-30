@@ -21,6 +21,7 @@ import type { BackgroundGradient, BackgroundMode } from "../look/background";
 import { resolveFlameBackdropPalette } from "./state-look";
 import { sceneIsNonFlat, systemIsNonFlat } from "./state-view";
 import type { AppState } from "./state-model";
+import { replacingBlock } from "./state-subjects";
 import { glassForwardCore } from "./surface-eligibility";
 
 /** The active renderer's dimensionality for View controls and the legend.
@@ -28,12 +29,7 @@ import { glassForwardCore } from "./surface-eligibility";
  * Glass also draw the point lift when the subject is a transform system. */
 export function displayedIsNonFlat(state: AppState): boolean {
   if (state.renderMode === "surface") return sceneIsNonFlat(state);
-  if (
-    state.renderMode === "glass" &&
-    !state.sphereInversion &&
-    !state.mengerTwist &&
-    !state.sphairahedron
-  ) {
+  if (state.renderMode === "glass" && !replacingBlock(state)) {
     const formula = glassForwardCore(state);
     if (formula) return formula === "escape4";
   }
@@ -82,11 +78,7 @@ export function activeScenePalette(state: AppState): PaletteSpec {
  * Surface's own color source, and points may take one of its orbit sources. */
 function glassSamplesSurfacePalette(state: AppState): boolean {
   if (state.renderMode !== "glass") return false;
-  const formula =
-    state.sphereInversion ??
-    state.mengerTwist ??
-    state.sphairahedron ??
-    glassForwardCore(state);
+  const formula = replacingBlock(state) ?? glassForwardCore(state);
   const source = formula ? state.surface.colorSource : state.glass?.colorSource;
   return (
     source === "palette" ||

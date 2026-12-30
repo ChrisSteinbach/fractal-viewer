@@ -112,8 +112,8 @@ interface PatternControls {
 export interface MaterialContext {
   eligibility: SurfaceEligibilityResult;
   forwardHead: number;
-  sphereInversionPresent: boolean;
-  sphairahedronPresent: boolean;
+  /** The block that stands in for the maps, by its name in the panel. */
+  replacedBy: string | null;
   realLight: boolean;
 }
 
@@ -357,42 +357,20 @@ export class MaterialEditor {
    * disabled while its family is None when no refusal applies.
    */
   applyMaterialDisclosure(): void {
-    const {
-      eligibility,
-      forwardHead,
-      sphereInversionPresent,
-      sphairahedronPresent,
-      realLight,
-    } = this.context();
+    const { eligibility, forwardHead, replacedBy, realLight } = this.context();
     const fullyIneligible = eligibility.status === "ineligible";
     const headOnly =
       routeShadesHeadOnly(eligibility.kind) && this.target !== forwardHead;
     const inactiveIfs =
       (eligibility.kind === "ifs" || eligibility.kind === "ifs4") &&
       this.draft.geometry.weight <= 0;
-    // A sphere-inversion block replaces the transform system as the
-    // subject: every transform's material is kept but not read (the
-    // ownership split, surface-eligibility.ts). The sphairahedron block is
-    // the third subject — same ownership split, its own reason wording.
-    const dormantUnderBlock =
-      sphereInversionPresent ||
-      sphairahedronPresent ||
-      eligibility.kind === "sphereInversion" ||
-      eligibility.kind === "sphereInversion4" ||
-      eligibility.kind === "sphairahedron" ||
-      eligibility.kind === "sphairahedron4";
+    // Under a block every transform's material is kept but not read (the
+    // ownership split, surface-eligibility.ts).
     const refused =
-      fullyIneligible || headOnly || inactiveIfs || dormantUnderBlock;
+      fullyIneligible || headOnly || inactiveIfs || replacedBy !== null;
     const reason = (feature: "finish" | "pattern"): string => {
-      if (
-        sphairahedronPresent ||
-        eligibility.kind === "sphairahedron" ||
-        eligibility.kind === "sphairahedron4"
-      ) {
-        return `Sphairahedron replaces the transforms; this ${feature} stays authored, unread. Turn it off to edit.`;
-      }
-      if (dormantUnderBlock) {
-        return `Sphere inversion replaces the transforms; this ${feature} stays authored, unread. Turn it off to edit.`;
+      if (replacedBy !== null) {
+        return `${replacedBy} replaces the transforms; this ${feature} stays authored, unread. Turn it off to edit.`;
       }
       if (fullyIneligible) {
         const detail = eligibility.note ?? "not marchable";

@@ -6,11 +6,7 @@
 import type { Transform } from "../shape/types";
 import type { RenderMode, AppState } from "./state-model";
 import { surfaceEligibilityOf } from "./surface-eligibility";
-import {
-  sphereInversionRenderModeRefusal,
-  sphairahedronRenderModeRefusal,
-  subjectRenderModeRefusal,
-} from "./surface-eligibility-subjects";
+import { subjectRenderModeRefusal } from "./surface-eligibility-subjects";
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import { glassUsesExactSpheres } from "./surface-optics-backend";
 import type { Ui } from "./ui";
@@ -20,11 +16,7 @@ export interface RendererEligibilityDeps {
   computeAvailable: () => boolean;
   ui: Pick<
     Ui,
-    | "setSurfaceEligibility"
-    | "setSphereInversionScenePresent"
-    | "setSphairahedronScenePresent"
-    | "setSubjectModeRefusal"
-    | "flashToast"
+    "setSurfaceEligibility" | "setSubjectModeRefusal" | "flashToast"
   >;
   switchRenderMode: (mode: RenderMode) => void;
   /** Glass has its own gate, refreshed ahead of Surface's. */
@@ -92,43 +84,26 @@ export function createRendererEligibility(deps: RendererEligibilityDeps) {
     return eligibility;
   }
 
+  /** Why a renderer cannot draw the blocks of this scene: the first of them, in
+   * their own order, that refuses it. The door and the mode buttons ask the
+   * same, so that neither can say another thing. */
+  function blockRefusal(mode: RenderMode): string | null {
+    const { sphereInversion, sphairahedron } = deps.state();
+    return subjectRenderModeRefusal(sphereInversion, sphairahedron, mode);
+  }
+
   /** A block the live Flame or Solid cannot draw arrived (undo, a loaded
    * link): leave for Points once this refresh returns, with the reason as a
    * toast. */
-  function leaveIfRefused(refusal: (mode: RenderMode) => string | null): void {
-    const note = refusal(deps.state().renderMode);
+  function leaveIfRefused(): void {
+    const note = blockRefusal(deps.state().renderMode);
     if (note === null) return;
     queueMicrotask(() => {
-      if (refusal(deps.state().renderMode)) {
+      if (blockRefusal(deps.state().renderMode)) {
         deps.switchRenderMode("points");
         ui.flashToast(note);
       }
     });
-  }
-
-  // A sphere-inversion block has no Flame or Sampled Solid representation
-  // (surface-eligibility-subjects.ts's sphereInversionRenderModeRefusal). The
-  // generated flame backdrop draws the preserved transforms, so it rests on
-  // its gradient placeholder while a block is present.
-  function syncSphereInversionModes(): void {
-    // The scene's PRESENCE only — the mode buttons' refusal state is the
-    // composite's (syncSubjectModeButtons), never a per-family write.
-    ui.setSphereInversionScenePresent(
-      deps.state().sphereInversion !== undefined,
-    );
-    leaveIfRefused((mode) =>
-      sphereInversionRenderModeRefusal(deps.state().sphereInversion, mode),
-    );
-    deps.syncBackdrop();
-  }
-
-  // The sphairahedron mode refusal, one subject over: the scene's presence
-  // rides refresh (the balloon dormancy note's input).
-  function syncSphairahedronModes(): void {
-    ui.setSphairahedronScenePresent(deps.state().sphairahedron !== undefined);
-    leaveIfRefused((mode) =>
-      sphairahedronRenderModeRefusal(deps.state().sphairahedron, mode),
-    );
   }
 
   /** A session draws the subject block it was started with (decision 8,
@@ -153,30 +128,16 @@ export function createRendererEligibility(deps: RendererEligibilityDeps) {
     }
   }
 
-  // The shared Flame/Solid buttons' refusal state: the subject families'
-  // COMPOSITE (the door's own chain, so the affordance cannot disagree with
-  // the door), written by ONE setter. Before this, the two families' setters
-  // each wrote the buttons and the last sync won — the sphaira family's null
-  // note re-enabled the buttons an SI refusal had just disabled (the si
-  // gate's toast phase caught it; the sphaira gate doesn't run that phase,
-  // which is how the regression shipped).
-  function syncSubjectModeButtons(): void {
-    const state = deps.state();
-    ui.setSubjectModeRefusal(
-      subjectRenderModeRefusal(
-        state.sphereInversion,
-        state.sphairahedron,
-        "flame",
-      ),
-    );
-  }
-
   /** Everything the subject blocks owe after a whole refresh. */
   function refreshSubjects(): void {
-    syncSphereInversionModes();
-    syncSphairahedronModes();
+    leaveIfRefused();
+    // The generated flame backdrop draws the maps, so it rests on its gradient
+    // while a sphere inversion stands in for them.
+    deps.syncBackdrop();
     syncSubjectSurfaceSession();
-    syncSubjectModeButtons();
+    // One write for both buttons. When each family wrote them, the last one's
+    // "no refusal" turned on again what the first had turned off.
+    ui.setSubjectModeRefusal(blockRefusal("flame"));
   }
 
   return { current, surfaceWith, refreshSurface, refreshSubjects };

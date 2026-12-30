@@ -744,6 +744,7 @@ canvas.picking {
   background: rgb(251 113 133 / 20%);
 }
 
+.btn-green:disabled,
 .btn-red:disabled {
   border-color: var(--border);
   background: rgb(255 255 255 / 4%);
@@ -1192,10 +1193,23 @@ select {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
+/* At rest while a subject block replaces the maps. The ring of .selected still
+   says which map the editor shows; its tint goes, or the faint text on it
+   falls below 4.5:1. */
+.transform-btn:disabled {
+  background: var(--surface-2);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
 .transform-btn .name {
   margin-bottom: 2px;
   color: var(--text);
   font-weight: 600;
+}
+
+.transform-btn:disabled .name {
+  color: inherit;
 }
 
 #transformEditor:not(:empty) {

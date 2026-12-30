@@ -16,6 +16,7 @@ import { PresetMenu } from "./preset-menu";
 import { SceneFileActions } from "./scene-file-actions";
 import { SceneRows } from "./scene-rows";
 import { TilingSection } from "./tiling-section";
+import { ReplacedSections } from "./replaced-sections";
 import { SubjectSections } from "./subject-sections";
 import { ProgressView, type SurfaceProgress } from "./progress-view";
 import { GalleryPanel, galleryTimestamp } from "./gallery-panel";
@@ -61,7 +62,6 @@ import { displayedIsNonFlat } from "./on-screen";
 import { XaosPanel } from "./xaos-panel";
 
 import { shapeTrapSelectValue } from "./control-spec-trap";
-import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
 import type {
   SurfaceEligibilityRecovery,
   SurfaceRouteKind,
@@ -182,6 +182,7 @@ export class Ui {
   private readonly legend: LegendView;
   private readonly toasts: Toast;
   private readonly subjects: SubjectSections;
+  private readonly replaced: ReplacedSections;
   private readonly tiling: TilingSection;
   private readonly gallery: GalleryPanel;
   private readonly evolution: EvolutionPanel;
@@ -332,7 +333,7 @@ export class Ui {
       realLight: () => this.surfaceLightingControls.real,
       colors: () => this.colors,
       landedLatticeCloud: () => this.tiling.landedLatticeCloud,
-      holdsSubjectScene: () => this.subjects.holdsSubjectScene,
+      pointsHaveNoEcho: () => this.replaced.withoutEcho,
     });
     this.transforms = new TransformList(doc, byId("transformList"), this.mouse);
     this.legend = new LegendView(doc, byId);
@@ -342,6 +343,7 @@ export class Ui {
       select: (id) => this.scalars.select(id),
       reason,
     });
+    this.replaced = new ReplacedSections(byId, reason);
     this.gallery = new GalleryPanel(
       doc,
       this.focus,
@@ -370,8 +372,7 @@ export class Ui {
       material: () => ({
         eligibility: this.modeSwitch.eligibility,
         forwardHead: this.forwardHead,
-        sphereInversionPresent: this.subjects.sphereInversionPresent,
-        sphairahedronPresent: this.subjects.sphairahedronPresent,
+        replacedBy: this.replaced.replacedBy,
         realLight: this.surfaceLightingControls.real,
       }),
     });
@@ -603,21 +604,6 @@ export class Ui {
     this.sceneRows.syncBalloon(this.panelContext);
   }
 
-  /**
-   * Reflect the sphairahedron family's mode refusal: disable both mode
-   * buttons with the reason on their tooltips and key the Balloon rows'
-   * dormancy — the sphere-inversion setter's twin.
-   */
-  /**
-   * Record a sphairahedron scene's PRESENCE (the balloon-echo dormancy
-   * note's input; the mode buttons' refusal state is the composite's —
-   * `setSubjectModeRefusal`, one writer for the shared buttons).
-   */
-  setSphairahedronScenePresent(present: boolean): void {
-    this.subjects.setSphairahedronScenePresent(present);
-    this.sceneRows.syncBalloon(this.panelContext);
-  }
-
   /** A map editor's own line of the same table, which exists only while the
    * editor does. */
   private editHint(id: EditHintId, final = false): HTMLElement {
@@ -643,9 +629,8 @@ export class Ui {
 
   /** Reflect scalar state into labels, inputs, the help box, and the panel. */
   updateLabels(state: AppState): void {
-    // Release the replaced system's sections BEFORE their owners re-sync, so
-    // an owner's own disabled state (a one-transform Remove) wins afterwards.
-    this.subjects.releaseReplaced(state);
+    // Before the owners of the maps' sections paint, and `rest` after them.
+    this.replaced.release(state);
     // What the ACTIVE mode draws: a sphere-inversion block's dimension in
     // Surface, the preserved transforms' in Points/Flame/Solid (on-screen.ts).
     const nonFlat = displayedIsNonFlat(state);
@@ -681,13 +666,9 @@ export class Ui {
     this.schedule.sync(state, panelContext);
 
     this.finalTransformToggle.checked = state.finalTransform !== undefined;
-    const dormantLens =
-      state.sphereInversion !== undefined && state.finalTransform !== undefined;
-    this.setReasonNote(
-      this.finalLensNote,
-      dormantLens ? SPHERE_INVERSION_DORMANT_REASON : "",
-    );
-    this.finalLensNote.classList.toggle("hidden", !dormantLens);
+    const unreadLens = state.finalTransform ? this.replaced.reason : "";
+    this.setReasonNote(this.finalLensNote, unreadLens);
+    this.finalLensNote.classList.toggle("hidden", unreadLens === "");
     this.subjects.syncSphereInversion(state);
 
     this.modeSwitch.sync(state.renderMode);
@@ -748,7 +729,7 @@ export class Ui {
       state.panelOpen ? "Close controls" : "Open controls",
     );
     // Last, after every owner above has synced its own availability.
-    this.subjects.applySphereInversionDormancy();
+    this.replaced.rest();
   }
 
   setPointCount(
@@ -1029,16 +1010,6 @@ export class Ui {
     this.progress.setSolidResolutionNote(effective, requested);
   }
 
-  /**
-   * Record a sphere-inversion scene's PRESENCE (the balloon-echo dormancy
-   * note's input; the mode buttons' refusal state is the composite's —
-   * `setSubjectModeRefusal`, one writer for the shared buttons).
-   */
-  setSphereInversionScenePresent(present: boolean): void {
-    this.subjects.setSphereInversionScenePresent(present);
-    this.sceneRows.syncBalloon(this.panelContext);
-  }
-
   setSurfaceProgress(progress: SurfaceProgress | null): void {
     this.progress.setSurfaceProgress(progress);
   }
@@ -1083,7 +1054,7 @@ export class Ui {
     this.transforms.render(transforms, selected, finalTransform, (target) =>
       this.handlers?.onSelect(target),
     );
-    this.subjects.applySphereInversionDormancy();
+    this.replaced.rest();
   }
 
   /**
@@ -1101,7 +1072,7 @@ export class Ui {
    */
   renderXaosSection(transforms: Transform[]): void {
     this.xaos.render(transforms);
-    this.subjects.applySphereInversionDormancy();
+    this.replaced.rest();
   }
 
   /**
@@ -1122,7 +1093,7 @@ export class Ui {
     transformCount: number,
   ): void {
     this.transformEditor.render(transform, target, transformCount);
-    this.subjects.applySphereInversionDormancy();
+    this.replaced.rest();
   }
 
   setFinalSwirlRadius(state: FinalSwirlRadiusState | null): void {

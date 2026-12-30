@@ -117,7 +117,8 @@ consumers with home.
   Undo/Redo carries NO prose at all, so a verdict that would live there rides
   the mode button's own tooltip with the door toast as the touch channel,
   while every dormancy row carries the shared canonical reason beside itself
-  ("Turn off Sphere inversion to edit." for the sphere-inversion family).
+  ("Turn off Sphere inversion to edit.", and the same with the name of
+  whichever block replaces the maps).
 - Put document-level status beside the shared section that owns the affected
   concept, or in a mode-status block below Undo/Redo (progress and its
   associated text only). It must not exist only inside a
