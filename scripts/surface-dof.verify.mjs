@@ -38,6 +38,19 @@ const outDir = path.resolve(".playwright-mcp");
 const failures = [];
 /** Around a picked place, this many pixels have to be sharp. */
 const PICKED_SQUARE = 7;
+/** The view of the 4D half. The app takes its framing and the middle of the
+ * shape from random points, and they move by about one part in a hundred. That
+ * is enough to put another depth of the Pentatope under a picked place, and this
+ * check then failed one run in nine. */
+const PENTATOPE_VIEW = {
+  camera: {
+    target: [0, 0, 0],
+    radius: 2.234,
+    theta: Math.PI / 4,
+    phi: 1.056,
+  },
+  sliceAnchor: [0, 0, 0, 0.372],
+};
 
 function check(ok, message) {
   console.error(`[surface-dof] ${ok ? "ok  " : "FAIL"} ${message}`);
@@ -97,8 +110,9 @@ async function settled(page) {
   }
 }
 
-/** A page of the app in Surface, with its first picture finished. */
-async function openSurface(browser, query, preset) {
+/** A page of the app in Surface, with its first picture finished. With a view,
+ * the preset is opened again from its link with that view in it. */
+async function openSurface(browser, query, preset, view) {
   const page = await browser.newPage({
     ignoreHTTPSErrors: true,
     viewport: { width: 900, height: 560 },
@@ -106,20 +120,23 @@ async function openSurface(browser, query, preset) {
   });
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto(`${base}/?surfacestate&${query}&surfacesamples=1`, {
-    waitUntil: "load",
-    timeout: 30_000,
-  });
-  await page.waitForFunction(
-    () => {
-      const count = document.getElementById("pointCount")?.textContent ?? "";
-      return (
-        window.__surfaceState !== undefined &&
-        Number(count.replace(/[^\d]/g, "")) > 0
-      );
-    },
-    { timeout: 30_000 },
-  );
+  const load = async (hash) => {
+    await page.goto(`${base}/?surfacestate&${query}&surfacesamples=1${hash}`, {
+      waitUntil: "load",
+      timeout: 30_000,
+    });
+    await page.waitForFunction(
+      () => {
+        const count = document.getElementById("pointCount")?.textContent ?? "";
+        return (
+          window.__surfaceState !== undefined &&
+          Number(count.replace(/[^\d]/g, "")) > 0
+        );
+      },
+      { timeout: 30_000 },
+    );
+  };
+  await load("");
   if (preset) {
     await page.$eval(
       "#presetSelect",
@@ -131,6 +148,18 @@ async function openSurface(browser, query, preset) {
     );
     // The shapes glide into each other.
     await page.waitForTimeout(3000);
+  }
+  if (view) {
+    const link = new URL(page.url()).hash.replace(/^#v1=/, "");
+    const scene = JSON.parse(Buffer.from(link, "base64url").toString());
+    const pinned = JSON.stringify({
+      ...scene,
+      camera: view.camera,
+      fourD: { ...scene.fourD, sliceAnchor: view.sliceAnchor },
+    });
+    // A new document: a change of the hash alone would not load one.
+    await page.goto("about:blank");
+    await load(`#v1=${Buffer.from(pinned).toString("base64url")}`);
   }
   await page.click("#modeSurfaceBtn");
   await settled(page);
@@ -326,7 +355,12 @@ async function main() {
     check(pageErrors.length === 0, `no page errors (${pageErrors.join("; ")})`);
     await page.close();
 
-    const turned = await openSurface(browser, "surfacecompute", "pentatope");
+    const turned = await openSurface(
+      browser,
+      "surfacecompute",
+      "pentatope",
+      PENTATOPE_VIEW,
+    );
     const engine = await turned.page.evaluate(
       () => window.__surfaceState?.().engine,
     );
