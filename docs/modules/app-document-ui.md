@@ -578,6 +578,8 @@ App state, the scene document's persistence and libraries, timelines, import/exp
 - `variation-fields.ts` defines row order, display labels and edit ranges.
   It imports classic values from `variation-params.ts`. The parameter and fold
   keys also drive draft comparisons, including values hidden on a formula.
+  Its test asks for every setting whether a morph, a mutation and a saved scene
+  carry it, each of which has a line of its own for it.
 - `variation-rows.ts` owns one transform's variation draft, picker and
   controls. The form reads a fresh copy for each geometry edit and owns
   gesture completion. A change to weights alone keeps the existing rows
