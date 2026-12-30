@@ -407,7 +407,9 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   their `-4d` twins — more of the estimators: the native-trap carriers the
   builder calibrates patterns with; condensation's pre-band stamp expansion,
   called by the descents with their own frontier; and the fold or swirl final
-  lens, which seeds root descents through the untouched cores. In 4D the
+  lens, which seeds root descents through the untouched cores
+  (`surface-de-fold-lens.test.ts` writes the fold lens out without its
+  shortcuts and holds both twins to that). In 4D the
   per-query rules and point arithmetic (the post inverse with its slab
   half-extent, the segment radius) are `surface-de-query-4d.ts`. Scratch
   stays with the one query that owns it. The order post, sector, schedule,
