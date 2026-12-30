@@ -19,6 +19,7 @@ import {
   W_SIDE_PALETTES,
 } from "../look/color";
 import type { FourDRenderColor } from "../look/color";
+import { coloredPlaces } from "../look/colored-places.fixture";
 import { buildPaletteLUT } from "../look/palette";
 import {
   balloonPaletteCoordinate,
@@ -759,6 +760,54 @@ describe("accumulateFlame4 color kinds", () => {
       0.4, 0.8, 1,
     ]);
   });
+});
+
+describe("accumulateFlame4 at a place that Points colors", () => {
+  const rotorProjection = composeRotorProjection4(IDENTITY_ROTOR, [0, 0, 0, 0]);
+  /** An echo that keeps the color of its source. */
+  const echo = {
+    balloon: buildBalloonFromBall({ center: [0, 0, 0], radius: 0.6 }, 0.5),
+    tint: [0, 0, 0] as Vec3,
+    tintStrength: 0,
+    weight: 0.5,
+  };
+  const paths = [
+    { path: "plain", echo: undefined, plan: undefined },
+    { path: "tiled", echo: undefined, plan: pointPlan4({ group: "a4" }) },
+    { path: "with the balloon's echo", echo, plan: undefined },
+  ];
+
+  it.each(
+    paths.flatMap((path) =>
+      coloredPlaces().map((place) => ({ ...path, ...place })),
+    ),
+  )(
+    "gives it the same color, $path: $name",
+    ({ echo, plan, scene, color, expected }) => {
+      // One pixel holds the place, all its images and its echo.
+      const { hitMass, sumRGB } = accumulateFlame4(
+        prepareChaosGame4(scene),
+        composeFlameProjection4(ORTHOGRAPHIC, rotorProjection),
+        FLAT_VIEW,
+        1,
+        1,
+        100,
+        mulberry32(3),
+        color,
+        undefined,
+        echo,
+        rotorProjection,
+        ORTHOGRAPHIC,
+        undefined,
+        plan,
+      );
+
+      expect(hitMass).toBeGreaterThan(0);
+      expect(Array.from(sumRGB, (sum) => sum / hitMass)).toEqual(
+        expected.map((channel) => expect.closeTo(channel, 1) as number),
+      );
+    },
+  );
 });
 
 describe("accumulateFlame4 structural coloring: per-transform colorIndex/colorSpeed", () => {
