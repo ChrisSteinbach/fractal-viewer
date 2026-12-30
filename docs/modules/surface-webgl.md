@@ -13,17 +13,27 @@ The WebGL Surface tracer: the interaction tier, the strip pump that bounds every
 - `surface-scene-compute.ts` places the compute systems and builds the
   camera, focus and frame inputs. `surface-scene-core.ts` shares depth
   budgets, background snapshots and the final composite between engines.
-- `surface-scene-job.ts` defines the strip job, budgets, target storage and
-  diagnostics. Its trace costs keep the preview prior across pose changes
-  and discard the full-frame cost when the pose changes.
-  `surface-scene-policy.ts` decides when a drained queue may
-  present, counts only completed pixels and prevents a lost context from
-  publishing a census. Tested without a renderer.
-- `surface-scene-pump.ts` drives every WebGL trace through the same bounded
-  submissions and fence accounting. Capture drains differ in how they wait.
-  A present owes a refill even if the next tick misses another deadline.
-  The pump checks context loss before and after each batch, including a
-  synchronous last strip. Each caller retires its own job once.
+- `strip-queue.ts` — every WebGL trace goes to the card through this one
+  queue, in bounded submissions with one fence accounting. The two drains
+  differ in how they wait. A present owes a refill even if the next tick misses
+  another deadline. Context loss is checked before and after each batch,
+  including a synchronous last strip. Each caller retires its own job once.
+  It knows the card and the page by two interfaces, and has no idea what a
+  strip draws: 3D and 4D, every formula and every light are the same to it.
+  Tested on a stand-in card with a clock of its own (`strip-queue.fixture.ts`),
+  which proves the bookkeeping and no driver.
+- `strip-job.ts` — a picture on its way through that queue: its plan, what has
+  been measured of it, which strips the card still has, and how it is paced
+  (preview, settle, save). `newStripJob` is the one place that opens a job.
+  Its coverage counts only finished pixels of its own.
+- `strip-prices.ts` — what a pixel may cost before any strip is measured, by
+  the class of the system, its light and the evidence chain. A lit strip is
+  also bounded in pixels, harder for folds and in 4D.
+- `surface-scene-strips.ts` is that card and page in WebGL and the browser.
+  `surface-scene-common.ts` holds what the scene's files share, and the trace
+  costs: they keep the preview prior across pose changes and discard the
+  full-frame cost when the pose changes. `surface-scene-policy.ts` says what a
+  settle does after a round, and keeps a lost context from publishing a census.
 - `surface-scene-preview.ts` owns preview passes and progress. `surface-scene-settle.ts` probes the program, accumulates
   complete passes and records the ray census in the sample sequence.
 - `surface-scene-pictures.ts` holds the WebGL sample sequence, compute

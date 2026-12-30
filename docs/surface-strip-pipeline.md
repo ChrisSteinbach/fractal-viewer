@@ -127,7 +127,7 @@ trade rather than a bug.
 
 ## The pipelined pump and the sync tax
 
-`surface-scene-pump.ts`'s strip pump is PIPELINED — a measured A/B verdict. The reason:
+`strip-queue.ts`'s strip pump is PIPELINED — a measured A/B verdict. The reason:
 every sync point on the Iris/ANGLE stack costs ~66-90ms REGARDLESS of the
 work behind it (`SURFACE_STRIP_SYNC_TAX_MS`). Main's 3.3s lens settle was
 roughly 50 strips times that tax, and an earlier branch's first
@@ -312,6 +312,40 @@ renders the collection thumbnail through the sync drain in 2.5s (main:
 
 `scripts/capture-export.verify.mjs` is the gate for this behavior;
 `scripts/capture-drain.probe.mjs` is the measurement harness beside it.
+
+## The queue on a stand-in card
+
+Until 30 December 2026 the queue was fourteen functions on the class that draws
+Surface, and only a browser could test them. `strip-queue.ts` now knows the
+card and the page by two small interfaces. `surface-scene-strips.ts` is those
+two in WebGL and the browser, and `strip-queue.fixture.ts` stands in for them
+in tests: a card that works through its strips in order, on a clock that the
+test moves. A mark in its line of work is only seen to be reached after the
+page's event loop has turned, which is what made the thumbnail hang. So the
+faults recorded on this page have tests that take milliseconds: strips taken
+over from a dropped picture, a page with one frame a second, a card that never
+reports or dies, the spending limit and Cancel.
+
+NOTHING MOVED ON THE WAY. Old and new code were run side by side in 60,000
+random situations (picture, prices, light, dropped pictures, slow pages, lost
+contexts, both drains) and made the same calls to WebGL in the same order with
+the same figures, 25 million lines of record without a difference. Then the
+built app of before and after opened the same links through WebGL: five scenes in
+3D on a graphics card (plain, with four samples, lit, through a fold lens, the
+Menger sponge) and two in 4D in software (plain, lit). The settled picture, Save
+PNG and the thumbnail were equal byte for byte.
+
+The stand-in proves the bookkeeping and no driver. Three things it showed are
+as they were before:
+
+- A picture without a price is traced on the spot, and only a strip of over
+  25 ms ends that. Strips of 12 ms each never do. A plain picture of 2.2 s held
+  the page up for 2.2 s, if waiting for the card costs nothing (SwiftShader).
+- What a strip costs is measured from one look at the card to the next, so a page
+  with a frame a second takes its own slowness for the card's. A fold picture of
+  5 ms of work took it 94 s in a settle and 338 s in a preview.
+- A cancelled save waits for what is on the card. If the card never reports
+  again, it waits for ever.
 
 ## What a save can replace
 
@@ -946,14 +980,14 @@ external Instance reference no longer exists` and the boot-time double
   SwiftShader transcendental defect is real but never reached by this
   fixture's march.
 
-The fix lives in the pump (`pumpStrips`): a lost context aborts the job at
+The fix lives in `StripQueue.pump`: a lost context aborts the job at
 entry or after a batch, before the result can reach any caller. A
 synchronous pass can lose the context and reach its final strip in a
 single call. The owner retires the job once under its live or capture
 policy, without publishing a completed frame or its cost. `stepSurfaceSettle` latches the loss,
 skips the census and the present, and `surface-frames.ts` discloses it through
 `showRenderError`; the census readback itself refuses a lost context;
-`drainStripsSync`/`drainStripsAsync` fail the capture ("context-lost"
+`StripQueue.drainSync`/`drainAsync` fail the capture ("context-lost"
 outcome, the export delivers nothing rather than an empty PNG). Measured on
 the same stack: the balloon leg settles in ~24s (the pre-fix run ground
 ~678 no-op strips for ~210s), publishes `census: null`, and shows the
@@ -964,7 +998,7 @@ and `surface-swirl.verify.mjs --display=:0` passes end to end.
 
 ## Present-on-drain starves below five frames a second (headless SwiftShader, 2026-12-08)
 
-FIXED 2026-12-10: a present now owes one refill. `pumpStrips` presented
+FIXED 2026-12-10: a present now owes one refill. The pump presented
 when its queue was drained and `presentDue` had passed: it presented, moved
 `presentDue` one `presentIntervalMs` on, and returned WITHOUT refilling.
 Only a later call that arrived before `presentDue` refilled. So when

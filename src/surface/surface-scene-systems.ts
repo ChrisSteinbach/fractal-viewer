@@ -88,7 +88,7 @@ import { balloonClearsGridBox } from "../distance/surface-grid";
 import type { SurfaceGrid } from "../distance/surface-grid";
 import { SURFACE_COLOR_SOURCES, sessionLight } from "./surface-params";
 import type { SurfaceParams } from "./surface-params";
-import { SURFPERF, fitSurfaceTarget } from "./surface-scene-job";
+import { SURFPERF, fitSurfaceTarget } from "./surface-scene-common";
 import type { SurfaceScene } from "./surface-scene";
 
 /**
@@ -137,7 +137,7 @@ export function setSurfaceSystem(
   // must not seed this evidence chain (the fence pool declines
   // cross-system inheritance — the backlog still drains FIFO, unpriced,
   // as before the pool existed).
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -436,7 +436,7 @@ export function setEscapeSystem(
   this.surfacePreviewGovernor.reset();
   this.costs.reset();
   this.stripEvidence.reset();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -475,7 +475,7 @@ export function setSphereInversionSystem(
   this.costs.reset();
   this.surfaceDeFoldClass = false;
   this.stripEvidence.reset();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -531,7 +531,7 @@ export function setBulbSystem(
   this.surfacePreviewGovernor.reset();
   this.costs.reset();
   this.stripEvidence.reset();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -589,7 +589,7 @@ export function setMengerSystem(
   this.surfacePreviewGovernor.reset();
   this.costs.reset();
   this.stripEvidence.reset();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -639,7 +639,7 @@ export function setSphairahedronSystem(
   this.costs.reset();
   this.surfaceDeFoldClass = false;
   this.stripEvidence.reset();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -1007,7 +1007,7 @@ export function setSurfaceSystem4(
   this.surfacePreviewGovernor.reset();
   this.costs.reset();
   this.stripEvidence.reset();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**

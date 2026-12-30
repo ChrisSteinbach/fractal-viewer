@@ -1,5 +1,5 @@
 /**
- * The strip pump's COST EVIDENCE CHAIN, extracted from scene.ts per the
+ * The strip queue's COST EVIDENCE CHAIN, a file of its own per the
  * capture-cost.ts precedent: the rules here carry four separate measured
  * verdicts — completed observations replace the class floor in BOTH
  * directions, partials raise only, captures raise but never own, and a
@@ -7,9 +7,9 @@
  * failure mode a one-line regression would reintroduce silently, with the
  * only nets being minutes-long real-browser capture gates. Pure state and
  * arithmetic, so `strip-evidence.test.ts` pins each documented direction
- * without a WebGL context; scene.ts consumes it verbatim-behavior (its
- * `retireStripJob` adapts a job to {@link StripCostEvidence.retire}, its
- * two price wrappers pick the class floors).
+ * without a WebGL context. `retireStripJob` (surface-scene-preview.ts) hands each
+ * job to {@link StripCostEvidence.retire}, and `strip-prices.ts` picks the class
+ * floors.
  */
 
 /** Multiplier from a completed job's observed worst px cost to the next

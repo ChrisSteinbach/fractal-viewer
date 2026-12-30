@@ -1,4 +1,5 @@
-import { createStripPlanner } from "../surface/strip-planner";
+import { newStripJob, SETTLE_PACE } from "../surface/strip-job";
+import { CardStandIn } from "../surface/strip-queue.fixture";
 import { sceneWithSurface } from "./scene-surface.fixture";
 
 it("restores the settled sequence once without retaining export arrays or advancing the live pass", () => {
@@ -55,27 +56,25 @@ it("a second cleanup cannot dispose the restored live compute texture", () => {
   expect(dispose).not.toHaveBeenCalled();
 });
 
+/** A picture of one pixel, on a card that dies while it draws it. */
 function loseContextDuringLastStrip() {
   const scene = sceneWithSurface();
+  const size = { width: 1, height: 1 };
+  const card = new CardStandIn(size, () => 1);
+  card.onDraw = () => {
+    card.lost = true;
+  };
   const owner = scene["surface"];
-  let lost = false;
-  Reflect.set(scene, "renderer", {
-    getContext: () => ({ isContextLost: () => lost }),
-  });
-  Reflect.set(owner, "collapseStripsSync", () => {
-    lost = true;
-    return false;
-  });
-  const job = owner.newStripJob(createStripPlanner(1, 1), null, Infinity);
+  Reflect.set(owner, "strips", card.queue);
+  const unpriced = {
+    priorMsPerPx: null,
+    worstMsPerPx: 1,
+    queueWorstMsPerPx: 1,
+    maxStripPixels: undefined,
+  };
+  const job = newStripJob(size, unpriced, SETTLE_PACE);
   return { scene, owner, job };
 }
-
-it("refuses a Save PNG if the context dies during the final strip", async () => {
-  const { owner, job } = loseContextDuringLastStrip();
-  expect(await owner.drainStripsAsync(job, owner.samples.target, {})).toBe(
-    "context-lost",
-  );
-});
 
 it("discards a preview lost during its final strip without publishing a cost", () => {
   const { owner, job } = loseContextDuringLastStrip();

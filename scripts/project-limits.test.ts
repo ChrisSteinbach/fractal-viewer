@@ -20,14 +20,13 @@ import {
  */
 
 /** The one circle left. Surface's drawing is one class, and the functions of
- * these seven other files work on the same changeable fields of it. Moving the
+ * these six other files work on the same changeable fields of it. Moving the
  * type they share would hide that and mend nothing. */
 const SURFACE_DRAWING = [
   "src/surface/surface-scene-capture.ts",
   "src/surface/surface-scene-compute.ts",
   "src/surface/surface-scene-core.ts",
   "src/surface/surface-scene-preview.ts",
-  "src/surface/surface-scene-pump.ts",
   "src/surface/surface-scene-settle.ts",
   "src/surface/surface-scene-systems.ts",
   "src/surface/surface-scene.ts",

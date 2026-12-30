@@ -1,4 +1,3 @@
-import { settleAction } from "./surface-scene-policy";
 /** Program readiness, supersample accumulation and the finished WebGL picture. */
 import * as THREE from "three";
 import { installSurfaceLightingUniforms } from "./surface-lighting-material";
@@ -7,7 +6,6 @@ import {
   setSurfaceRootHidden,
   surfaceOpacityStatesOf,
 } from "./surface-material-present";
-import { createStripPlanner } from "./strip-planner";
 import { setSurfaceRootHidden4 } from "./surface-material-4d-system";
 import { surfaceOpacityPasses } from "../look/surface-opacity";
 import type { SurfaceOpacityState } from "../look/surface-opacity";
@@ -23,15 +21,10 @@ import {
   type SurfaceRayCensus,
 } from "./surface-ray-census";
 import { type TraceBackgroundReference } from "./surface-background-layer";
-import type { SurfaceStripJob } from "./surface-scene-job";
-import {
-  DRAW_SIZE,
-  SURFACE_STRIP_QUEUE_MS,
-  SURFACE_SETTLE_PRESENT_MS,
-  SYNC_PIXEL,
-  SURFPERF,
-  sizeTarget,
-} from "./surface-scene-job";
+import { settleAction } from "./surface-scene-policy";
+import type { PumpResult } from "./strip-queue";
+import { newStripJob, SETTLE_PACE, type StripJob } from "./strip-job";
+import { DRAW_SIZE, sizeTarget, SURFPERF } from "./surface-scene-common";
 import type { SurfaceScene } from "./surface-scene";
 
 /**
@@ -146,10 +139,11 @@ export function probeSurfaceProgram(this: SurfaceScene): boolean {
   this.surfaceQuad.render(this.host.renderer);
   gl.readBuffer(gl.COLOR_ATTACHMENT1);
   // No pixel equals both marks, so one of them is overwritten if any arrives.
+  const pixel = new Uint8Array(4);
   const arrived = [1, 2].some((mark) => {
-    SYNC_PIXEL.fill(mark);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC_PIXEL);
-    return SYNC_PIXEL.some((channel) => channel !== mark);
+    pixel.fill(mark);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return pixel.some((channel) => channel !== mark);
   });
   gl.readBuffer(gl.COLOR_ATTACHMENT0);
   const ok = arrived && gl.getError() === gl.NO_ERROR;
@@ -203,16 +197,15 @@ export function beginSurfaceSamples(
 }
 
 /** Point the active tracer at the CURRENT pass's spot inside the pixel
- * and arm a whole-frame strip job for it. Priors and worst
- * prices come from the same accessors {@link beginSurfaceSettle} uses,
- * so a later pass paces exactly like the first — except that pass 0's
+ * and arm a whole-frame strip job for it. It paces exactly like the first
+ * ({@link beginSurfaceSettle}), except that pass 0's
  * completed retire has by now put a MEASURED observation in the evidence
  * chain, which is strictly better than the class floor it started from.
  *
  * The present CADENCE is pass 0's, deliberately, even though a later
  * pass has no new image to show until it lands: present-on-drain is how
- * this pump bounds its own queue (see {@link pumpStrips}), and a job
- * that never takes a gap keeps ~{@link SURFACE_STRIP_QUEUE_MS} of work
+ * the queue bounds itself (`StripQueue.pump`), and a job
+ * that never takes a gap keeps ~`SURFACE_STRIP_QUEUE_MS` of work
  * permanently in flight for whatever interrupts it to wait behind.
  * MEASURED (scripts/surface-tier.verify.mjs, SwiftShader, default
  * system): with the gaps suppressed the mid-drag preview took longer than
@@ -226,7 +219,7 @@ export function armSurfaceSamplePass(
   this: SurfaceScene,
   width: number,
   height: number,
-): SurfaceStripJob {
+): StripJob {
   if (this.surfaceComputeParams?.lighting && this.surfaceLightingFrameRuntime) {
     installSurfaceLightingUniforms(
       this.activeSurfaceMaterial,
@@ -252,15 +245,7 @@ export function armSurfaceSamplePass(
     dx,
     dy,
   );
-  return this.newStripJob(
-    createStripPlanner(height, width, {
-      priorMsPerPx: this.surfaceStripPriorMsPerPx(),
-      worstMsPerPx: this.surfaceStripWorstMsPerPx(),
-      maxStripPixels: this.surfaceLightingStripCap(),
-    }),
-    this.surfaceStripPriorMsPerPx(),
-    SURFACE_SETTLE_PRESENT_MS,
-  );
+  return newStripJob({ width, height }, this.surfaceStripPrices(), SETTLE_PACE);
 }
 
 /**
@@ -613,21 +598,10 @@ export function beginSurfaceSettle(
   }
   // Force the seed — and every frame still queued before it — to
   // COMPLETE before the probe strip runs, so the probe's measurement is
-  // the probe alone, not leftover backlog. A 1x1 readback is the one
-  // sync a driver cannot fake (see renderSurfaceStrips); on a healthy
-  // device this is microseconds.
-  this.host.renderer.setRenderTarget(this.samples.target);
-  const gl = this.host.renderer.getContext() as WebGL2RenderingContext;
-  gl.readBuffer(gl.COLOR_ATTACHMENT1);
-  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, SYNC_PIXEL);
-  gl.readBuffer(gl.COLOR_ATTACHMENT0);
-  this.host.renderer.setRenderTarget(null);
-  // The barrier above just drained any pooled backlog with the queue —
-  // its fences carry nothing the settle needs (the normal
-  // choreography completes the preview before this runs, so a pool
-  // here is the rare defensive-abandon case). Flush so the settle's
-  // clean-probe invariant holds exactly as before inheritance existed.
-  this.flushStripBacklog();
+  // the probe alone, not leftover backlog. On a healthy device this is
+  // microseconds. (The normal choreography completes the preview before this
+  // runs, so a backlog here is the rare defensive-abandon case.)
+  this.strips.clear(this.samples.target);
   // Probe SIZED from the completed preview's measured per-pixel cost —
   // or the pessimistic fold prior when none exists. The
   // rows-fraction probe this replaces was the settle's one unmeasured
@@ -636,10 +610,11 @@ export function beginSurfaceSettle(
   // kernel-confirmed context-loss class. Sized from the prior, the probe
   // plans ~one strip target of predicted GPU and the real measurement
   // takes over from the second strip.
+  const prices = this.surfaceStripPrices();
   if (SURFPERF) {
     console.log(
-      `[surfperf] settle armed prior=${String(this.surfaceStripPriorMsPerPx())}` +
-        ` worst=${this.surfaceStripWorstMsPerPx().toFixed(2)}` +
+      `[surfperf] settle armed prior=${String(prices.priorMsPerPx)}` +
+        ` worst=${prices.worstMsPerPx.toFixed(2)}` +
         ` evidenced=${String(this.stripEvidence.evidencedRawMsPerPx)}` +
         ` partial=${this.stripEvidence.partialRawMsPerPx.toFixed(3)}`,
     );
@@ -651,15 +626,35 @@ export function beginSurfaceSettle(
   // 0 is armed exactly as it always was, below.
   this.beginSurfaceSamples(this.surfaceSettleSamples, size.x, size.y);
   this.samples.recordCensus(null);
-  this.surfaceStripJob = this.newStripJob(
-    createStripPlanner(size.y, size.x, {
-      priorMsPerPx: this.surfaceStripPriorMsPerPx(),
-      worstMsPerPx: this.surfaceStripWorstMsPerPx(),
-      maxStripPixels: this.surfaceLightingStripCap(),
-    }),
-    this.surfaceStripPriorMsPerPx(),
-    SURFACE_SETTLE_PRESENT_MS,
+  this.surfaceStripJob = newStripJob(
+    { width: size.x, height: size.y },
+    prices,
+    SETTLE_PACE,
   );
+}
+
+/** One round of the settle's strips. A finished pass leaves its measured cost
+ * behind: the same tier at the same pose is the best a later save can be predicted
+ * from, and it dies with the pose ({@link abandonSurfaceSettle}). */
+function pumpSettle(scene: SurfaceScene, job: StripJob): PumpResult {
+  const { target } = scene.samples;
+  const result = scene.strips.pump(job, target);
+  if (result.lost) {
+    scene.retireStripJob(job, "superseded");
+  } else if (result.done) {
+    scene.retireStripJob(job, "completed");
+    scene.costs.observeFull(job.spentMs, job.planner.totalPx);
+    if (SURFPERF) {
+      console.log(
+        `[surfperf] settle complete ${target.width}x${target.height}` +
+          ` spentMs=${job.spentMs.toFixed(1)}` +
+          ` wall=${(performance.now() - job.stat.t0).toFixed(0)}` +
+          ` strips=${job.stat.strips} polls=${job.stat.polls}` +
+          ` calls=${job.stat.calls} presents=${job.stat.presents}`,
+      );
+    }
+  }
+  return result;
 }
 
 /**
@@ -677,8 +672,7 @@ export function beginSurfaceSettle(
  */
 export function stepSurfaceSettle(this: SurfaceScene): boolean {
   if (!this.surfaceStripJob) return true;
-  const result = this.renderSurfaceStrips(SURFACE_STRIP_QUEUE_MS);
-  const action = settleAction(result, this);
+  const action = settleAction(pumpSettle(this, this.surfaceStripJob), this);
   if (action === "lost" || action === "advance") this.surfaceStripJob = null;
   if (action === "lost") {
     // The context died under the settle: no census, no present, no
@@ -777,7 +771,7 @@ export function abandonSurfaceSettle(this: SurfaceScene): void {
   // Settle fences pool for the NEXT preview to adopt: the
   // abandon crosses render targets, but the GL queue is one — the
   // re-armed preview's strips execute behind these exact submissions.
-  this.poolStripBacklog(this.surfaceStripJob);
+  this.strips.poolBacklog(this.surfaceStripJob);
   this.surfaceStripJob = null;
   this.costs.invalidatePose();
   this.samples.recordCensus(null);

@@ -47,7 +47,11 @@ const PANEL = [
 ];
 /** What turns a Surface scene into a picture, on each engine. */
 const COMPUTE = ["surface/surface-compute", "distance/surface-de-gpu"];
-const WEBGL = ["surface/surface-material", "surface/surface-scene"];
+const WEBGL = [
+  "surface/strip-",
+  "surface/surface-material",
+  "surface/surface-scene",
+];
 const TILING = [
   "distance/tiling",
   "shape/tiling",
@@ -235,7 +239,7 @@ export const GATES = {
       "surface/render-tier",
       "surface/strip-",
       "surface/surface-scene-preview",
-      "surface/surface-scene-pump",
+      "surface/surface-scene-strips",
       "surface/surface-scene-settle",
     ],
     modeFlag: null,

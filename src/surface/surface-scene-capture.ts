@@ -3,7 +3,6 @@
 import { tileRows } from "../browser/capture-tiles";
 import { SurfaceCaptureCostError } from "../browser/capture-cost";
 import { type RenderTier, type PreviewGovernor } from "./render-tier";
-import { createStripPlanner } from "./strip-planner";
 import { STRIP_WORST_EVIDENCE_SAFETY } from "./strip-evidence";
 import {
   encodeExposedSurface,
@@ -19,20 +18,58 @@ import {
   snapshotTraceBackground,
   traceBackgroundsEqual,
 } from "./surface-background-layer";
-import type {
-  SurfaceDrainOutcome,
-  SurfaceFullFrameArm,
-} from "./surface-scene-job";
-import {
-  DRAW_SIZE,
-  SURFACE_CAPTURE_PREDICT_CEILING_MS,
-  SURFACE_CAPTURE_SPEND_CEILING_MS,
-  formatGpuMinutes,
-  SURFPERF,
-  sizeTarget,
-} from "./surface-scene-job";
+import { CAPTURE_PACE, newStripJob, type StripJob } from "./strip-job";
+import type { DrainOutcome } from "./strip-queue";
+import { DRAW_SIZE, sizeTarget, SURFPERF } from "./surface-scene-common";
 import { exportImageFrom, type ExportImage } from "../browser/scene-image";
 import type { SurfaceScene } from "./surface-scene";
+
+/** Predicted-cost ceiling (ms) past which a full-tier SYNCHRONOUS frame
+ * REFUSES up front (sync callers only — the interactive capture discloses and
+ * lets the user stop it instead of predicting for them). Prediction uses
+ * measured evidence only — a completed settle's whole-frame cost, else the
+ * completed preview's scaled by the tier gap; never the fold-class prior,
+ * which is probe-sizing pessimism ~100x past typical fold pixels and would
+ * refuse every fold export sight unseen. Generous by design: prediction
+ * honesty is ~4x at worst (a floor-rung preview measured overpredicting the
+ * real grind 4x), so this only catches the minutes-to-HOURS class that the
+ * spend ceiling below would otherwise burn a real minute of frozen tab
+ * discovering. */
+const SURFACE_CAPTURE_PREDICT_CEILING_MS = 120_000;
+/** Measured-spend ceiling (ms) at which an in-progress full-tier sync
+ * drain gives up — the backstop for poses with no (or
+ * pose-stale) evidence: an offline export's fresh keyframe pose runs
+ * un-predicted, and a monster pose there used to freeze the tab for
+ * the frame's bounded-submission-but-hours-long duration. A minute of
+ * genuine grind is the tolerated worst case — long enough for every
+ * legitimately expensive export measured to date, short enough that a
+ * user (or the browser's hang detector) still owns the tab. The yielding
+ * capture drain has no equivalent: nothing about it is frozen,
+ * so the tab is the user's throughout and Cancel is the backstop. */
+const SURFACE_CAPTURE_SPEND_CEILING_MS = 60_000;
+
+/** A full-tier frame's arming state: the strip job, plus the measured
+ * evidence the arming itself discarded. */
+interface SurfaceFullFrameArm {
+  job: StripJob;
+  /** {@link SurfaceScene.surfaceFullPxCostMs} as it stood before
+   * `abandonSurfaceSettle` cleared it. Restored when the frame does not
+   * complete — see {@link SurfaceScene.finishSurfaceFullFrame}. */
+  priorPxCostMs: number | null;
+}
+
+/** "~Ns of GPU" / "~N min of GPU" / "~N hr of GPU" for
+ * {@link SurfaceCaptureCostError} messages. The hours tier exists
+ * because heavy-pose preview evidence can put hour-scale full-frame
+ * predictions into the refusal message — "3534 min" reads as a bug,
+ * not a verdict. Same 90x tier rule at both cuts. */
+function formatGpuMinutes(ms: number): string {
+  if (ms < 90_000) return `${String(Math.round(ms / 1000))}s of GPU time`;
+  if (ms < 90 * 60_000) {
+    return `${String(Math.round(ms / 60_000))} min of GPU time`;
+  }
+  return `${String(Math.round(ms / 3_600_000))} hr of GPU time`;
+}
 
 /** One compute-export band. `layers` is Surface's retained background
  * sidecar; when present the scene composes it against the capture-frozen live
@@ -126,7 +163,7 @@ export function renderSurface(
   let arm = this.beginSurfaceFullFrame(size.x, size.y, true);
   let spentMs = 0;
   for (;;) {
-    const outcome = this.drainStripsSync(
+    const outcome = this.strips.drainSync(
       arm.job,
       this.samples.target,
       SURFACE_CAPTURE_SPEND_CEILING_MS - spentMs,
@@ -221,19 +258,10 @@ export function beginSurfaceFullFrame(
   // The job stays LOCAL: {@link surfaceStripJob} is the ASYNC settle's
   // slot, and a drain that parked its job there would only invite an
   // abandon path to half-release it mid-call.
-  const job = this.newStripJob(
-    createStripPlanner(height, width, {
-      priorMsPerPx: this.surfaceStripPriorMsPerPx(),
-      worstMsPerPx: this.surfaceStripWorstMsPerPx(),
-      maxStripPixels: this.surfaceLightingStripCap(),
-    }),
-    this.surfaceStripPriorMsPerPx(),
-    // A capture NEVER presents: the export-scale target must not reach the
-    // canvas mid-drain (the export modal keeps the giant buffer off
-    // screen), and a present-on-drain gap would only idle the GPU for a
-    // blit nobody sees. An unreachable present due keeps the pump
-    // refilling.
-    Number.POSITIVE_INFINITY,
+  const job = newStripJob(
+    { width, height },
+    this.surfaceStripPrices(),
+    CAPTURE_PACE,
   );
   // Adopt whatever the jobs just abandoned still have executing
   // rather than flushing it: the drains pipeline, so their
@@ -242,7 +270,7 @@ export function beginSurfaceFullFrame(
   // instead of charging a predecessor's queue to this frame. Inherited
   // pixels stay out of `spentMs`, which is what keeps the export's spend
   // ceiling measuring this frame and nothing else.
-  this.adoptStripBacklog(job);
+  this.strips.adoptBacklog(job);
   return { job, priorPxCostMs };
 }
 
@@ -269,7 +297,7 @@ export function finishSurfaceFullFrame(
   this: SurfaceScene,
   arm: SurfaceFullFrameArm,
   totalPx: number,
-  outcome: SurfaceDrainOutcome,
+  outcome: DrainOutcome,
 ): void {
   // Capture-mode retirement: an export-scale drain's observation may
   // TIGHTEN the live evidence but never own it — the pose did not move,
@@ -336,8 +364,8 @@ export function predictSurfaceFullCostMs(
  *
  * That split is the export modal's prerequisite. The drain used to run
  * inside the ratio/projection wrappers with no yield, freezing the tab for
- * its whole duration; now it hands the main thread back on every {@link
- * nextDrainTick} between pump calls, so the export modal can disclose
+ * its whole duration; now it hands the main thread back between two looks at
+ * the card (`StripQueue.drainAsync`), so the export modal can disclose
  * coverage and offer a working Cancel. Two consequences follow. The export
  * pixel ratio is NOT held across the trace — the size is derived
  * arithmetically instead (three.js floors a buffer out of a ratio the same
@@ -411,7 +439,7 @@ export async function captureSurfaceFrame(
     this.surfaceCaptureFlight = true;
     // Definite by the loop's first iteration; the initializer only tells
     // the compiler the `finally` cannot see it unassigned.
-    let outcome!: SurfaceDrainOutcome;
+    let outcome!: DrainOutcome;
     let job = arm.job;
     try {
       for (;;) {
@@ -424,7 +452,7 @@ export async function captureSurfaceFrame(
           job,
           priorPxCostMs: pass === 0 ? arm.priorPxCostMs : this.costs.fullMs,
         };
-        outcome = await this.drainStripsAsync(job, this.samples.target, {
+        outcome = await this.strips.drainAsync(job, this.samples.target, {
           onProgress: opts?.onProgress
             ? (fraction) =>
                 opts.onProgress?.(

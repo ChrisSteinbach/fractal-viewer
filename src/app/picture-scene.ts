@@ -1,5 +1,5 @@
 import type { SolidScene } from "../solid/solid-scene";
-import { DRAW_SIZE } from "../surface/surface-scene-job";
+import { DRAW_SIZE } from "../surface/surface-scene-common";
 import {
   repaintWhenEmptied,
   exportImageFrom,

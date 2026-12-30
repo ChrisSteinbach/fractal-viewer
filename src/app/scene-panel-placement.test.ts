@@ -287,7 +287,10 @@ describe("saving a finished Surface beside an open panel", () => {
         Reflect.set(made.scene["surface"].samples, "census", null);
         return { job: {}, priorPxCostMs: null };
       },
-      drainStripsAsync: () => Promise.resolve(outcome),
+      strips: {
+        adoptBacklog: () => undefined,
+        drainAsync: () => Promise.resolve(outcome),
+      },
       finishSurfaceFullFrame: () => undefined,
     });
     made.scene.surface.presentSettledSurface();

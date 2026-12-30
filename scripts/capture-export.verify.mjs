@@ -2,9 +2,9 @@
 /**
  * Capture-export gate: end-to-end PASS/FAIL verification, in a real
  * headless browser, that BOTH surface capture drains now run through the
- * same pipelined strip pump the live settle uses (surface-scene-pump.ts's pumpStrips) —
- * the yielding Save-PNG drain (drainStripsAsync) and the
- * synchronous thumbnail/offline drain (drainStripsSync, via
+ * same strip queue the live settle uses (strip-queue.ts's `StripQueue.pump`) —
+ * the yielding Save-PNG drain (`drainAsync`) and the
+ * synchronous thumbnail/offline drain (`drainSync`, via
  * captureThumbnail("surface") -> renderSurface("full")). Unlike
  * scripts/capture-drain.probe.mjs — a MEASUREMENT harness that reports A/B
  * timing numbers and treats a refused/timed-out export as a valid,
@@ -12,7 +12,7 @@
  * assertion below must hold, and a partial or refused export is a script
  * failure, not data.
  *
- * THE BUG THIS EXISTS TO CATCH. `drainStripsSync`'s join/abort path retires
+ * THE BUG THIS EXISTS TO CATCH. `drainSync`'s join/abort path retires
  * its strip queue by polling `gl.clientWaitSync` — but a WebGL sync object's
  * signaled state is only refreshed on the page's own message loop, which a
  * tight synchronous drain loop never returns to. Poll it from inside such a
@@ -26,7 +26,8 @@
  * actual assertion, not decoration. The fix retires the queue with
  * `assumeComplete` immediately after the one join that already proved every
  * fence behind it signaled, instead of polling from a loop with no message
- * pump (see surface-scene-pump.ts's `collectStripFences` doc for the full argument).
+ * pump (see `StripQueue.collect`'s doc for the full argument). The unit tests of
+ * the queue hold the same on a stand-in card; this holds it on a real context.
  *
  * FOUR PHASES against one live surface session, in order:
  *   1. Enter Surface mode, wait for the live settle (the unchanged
@@ -42,7 +43,7 @@
  *      the completed export, cancellation, interaction and collection save.
  *   4. Save to collection: the SYNCHRONOUS drain, via
  *      captureThumbnail("surface") -> renderSurface("full") ->
- *      drainStripsSync. This is the phase the bug above lived in, so its
+ *      drainSync. This is the phase the bug above lived in, so its
  *      completion — not just its output — is the load-bearing assertion.
  *
  * ZOOMED OUT ON PURPOSE — AND SHRUNK. Every phase runs on a camera

@@ -63,7 +63,6 @@ describe("FractalScene Space tiling lifecycle", () => {
         reset: vi.fn(),
       });
       Reflect.set(scene["surface"], "stripEvidence", { reset: vi.fn() });
-      Reflect.set(scene["surface"], "flushStripBacklog", vi.fn());
       const finite = resolveTiling({ group: dimension === 3 ? "a3" : "a4" })!;
       if (dimension === 3)
         scene.surface.enterSurfaceComputeSession(de, true, false, finite);
@@ -136,7 +135,6 @@ describe("FractalScene Space tiling lifecycle", () => {
       reset: vi.fn(),
     });
     Reflect.set(scene["surface"], "stripEvidence", { reset: vi.fn() });
-    Reflect.set(scene["surface"], "flushStripBacklog", vi.fn());
 
     const shifted = defaultTransforms().map((t) => ({
       ...t,

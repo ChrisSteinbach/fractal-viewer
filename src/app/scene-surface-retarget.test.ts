@@ -70,7 +70,7 @@ function bareScene() {
     surfacePreviewGovernor: governor,
     surfaceRealPreviewGovernor: governor,
     stripEvidence: evidence,
-    flushStripBacklog: flush,
+    strips: { flushBacklog: flush },
     renderNeeded: false,
   };
   for (const [key, value] of Object.entries(fields)) {
