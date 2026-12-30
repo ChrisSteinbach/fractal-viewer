@@ -31,7 +31,9 @@ knows why it is the way it is, and no longer sees what that costs.
 2. **A design review of one to three areas**, no more: the most changed, the least
    tested, the most tangled. Read the code and its history. Has each part one job?
    Does it know only what it needs? Can it be changed and tested without the others?
-   How many files did the last changes there have to touch?
+   How many files did the last changes there have to touch? Whether the renderers
+   still stand by themselves, `npm run part:alone points flame solid glass surface`
+   says.
 3. **Planted mistakes.** `node scripts/planted-mistakes.ts` changes one small thing at
    each of 60 random places, in memory only, and lists those that no unit test
    notices. That takes six minutes with nothing else at work on the computer; beside

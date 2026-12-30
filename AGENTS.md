@@ -148,6 +148,7 @@ npm run bench:mesh-sdf # 64³ trefoil cold-bake vs its 2s budget, BVH-vs-exact a
 npm run verify:pattern-release # Owner gate: drives the built app -> blinded owner deck; verify:pattern-release-review scores it, only "approve" passes
 npm run gate:affected # The browser checks to run by hand for this branch, five at most (docs/gates.md)
 npm run health        # The whole project's numbers beside the last health check's (docs/health-check.md)
+npm run part:alone flame # A part copied to an empty place with those it uses, type-checked and tested there (docs/architecture.md, "The parts")
 ```
 
 **`--display=:0` NEEDS AN X COOKIE, and without it every gate that offers it
