@@ -226,9 +226,13 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   speaks their quartiles through one hidden live region, comparing before it
   writes because a settled Surface frame re-sends its state every tick.
 - `subject-sections.ts` paints the Menger carve, Sphairahedron and Sphere
-  inversion sections and puts the sections a block replaces into their
-  dormant state. `Ui` releases a replaced system's sections before their
-  owners re-sync and reapplies sphere-inversion dormancy after them.
+  inversion sections.
+- `replaced-sections.ts` rests the sections that only the maps read while one of
+  those blocks stands in for the maps (tested, in every pair of blocks). One
+  pass serves all three. `Ui` calls `release` before the owners of those
+  controls paint and `rest` after them and after each part it builds anew. When
+  each block had a pass of its own, two of the three ran in the middle of a
+  paint, and a later owner turned the controls on again.
 - `tiling-section.ts` paints the space tiling rows and their per-renderer
   disclosure. It owns the point count and the landed tiling results, which
   the balloon rows read through `landedLatticeCloud`.
@@ -526,6 +530,9 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   on each panel scroll, the one state CSS cannot see (record:
   `docs/panel-ia.md`). The accordion of `<details name="panel-section">`
   sections belongs to `renderer-sections.ts`.
+  What a paint shows may not depend on the paint before it:
+  `ui-repaint.test.ts` compares a used panel with a fresh one, element by
+  element, after every kind of scene and in every renderer.
 - `transform-editor.ts` composes one map or final lens form. It remembers
   the open group across selections and owns the trailing change or arrow
   key commit. A discrete edit commits the target that published it, even

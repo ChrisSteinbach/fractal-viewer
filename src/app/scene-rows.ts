@@ -7,8 +7,7 @@ import type { AppState } from "./state-model";
 import { sceneFloorsDiffer } from "./state-floor";
 import { realLightHasLamps } from "../surface/real-light";
 import { SCENE_FLOOR_CONTROL_IDS } from "./control-spec-floor";
-import { SPHERE_INVERSION_DORMANT_REASON } from "./sphere-inversion-controls";
-import { SPHAIRAHEDRON_DORMANT_REASON } from "./sphairahedron-controls";
+import { turnOffReason } from "./replaced-sections";
 import {
   BALLOON_CENTRE_REFUSAL_REASON,
   resolvePanelApplicability,
@@ -60,7 +59,7 @@ export interface SceneRowsHost {
   realLight(): boolean;
   colors(): ColorPanel;
   landedLatticeCloud(): boolean;
-  holdsSubjectScene(): boolean;
+  pointsHaveNoEcho(): boolean;
 }
 
 export class SceneRows {
@@ -219,9 +218,9 @@ export class SceneRows {
     const reason = solidRefused
       ? BALLOON_CENTRE_REFUSAL_REASON
       : context.surfaceKind === "sphereInversion"
-        ? SPHERE_INVERSION_DORMANT_REASON
+        ? turnOffReason("sphereInversion")
         : context.surfaceKind === "sphairahedron"
-          ? SPHAIRAHEDRON_DORMANT_REASON
+          ? turnOffReason("sphairahedron")
           : applicability.kind === "disabled"
             ? applicability.reason
             : "";
@@ -234,7 +233,7 @@ export class SceneRows {
     const heldSphereInversion =
       context.renderMode === "points" &&
       this.balloonEchoCheckbox.checked &&
-      this.host.holdsSubjectScene();
+      this.host.pointsHaveNoEcho();
     const pendingReason = heldLattice
       ? "Balloon stays dormant over the earlier lattice cloud until regeneration installs finite or ordinary Points. Use Regenerate if Auto-update is off."
       : heldSphereInversion

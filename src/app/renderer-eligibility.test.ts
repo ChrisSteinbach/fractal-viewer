@@ -1,22 +1,25 @@
-import { PRESET_SPHERE_INVERSIONS } from "../examples/presets-tables";
+import {
+  PRESET_SPHAIRAHEDRONS,
+  PRESET_SPHERE_INVERSIONS,
+} from "../examples/presets-tables";
 import { createRendererEligibility } from "./renderer-eligibility";
 import { initialState } from "./state-initial";
 import type { AppState, RenderMode } from "./state-model";
 
 const BLOCK = Object.values(PRESET_SPHERE_INVERSIONS)[0]();
+const SPHAIRAHEDRON = Object.values(PRESET_SPHAIRAHEDRONS)[0]();
 
 /** The refresh with a document that can be changed under it. */
 function harness(patch: Partial<AppState>) {
   let state: AppState = { ...initialState(true), ...patch };
   const calls: string[] = [];
+  let buttons: string | null = null;
   const eligibility = createRendererEligibility({
     state: () => state,
     computeAvailable: () => true,
     ui: {
       setSurfaceEligibility: (status) => calls.push(`surface ${status}`),
-      setSphereInversionScenePresent: () => {},
-      setSphairahedronScenePresent: () => {},
-      setSubjectModeRefusal: () => {},
+      setSubjectModeRefusal: (note) => (buttons = note),
       flashToast: () => calls.push("toast"),
     },
     switchRenderMode: (mode: RenderMode) => {
@@ -35,6 +38,8 @@ function harness(patch: Partial<AppState>) {
   return {
     eligibility,
     calls,
+    /** Why the Flame and Solid buttons are off, or null where they are on. */
+    buttons: () => buttons,
     edit: (next: Partial<AppState>) => (state = { ...state, ...next }),
   };
 }
@@ -70,6 +75,30 @@ describe("createRendererEligibility", () => {
     edit({ sphereInversion: undefined });
     await settle();
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    [{ sphereInversion: BLOCK }, /sphere-inversion scene/],
+    [{ sphairahedron: SPHAIRAHEDRON }, /sphairahedron scene/],
+    [
+      { sphereInversion: BLOCK, sphairahedron: SPHAIRAHEDRON },
+      /sphere-inversion scene/,
+    ],
+  ])(
+    "turns Flame and Solid off under a block they cannot draw",
+    (blocks, why) => {
+      const { eligibility, buttons } = harness(blocks);
+      eligibility.refreshSubjects();
+      expect(buttons()).toMatch(why);
+    },
+  );
+
+  it("turns Flame and Solid on again without one", () => {
+    const { eligibility, buttons, edit } = harness({ sphereInversion: BLOCK });
+    eligibility.refreshSubjects();
+    edit({ sphereInversion: undefined });
+    eligibility.refreshSubjects();
+    expect(buttons()).toBeNull();
   });
 
   it("restarts a Surface session that draws other blocks", () => {

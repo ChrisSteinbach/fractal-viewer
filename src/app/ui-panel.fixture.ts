@@ -2,7 +2,11 @@
  * siblings, one per panel section): the production markup, mounted fresh for
  * every test, a full set of silent handlers, and ways to find a control. */
 
+import type { Ui } from "./ui";
 import type { UiHandlers } from "./ui-handlers";
+import { createPanelRefresh } from "./panel-refresh";
+import { createRendererEligibility } from "./renderer-eligibility";
+import { toSnapshot } from "./scene-snapshot";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
 import { applyScalarControl } from "./control-spec-core";
@@ -19,16 +23,20 @@ import indexHtml from "./index.html?raw";
 // deep-clones, so this template is never changed by a test.
 const parsed = new DOMParser().parseFromString(indexHtml, "text/html");
 
+/** Put a new copy of the panel's markup in the place of the old one. A `Ui`
+ * needs one to itself: it rearranges what it binds. */
+export function mountPanel(): void {
+  document.body.replaceChildren();
+  for (const node of Array.from(parsed.body.children)) {
+    // Skip the module script tag — we exercise Ui, not the app bootstrap.
+    if (node.tagName === "SCRIPT") continue;
+    document.body.appendChild(document.importNode(node, true));
+  }
+}
+
 /** Give every test in the calling file its own copy of the panel's markup. */
 export function usePanelMarkup(): void {
-  beforeEach(() => {
-    document.body.replaceChildren();
-    for (const node of Array.from(parsed.body.children)) {
-      // Skip the module script tag — we exercise Ui, not the app bootstrap.
-      if (node.tagName === "SCRIPT") continue;
-      document.body.appendChild(document.importNode(node, true));
-    }
-  });
+  beforeEach(mountPanel);
 
   // One real macrotask turn per test, which is what drains jsdom's queued
   // <details> toggle tasks. jsdom schedules one of those as a 0ms setTimeout
@@ -41,6 +49,59 @@ export function usePanelMarkup(): void {
   afterEach(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+}
+
+/** Paint the panel as the app does after every edit: the real order of the real
+ * parts (`panel-refresh.ts`, `renderer-eligibility.ts`), on a machine with
+ * WebGPU, with nothing behind them that draws. */
+export function panelPainter(ui: Ui): (state: AppState) => void {
+  let state = initialState(true);
+  const quiet = (): void => {};
+  const eligibility = createRendererEligibility({
+    state: () => state,
+    computeAvailable: () => true,
+    ui,
+    switchRenderMode: quiet,
+    refreshGlass: quiet,
+    refreshFinalSwirlRadius: quiet,
+    followLegEngine: quiet,
+    syncBackdrop: quiet,
+    surfaceActive: () => false,
+    surfaceDrawsBlocks: () => true,
+    restartSurface: quiet,
+    roundedGlassActive: () => false,
+  });
+  const { refreshUi } = createPanelRefresh({
+    state: () => state,
+    ui,
+    scene: {
+      setPointsAxisProjection: quiet,
+      solidBalloonAvailable: () => true,
+      surface: {},
+    },
+    layout: { points: "single", show: quiet },
+    surfaceSession: () => ({
+      pendingMode: null,
+      facts: { realLightFailed: false } as never,
+    }),
+    surfaceActive: () => false,
+    webgpuAvailable: () => true,
+    document: () => toSnapshot(state),
+    followRenderer: quiet,
+    refreshClipNotes: quiet,
+    refreshLightGuides: quiet,
+    syncContinuousZoomUi: quiet,
+    refreshEligibility: () => {
+      eligibility.refreshSurface();
+      eligibility.refreshSubjects();
+    },
+    refreshGuides: quiet,
+    reconcileEvolution: quiet,
+  });
+  return (next) => {
+    state = next;
+    refreshUi();
+  };
 }
 
 export function noopHandlers(): UiHandlers {

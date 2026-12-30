@@ -68,7 +68,7 @@ export function createSceneBackdrop(app: SceneBackdropDeps) {
   let liveBackgroundSource: "gradient" | "flame" = "gradient";
   // Whether the last refresh saw a sphere-inversion block, so a block's
   // arrival or removal re-applies a flame backdrop exactly once
-  // (syncSphereInversionModes).
+  // (renderer-eligibility.ts's refreshSubjects).
   let backdropSphereInversionPresent = false;
   // A replace-load involving the generated source holds whatever is already
   // visible until the terminal cloud lands. The decorative worker is

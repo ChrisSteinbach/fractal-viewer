@@ -510,7 +510,7 @@ export function sphereInversionSessionRefusal(session: {
 /** Why Balloon is refused in a sphere-inversion scene — the session door's
  * toast names the refusal and the action beside it; the in-session Balloon
  * row carries the panel's canonical dormancy reason
- * (`sphere-inversion-controls.ts`'s `SPHERE_INVERSION_DORMANT_REASON`). */
+ * (`replaced-sections.ts`'s `turnOffReason`). */
 export const SPHERE_INVERSION_BALLOON_SESSION_REASON =
   "Balloon is not available with a sphere-inversion scene.";
 

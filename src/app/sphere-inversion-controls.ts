@@ -86,12 +86,6 @@ export const SPHERE_INVERSION_AUTHORED_OPTION = "__authored";
 export const SPHERE_INVERSION_CONTROLS_MODE_REASON =
   "Flame and Solid cannot draw a sphere-inversion scene. Use Points or Surface.";
 
-/** The ONE canonical reason every sphere-inversion dormancy row carries:
- * the control's own label says what is dormant; the note names the action
- * that re-enables it. Shared so the wording cannot drift between rows. */
-export const SPHERE_INVERSION_DORMANT_REASON =
-  "Turn off Sphere inversion to edit.";
-
 const SEED_FIELDS: readonly SphereInversionNumericField[] = [
   "size",
   "thickness",

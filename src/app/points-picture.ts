@@ -81,6 +81,7 @@ import { wSupport } from "../view/rotor4";
 import { initialState } from "./state-initial";
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";
+import { replacingBlock } from "./state-subjects";
 import { resolveSceneBackground } from "./on-screen";
 
 /** Enough to tell two shapes apart on a tile, few enough for one a frame. The
@@ -131,9 +132,7 @@ export function pointsPicture(
 
   const numPoints = Math.min(
     state.numPoints,
-    state.mengerTwist || state.sphairahedron || state.sphereInversion
-      ? SAMPLED_PICTURE_POINTS
-      : PICTURE_POINTS,
+    replacingBlock(state) ? SAMPLED_PICTURE_POINTS : PICTURE_POINTS,
   );
   const cloud = generateCloud({
     ...documentCloudParams(state),

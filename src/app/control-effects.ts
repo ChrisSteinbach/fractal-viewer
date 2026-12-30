@@ -109,10 +109,10 @@ export function createControlEffects(deps: ControlEffectsDeps): ControlEffects {
       deps.surfaceSession.enter();
     },
     // The refreshUi chokepoint owns every consequence of a block edit: the
-    // Flame/Solid refusal and flame-backdrop placeholder
-    // (syncSphereInversionModes), the Surface restart keyed on the block's
-    // authored JSON (syncSubjectSurfaceSession, a no-op when nothing
-    // changed), and the transform editor's dormant-material notes.
+    // Flame/Solid refusal, the flame-backdrop placeholder and the Surface
+    // restart keyed on the block's authored JSON, a no-op when nothing
+    // changed (renderer-eligibility.ts's refreshSubjects), and the sections
+    // that rest while the block replaces the maps (replaced-sections.ts).
     syncSphereInversion: () => deps.refreshUi(),
     syncMengerTwist: () => deps.refreshUi(),
     syncSphairahedron: () => deps.refreshUi(),
