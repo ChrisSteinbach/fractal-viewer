@@ -42,12 +42,12 @@ import {
   type FocusInView,
 } from "../view/surface-focus";
 import { fitSurfaceComputeRaster } from "./surface-compute-raster";
-import {
-  SURFACE_CAMERA_FORWARD,
-  SURFACE_FOCUS_AWAY,
-  DRAW_SIZE,
-} from "./surface-scene-job";
+import { DRAW_SIZE } from "./surface-scene-common";
 import type { SurfaceScene } from "./surface-scene";
+
+/** Scratch for the direction of the lens. */
+const SURFACE_CAMERA_FORWARD = new THREE.Vector3(0, 0, -1);
+const SURFACE_FOCUS_AWAY = new THREE.Vector3();
 
 /**
  * Enter the WebGPU compute presentation for the surface session being
@@ -90,7 +90,7 @@ export function enterSurfaceComputeSession(
   // A previous strip session's pooled fences must not linger into (or
   // past) a compute session — the strip machinery never arms here, so
   // nothing would ever adopt them.
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -135,7 +135,7 @@ export function enterSurfaceComputeForwardSession(
   this.placeSurfaceComputeForward(maxDepth, ballRadius);
   this.resetSurfaceComputePreviews();
   this.costs.resetPreview();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /** The escape-time forward orbit's compute entry — see
@@ -201,7 +201,7 @@ export function enterSurfaceCompute4Session(
   this.placeSurfaceComputeSystem4(de);
   this.resetSurfaceComputePreviews();
   this.costs.resetPreview();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -231,7 +231,7 @@ export function enterSurfaceComputeEscape4Session(
   this.placeSurfaceComputeForward(ESCAPE_TIME_ITERATIONS, ballRadius);
   this.resetSurfaceComputePreviews();
   this.costs.resetPreview();
-  this.flushStripBacklog();
+  this.strips.flushBacklog();
 }
 
 /**
@@ -416,7 +416,7 @@ function enterSubjectSession(
   scene.installSurfaceDepth(depth, null);
   scene.resetSurfaceComputePreviews();
   scene.costs.resetPreview();
-  scene.flushStripBacklog();
+  scene.strips.flushBacklog();
 }
 
 /**

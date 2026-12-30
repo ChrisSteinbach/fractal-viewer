@@ -101,7 +101,7 @@
  *
  * PIXEL EPSILON. `uAcceptPixelEps` at a full-resolution 800px-tall frame,
  * fov 60 — `fold-phantom.harness.ts`'s `ACCEPT_FULL_EPS` convention
- * (itself mirroring `surface-scene-pump.ts`'s `setSurfaceFrameUniforms`:
+ * (itself mirroring `surface-scene-core.ts`'s `setSurfaceFrameUniforms`:
  * `angularPerPixel = 2 tan(fov*pi/360)`, `uAcceptPixelEps = angularPerPixel
  * / acceptHeight`). In the FULL tier `uPixelEps === uAcceptPixelEps` (the
  * settle frame's buffer height IS the accept height), so one constant
@@ -238,7 +238,7 @@ const FULL_FRAME_HEIGHT = 800;
 const FULL_FOV_DEG = 60;
 /** `uAcceptPixelEps` at the full-resolution settle frame — equal to
  * `uPixelEps` in the FULL tier, since `height === acceptHeight` there
- * (`surface-scene-pump.ts`'s `setSurfaceFrameUniforms`). */
+ * (`surface-scene-core.ts`'s `setSurfaceFrameUniforms`). */
 const FULL_PIXEL_EPS =
   (2 * Math.tan((FULL_FOV_DEG * Math.PI) / 360)) / FULL_FRAME_HEIGHT;
 

@@ -1,6 +1,6 @@
+/** Strip prices, progressive preview passes and progress reporting. */
 import type { StripJobOutcome } from "./strip-evidence";
-import { stripJobCoverage } from "./surface-scene-policy";
-/** Measured strip costs, progressive preview passes and progress reporting. */
+import { stripPrices, type StripPrices } from "./strip-prices";
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
@@ -8,113 +8,35 @@ import {
   createSurfaceOpacityMixMaterial,
   surfaceOpacityStatesOf,
 } from "./surface-material-present";
-import { SURFACE_FULL_MARCH_STEPS } from "./surface-material-limits";
+import { STRIP_FOLD_PRIOR_MS_PER_PX } from "./strip-planner";
 import {
-  createStripPlanner,
-  STRIP_AFFINE_WORST_MS_PER_PX,
-  STRIP_FOLD_PRIOR_MS_PER_PX,
-  STRIP_FOLD_WORST_MS_PER_PX,
-  type StripPlanner,
-} from "./strip-planner";
-import type {
-  SurfaceStripJob,
-  SurfaceStripDiagnostics,
-} from "./surface-scene-job";
-import {
-  SURFACE_STRIP_QUEUE_MS,
-  SURFACE_PREVIEW_PRESENT_MS,
-  SURFACE_PREVIEW_STRIP_TARGET_MS,
+  newStripJob,
+  PREVIEW_PACE,
+  stripJobCoverage,
   stripJobSnapshot,
-  STRIP_DIAGNOSTICS,
-  nextStripDiagnosticId,
-  SURFPERF,
-  sizeTarget,
-} from "./surface-scene-job";
+  type StripJob,
+  type StripJobSnapshot,
+} from "./strip-job";
+import type { StripBacklogSnapshot } from "./strip-queue";
+import { sizeTarget, SURFPERF } from "./surface-scene-common";
 import type { SurfaceScene } from "./surface-scene";
 
-/**
- * Best per-pixel cost estimate (ms) available BEFORE a strip job's probe
- * runs — the planner sizes the probe from it. A completed
- * preview's measurement when one exists (it understates the full tier's
- * deeper depth clamp and richer budgets by a small factor, which the
- * probe's target absorbs); else the pessimistic fold-class prior, so a
- * fold session's very FIRST submission is bounded the way the compute
- * path's first slice is (the shade-batch discipline); else null —
- * affine-cheap systems keep the legacy rows-fraction probe.
- */
-export function surfaceLightingWorkFactor(this: SurfaceScene): number {
+/** What a pixel of the installed system may cost, as far as anything is known. */
+export function surfaceStripPrices(this: SurfaceScene): StripPrices {
   const runtime = this.surfaceLightingFrameRuntime;
   const lighting = this.surfaceComputeParams?.lighting;
-  if (!lighting || !runtime) return 1;
-  return Math.max(
-    1,
-    (lighting.lights.length * runtime.surfaceSamples * runtime.shadowSteps) /
-      SURFACE_FULL_MARCH_STEPS,
-  );
-}
-
-export function surfaceLightingStripCap(
-  this: SurfaceScene,
-): number | undefined {
-  if (!this.surfaceComputeParams?.lighting) return undefined;
-  const expensive =
-    this.surfaceDeFoldClass ||
-    this.activeSurfaceMaterial === this.surfaceMaterial4;
-  return expensive ? 64 : 512;
-}
-
-export function surfaceStripPriorMsPerPx(this: SurfaceScene): number | null {
-  return (
-    this.costs.previewMs ??
-    (this.surfaceComputeParams?.lighting
-      ? this.surfaceLightingWorkFactor() *
-        (this.surfaceDeFoldClass
-          ? STRIP_FOLD_PRIOR_MS_PER_PX
-          : STRIP_AFFINE_WORST_MS_PER_PX)
-      : this.surfaceDeFoldClass
-        ? STRIP_FOLD_PRIOR_MS_PER_PX
-        : null)
-  );
-}
-
-/** Worst-case per-pixel price (ms) for the planner's strip cap — the second
- * mechanism guarding against the preemption hang: {@link
- * StripCostEvidence.price} on the class-pessimistic WORST constants — a
- * single strip that plans into the frame's most expensive band must still
- * fit the watchdog, so before evidence exists the fold floor assumes band
- * prices ({@link STRIP_FOLD_WORST_MS_PER_PX}'s doc). Without the evidence
- * relaxation, measured-cheap fold settles would crawl through tens of
- * thousands of class-floor micro-strips of pure readback overhead. */
-export function surfaceStripWorstMsPerPx(this: SurfaceScene): number {
-  return this.stripEvidence.price(
-    (this.surfaceDeFoldClass
-      ? STRIP_FOLD_WORST_MS_PER_PX
-      : STRIP_AFFINE_WORST_MS_PER_PX) * this.surfaceLightingWorkFactor(),
-  );
-}
-
-/** Per-pixel price (ms) for the pump's in-flight queue bound
- * — {@link StripCostEvidence.price} on the TYPICAL-cost class floors (the
- * fold probe prior, not the fold worst constant), still raised live by
- * the job's own ratcheted observations in the pump. The two bounds
- * deliberately price differently: the strip cap bounds ONE submission
- * against the band's worst single pixels (watchdog math — pessimism is
- * cheap there, it just shortens strips), while the queue bound paces
- * how much unmeasured work rides between rAF polls — and pricing THAT
- * at the 50ms/px worst constant rAF-dripped a fresh fold session's
- * first preview through an 80px queue, ~10x its real wall (measured on
- * the lens scenario: 8.6s spentMs against a 0.041ms/px marginal
- * estimate), inflating the governor sample and the preview evidence
- * with pacing bubbles. The band-entry exposure this leaves before the
- * first expensive batch ratchets the price is ~one
- * {@link SURFACE_STRIP_QUEUE_WORST_MS} of prior-priced pixels — the
- * measured 0.5-4ms/px transition class lands that at low seconds, the
- * irreducible per-monster-pixel floor. */
-export function surfaceStripQueueWorstMsPerPx(this: SurfaceScene): number {
-  return this.stripEvidence.price(
-    (this.surfaceDeFoldClass
-      ? STRIP_FOLD_PRIOR_MS_PER_PX
-      : STRIP_AFFINE_WORST_MS_PER_PX) * this.surfaceLightingWorkFactor(),
+  return stripPrices(
+    {
+      foldClass: this.surfaceDeFoldClass,
+      fourD: this.activeSurfaceMaterial === this.surfaceMaterial4,
+      lighting: lighting && {
+        lights: lighting.lights.length,
+        surfaceSamples: runtime?.surfaceSamples ?? 1,
+        shadowSteps: runtime?.shadowSteps ?? 1,
+      },
+      measuredMsPerPx: this.costs.previewMs,
+    },
+    this.stripEvidence,
   );
 }
 
@@ -125,57 +47,10 @@ export function surfaceStripQueueWorstMsPerPx(this: SurfaceScene): number {
  * observed worst px cost. */
 export function retireStripJob(
   this: SurfaceScene,
-  job: SurfaceStripJob,
+  job: StripJob,
   outcome: StripJobOutcome,
 ): void {
   this.stripEvidence.retire(outcome, job.planner.observedWorstMsPerPx);
-}
-
-/** Build a strip job around `planner`: the cost estimate starts at the
- * probe prior (null for affine-cheap systems — the sync-collapse
- * regime's marker, see pumpStrips), the in-flight queue prices at the
- * frozen {@link surfaceStripQueueWorstMsPerPx} (frozen like the
- * planner's floor, and raised live by the planner's own ratchet),
- * and presents pace at `presentIntervalMs` (see present-on-drain in
- * pumpStrips; `Infinity` for the capture jobs, which never present). */
-export function newStripJob(
-  this: SurfaceScene,
-  planner: StripPlanner,
-  priorMsPerPx: number | null,
-  presentIntervalMs: number,
-): SurfaceStripJob {
-  return {
-    planner,
-    msPerPxEstimate: priorMsPerPx,
-    queueWorstMsPerPx: this.surfaceStripQueueWorstMsPerPx(),
-    spentMs: 0,
-    inFlight: [],
-    inFlightPx: 0,
-    inheritedPx: 0,
-    busyMark: null,
-    presentDue: 0,
-    refillOwed: false,
-    presentIntervalMs,
-    stat: { strips: 0, polls: 0, presents: 0, calls: 0, t0: 0 },
-    diagnostic: STRIP_DIAGNOSTICS
-      ? {
-          id: nextStripDiagnosticId(),
-          plannerWorstFloorMsPerPx: this.surfaceStripWorstMsPerPx(),
-          lastPumpAt: null,
-          lastPumpExitAt: null,
-          lastExitReason: "unstarted",
-          lastQueueBudgetMs: 0,
-          fencePolls: 0,
-          lastFenceResult: null,
-          lastFencePollAt: null,
-          fencesCreated: 0,
-          fenceFailures: 0,
-          fencesRetired: 0,
-          flushes: 0,
-          syncStrips: 0,
-        }
-      : null,
-  };
 }
 
 /**
@@ -211,7 +86,7 @@ export function armSurfacePreview(
     // negate) the traced share. Computed BEFORE the harvest below
     // zeroes the counters.
     const tracedPx = job.planner.plannedPx - (job.inFlightPx - job.inheritedPx);
-    this.poolStripBacklog(job);
+    this.strips.poolBacklog(job);
     if (tracedPx > 0 && job.spentMs > 0) {
       this.surfacePreviewGovernor.sample(
         ((job.spentMs * job.planner.totalPx) / tracedPx) *
@@ -274,7 +149,7 @@ export function armSurfacePreview(
     console.log(
       `[surfperf] preview armed ${String(w)}x${String(h)}` +
         ` prior=${String(previewPrior)}` +
-        ` worst=${this.surfaceStripWorstMsPerPx().toFixed(2)}` +
+        ` worst=${this.surfaceStripPrices().worstMsPerPx.toFixed(2)}` +
         ` evidenced=${String(this.stripEvidence.evidencedRawMsPerPx)}` +
         ` partial=${this.stripEvidence.partialRawMsPerPx.toFixed(3)}`,
     );
@@ -291,7 +166,7 @@ export function armSurfacePreview(
   // the refill ceiling then sees the real queue instead of stacking
   // another probe behind the backlog, and the first fence batch
   // attributes over backlog + own pixels.
-  this.adoptStripBacklog(this.surfacePreviewJob);
+  this.strips.adoptBacklog(this.surfacePreviewJob);
 }
 
 /** A strip job for the preview pass {@link surfacePreviewPass} names, its
@@ -301,20 +176,15 @@ export function newSurfacePreviewJob(
   width: number,
   height: number,
   priorMsPerPx: number | null,
-): SurfaceStripJob {
+): StripJob {
   this.installSurfaceOpacityState(
     this.surfacePreviewStates,
     this.surfacePreviewPass,
   );
-  return this.newStripJob(
-    createStripPlanner(height, width, {
-      targetMs: SURFACE_PREVIEW_STRIP_TARGET_MS,
-      priorMsPerPx,
-      worstMsPerPx: this.surfaceStripWorstMsPerPx(),
-      maxStripPixels: this.surfaceLightingStripCap(),
-    }),
-    priorMsPerPx,
-    SURFACE_PREVIEW_PRESENT_MS,
+  return newStripJob(
+    { width, height },
+    { ...this.surfaceStripPrices(), priorMsPerPx },
+    PREVIEW_PACE,
   );
 }
 
@@ -425,10 +295,9 @@ export function stepSurfacePreviewPass(
 ): "done" | "running" | "next-pass" {
   const job = this.surfacePreviewJob;
   if (!job) return "done";
-  const { done, present, lost } = this.pumpStrips(
+  const { done, present, lost } = this.strips.pump(
     job,
     this.surfacePreviewTarget,
-    SURFACE_STRIP_QUEUE_MS,
   );
   if (lost) {
     // The context died under the preview: nothing this job drew landed.
@@ -496,7 +365,7 @@ export function stepSurfacePreviewPass(
  * — the entry points that must not inherit flush the pool
  * themselves. */
 export function abandonSurfacePreview(this: SurfaceScene): void {
-  this.poolStripBacklog(this.surfacePreviewJob);
+  this.strips.poolBacklog(this.surfacePreviewJob);
   this.surfacePreviewJob = null;
 }
 
@@ -557,6 +426,20 @@ export function surfaceRenderProgress(this: SurfaceScene): {
   return null;
 }
 
+const STRIP_DIAGNOSTICS =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).has("stripdiag");
+
+export interface SurfaceStripDiagnostics {
+  nowMs: number;
+  sampleIndex: number;
+  sampleTotal: number;
+  captureFlight: boolean;
+  preview: StripJobSnapshot | null;
+  settle: StripJobSnapshot | null;
+  backlog: StripBacklogSnapshot | null;
+}
+
 /** `?stripdiag` snapshots host-side state only. Fence results come from
  * the pump's existing polls; reading this must never query or submit GL
  * work, since either could repair the stalled queue being investigated. */
@@ -565,7 +448,6 @@ export function surfaceStripDiagnostics(
 ): SurfaceStripDiagnostics | null {
   if (!STRIP_DIAGNOSTICS) return null;
   const nowMs = performance.now();
-  const backlog = this.surfaceStripBacklog;
   return {
     nowMs,
     sampleIndex: this.samples.index,
@@ -577,13 +459,6 @@ export function surfaceStripDiagnostics(
       nowMs,
     ),
     settle: stripJobSnapshot(this.surfaceStripJob, this.samples.target, nowMs),
-    backlog: backlog
-      ? {
-          count: backlog.entries.length,
-          px: backlog.px,
-          busyMark: backlog.busyMark,
-          predictedMs: backlog.predictedMs,
-        }
-      : null,
+    backlog: this.strips.backlogSnapshot,
   };
 }

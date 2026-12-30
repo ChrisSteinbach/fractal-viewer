@@ -107,7 +107,7 @@ describe("createStripPlanner", () => {
   });
 
   it("lets the worst-case cap overrule the model on that same measurement", () => {
-    // The production shape of the test above: every scene.ts strip job
+    // The production shape of the test above: every strip job
     // carries a worstMsPerPx, and the raw ms/px ratchet -- which the cost
     // model deliberately does NOT feed -- is what still tells a monster
     // pose from an overhead-bound one. 1e9ms over 8px = 1.25e8 ms/px, so
@@ -414,7 +414,7 @@ describe("createStripPlanner", () => {
   });
 });
 
-/** Drive a planner the way scene.ts's pipelined pump does — plan a strip,
+/** Drive a planner the way `strip-queue.ts` does — plan a strip,
  * measure it against a cost FUNCTION, report the measurement — and return
  * the sizes it planned. `costMs(px)` is the caller's stack, not the
  * planner's model: `fixed + px * perPx` is what a fence batch actually
@@ -646,7 +646,7 @@ describe("createStripPlanner cost model", () => {
       // The near-no-op requirement, measured against a FROZEN COPY of the
       // old sizer below rather than against remembered numbers -- the
       // escape-de.test.ts idiom. The stacks are ordinary ones: a small
-      // residual fixed cost per batch (scene.ts subtracts
+      // residual fixed cost per batch (strip-queue.ts subtracts
       // SURFACE_STRIP_SYNC_TAX_MS before reporting) over real per-pixel
       // trace work, across both tiers and all three probe regimes.
       const options = { priorMsPerPx: prior, worstMsPerPx: worst, targetMs };

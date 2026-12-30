@@ -2,7 +2,7 @@
 /**
  * Capture-drain measurement harness: same-machine, A/B-able numbers for the
  * reported asymmetry — the surface render's live settle is PIPELINED
- * (fenced strip groups, surface-scene-pump.ts's pumpStrips/renderSurfaceStrips)
+ * (fenced strip groups, strip-queue.ts's `StripQueue.pump`)
  * while a Save-PNG capture of the SAME pose drained SERIALLY, one
  * forced-completion readback per strip at ~66-90ms of fixed sync tax each,
  * instead of once per fenced batch. Measured before the fix on SwiftShader

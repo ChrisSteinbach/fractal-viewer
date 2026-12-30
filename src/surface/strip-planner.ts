@@ -387,7 +387,7 @@ export function stripModelPx(cost: StripCost, targetMs: number): number {
  * The split is exact-fitting where no clamp binds — after the update the
  * model reproduces the measurement at that width — so reporting the SAME
  * measurement at the SAME width twice is a no-op, which is what lets
- * `scene.ts`'s sync-collapse path feed both this planner's doors without
+ * `strip-queue.ts`'s sync-collapse path feed both this planner's doors without
  * double counting.
  *
  * WHAT THE SPLIT CANNOT DO, carried over verbatim from the compute arm
@@ -557,7 +557,7 @@ export interface StripPlanner {
    * strip discovered the expensive band then handed the evidence chain a
    * too-low worst (the no-give-up verdict's safety half). Callers report
    * every measurement here at the moment it exists; the `next` door stays
-   * as well, and `scene.ts`'s sync-collapse path deliberately uses both —
+   * as well, and `strip-queue.ts`'s sync-collapse path deliberately uses both —
    * the ratchet is a max, and the model's split is exact-fitting, so
    * folding the same measurement at the same width twice is a no-op. The
    * one sharp edge is that the exact fit is what a clamp breaks: when

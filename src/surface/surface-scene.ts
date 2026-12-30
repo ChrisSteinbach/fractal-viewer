@@ -1,7 +1,7 @@
 /** Surface resources for one canvas. Only the host can move its camera,
  * resize its drawing buffer or paint overlays. Methods share one tracer
  * and one fence queue across previews, full frames and saves. */
-import { SurfaceTraceCosts, fitSurfaceTarget } from "./surface-scene-job";
+import { SurfaceTraceCosts, fitSurfaceTarget } from "./surface-scene-common";
 import {
   SurfaceDisplay,
   SurfaceSamples,
@@ -25,18 +25,19 @@ import {
   createPreviewGovernor,
 } from "./render-tier";
 import { StripCostEvidence } from "./strip-evidence";
+import type { StripQueue } from "./strip-queue";
 import { createSurfaceMaterial4 } from "./surface-material-4d";
 import type { SurfaceOpacityState } from "../look/surface-opacity";
 import type { SurfaceExposure } from "./surface-exposure";
 import { type SurfaceMaterialSlots } from "../distance/surface-material-wire";
 import type { SurfaceParams } from "./surface-params";
 import { type TraceBackgroundReference } from "./surface-background-layer";
-import type { SurfaceStripJob } from "./surface-scene-job";
+import type { StripJob } from "./strip-job";
+import { surfaceStripQueue } from "./surface-scene-strips";
 import * as capture from "./surface-scene-capture";
 import * as compute from "./surface-scene-compute";
 import * as core from "./surface-scene-core";
 import * as preview from "./surface-scene-preview";
-import * as pump from "./surface-scene-pump";
 import * as settle from "./surface-scene-settle";
 import * as systems from "./surface-scene-systems";
 export interface SurfaceHost {
@@ -216,7 +217,7 @@ export class SurfaceScene {
    * later live backdrop without touching the tracer. */
   surfacePreviewBackground: TraceBackgroundReference | null = null;
   /** In-flight strip job over {@link samples.target}, or null. */
-  surfaceStripJob: SurfaceStripJob | null = null;
+  surfaceStripJob: StripJob | null = null;
   /** True while {@link captureSurfaceFrame}'s yielding drain owns
    * {@link samples.target} and the full-tier uniforms — see
    * {@link surfaceCaptureBusy} for who has to respect it. */
@@ -233,7 +234,7 @@ export class SurfaceScene {
    * invalidation, feeding the governor an extrapolated cost so the ladder
    * still learns). `spentMs` accumulates the job's own measured strip time
    * across frames — the governor sample on completion. */
-  surfacePreviewJob: SurfaceStripJob | null = null;
+  surfacePreviewJob: StripJob | null = null;
 
   /** The opacity states (`surface-opacity.ts`) this preview blends, which of
    * them its job traces, and the GPU time its finished siblings took. Held
@@ -252,35 +253,8 @@ export class SurfaceScene {
     mean: THREE.WebGLRenderTarget;
     back: THREE.WebGLRenderTarget;
   } | null = null;
-  /** In-flight fences a superseded/abandoned strip job left behind,
-   * awaiting adoption by the next job to arm. Deleting them (the old
-   * behavior) forgot that the submitted GPU work still executes FIFO ahead of
-   * everything a successor submits: the successor's refill
-   * ceiling under-counted the queue (each re-arm in a drag burst stacked
-   * another mispriced probe behind the grinding backlog) and its FIRST
-   * fence attributed the whole backlog's GPU time to its own strip's
-   * pixels (measured ~90x on an order-6 4D kaleidoscope leg), poisoning the
-   * preview px-cost field and the settle's evidence caps. Pooled entries
-   * keep submission order — everything rides the ONE GL queue — and
-   * `busyMark` keeps the oldest job's busy continuity so the successor's
-   * first batch attributes over backlog + own pixels. Adopted at
-   * {@link armSurfacePreview}/{@link beginSurfaceSettle}/
-   * {@link beginSurfaceFullFrame} arm time; a system upload flushes
-   * instead (cross-system observations must not seed a fresh evidence
-   * chain). */
-  surfaceStripBacklog: {
-    entries: { sync: WebGLSync; px: number }[];
-    px: number;
-    busyMark: number;
-    /** Predicted GPU cost (ms) of `px` at the pooling jobs' own estimates
-     * — the bound on how much busy wall this pool can honestly still
-     * owe. A pool has a timestamp, not a clock: nothing observes it
-     * while it waits, so an adoption minutes later would otherwise carry
-     * a busy origin from work that finished in the first second, and the
-     * adopting job's first batch would read (and TEACH) that whole idle
-     * wall as trace cost. */
-    predictedMs: number;
-  } | null = null;
+  /** What every WebGL picture is traced through: previews, settles and saves. */
+  readonly strips: StripQueue<THREE.WebGLRenderTarget>;
   /** Scene holding a throwaway mesh that shares the active surface
    * material, for {@link compileSurfaceMaterial}'s async program compile.
    * Lazily built once. */
@@ -423,6 +397,7 @@ export class SurfaceScene {
     this.surfaceMaterial4 = createSurfaceMaterial4();
     this.activeSurfaceMaterial = this.surfaceMaterial;
     this.surfaceQuad = new FullScreenQuad(this.surfaceMaterial);
+    this.strips = surfaceStripQueue(host, this.surfaceQuad);
     // Placeholder-sized; renderSurface's preview path sizes it to the live
     // drawing buffer. No depth/stencil — the tracer is a full-screen quad —
     // and linear filtering so the upscale blit smooths rather than blocks.
@@ -549,6 +524,7 @@ export class SurfaceScene {
   readonly surfaceComputeFrameSpecAt = compute.surfaceComputeFrameSpecAt;
   readonly installSurfaceDepth = core.installSurfaceDepth;
   readonly setSurfaceZoomMagnification = core.setSurfaceZoomMagnification;
+  readonly setSurfaceFrameUniforms = core.setSurfaceFrameUniforms;
   readonly surfaceFullHitFloor = core.surfaceFullHitFloor;
   readonly setSurfaceDisplayActive = core.setSurfaceDisplayActive;
   get surfaceCompositeNeeded() {
@@ -568,14 +544,8 @@ export class SurfaceScene {
   readonly blitSurface = core.blitSurface;
   readonly encodeOwedSurfaceBytes = core.encodeOwedSurfaceBytes;
   readonly releaseSurfaceSampleSequence = core.releaseSurfaceSampleSequence;
-  readonly surfaceLightingWorkFactor = preview.surfaceLightingWorkFactor;
-  readonly surfaceLightingStripCap = preview.surfaceLightingStripCap;
-  readonly surfaceStripPriorMsPerPx = preview.surfaceStripPriorMsPerPx;
-  readonly surfaceStripWorstMsPerPx = preview.surfaceStripWorstMsPerPx;
-  readonly surfaceStripQueueWorstMsPerPx =
-    preview.surfaceStripQueueWorstMsPerPx;
+  readonly surfaceStripPrices = preview.surfaceStripPrices;
   readonly retireStripJob = preview.retireStripJob;
-  readonly newStripJob = preview.newStripJob;
   readonly armSurfacePreview = preview.armSurfacePreview;
   readonly newSurfacePreviewJob = preview.newSurfacePreviewJob;
   readonly mixSurfacePreviewPass = preview.mixSurfacePreviewPass;
@@ -587,21 +557,6 @@ export class SurfaceScene {
   }
   readonly surfaceRenderProgress = preview.surfaceRenderProgress;
   readonly surfaceStripDiagnostics = preview.surfaceStripDiagnostics;
-  readonly setSurfaceFrameUniforms = pump.setSurfaceFrameUniforms;
-  readonly renderSurfaceStrips = pump.renderSurfaceStrips;
-  readonly pumpStrips = pump.pumpStrips;
-  readonly collectStripFences = pump.collectStripFences;
-  readonly collapseStripsSync = pump.collapseStripsSync;
-  readonly drainStripsSync = pump.drainStripsSync;
-  readonly drainStripsAsync = pump.drainStripsAsync;
-  readonly windDownStrips = pump.windDownStrips;
-  readonly joinStripQueue = pump.joinStripQueue;
-  readonly renderStripRects = pump.renderStripRects;
-  readonly readStripCorner = pump.readStripCorner;
-  readonly resetScissor = pump.resetScissor;
-  readonly poolStripBacklog = pump.poolStripBacklog;
-  readonly adoptStripBacklog = pump.adoptStripBacklog;
-  readonly flushStripBacklog = pump.flushStripBacklog;
   readonly compileSurfaceMaterial = settle.compileSurfaceMaterial;
   readonly probeSurfaceProgram = settle.probeSurfaceProgram;
   readonly beginSurfaceSamples = settle.beginSurfaceSamples;

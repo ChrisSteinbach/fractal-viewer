@@ -113,7 +113,7 @@ const VITE_BIN = path.join(REPO_ROOT, "node_modules/vite/bin/vite.js");
 const BEAM_WIDTH_RE = /export const SURFACE_FOLD_BEAM_WIDTH = \d+;/;
 
 /** Matches scene.ts's `[surfperf] settle complete <W>x<H> spentMs=<N>` line
- * verbatim (see surface-scene-pump.ts's `renderSurfaceStrips`, guarded by `SURFPERF`). */
+ * verbatim (see surface-scene-settle.ts's `pumpSettle`, guarded by `SURFPERF`). */
 const SURFPERF_RE =
   /^\[surfperf\] settle complete (\d+)x(\d+) spentMs=([\d.]+)$/;
 

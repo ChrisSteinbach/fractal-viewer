@@ -1,5 +1,17 @@
-/** Screen composition, backgrounds and the depth budget shared by the two tracers. */
+/** Screen composition, backgrounds and the depth budget shared by the two tracers,
+ * and what every WebGL frame writes before it is traced. */
 import * as THREE from "three";
+import {
+  surfaceLightingAmbientLevel,
+  surfaceLightingRuntime,
+} from "../look/surface-lighting";
+import { installSurfaceLightingUniforms } from "./surface-lighting-material";
+import { sphereInversionHitFloor } from "./surface-material-subject-system";
+import { previewMaxDepth, type RenderTier } from "./render-tier";
+import {
+  surfaceMaterialsNeedAo,
+  surfaceMaterialsNeedShadow,
+} from "../distance/surface-material-wire";
 import {
   backgroundShapeCode,
   DEFAULT_BACKGROUND_SHAPE_CENTER,
@@ -9,7 +21,16 @@ import {
   adaptiveSurfaceDetail,
   type AdaptiveSurfaceDetail,
 } from "../view/orbit";
-import { SURFACE_FULL_HIT_FLOOR } from "./surface-material-limits";
+import {
+  SURFACE_FULL_AO_TAPS,
+  SURFACE_FULL_HIT_FLOOR,
+  SURFACE_FULL_MARCH_STEPS,
+  SURFACE_FULL_SHADOW_STEPS,
+  SURFACE_PREVIEW_AO_TAPS,
+  SURFACE_PREVIEW_HIT_FLOOR,
+  SURFACE_PREVIEW_MARCH_STEPS,
+  SURFACE_PREVIEW_SHADOW_STEPS,
+} from "./surface-material-limits";
 import {
   snapshotTraceBackground,
   traceBackgroundsEqual,
@@ -65,6 +86,146 @@ export function setSurfaceZoomMagnification(
  * world-space floor. Preview deliberately keeps its coarse fixed value. */
 export function surfaceFullHitFloor(this: SurfaceScene): number {
   return Math.max(1e-7, SURFACE_FULL_HIT_FLOOR / this.surfaceZoomMagnification);
+}
+
+/**
+ * Camera + per-tier quality uniforms on the ACTIVE surface material, for
+ * a trace whose buffer is `height` pixels tall. `acceptHeight` is the
+ * height of the FULL-RESOLUTION frame this trace stands in for (the
+ * settle/capture buffer): hit acceptance derives its epsilon from THAT,
+ * tier-independently, so a preview can never accept a hit the settle frame
+ * would reject (the fold-phantom fix; see uAcceptPixelEps's doc in
+ * surface-material-glsl-uniforms.ts). The tier knobs are all tracer-side (march/shadow/AO
+ * budgets, hit floor, depth clamp — plain uniform writes); the
+ * oracle-mirrored DE bodies never change.
+ */
+export function setSurfaceFrameUniforms(
+  this: SurfaceScene,
+  tier: RenderTier,
+  height: number,
+  acceptHeight: number,
+): TraceBackgroundReference {
+  this.host.camera.updateMatrixWorld();
+  const u = this.activeSurfaceMaterial.uniforms;
+  const background = this.surfaceTraceBackground(
+    this.host.viewportWidth,
+    this.host.viewportHeight,
+  );
+  (u.uBgTop.value as THREE.Vector3).set(...background.stops.top);
+  (u.uBgBottom.value as THREE.Vector3).set(...background.stops.bottom);
+  u.uBgShape.value = backgroundShapeCode(background.shape.kind);
+  (u.uBgCenter.value as THREE.Vector2).set(
+    ...(background.shape.center ?? DEFAULT_BACKGROUND_SHAPE_CENTER),
+  );
+  (u.uBgScale.value as THREE.Vector2).set(
+    ...(background.shape.scale ?? [1, 1]),
+  );
+  (u.uCamPos.value as THREE.Vector3).copy(this.host.camera.position);
+  const focus = this.surfaceFocusPlane();
+  (u.uFocusPlane.value as THREE.Vector4).set(
+    focus.forward.x,
+    focus.forward.y,
+    focus.forward.z,
+    focus.depth,
+  );
+  (u.uInvProjView.value as THREE.Matrix4)
+    .multiplyMatrices(
+      this.host.camera.projectionMatrix,
+      this.host.camera.matrixWorldInverse,
+    )
+    .invert();
+  const angularPerPixel = 2 * Math.tan((this.host.camera.fov * Math.PI) / 360);
+  u.uPixelEps.value = angularPerPixel / Math.max(height, 1);
+  u.uAcceptPixelEps.value = angularPerPixel / Math.max(acceptHeight, 1);
+  // Every freshly armed job aims at the pixel CENTRE. This is
+  // the ONE funnel each of them goes through, so resetting here is what
+  // makes an abandoned supersampling pass unable to leak its jitter into
+  // the preview, thumbnail or export that follows — and what keeps every
+  // single-pass trace value-identical to the pre-supersampling one. Only
+  // {@link armSurfaceSamplePass} sets it otherwise, and only after this
+  // has run for the sequence's first pass.
+  (u.uPixelJitter.value as THREE.Vector4).set(0, 0, 0, 0);
+  const preview = tier === "preview";
+  const lighting = this.surfaceComputeParams?.lighting;
+  this.surfaceLightingFrameRuntime = lighting
+    ? surfaceLightingRuntime({
+        dimension: this.activeSurfaceMaterial === this.surfaceMaterial4 ? 4 : 3,
+        boundingRadius: this.surfaceLightingBoundRadius,
+      })
+    : undefined;
+  installSurfaceLightingUniforms(
+    this.activeSurfaceMaterial,
+    lighting,
+    this.surfaceLightingFrameRuntime,
+  );
+  let backdrop: THREE.DataTexture | null = null;
+  if (lighting && background.image) {
+    const image = background.image;
+    const texture = new THREE.DataTexture(
+      new Uint8Array(image.rgba),
+      image.width,
+      image.height,
+    );
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.flipY = true;
+    texture.needsUpdate = true;
+    backdrop = texture;
+  }
+  this.replaceLightingBackground(backdrop);
+  u.uCinematicBackground.value = backdrop ?? this.host.backdropTexture;
+  u.uCinematicBackgroundOn.value = backdrop ? 1 : 0;
+  // Derived per frame, never cached: the clamp depends on BOTH the
+  // active DE's own full depth and the live governor rung, and the two
+  // change independently. A finer rung resolves smaller
+  // pixels, so it must trace deeper or its unresolved core becomes a
+  // visible blob — see previewMaxDepth.
+  u.uMaxDepth.value = Math.max(
+    this.surfaceMinimumDepth,
+    preview
+      ? previewMaxDepth(
+          this.surfaceFullMaxDepth,
+          this.surfacePreviewGovernor.scale,
+        )
+      : this.surfaceFullMaxDepth,
+  );
+  u.uMarchSteps.value = preview
+    ? SURFACE_PREVIEW_MARCH_STEPS
+    : SURFACE_FULL_MARCH_STEPS;
+  u.uShadowSteps.value =
+    this.surfaceGroundPlaneOn ||
+    surfaceMaterialsNeedShadow(
+      this.surfaceComputeParams?.ambient ?? 0,
+      this.surfaceMaterials,
+    )
+      ? preview
+        ? SURFACE_PREVIEW_SHADOW_STEPS
+        : SURFACE_FULL_SHADOW_STEPS
+      : 0;
+  const aoLighting = this.surfaceComputeParams?.lighting;
+  u.uAoTaps.value =
+    this.surfaceGroundPlaneOn ||
+    surfaceMaterialsNeedAo(
+      aoLighting
+        ? surfaceLightingAmbientLevel(aoLighting)
+        : (this.surfaceComputeParams?.ambient ?? 0),
+      this.surfaceMaterials,
+    )
+      ? preview
+        ? SURFACE_PREVIEW_AO_TAPS
+        : SURFACE_FULL_AO_TAPS
+      : 0;
+  const hitFloor = preview
+    ? SURFACE_PREVIEW_HIT_FLOOR
+    : this.surfaceFullHitFloor();
+  // The sphere-inversion arm subtracts an absolute f32 slack from its
+  // bound, so acceptance may never fall below it (the WGSL packer's clamp,
+  // sphereInversionHitFloor): the zoom floor that implies is the family's.
+  u.uHitFloor.value =
+    this.activeSurfaceMaterial.defines.SURFACE_SPHERE_INVERSION === 1
+      ? sphereInversionHitFloor(hitFloor, u.uBoundingRadius.value as number)
+      : hitFloor;
+  return background;
 }
 
 /** Tell the scene whether the Surface session owns the shared canvas.
