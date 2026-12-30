@@ -24,6 +24,10 @@
  *   7. refused: a browser that cannot follow the link shows Points and says
  *      why, also after the first visit's reload. Scene and settings stay.
  *
+ * On four SwiftShader threads, reloading the Flame pages side by side took
+ * 36 s per page. Running them in sequence took 17–20 s per page over two
+ * runs, with the combined copy and open groups still taking about two minutes.
+ *
  *   npm run build && npm run preview &
  *   node scripts/shared-link.verify.mjs [--mode=sw|x11::0] [--url=...]
  *     [--only=copy,open,still,close,first,tab,refused]
@@ -614,9 +618,16 @@ const GROUPS = {
     Promise.all(DIMS.map((dim) => copy(browser, dim, scenes[dim]))),
   open: async (browser, scenes) => {
     for (const target of Object.keys(NAMES)) {
-      await Promise.all(
-        DIMS.map((dim) => opensIn(browser, dim, scenes[dim], target)),
-      );
+      // Reloading two active Flame pages on SwiftShader can exhaust the
+      // navigation timeout. Close each context before opening the next one.
+      if (mode === "sw" && target === "flame") {
+        for (const dim of DIMS)
+          await opensIn(browser, dim, scenes[dim], target);
+      } else {
+        await Promise.all(
+          DIMS.map((dim) => opensIn(browser, dim, scenes[dim], target)),
+        );
+      }
       log(`links that ask for ${NAMES[target]} open there, and reload there`);
     }
     await Promise.all(
