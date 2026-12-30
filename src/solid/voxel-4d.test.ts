@@ -25,6 +25,7 @@ import {
   W_SIDE_PALETTES,
 } from "../look/color";
 import type { FourDRenderColor } from "../look/color";
+import { coloredPlaces } from "../look/colored-places.fixture";
 import { buildPaletteLUT } from "../look/palette";
 import { composeRotorProjection4, sliceWeight } from "../shape/project4";
 import type { FourDView, RotorProjection4 } from "../shape/project4";
@@ -1018,6 +1019,29 @@ describe("computeVoxelBounds4", () => {
     expect(bounds.max[0] - bounds.min[0]).toBeGreaterThan(0);
   });
 
+  it.each([0, 1, 2])(
+    "has room to spare around a cloud that is longest along axis %i",
+    (axis) => {
+      const at = (far: number): Vec4 =>
+        [0, 1, 2, 3].map((a) => (a === axis ? far : 0)) as Vec4;
+      const prepared = prepareChaosGame4([
+        ...fixedPointSystem4(at(0.2)),
+        ...fixedPointSystem4(at(1.4)),
+      ]);
+      const { min, max } = computeVoxelBounds4(
+        prepared,
+        FLAT_ROTOR_PROJ,
+        FLAT_VIEW,
+        mulberry32(1),
+        1000,
+      );
+
+      expect(min[axis]).toBeLessThan(0.2);
+      expect(max[axis]).toBeGreaterThan(1.4);
+      expect(max[axis] - min[axis]).toBeCloseTo(1.2 * (1 + BOUNDS_MARGIN), 9);
+    },
+  );
+
   it("matches a direct computation of the trimmed quantiles for a flat embedded system under the identity rotor", () => {
     const transforms4 = weightedPentatope();
     const prepared = prepareChaosGame4(transforms4);
@@ -1392,6 +1416,39 @@ describe("accumulateVoxels4 color kinds", () => {
       [0.4, 0.8, 1].map(Math.fround),
     );
   });
+});
+
+describe("accumulateVoxels4 at a place that Points colors", () => {
+  it.each(coloredPlaces())(
+    "gives it the same color, plain and tiled: $name",
+    ({ scene, color, expected }) => {
+      const { plan } = finitePlan4("a4");
+      const tiled = prepareVoxelPointTiling4(
+        plan,
+        1,
+        FLAT_ROTOR_PROJ,
+        FLAT_VIEW,
+      );
+      for (const tiling of [undefined, tiled]) {
+        // One voxel holds the place and all its images.
+        const grid = accumulateVoxels4(
+          prepareChaosGame4(scene),
+          createVoxelGrid(1, unitishBounds(2)),
+          100,
+          mulberry32(3),
+          FLAT_ROTOR_PROJ,
+          FLAT_VIEW,
+          color,
+          tiling,
+        );
+
+        expect(grid.maxDensity).toBeGreaterThan(0);
+        expect(Array.from(grid.avgRGB)).toEqual(
+          expected.map((channel) => expect.closeTo(channel, 1) as number),
+        );
+      }
+    },
+  );
 });
 
 describe("accumulateVoxels4 structural coloring: per-transform colorIndex/colorSpeed", () => {

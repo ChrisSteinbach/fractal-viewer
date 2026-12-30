@@ -54,6 +54,9 @@ its points.
   the THIRD point-consumer layer: after the variation sum and before the
   symmetry rotation, skipped by emitter steps. All eight CPU steppers and
   both Flame WGSL kernels carry it, forced by oracle tests.
+  A STAGE THAT JOINS THE STEP JOINS `every-stage.fixture.ts` TOO: one system
+  through every stage, no zero in its matrices, which holds the loops of
+  Points, Solid and Flame to `stepOrbit` and `plotPoint` in 3D and 4D.
   WHERE IT LIVES: `chaos-game.ts` records the ordinary cloud.
   `chaos-game-prepare.ts` holds what a run works out once (plot
   policy, chi rows, the schedule table, symmetry, `prepareChaosGame`),

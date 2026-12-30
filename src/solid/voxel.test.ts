@@ -1,5 +1,6 @@
 import {
   accumulateVoxels,
+  BOUNDS_MARGIN,
   computeVoxelBounds,
   createVoxelGrid,
   voxelTextureData,
@@ -104,6 +105,23 @@ describe("computeVoxelBounds", () => {
     // Floored away from zero so the world-to-voxel mapping stays invertible.
     expect(bounds.max[0] - bounds.min[0]).toBeGreaterThan(0);
   });
+
+  it.each([0, 1, 2])(
+    "has room to spare around a cloud that is longest along axis %i",
+    (axis) => {
+      const at = (far: number): Vec3 =>
+        [0, 1, 2].map((a) => (a === axis ? far : 0)) as Vec3;
+      const prepared = prepareChaosGame([
+        ...fixedPointSystem(at(0.2)),
+        ...fixedPointSystem(at(1.4)),
+      ]);
+      const { min, max } = computeVoxelBounds(prepared, mulberry32(1), 1000);
+
+      expect(min[axis]).toBeLessThan(0.2);
+      expect(max[axis]).toBeGreaterThan(1.4);
+      expect(max[axis] - min[axis]).toBeCloseTo(1.2 * (1 + BOUNDS_MARGIN), 9);
+    },
+  );
 
   it("reports the attractor's own trimmed extents for color normalization", () => {
     const prepared = prepareChaosGame(fixedPointSystem([1, 2, 3]));
