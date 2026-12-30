@@ -2082,8 +2082,9 @@ the same way:
   is about the look, the direction of the light and a 4×4 matrix are plain
   geometry (`vec.ts`), the ball around the maps is a bound (`balloon-ball.ts`).
 - The settings of a renderer stand in a file of that renderer (`surface-params.ts`,
-  `solid-params.ts`, `points-style.ts`, `glass-settings.ts`), and
-  `state-model.ts` puts them together to the scene.
+  `solid-params.ts`, `points-style.ts`), and `state-model.ts` puts them together to
+  the scene. Glass's are part of the look (`glass-settings.ts`), because ready-made
+  scenes set them too.
 - Where a renderer asks something of the app, it says what in a type of its own,
   with only the fields that it reads, and the app hands it over.
 - A test case that needs two parts stands with the upper one. That is why the
@@ -2098,6 +2099,28 @@ A file that renderers share does not carry the name of one. The chaos game on th
 graphics card was called `flame-gpu*`, and Glass took its kernels from there; it is
 `chaos-gpu*` now. The `surface-de*` files in `distance/` keep their name: the surface
 in it is the fractal's, not the renderer that is called after it.
+
+**Splitting a part off.** `npm run part:alone flame` shows that it can be done: it
+copies Flame and the parts that it takes something from to an empty place, checks the
+types there and runs the tests. All five renderers pass that. Flame's own code takes
+from six parts (`shape`, `look`, `view`, `chaos`, `bounds`, `browser`), its tests from
+`distance` and `examples` too, and it needs no package. On 30 December 2026 the app
+took 12 names from it, besides starting its worker. To publish it as a package, or to
+give it a repository of its own, there would still be to do:
+
+- **A build.** The imports name files without their ending. A bundler finds them, Node
+  and the browser do not.
+- **A package for the shared parts**, as soon as a second renderer is published. Else
+  each would bring its own copy of them.
+- **The comparison with the graphics card.** Its pages stand in `src/app/gpu-bench/`,
+  some of them take scenes and settings from the app, and `npm test` does not run them.
+- **The rules**: `eslint.config.mjs`, `scripts/parts.ts` and the limits below hold for
+  the whole project and would have to be set up there again.
+
+The borders are held by a test and not by the compiler. TypeScript could do it, with a
+project for each part, but then each part would need two, because its tests may use more
+than its code does, and all of them would have to say again what `scripts/parts.ts` says
+in one table.
 
 ### What holds for the whole project
 

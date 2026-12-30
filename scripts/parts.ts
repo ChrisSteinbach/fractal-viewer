@@ -71,22 +71,31 @@ export function partOf(path: string): Part {
   return folder as Part;
 }
 
-/** What each file uses that its part may not, as `file <- file, file`. A test
- * belongs to the part of the file it tests, and may use the ready-made scenes as
- * examples. */
+/** Whether this file may use that one. A test belongs to the part of the file it
+ * tests, and may use the ready-made scenes as examples. */
+export function mayUse(path: string, other: string): boolean {
+  const [part, needed] = [partOf(path), partOf(other)];
+  const isTest = /\.(test|fixture)\.ts$/.test(path);
+  return (
+    needed === part ||
+    USES[part].includes(needed) ||
+    (isTest && needed === "examples")
+  );
+}
+
+/** What each file uses that it may not, as `file <- file, file`. */
 export function crossings(
   links: ReadonlyMap<string, ReadonlySet<string>>,
 ): string[] {
+  // The pages in gpu-bench/ each compare one renderer, but nothing holds them to
+  // these borders yet (open: fr-svrx).
   const inside = (path: string) =>
     path.startsWith("src/") && !/\/(gpu-bench|sw)\/|\.d\.ts$/.test(path);
   return [...links]
     .filter(([path]) => inside(path))
     .flatMap(([path, from]) => {
-      const part = partOf(path);
-      const may = [part, ...USES[part]];
-      if (/\.(test|fixture)\.ts$/.test(path)) may.push("examples");
       const others = [...from]
-        .filter((other) => inside(other) && !may.includes(partOf(other)))
+        .filter((other) => inside(other) && !mayUse(path, other))
         .sort();
       return others.length > 0 ? [`${path} <- ${others.join(", ")}`] : [];
     })

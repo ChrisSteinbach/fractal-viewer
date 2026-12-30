@@ -17,6 +17,7 @@
     "verify:pattern-release": "npm run build && node scripts/pattern-release.probe.mjs",
     "verify:pattern-release-review": "node scripts/pattern-release-review-score.ts",
     "health": "node scripts/health.ts",
+    "part:alone": "node scripts/part-alone.ts",
     "test": "vitest run",
     "posttest": "node scripts/health-due.mjs && node scripts/main-red.ts",
     "test:changed": "node scripts/test-select.ts",
