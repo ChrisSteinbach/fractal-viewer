@@ -153,10 +153,11 @@ comparison runs after the merge.
   `capture-export` check, and was mended within the hour. In the tracker none is double;
   one, about the schedule on a real driver, is settled by this card run.
 
-**Proposed to the owner as the next work, not yet agreed:** (1) one pass in the panel
-for the sections that a block replaces, with a test that a paint does not depend on the
-one before; (2) the WebGL strip queue as a class of its own, with tests; (3) tests at
-the places above where mistakes go unnoticed.
+**Agreed with the owner as the next work, and done the same day:** (1) one pass in the
+panel for the sections that a block replaces, with a test that a paint does not depend
+on the one before; (2) the WebGL strip queue as a module of its own, with tests; (3)
+tests at the places above where mistakes went unnoticed. A mistake planted at any of
+them is noticed now, unless it changes no result.
 
 ## Accepted
 
