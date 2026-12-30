@@ -417,8 +417,8 @@ export class SubjectSections {
    * Paint the Menger carve section from the document. The table-driven sync
    * has already put every value on its control; this adds the checkbox's
    * and sliders' Flame/Solid refusal (the family renders in neither — the
-   * sphere-inversion section's own refusal, one family over) and the
-   * controls' visibility behind the checkbox.
+   * sphere-inversion section's own refusal, one family over), the
+   * controls' visibility behind the checkbox, and the W rows of a 4D carve.
    */
   syncMengerTwist(state: AppState, nonFlat: boolean): void {
     const block = state.mengerTwist;
@@ -440,19 +440,10 @@ export class SubjectSections {
     // sphere-inversion subject runs — the two subject blocks share it.
     if (this.mengerTwistPresent) this.applyMengerDormancy();
     else this.releaseMengerDormancy();
-    if (!refusedMode) return;
-    // In Flame/Solid the whole section is inert beside its reason — the
-    // panel-ia disable-with-adjacent-reason contract.
-    for (const id of MENGER_TWIST_CONTROL_IDS) {
-      this.host.setDisabled(id, true);
-    }
-    if (nonFlat) {
-      // A 4D block in a transforms-following renderer: the refusal note
-      // already names the mode's inability, nothing more to say.
-    }
+    // Set in every mode, or the W rows keep what an earlier scene left there.
     this.mengerTwist4DRows.classList.toggle(
       "hidden",
-      !nonFlat && !twistWIsNonTrivial(state.mengerTwist ?? {}),
+      !nonFlat && !twistWIsNonTrivial(block ?? {}),
     );
   }
 
