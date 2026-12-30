@@ -154,6 +154,52 @@ describe("portable custom-mesh manifest", () => {
     ).toBeNull();
   });
 
+  it.each<[string, Record<string, unknown>]>([
+    ["an id that is no digest", { id: "mesh-sha256-short" }],
+    ["another version", { version: PORTABLE_MESH_GEOMETRY_VERSION + 1 }],
+    ["a name that is a number", { name: 7 }],
+    ["an empty name", { name: "" }],
+    ["a name of 161 characters", { name: "m".repeat(161) }],
+    ["a name with a line break", { name: "portable\nmesh" }],
+    ["geometry that is no text", { geometry: 7 }],
+    ["geometry that is no base64", { geometry: "A" }],
+  ])("rejects an entry with %s", async (_what, damage) => {
+    const source = await sourceFixture();
+    const manifest = await encodePortableMeshManifest(
+      [source],
+      [source.id],
+      sha256,
+    );
+    const damaged = {
+      ...manifest,
+      geometries: [{ ...manifest.geometries[0], ...damage }],
+    };
+
+    expect(parsePortableMeshManifest(manifest, [source.id])).not.toBeNull();
+    expect(parsePortableMeshManifest(damaged, [source.id])).toBeNull();
+  });
+
+  it("accepts a name of 160 characters", async () => {
+    const source = { ...(await sourceFixture()), name: "m".repeat(160) };
+    const manifest = await encodePortableMeshManifest(
+      [source],
+      [source.id],
+      sha256,
+    );
+
+    expect(
+      parsePortableMeshManifest(manifest, [source.id])?.sources[0].name,
+    ).toBe(source.name);
+  });
+
+  it.each(["no manifest", 7, null, [], { version: 1 }, { geometries: [] }])(
+    "rejects %j in place of a manifest",
+    async (value) => {
+      const { id } = await sourceFixture();
+      expect(parsePortableMeshManifest(value, [id])).toBeNull();
+    },
+  );
+
   it("rejects unknown fields, including derived cache payloads", async () => {
     const source = await sourceFixture();
     const manifest = cloneManifest(

@@ -1,5 +1,5 @@
 import type { GlassColorSource } from "../look/glass-settings";
-import type { Preset } from "../examples/presets-catalog";
+import { presetTransforms, type Preset } from "../examples/presets-catalog";
 import {
   autoBackground,
   autoFloorAlbedo,
@@ -43,6 +43,23 @@ describe("displayedIsNonFlat", () => {
       expect(displayedIsNonFlat({ ...state, renderMode })).toBe(true);
     }
   });
+
+  it.each<[Preset, boolean]>([
+    ["foldChain", false],
+    ["hybridChainShells", true],
+  ])(
+    "takes the dimension of the formula that Glass draws %s from, not of the points' lift",
+    (preset, is4D) => {
+      const state: AppState = {
+        ...initialState(true),
+        transforms: presetTransforms(preset),
+        depthLift: { w: 0.5 },
+      };
+
+      expect(displayedIsNonFlat({ ...state, renderMode: "glass" })).toBe(is4D);
+      expect(displayedIsNonFlat({ ...state, renderMode: "points" })).toBe(true);
+    },
+  );
 
   it("describes the preserved transforms in Flame and Solid, which refuse the block", () => {
     const state = setSphereInversion(initialState(true), {
