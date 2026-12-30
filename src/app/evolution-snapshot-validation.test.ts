@@ -11,6 +11,7 @@ import { assertValidEvolutionSceneSnapshot } from "./evolution-snapshot-validati
 import { toSnapshot, type SceneSnapshot } from "./scene-snapshot";
 import type { RampPalette } from "../look/palette";
 import { initialState } from "./state-initial";
+import { MAX_W_ANGLE, MAX_W_SHEAR } from "./state-params";
 
 type Corruption = (snapshot: SceneSnapshot) => void;
 
@@ -466,6 +467,7 @@ describe("crossover exact SceneSnapshot validation", () => {
       },
     ],
     ["non-finite chaos", (s) => (s.transforms[0].chaos = [NaN])],
+    ["text for chaos", (s) => (record(s.transforms[0]).chaos = ["1"])],
     [
       "over-cap chaos",
       (s) =>
@@ -477,6 +479,56 @@ describe("crossover exact SceneSnapshot validation", () => {
     ["malformed W", (s) => (record(s.transforms[0]).w = [])],
     ["oversized W scale", (s) => (transformW(s).scale = -9)],
     ["string W plane", (s) => (record(transformW(s).rotation).xw = "0.2")],
+    ["non-finite W position", (s) => (transformW(s).position = NaN)],
+    [
+      "W angle past half a turn",
+      (s) => (record(transformW(s).rotation).xw = MAX_W_ANGLE + 0.01),
+    ],
+    [
+      "W angle past half a turn the other way",
+      (s) => (record(transformW(s).rotation).xw = -MAX_W_ANGLE - 0.01),
+    ],
+    [
+      "W shear out of range",
+      (s) => (record(transformW(s).shear).zw = MAX_W_SHEAR + 0.01),
+    ],
+    ["oversized W scale of a post", (s) => (transformW(s).post = { scale: 9 })],
+    ["short rotation", (s) => (record(s.transforms[0]).rotation = [0, 0])],
+    ["short scale", (s) => (record(s.transforms[0]).scale = [1, 1])],
+    ["short shear", (s) => (record(s.transforms[0]).shear = [0, 0])],
+    [
+      "short post matrix",
+      (s) =>
+        (record(s.transforms[0]).post = {
+          m: [1, 0, 0, 0, 1, 0, 0, 0],
+          t: [0, 0, 0],
+        }),
+    ],
+    [
+      "non-finite post matrix",
+      (s) =>
+        (record(s.transforms[0]).post = {
+          m: [1, 0, 0, 0, 1, 0, 0, 0, NaN],
+          t: [0, 0, 0],
+        }),
+    ],
+    [
+      "short post translation",
+      (s) =>
+        (record(s.transforms[0]).post = {
+          m: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          t: [0, 0],
+        }),
+    ],
+    [
+      "non-finite post translation",
+      (s) =>
+        (record(s.transforms[0]).post = {
+          m: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          t: [0, 0, NaN],
+        }),
+    ],
+    ["emitter without parts", (s) => (record(s.transforms[0]).emitter = {})],
     [
       "non-finite finish",
       (s) => (record(s.transforms[0].finish).reflect = NaN),

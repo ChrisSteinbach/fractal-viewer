@@ -178,6 +178,29 @@ describe("admitSurfaceBlockLeg's cheap rules", () => {
     });
   });
 
+  it("refuses a Menger carve at one keyframe only, whichever it is", () => {
+    const bare: SurfaceBlockLegEnd = presetEnd("default");
+    const carved: SurfaceBlockLegEnd = {
+      ...bare,
+      mengerTwist: { levels: 3 },
+    };
+    const verdict = (from: SurfaceBlockLegEnd, to: SurfaceBlockLegEnd) =>
+      admitSurfaceBlockLeg(from, to, { computeAvailable: true });
+
+    expect(verdict(bare, carved)).toMatchObject({
+      admitted: false,
+      code: "kind",
+      from: "ifs",
+      to: "menger",
+    });
+    expect(verdict(carved, bare)).toMatchObject({
+      admitted: false,
+      code: "kind",
+      from: "menger",
+      to: "ifs",
+    });
+  });
+
   it("refuses a Menger carve that gains its fourth dimension", () => {
     const from: SurfaceBlockLegEnd = {
       ...presetEnd("default"),
@@ -907,13 +930,13 @@ describe("surfaceLegPlacementBall", () => {
   });
 
   it("encloses a frame ball centred elsewhere by the triangle inequality", () => {
-    const from: Ball = { center: [0, 0, 0], radius: 1 };
-    const to: Ball = { center: [0, 0, 0], radius: 1 };
-    // The frame reaches 0.5 + 0.8 = 1.3 from the lerped centre.
-    const frame: Ball = { center: [0, -0.5, 0], radius: 0.8 };
+    const from: Ball = { center: [1, 2, 3], radius: 1 };
+    const to: Ball = { center: [1, 2, 3], radius: 1 };
+    // The frame reaches 0.7 + 0.8 = 1.5 from the lerped centre.
+    const frame: Ball = { center: [1.2, 2.3, 3.6], radius: 0.8 };
 
     expect(surfaceLegPlacementBall(from, to, frame, 0.5).radius).toBeCloseTo(
-      1.3,
+      1.5,
       12,
     );
   });

@@ -18,6 +18,7 @@ import {
 import { PRESET_NAMES, presetTransforms } from "../examples/presets-catalog";
 import type { Preset } from "../examples/presets-catalog";
 import type { TilingSpec } from "../shape/tiling";
+import type { SurfaceColorSource } from "../surface/surface-params";
 import type { Transform, VariationType } from "../shape/types";
 
 /** A palette-name stub: the ids the tests use are not index.html options,
@@ -256,6 +257,47 @@ describe("describeScene", () => {
     ).toContain("a mix of finishes");
     // Classic finishes say nothing — the authored-only rule.
     expect(describeOf(doc(), "surface")).not.toContain("polished");
+  });
+
+  it.each<[string, NonNullable<Transform["finish"]>]>([
+    ["with glassy faces", { transmit: 0.8 }],
+    ["with reflective faces", { reflect: 0.6 }],
+    ["polished", { specular: 0.1 }],
+  ])("says %j of a scene whose maps all have that finish", (says, finish) => {
+    const transforms = [0, 1].map((id) => ({ ...linearMap(id), finish }));
+    const text = describeOf(doc({ transforms }), "surface").toLowerCase();
+
+    expect(text).toContain(says);
+    expect(text).not.toContain("a mix of finishes");
+    expect(text).not.toContain("polished to metal");
+  });
+
+  it.each<[SurfaceColorSource, string]>([
+    ["transform", "each map tinted its own color"],
+    ["height", "shaded by height"],
+    ["radius", "shaded by distance"],
+    ["palette", "shaded by a test gradient gradient"],
+    ["rings", "shaded by a test gradient gradient"],
+    ["sheets", "shaded by a test gradient gradient"],
+    ["shapeTrap", "shaded by a test gradient gradient"],
+  ])("tells how Surface colors by %s", (colorSource, says) => {
+    const surface = { ...initialState(false).surface, colorSource };
+
+    expect(describeOf(doc({ surface }), "surface").toLowerCase()).toContain(
+      says,
+    );
+  });
+
+  it("names the palette of Solid only where Solid has one", () => {
+    const { solid } = initialState(false);
+    const colored = (paletteId: AppState["solid"]["paletteId"]) =>
+      describeOf(
+        doc({ solid: { ...solid, paletteId }, colorMode: "height" }),
+        "solid",
+      ).toLowerCase();
+
+    expect(colored("spectrum")).toContain("in test gradient palette colors");
+    expect(colored("legacy")).toContain("colored by height");
   });
 
   it("narrates the active render's coloring", () => {
