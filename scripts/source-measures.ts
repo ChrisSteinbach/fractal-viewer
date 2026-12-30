@@ -23,21 +23,29 @@ export const REPEATED_BLOCK = 10;
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** Every file under `src/` and `scripts/` that can import another one. */
-export function readSources(): Sources {
+function sourcePaths(root: string, folder: string): string[] {
+  return readdirSync(join(root, folder), { withFileTypes: true }).flatMap(
+    (entry) => {
+      const path = `${folder}/${entry.name}`;
+      // Prune harness output before descending. It can contain whole
+      // checkouts and directory symlinks back into those checkouts.
+      if (path === "scripts/out") return [];
+      if (entry.isDirectory()) return sourcePaths(root, path);
+      return entry.isFile() && /\.(ts|mts|mjs)$/.test(path) ? [path] : [];
+    },
+  );
+}
+
+/** Every source file under the selected project folders. */
+export function readSources({
+  root = ROOT,
+  folders = ["src", "scripts"],
+}: { root?: string; folders?: readonly ("src" | "scripts")[] } = {}): Sources {
   return new Map(
-    ["src", "scripts"]
-      .flatMap((folder) =>
-        readdirSync(join(ROOT, folder), {
-          encoding: "utf8",
-          recursive: true,
-        }).map((path) => `${folder}/${path.replaceAll("\\", "/")}`),
-      )
-      // What the harness sheets write is not source.
-      .filter((path) => !path.startsWith("scripts/out/"))
-      .filter((path) => /\.(ts|mts|mjs)$/.test(path))
+    folders
+      .flatMap((folder) => sourcePaths(root, folder))
       .sort()
-      .map((path) => [path, readFileSync(join(ROOT, path), "utf8")]),
+      .map((path) => [path, readFileSync(join(root, path), "utf8")]),
   );
 }
 
