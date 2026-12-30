@@ -405,7 +405,9 @@ When ending a work session, work is NOT complete until `git push` succeeds.
    discloses it there too, with a shaped bead pre-push (see the top).
 2. **File issues for remaining work** — capture follow-ups in `bd`.
 3. **Run quality gates** (if code changed) — `npm test`, `npm run lint`, `npm run build`.
-4. **Update issue status** — close finished work, update in-progress items.
+4. **Update issue status** — close finished work, update in-progress items. If
+   you moved, renamed or removed code, mend the open issues that name it
+   (`bd list --desc-contains <name>`).
 5. **Push to remote** — rebase on its remote when one exists, push the feature
    branch and open a PR to `main`.
 6. **Verify** — all changes committed and pushed, and `git status` reports the

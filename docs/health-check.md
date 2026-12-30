@@ -45,6 +45,9 @@ knows why it is the way it is, and no longer sees what that costs.
    minutes with nothing else on the card ([browser checks](gates.md)).
 5. **What piles up**: security updates, red runs on `main`, the time that a pull request
    waits, and in the tracker the issues that are settled, double or no longer wanted.
+   Read each open one against the code as well. A file that moved is found by its
+   name, but not a function that went to another file, or a state that is long past:
+   on 30 December 2026 ten of 44 open issues were wrong in that way.
 6. **The result is at most three pieces of work**, the most worthwhile for the whole
    project. The owner agrees to them, and they go ahead of new features. Everything
    else goes under [Accepted](#accepted) with its reason, so that nobody raises it
