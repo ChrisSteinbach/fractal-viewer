@@ -35,7 +35,9 @@
  *   3. Save PNG again, Cancel mid-drain: the export modal must open, the
  *      cancel must be honoured without producing a second download, and the
  *      surface session must still be interactive afterward — a cancelled
- *      export must not strand the pane. `--tiling=a3` authors the finite
+ *      export must not strand the pane. This picture is four times as wide
+ *      and as high: a fast box draws phase 2's in a second, and then it can
+ *      be done before Cancel is pressed. `--tiling=a3` authors the finite
  *      tiling through the real panel before entry and requires it to survive
  *      the completed export, cancellation, interaction and collection save.
  *   4. Save to collection: the SYNCHRONOUS drain, via
@@ -418,6 +420,7 @@ async function main() {
       cancelledDownload = true;
     };
     page.on("download", onCancelledDownload);
+    await page.selectOption("#exportScale", "4");
     await page.click("#savePngBtn");
     await page.waitForTimeout(MODAL_GRACE_WAIT_MS);
     const modalUp = await page.isVisible("#exportModal").catch(() => false);
