@@ -48,7 +48,7 @@ export interface FlameSessionDeps extends SampledHost {
     | "invalidate"
     | "setFlameImage"
   >;
-  flameMotion: Pick<FlameMotionBlock, "look">;
+  flameMotion: Pick<FlameMotionBlock, "look" | "active">;
   flameBalloonEchoSnapshot: () => FlameBalloonEcho | undefined;
   flameBalloonPaletteSnapshot: () =>
     NonNullable<ReturnType<typeof resolveBalloonPalette>> | undefined;
@@ -83,6 +83,7 @@ export function createFlameSession(app: FlameSessionDeps) {
   let flameSeedOverride: number | null = null;
   let activeFlameSeed: number | null = null;
   let activeFlameNonFlat = false;
+  let hasImage = false;
   // Flame render session: a dedicated Worker owns the supersampled
   // accumulation, the OOM guard, the throttled downsample, and (in transfer
   // mode) the tone-map (see flame-worker-core.ts) — this is thin glue that
@@ -482,6 +483,7 @@ export function createFlameSession(app: FlameSessionDeps) {
       refreshUi();
     },
     deactivate: () => {
+      hasImage = false;
       activeFlameSeed = null;
       activeFlameNonFlat = false;
       flameSeedOverride = null;
@@ -498,7 +500,10 @@ export function createFlameSession(app: FlameSessionDeps) {
     },
     // The flame's first image lands: any entry saved during the startup gap
     // can now be re-photographed as the flame it was tagged with.
-    onFirstFrame: () => thumbnails.firstFrame("flame"),
+    onFirstFrame: () => {
+      hasImage = true;
+      thumbnails.firstFrame("flame");
+    },
   });
 
   function restart(reuseSeed = false) {
@@ -533,6 +538,11 @@ export function createFlameSession(app: FlameSessionDeps) {
     restartFlameTilingRender,
     presentSharedFlameFrame,
     restorePicture,
+    // A continuous-motion restart keeps the previous image on screen while
+    // capture and export wait for the first image of the new generation.
+    get canDisplay(): boolean {
+      return flameSession.hasFirstFrame || (flameMotion.active && hasImage);
+    },
     get seed() {
       return activeFlameSeed;
     },

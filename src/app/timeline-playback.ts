@@ -100,6 +100,7 @@ export class TimelinePlayback {
   private dip: {
     clock: LegDip;
     mode: BlockMode;
+    held: boolean;
     /** The arrival has been drawn, and its motion waits for the dip's end. */
     motionDue: boolean;
   } | null = null;
@@ -303,7 +304,7 @@ export class TimelinePlayback {
     this.endDip();
     const held = veil.holdStill();
     const clock = new LegDip(now(), ms);
-    this.dip = { clock, mode, motionDue: false };
+    this.dip = { clock, mode, held, motionDue: false };
     veil.show(held ? clock.veil(clock.startMs) : { still: 0, alpha: 1 });
   }
 
@@ -316,7 +317,7 @@ export class TimelinePlayback {
   private tickDip(now: number): void {
     const { dip } = this;
     if (dip === null) return;
-    const { clock, mode, motionDue } = dip;
+    const { clock, mode, held, motionDue } = dip;
     const { doc, hints, surfaceOpening, veil } = this.app;
     // Its renderer has gone before it was ready: fade in on what is there.
     if (
@@ -329,7 +330,8 @@ export class TimelinePlayback {
     }
     const end = clock.endMs();
     if (end === null || now < end) {
-      veil.show(clock.veil(now));
+      const mix = clock.veil(now);
+      veil.show(held ? mix : { ...mix, still: 0 });
       return;
     }
     this.endDip();

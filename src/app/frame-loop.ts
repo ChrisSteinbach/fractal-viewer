@@ -89,8 +89,7 @@ export interface FrameLoopDeps {
   circleCamera: (dt: number) => void;
   recorder: { recording: boolean };
   solidSession: { hasFirstFrame: boolean };
-  flameSession: { hasFirstFrame: boolean };
-  flameMotion: { active: boolean };
+  flame: { canDisplay: boolean };
   surfaceActive: () => boolean;
   surfaceSession: { facts: { is4D: boolean }; canDraw: boolean };
   surfaceGrid: { release(): void };
@@ -331,14 +330,7 @@ export function createFrameLoop(deps: FrameLoopDeps) {
   }
 
   function paintFlame(now: number, force: boolean): void {
-    // Keep drawing the frozen explorer view (already-applied camera, no
-    // further orbit input while the flame render is active) until the
-    // worker's first image lands, then switch over — avoids a flash of the
-    // flame canvas's stale contents during the worker startup gap.
-    // A continuous-motion block restarts the accumulation every frame;
-    // keep showing the last flame image rather than flashing the
-    // explorer between a restart and its first chunk.
-    if (deps.flameSession.hasFirstFrame || deps.flameMotion.active) {
+    if (deps.flame.canDisplay) {
       if (scene.needsRender || deps.recorder.recording || force)
         scene.renderFlame();
     } else {

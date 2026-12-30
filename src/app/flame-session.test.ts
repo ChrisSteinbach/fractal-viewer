@@ -3,7 +3,7 @@ import { createFlameSession, type FlameSessionDeps } from "./flame-session";
 import { initialState } from "./state-initial";
 import { toSnapshot } from "./scene-snapshot";
 
-function setup(isolated = false) {
+function setup({ isolated = false, motionActive = false } = {}) {
   let state = initialState(false);
   const workers: Worker[] = [];
   let seed = 5;
@@ -31,7 +31,7 @@ function setup(isolated = false) {
     coarsePointer: () => false,
     deviceMemory: () => undefined,
     flamePerfEnabled: () => false,
-    flameMotion: { look: null },
+    flameMotion: { look: null, active: motionActive },
     flameBalloonEchoSnapshot: () => undefined,
     flameBalloonPaletteSnapshot: () => undefined,
     ui: {
@@ -80,8 +80,9 @@ it("a palette restart reuses the active seed once and leaves the canvas warm", (
   expect(app.state.renderMode).toBe("points");
   expect(app.scene.exitFlameSession).toHaveBeenCalledOnce();
 });
-it("a transferred frame opens capture and a restart immediately closes it", () => {
-  const { flame, workers, app } = setup();
+it("keeps the previous Flame image visible during a motion restart while capture waits", () => {
+  const { flame, workers, app } = setup({ motionActive: true });
+  expect(flame.canDisplay).toBe(false);
   workers[0].onmessage!(
     new MessageEvent("message", {
       data: {
@@ -103,9 +104,12 @@ it("a transferred frame opens capture and a restart immediately closes it", () =
     }),
   );
   expect(flame.flameSession.hasFirstFrame).toBe(false);
+  expect(flame.canDisplay).toBe(true);
+  flame.flameSession.exit();
+  expect(flame.canDisplay).toBe(false);
 });
 it("a shared frame can be tone mapped again until its session ends", () => {
-  const { app, flame, workers } = setup(true);
+  const { app, flame, workers } = setup({ isolated: true });
   workers[0].onmessage!(
     new MessageEvent("message", {
       data: {
@@ -153,7 +157,7 @@ it("a lost picture without a shared frame is asked for again", () => {
 });
 
 it("a lost picture with a shared frame is redrawn without asking", () => {
-  const { app, flame, workers } = setup(true);
+  const { app, flame, workers } = setup({ isolated: true });
   workers[0].onmessage!(
     new MessageEvent("message", {
       data: {

@@ -622,6 +622,8 @@ describe("a leg inside a block that cannot morph", () => {
     app.picture = false;
     until(2000);
     expect(veil()).toEqual([0, 1]);
+    until(2050);
+    expect(veil()).toEqual([0, 1]);
   });
 
   it("fades in on what is there when its renderer has gone", () => {

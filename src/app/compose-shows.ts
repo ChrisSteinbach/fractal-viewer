@@ -431,10 +431,7 @@ export function composeShows(deps: ShowsDeps) {
     let drawn = false;
     if (surfaceActive()) {
       drawn = scene.surface.presentSurfaceComposite();
-    } else if (
-      state().renderMode === "flame" &&
-      deps.flame().flameSession.hasFirstFrame
-    ) {
+    } else if (state().renderMode === "flame" && deps.flame().canDisplay) {
       scene.renderFlame();
       drawn = true;
     }
