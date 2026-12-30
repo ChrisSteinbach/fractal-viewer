@@ -406,7 +406,11 @@ describe("the one-shot 3D/4D swirl inverse wrapper", () => {
       for (const weight of [-2, 0.7]) {
         const final: Transform = {
           ...swirlFinal(weight),
-          w: { scale: 0.05, position: 0.03, rotation: { xw: 0.25 } },
+          w: {
+            scale: 0.05,
+            position: 0.03,
+            rotation: { xw: 0.25, yw: -0.4, zw: 0.3 },
+          },
           post: {
             m: [0.6, 0.04, 0, 0, 0.7, 0.02, 0, 0, 0.8],
             t: [0.04, -0.01, 0.02],
