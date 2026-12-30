@@ -478,7 +478,7 @@ MEASURED VERDICT (2026-12-06, CPU-side only):
   alone, a fold retiring, which the mid-leg fallback already draws. Preset
   pairs in place on compute: 79 -> 121 (the first run's 84 -> 129 counted
   the flat-crossing legs above). The player enters on compute only:
-  on WebGL the entry end is too slow to trace (`docs/modules/app-runtime.md`,
+  on WebGL the entry end is too slow to trace (`docs/modules/app-surface.md`,
   the block player). The edit pairs change no structure and enter nothing.
 
 ## The surface finish's sheet

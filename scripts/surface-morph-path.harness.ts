@@ -29,7 +29,7 @@
  *
  * With a WebGPU adapter, compute serves every fold-shaped, escape, bulb and
  * 4D session, and WebGL the fold-free 3D IFS ones; without one, WebGL
- * serves everything that routes (docs/modules/app-surface-compute.md). The
+ * serves everything that routes (docs/modules/app-surface.md). The
  * targets are the classic ones a plain preset enters with: no balloon,
  * floor, lighting, finishes or tiling. The two columns share each sample's
  * DE build. COSTS times the pieces of one pre-flight.

@@ -1,39 +1,7 @@
-# Document, persistence and panel UI
+# `src/app/` — document, persistence and panel UI
 
 App state, the scene document's persistence and libraries, timelines, import/export file formats, the control panel and its controls, and input handling.
 
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
-
-- `background.ts` — the scene backdrop: `BACKGROUND_MODES` vocabulary
-  (dark/haze/auto/flame/custom, extensible for curated presets);
-  `resolveBackground` is the ONE mode→(top, bottom) definition every
-  renderer/capture/compute-spec path shares. `"auto"` is
-  the palette-linked backdrop: `autoBackground` darkens two
-  `buildPaletteLUT` samples into disjoint luminance bands
-  (`AUTO_BACKGROUND_TUNING` pins the curve; legacy/no-gradient palettes
-  keep dark), `on-screen.ts`'s `activeScenePalette`/`resolveSceneBackground`
-  pick the tracked palette per render mode (coarse on purpose), and
-  scene-backdrop.ts's `trackAutoBackground` re-derives on palette edits and
-  render-mode landings — persisted as the MODE alone, never baked colors.
-  `"flame"` selects a transient, low-budget 2D echo generated from the
-  current system; only that mode id persists, never its bitmap, seed, blur,
-  or budget. `lerpBackground` + `BackgroundTween` are the gradient-only
-  replace-load crossfade, a fourth motion beside the system morph/camera/4D rotor
-  glides — the SHAPE below is deliberately not part of it (no meaningful
-  midpoint between linear and radial; it pops to the target's at the
-  leg's first push). Persists via `persist.ts`, whose decoder doubles as
-  the legacy migration (absent field + aerial style → haze). Pure,
-  tested. `BackgroundParams.shape` is ORTHOGONAL to the gradient modes —
-  the gradient SHAPE (`look/background-shape.ts`'s vocabulary) their
-  two stops paint through, absent means `"linear"` byte-identical
-  to every document predating it. `scene.ts`'s Shape select
-  (`setBackgroundShape`) and `pushBackground` read it the same way the
-  Background select reads `mode`.
 - `state-*` are the state modules. `state-model.ts` owns `AppState` and the
   renderer vocabulary. `state-params.ts` supplies the
   same defaults, ranges and detents to reducers, editors and persistence.
@@ -61,7 +29,6 @@ they say more.
   with it. Glass takes the dimension from the scene subject, including native 4D
   subject blocks carried over flat placeholder maps. `setBackgroundMode` stands
   here too: Custom starts as a copy of what the screen shows.
-
 - `state-floor.ts` gives Solid, Surface and Glass one scene floor
   (`SceneFloor`): on/off, pattern, tile size, floor light, the Penrose
   details and Backdrop tint. The document keeps the two blocks it always
@@ -81,12 +48,10 @@ they say more.
   Tile size stays a fraction of the radius each renderer frames the object
   with (Solid's cloud sphere, Surface's session ball, Glass's fitted
   extent); the floor sits 1.02 of that radius below its center in all three.
-
 - `state-model.ts` defines `composedLook` to mark a document whose
   look belongs to the fractal on screen, as the ready-made scenes' does. The
   next replacement of the system drops that look, and the mark with it
   (`preset-load.ts` below). Nothing else reads it, and no control writes it.
-
 - `preset-load.ts` — `presetLoadState`, the whole document edit a preset
   load makes, as one pure reducer: the transforms and every side table
   (finals, symmetry, schedule, trap, tiling, the subject blocks, palette,
@@ -750,11 +715,6 @@ they say more.
   0.02 to 10 of them in equal ratios, and a place beyond an end becomes the end.
   The ends stay put during a drag, or the thumb would slip away from the pointer.
   The hint is a live region: its text is only written when it changes.
-- `surface-focus.ts` — the arithmetic of it (pure, tested): the place that a
-  distance or a clicked pixel stands for, and how far off it is. A picture in the
-  ordinary light keeps depth in 127 steps to a radius and no further than one, so
-  `depthInOrdinaryLight` draws the clicked pixel again with the focus moved on
-  until the thing is in reach.
 - `focus-picker.ts` — Pick focus from the click to the place (tested): it waits
   (`canvas-pick.ts`), asks the picture on screen, and drops the answer when Esc
   came first or the picture went away. SURFACE AND GLASS EACH ANSWER FOR THEIR OWN

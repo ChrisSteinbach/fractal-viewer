@@ -1,13 +1,6 @@
-# The WebGL Surface path
+# `src/surface/` — the WebGL path
 
 The WebGL Surface tracer: the interaction tier, the strip pump that bounds every trace, and the GLSL tracers (3D and 4D).
-
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
 
 - `surface-scene.ts` — one Surface owner per canvas. The host supplies the
   renderer and camera, live viewport and scene inputs, centered capture

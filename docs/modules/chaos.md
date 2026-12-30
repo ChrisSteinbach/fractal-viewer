@@ -1,51 +1,77 @@
-# Flame, Solid and Glass: what they calculate
+# `src/chaos/` — where points land
 
-The CPU fractal-flame accumulator and its WebGPU kernels (3D and 4D), the Solid render's voxel accumulators, and the rounded-glass engine's skin and light.
+The chaos game, on the processor and on the graphics card, and the finite tilings of
+its points.
 
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
-
-- `flame.ts` — CPU fractal-flame: `accumulateFlame` (2D histogram). The display
-  stages that the 3D and 4D renders share are `flame-histogram.ts` (the one histogram layout, what a deposit weight means
-  in it, and the supersample budget), `flame-downsample.ts` (the preview's
-  fixed-radius filter), `flame-adaptive.ts` (density estimation) and
-  `flame-tonemap.ts`. `tonemapFlame` (exposure/gamma/vibrancy, and flam3's optional
-  `highlightPower`: absent is the per-channel clip, `>= 0` the
-  hue-preserving one — `docs/flame-interop.md` "Highlight power"; the
-  tone-map is CPU-only, so it has no WGSL mirror and serves 3D and 4D
-  alike). CPU oracle for `chaos-gpu.ts`.
-  The tone-map anchor is the MEAN deposited density (`hitMass`/buckets,
-  `log1p(h/mean)/log1p(32)`), never the hottest bucket — a ratio, so
-  exposure is invariant under budget, pooling and deposit weights;
-  `maxHits` is an instrument. `flame-differential.harness.ts` is the
-  fidelity sheet; the finished adaptive pass is the banded
-  `createAdaptiveDownsampleJob` (plan fixes the total; bands yield through
-  the scheduler, `estimateProgress` drives the determinate bar, quick
-  passes emit none). It is flam3's density estimation as a SCATTER: each
-  source spreads with flam3's kernel (`exp(-4.5 d²/h²)`, cut at
-  `ceil(h) - 1`) at the width its own home-block count selects
-  (`h = (radius·ss + 1) / count^curve`), box-summed into output cells,
-  edge sources renormalized so no mass leaves the frame. NEVER A
-  PER-OUTPUT-CELL GATHER: that pulled every filament into a halo of the
-  widest kernel (leg B lit coverage 59.5% vs flam3's 41.6%; the scatter
-  42.5%) — record in `docs/flame-interop.md`. The class map
-  (`adaptiveClassMap`) is the one definition both engines use; the GPU
-  computes the same sum as a gather weighted by each SOURCE's class.
-  Cost: `flame-density-estimate.harness.ts`.
-  Its optional balloon echo deposits one full-weight, tint-only splat into
-  that SAME histogram — no separate compositing, conformal magnification
-  or radial fade (`scripts/flame-balloon.harness.ts`).
-- `flame-4d.ts` — 4D twin (`accumulateFlame4`), CPU oracle for
-  `chaos-gpu-4d.ts`; slices with `0.06` ghost floor (not solid's `0`). Its
-  balloon path reduces through the worker's current settled rotor first,
-  inverts the visible
-  3D point, then applies the camera — never a 4D inversion. The worker
-  re-derives the balloon sphere on a live system edit and re-poses its
-  centre on a view edit (`balloon-ball.ts`).
+- `chaos-game.ts` — IFS iterator: warm-up, escape-reset, bounds tracking.
+  Injected RNG for reproducibility; optional `IterationRng` keeps morphs
+  point-for-point correspondent. An optional orbit buffer records each
+  plotted step's orbit point before the post-word and lens; it draws
+  nothing, and Glass's orbit sources walk it back. `SymmetryParams.blend` fades kaleidoscope
+  weights continuously through `expandedSlotWeights`, the ONE expanded
+  weight table the 4D preparer and both GPU flame packers also build;
+  optional multi-system layers are byte-identical to classic when absent.
+  FINAL-LENS COLOR: `resolveFinalColor` is the one definition of the lens's
+  `colorIndex`/`colorSpeed`, a plot-time recolor of the PLOTTED coordinate
+  only (never fed back; the depth lift keys on the orbit's). Its absent
+  speed is 0, no recolor, unlike a base map's 0.5. Every reader that walks
+  the coordinate (flame, voxel, both twins, both packers), the `.flame`
+  export, `persist.ts`'s omit-the-default and `morph.ts`'s absent side
+  resolve through it. Record: `docs/flame-interop.md` "The lens matches".
+  PLOT OPACITY: `resolvePlotWeight` is the one definition of
+  `Transform.opacity`'s deposit weight, flam3's `adjust_percentage` curve
+  (`10^log2(opacity)`; absent and 1 are 1, exactly 0 is 0), and
+  `preparePlotWeights` the per-BASE-map array both preparers carry as
+  `plotWeight` (`null` when every map is at 1, so the hot loops run the
+  pre-feature deposit). It weighs deposits only, never the orbit, the pick
+  or the color walk. Morph lerps the raw value (absent side 1); mutation
+  carries it verbatim, drawing nothing, so a hidden map stays hidden.
+  Points reads it as a keep fraction: `visiblePointIndices` keeps point
+  `i` iff `pointKeepHash(i)` is below its map's weight (no rng drawn), and
+  `compactPoints` gathers the parallel per-point arrays.
+  Surface reads only the exact 0 (`transformHidesAtRoot`, `surface-de.ts`).
+  Record: `docs/flame-interop.md` fact 5.
+  `Transform.chaos` (flam3's xaos, graph-directed selection): row = FROM
+  map, entry j scales the pick of base j next, `systemHasChaos`/
+  `chaosRowIsNonTrivial`/`resolveChaosEntry` the ONE definitions; picks
+  stay one draw on every path; chi runs re-fuse each
+  `CHAOS_SUB_ORBIT_POINTS` (a block-diagonal orbit never leaves its
+  block); both Flame WGSL kernels transfer the oracle's row-major rows
+  and keep `prevBase` across dispatches, so xaos never forces CPU; the
+  fern|sponge preset pair is the reachability proof. `Transform.emitter`
+  resets to a shape with exactly one primary draw in every point consumer.
+  Surface admits emitter-only C0 in 3D/4D with root depth 0 and B
+  prefixes over DISTINCT maps (`dedupeScheduleTransforms`); empty bands
+  refuse. Proof:
+  `docs/emitter-only-surface.md`. `HybridSchedule`:
+  scene-level `{transforms, depth}`, B
+  AFFINE-ONLY and stripped at every producer, applied at PLOT time —
+  post-word THEN lens, `depth` primary-stream draws exactly when live,
+  never fed back — in all four inlined mirrors AND both flame WGSL
+  kernels (bench-pinned agreement scenarios); morphs never interpolate
+  it (target's block pops at the leg's first push); `spongeOfFerns` +
+  `PRESET_SCHEDULES` side table are its reachability. `Transform.post` is
+  the THIRD point-consumer layer: after the variation sum and before the
+  symmetry rotation, skipped by emitter steps. All eight CPU steppers and
+  both Flame WGSL kernels carry it, forced by oracle tests.
+  WHERE IT LIVES: `chaos-game.ts` records the ordinary cloud.
+  `chaos-game-prepare.ts` holds what a run works out once (plot
+  policy, chi rows, the schedule table, symmetry, `prepareChaosGame`),
+  `chaos-game-orbit.ts` the per-iteration reference (picks, `stepOrbit`,
+  `plotPoint`, the warm-up, escape and re-fuse numbers),
+  `chaos-game-emitters.ts` the emitters of both dimensions, and
+  `chaos-game-tiled.ts` the bounded tiled Points recorder, which builds on
+  `chaos-game.ts`. The tiled loop is its own
+  hand-inlined copy on purpose: it counts source attempts apart from
+  output points, stops at capacity or the `8N` cap and returns the tiling
+  state, and the ordinary loop keeps none of that branch.
+- `chaos-game-4d.ts` — 4D twin (`runChaosGame4`), same loop unrolled to four
+  coords, with the same optional orbit buffer (w included). Kaleidoscope copies rotate in a PLANE, optionally with a `twist`
+  (a double rotation — `affine4.ts`'s `symmetryRotation4`, which reproduces
+  the 3D `symmetryRotation` entry for entry on the w-free planes).
+  Split like its 3D twin: `chaos-game-prepare-4d.ts`,
+  `chaos-game-orbit-4d.ts` and `chaos-game-tiled-4d.ts`, with selection,
+  weights, color policy and emitters imported from the 3D modules.
 - `chaos-gpu.ts` — the chaos game on the graphics card, CPU-oracle pinned by
   `npm run bench:gpu`. It composes the 3D kernel and specializes it for point
   tiling. Flame draws with it, and Glass and the finite tilings build theirs from
@@ -330,71 +356,9 @@ they say more.
   pass-through). Bench row `inflate-4d` (the expanding fixture + a z-flat
   lens, 2026-12-02): TV 0.0127. Skipping the map inflation measured TV
   0.41, skipping the lens 0.33; both failed.
-- `voxel.ts` — solid render: `accumulateVoxels` → 3D density grid →
-  `voxelTextureData` (RGBA8 volume). `buildColorModeLUT` reuses `color.ts`.
 - `point-tiling.ts` (+ `-plan.ts`) — plot-time space tiling for the forward
   renderers: canonical membership, the explicit u32 cursors and the image
   visits, RNG-free and allocation-free per image; 3D and 4D in one module.
   `-plan.ts` holds the resource limits, the finite groups' matrices and
   stabilizer cosets and the lattice cells and CDFs, and never reads a source
   point; import through `point-tiling.ts`. Record: `docs/tiling-contract.md`.
-- `voxel-4d.ts` — 4D twin; slices with `0` floor (not flame's `0.06`).
-- `glass.ts` — the rounded skin, one definition for 3D and 4D and the oracle
-  for `glass-gpu.ts`. `docs/rounded-glass.md` has the method and figures.
-  `glassFit` sizes a system ONCE PER EDIT in its own frame: never refit it per
-  frame, or the glass swells as it turns. `radius` scales the recipe, `extent`
-  is how far out a point gets glass; both move continuously with the cloud.
-  Points past the extent are dropped, not clipped, so the skin stays closed.
-  EVERY POINT OFFERS A COST TO ITS EIGHT NEAREST CELLS. One point kept per
-  cell shimmers in a 4D turn, and more points do not cure it. The distance
-  from the slice enters as `dw²`, measured under the bare rotor.
-  `glassMeasure` returns the fit with the Height and Radius ramps from the
-  same cloud, in the object's frame (Points' definitions: raw Y; radius
-  from the origin in 3D, from the 4D bounding-box center in 4D). A ramp
-  label is a 256-entry table index in the map-number bits.
-- `glass-settings.ts` — what a scene says about its glass, for the editor and the
-  saved scene: `resolveGlass` fills in the defaults, `compactGlass` leaves them
-  out again. Absent `colorSource` is By Transform. `samples` is one of
-  `GLASS_SAMPLE_CHOICES`, absent at the usual 64. It stands apart from `glass.ts`
-  so that a file that only reads a setting does not load the skin, and with it
-  the chaos games and Surface's bounds.
-- `glass-core.ts` — the Sealed inclusion in both dimensions. Lattice sites
-  retain the maximum of the spatial footprint weighted by distance to the
-  slice, packed as eight four-bit values per word. A settled close-up places
-  finer cells around visible points and retains a whole-object grid for
-  refracted rays. The scalar sampler, crossing and matte shading are the
-  oracle for the same WGSL operations. See `docs/rounded-glass.md`.
-- `glass-formula.ts` — smooth formula offers in the same fixed-point field
-  as point offers. Escape-time 4D samples a fixed object-space lattice
-  and projects the columns crossing the live slice band. Other families
-  sample the slice directly. CPU and WGSL share the costs and bounds.
-  Sealed uses the native formula for the first inclusion hit; a trap that
-  only colors the skin is left out of that kernel. The 4D
-  escape and sphairahedron families filter secondary normals. See
-  `docs/rounded-glass.md` for shimmer and fill costs.
-- `glass-optics.ts` — the light's reference: camera, cubic crossing and
-  normal, Beer, Fresnel split, floor light, `traceGlass`. Index and Fresnel
-  come from `surface-dielectric.ts`. `GLASS_STUDIO` is the approved floor; its
-  glow belongs to the look. A room without `light` and `fog` is the studio;
-  with them it is lit and fogged by Surface's formula, and a camera with a
-  `lens` blurs what is not at its focus (`glassCameraRay`). `glassPlace` is the
-  place that a camera's ray shows, for the click that picks the focus. Reads the
-  grid by an explicit 64-tap spline, on purpose not the eight hardware reads of
-  the WGSL.
-- `glass-gpu.ts` — WGSL mirrors. The point kernels are DERIVED from Flame's by
-  replacing the deposit, with Flame's own text untouched, and throw when the
-  text they replace is missing. The grid has its own uniform
-  (576 bytes). All original offsets retain their layout. The appended
-  lanes carry floor albedo, camera shift, the backdrop-image flag and the
-  shared pentagrid wire, then the Sealed core at byte 432, then the point
-  color (center, offset, scale, mode, the trap's decay) at byte 464 and
-  the orbit window's length at byte 496, then from byte 500 the room's
-  ambient light, the lens and its focus, the floor's tint, the fog and the
-  light map's axis and stretch. Mode 0 keeps the map number, so
-  an absent source deposits exactly as before; 1 and 2 are Height and
-  Radius, 3 to 5 the orbit trap, rings and sheets. The orbit sources hook
-  each chaos-game step, before `pos = np`, into a private window of up to
-  `GLASS_ORBIT_STEPS_MAX` steps and read each map's trap value from
-  binding 11. The frame number `GLASS_PLACE` asks the trace for a pixel's place
-  instead of its light. Flame and Surface buffers retain their own layouts.
-  Pinned by `npm run bench:gpu -- --glass-only`.

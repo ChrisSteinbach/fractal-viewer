@@ -1,56 +1,176 @@
-# Surface's CPU oracles
+# `src/distance/` — how far a point is from the shape
 
-The Surface (sphere-traced) render's CPU oracles and the composable pieces that ride them: the IFS descent estimators (3D and 4D), the backdrop shape, the balloon, the empty-space grid, space tiling, finishes and fractal glass.
+The estimators on the processor. The kernels that repeat them on the graphics card are
+in [distance-gpu.md](distance-gpu.md).
 
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
-
-- `background-shape.ts` — the backdrop gradient's SHAPE: "given
-  a pixel, what is the mix parameter between the two stops", as against
-  `background.ts`'s "given a mode, what are the two stops". The ONE
-  definition six mirrors used to hold independently — a canvas 2D
-  gradient, three byte-identical GLSL `mix(uBgBottom, uBgTop,
-clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
-  TS prefill mirror, and `surfaceComputeBandStops`, the shape's AFFINE
-  INVERSE. Emits `backgroundShapeT` from ONE body TEMPLATE in two shader
-  dialects (dialect-parameterized — see below — but still
-  ONE shared math text), and mirrors it in TS for the canvas and for
-  `backgroundMeanColor` (the shape INTEGRATED AWAY — THREE.Fog carries
-  one scalar colour). THE COORDINATE CONTRACT IS THE LOAD-BEARING PART:
-  every mirror evaluates at FULL-IMAGE coordinates
-  `(pixel + 0.5 + bgOffset) / bgExtent`, a DIVISION by the full extent
-  and never a multiply by a precomputed reciprocal, so a capture BAND
-  reports where it sits instead of remapping its stops — which is what
-  retired `surfaceComputeBandStops` (a linear ramp restricted to a
-  sub-rectangle is still a two-stop ramp; nothing else is) and what lets
-  a non-linear shape exist at all. THE CONTRACT IS THE WHOLE FRAME'S
-  NOW: the compute kernels derive the ray's NDC and the march-start
-  DITHER from that same full-image pixel (the cinematic pixel SEED did
-  too until the lit transport became deterministic), and a
-  capture band traces the WHOLE image's projection rather than a
-  sub-frustum, so a banded export is BIT-EXACT and not merely close —
-  the dither's per-raster hash phase cost a LIT export 0.408/255 mean;
-  both tile gates assert byte equality. `"radial"` is the second
-  entry in `BACKGROUND_SHAPES`: a smoothstep vignette reading a
-  host-computed `center`/`scale` (`backgroundRadialScale`, per-axis so
-  the shape stays circular in real pixels) through the SAME dialect
-  `field` accessor (`uBgCenter`/`shade.bgCenter`) both shader mirrors
-  and the WGSL `ShadeParams` tail carry — a SHAPE
-  orthogonal to `background.ts`'s GRADIENT modes, so every gradient mode can
-  be linear or radial and `BackgroundGradient` stays the two-stop pair it
-  always was. The per-pixel `"flame"` mode keeps the authored shape dormant
-  until a gradient mode is selected again.
-  Full measurement record (byte sizes, the two-token dialect divergence,
-  the viewport-vs-canvas scale distinction) in
-  `docs/surface-glsl-tracers.md`.
-- `balloon.ts` — THE BALLOON: the sphere a scene is mirrored in, for every
-  renderer, in 3D and 4D: the inversion, the margin on the radius, how far out a
-  ray is followed, and the coordinate of the balloon's own palette. It needs
-  nothing but points; which ball a scene has is `balloon-ball.ts`'s to say.
+- `escape-de.ts` — escape-time fold render's CPU oracle, and now a HYBRID
+  FORMULA CHAIN: the canonical Mandelbox/Juliabox object and its
+  hybrids, for exactly the systems the IFS gate refuses (one or more
+  flat maps of which at least one does NOT contract, no final transform,
+  no kaleidoscope that rotates out of 3D — `analyzeEscapeSystem` is the
+  deliberate COMPLEMENT of `analyzeSurfaceSystem`, which admits exactly
+  when EVERY map contracts).
+  THE LIST IS THE SEQUENCE (Mandelbulber2's `seq->GetSequence(i)`):
+  orbit step `i` applies link `i mod n`, `+ p` and the bailout test
+  after EACH link, and a PASS is one full cycle — so
+  `ESCAPE_TIME_ITERATIONS`, the preview depth clamp and the GPU's
+  `maxDepth` keep meaning "how many times is each link applied". The
+  rejected alternative, CHAINING (all n links inside one pass), was
+  measured fattening toward a solid ball as links were added — the
+  near-sphere defect returning — and survives only as an executable local
+  in `scripts/escape-chain.harness.ts`, the sheet the SHIPPED estimator
+  draws.
+  A LINK NEED NOT BE A FOLD: the chain admits the two
+  POWER maps beside its three folds — the triplex 8th power (`bulb`)
+  and the quaternion square (`qsquare`) — so one document can hold a
+  Mandelbox and a Mandelbulb in ONE chain. A link contributes its
+  forward map and its LOCAL Lipschitz factor (`8·|y|⁷` from
+  `bulb-de.ts`, a heuristic; `2·|y|` from `qjulia-de.ts`, EXACT because
+  quaternion norms multiply), inheriting each map's shipped status
+  rather than adding a new one. A LONE power map is
+  REFUSED — `bulb-de.ts`'s estimator is the better one for that shape —
+  which keeps this gate DISJOINT from `analyzeBulbSystem` rather than
+  merely ordered before it, and costs no range because two power links
+  ARE a chain. A power link's WEIGHT is free (`dr` accounts for `w`
+  exactly), unlike `analyzeBulbSystem`'s lone map. THE ORBIT STAYS IN
+  `v` SPACE with the literal `+ 1`: the power modules work in `y` space
+  and seed `dr` at `sigma_max(M)`, the same recurrence in different
+  coordinates, but that factoring needs ONE `M` and a chain has n.
+  THE ESTIMATE FORM FOLLOWS THE CHAIN'S ESCAPE LAW
+  (`EscapeDE.logEstimate`, ONE flag per chain resolved at build and
+  carried on both wires): folds escape exponentially and read the linear
+  `r/dr`; a power link makes the chain super-exponential and it reads
+  the Böttcher `0.5·r·ln r/dr`. That does NOT reopen the sweep that
+  refused the log form for the FOLD family — uniform-rescale equivariance
+  cannot reach a map with `V(λy) = λ^d V(y)`.
+  THE PREDICTED STIFFNESS HAZARD DOES NOT REPRODUCE — the blank-frame
+  figures were the PROTOTYPE's CHAINING arm's, and cycling re-tethers
+  the query after every link (the story, the table and the figures:
+  docs/escape-time-family.md). SO NO AUTO-SCALE AND NO NEW SIGNAL: the
+  closed-form hint (`escapeLinkStiffnessLimit`) was written, measured
+  firing on every row, and DELETED — it stays executable as the refuted
+  prediction's record.
+  TWO INSTRUMENT RULES. Ball fill is a seeded uniform sample against
+  `escapeSetContains`, NEVER A GRID (a fold's structure sits on its own
+  walls — the integers, at the classic `boxLimit` — so a grid's planes
+  land there and over-sample them), and it bites THIN sets, which is
+  why it is easy to miss. AND A DISTANCE THRESHOLD IS NOT A MEMBERSHIP
+  ORACLE IN EITHER DIRECTION — a small estimate means "near a boundary"
+  for an ESCAPER too.
+  `estimateEscapeDistance` iterates the maps FORWARD with ONE shared
+  scalar running derivative (Buddhi/Rrrola `DE = |v|/dr` — the field's
+  standard heuristic, not a certified bound), mirrored by
+  `surface-material-glsl-escape.ts`'s `SURFACE_ESCAPE` arm and
+  `surface-de-gpu.ts`'s `core:"escape"` kernel. `ESCAPE_STEP_SCALE` is
+  the one marcher-damping definition both mirrors import, and it STAYS
+  0.35 AT EVERY CHAIN LENGTH, MEASURED rather than assumed (refuting a
+  prediction that chains would need heavier damping) — cycling floors
+  `dr` after every link, so no two folds compound
+  between floors and the slack per step is the single map's. BAILOUT
+  STAYS 4 for the same measured reason it always was: raising it at a
+  fixed budget inflates the set rather than revealing it. Phone-cheap
+  by construction (the n-times budget is a ceiling only a non-escaping
+  orbit pays, and every extra link is another chance to escape). f32 is
+  safe on the GPU mirrors: the bailout test bounds `|v|` entering every
+  link and the per-link `+ 1` floors `dr`.
+  EMPTY CHAINS ARE REACHABLE inside the gate — a big enough pre-scale
+  escapes everywhere on the first pass and the mode renders a blank
+  frame — so `escapeSetContains` (membership) and `probeEscapeFill` (a
+  seeded sample of the bailout ball) exist to say so. THE PROBE MEASURES
+  VOLUME AND MUST NOT BE READ AS "WILL IT RENDER": thin sets render
+  coherent objects at zero measured volume (a slice through shells is a
+  set of surfaces no volume statistic sees). The signal fires off the
+  FIRST completed settle's own hit count instead
+  (`SurfaceSettle.land`, off BOTH engines'); the bar is
+  `SURFACE_BLANK_HIT_FRACTION` (0.001) and NOT zero (the marcher accepts
+  at `uAcceptPixelEps`). It reports, never refuses, and neither probe is
+  wired into `analyzeEscapeSystem`/`buildEscapeDE`, which stay cheap.
+  KALEIDOSCOPE is a query-space wedge fold (`foldQueryIntoSector`), not
+  an orbit operation: `g` is 1-Lipschitz and an isometry per sector,
+  the orbit is seeded AND offset by `g(p)`, so the set is exactly
+  `g^-1(M)` — dihedral rather than the chaos game's cyclic (a cyclic
+  fold is discontinuous and would certify empty balls across the seam),
+  free per orbit step, and `SymmetryParams.blend` is deliberately
+  unread exactly as in `surface-de.ts`.
+  THE CHAIN TWIST (`twist.ts`, the twisted Menger's block)
+  is an orbit operation at every link: `v <- R(f(v) + q + off)` — an
+  isometry (dr unchanged, bailout 4); live twists disclose and refuse
+  tiling/traps; a `w` extension lifts a flat chain to escape4. Certified
+  frozen, both dimensions. Record: the family doc.
+  EACH LINK CARRIES its resolved fold lengths and optional
+  `postM`/`postT`. The forward post runs after the weighted fold/power and
+  before `+ p`; `derivGrowth` multiplies base/post sigma-max bounds around
+  the nonlinear body. Different links may carry different fold apparatus,
+  and `foldLipschitz` tests the real `fR²/mR²`, keeping this gate the IFS
+  gate's exact complement. Pinned against an INDEPENDENT oracle:
+  `scripts/spherefold-radius-sweep.harness.ts`'s own parameterized copy
+  of `runEscapeOrbit` agrees bit-exactly including a two-link chain
+  whose links carry DIFFERENT radii.
+  ONE-LINK, UNSYMMETRISED SYSTEMS ARE BIT-IDENTICAL to the original
+  single-fold loop (pinned in `escape-de.test.ts` against a frozen copy),
+  and the cycle carries into both shader mirrors: GLSL has per-link
+  `uEscM`/`uEscT`/`uEscParams` plus the shared post block, while WGSL uses
+  one `GpuMap` per link. `EscapeDE extends EscapeLink`
+  survives as the head link's
+  flat wire, now frozen layout ballast nothing reads to render.
+  The rendered set is the MANDELBROT-form set — the per-iteration
+  offset is the QUERY POINT, which is what makes it the
+  object published Mandelbox renders show; the original Julia form (offset
+  = the document's `t`) rendered a near-SPHERE and lives on as a local
+  in `scripts/escape-form-sweep.harness.ts`, not as the permanent
+  document flag it would cost. `t` survives as the PRE-fold offset — a
+  live deformation knob, classic Mandelbox at `t = 0` — so the mode
+  adds NO document state and stays a render MODE over the existing
+  vocabulary (morphs/mutations/persistence untouched).
+  SHAPE-TRAP VERDICT: color only, one accumulator in the shared orbit
+  runners, mirrored by both 3D GLSL arms and all three forward WGSL cores.
+  Full record — including its agreement evidence — in
+  `docs/escape-time-family.md`.
+- `escape-de-4d.ts` — the escape-time chain's 4D half, for the
+  systems whose maps reach out of the `w = 0` hyperplane. Everything
+  structural in `escape-de.ts` is dimension-free and carries verbatim —
+  cycling, the per-link `+ p`, the shared scalar `dr` with its `+ 1`
+  floor, the bailout radius, `ESCAPE_STEP_SCALE`, both estimate forms —
+  so this module duplicates only the maps' ARITHMETIC (`variations4.ts`'s,
+  bit-exact against the 3D forms at `w = 0`) and IMPORTS every constant
+  and link code from its twin: what a chain IS has one definition.
+  `qsquare` becomes the FULL quaternion square, whose `2|q|` stays EXACT
+  rather than heuristic because quaternion norms multiply on the whole
+  algebra — which is the point of the lift, since `variations4.ts` calls
+  that map "the only entry whose 4D form is the DEFINITION and whose 3D
+  form is the restriction". THREE REFUSALS, each with its own reason: a
+  `bulb` link (`bulb-de.ts`'s model refusal, unchanged by dimension —
+  triplex numbers have no fourth component, so a lifted triplex power
+  carries `w` untouched and its `dr` would be computed on the other
+  three); a SYMMETRY twist (a double rotation's fundamental domain is
+  not a wedge, so there is no sector retraction — the `w`-PLANE it
+  admits, and `foldQueryIntoSector4` folds all six; the CHAIN twist
+  composes and is the bullet above); and a SLAB at any thickness (a
+  forward orbit has no branch enumeration, so a segment straddling a box
+  fold's wall maps to a bent polyline in one step — `surface-de-4d.ts`'s
+  `slabExact4` refusal for a stronger reason no fold kind escapes). The
+  anchor is pinned with `toBe` and its one seam disclosed: the AFFINE
+  composition paths agree to ULPs and not to the bit once a transform
+  rotates, which is `affine4.ts`'s own rounding and predates this file.
+  Oracle for `surface-de-gpu.ts`'s `core: "escape4"`; NO fragment
+  mirror, so an escape-shaped 4D session is compute-only exactly as the
+  4D fold-branch port made fold-shaped ones. THREE PRESETS reach it,
+  from the 4D menu group: `mandelboxBrick`/`mandelboxColumn` (one map
+  turned in `xw`/`yw` — the rotation plane picks the long axis) and
+  `hybridChainShells` (the rotation on its POWER link, the cheapest
+  position). Figures: `docs/escape-time-family.md`.
+- `qjulia-de.ts` — the quaternion Julia set's CPU oracle. Its module doc
+  carries every settled verdict: the conjugacy, the CERTIFIED estimate,
+  the smooth-alone renderer refusal (CLOSED won't-do, measured), the
+  hybrid-chain reuse, the cost figures; a nonidentity post is REFUSED.
+- `bulb-de.ts` — the Mandelbulb CPU oracle. Its module doc carries every
+  settled verdict: the Mandelbrot form and `y`-space orbit, the Böttcher
+  estimate with the `dr` floor, measured step scale 1.0, the
+  lone-bulb/escape-chain split, the post refusal, the mirrors' warning.
+  THE CHAIN TWIST rides it as the chain's placement one factoring over
+  (the y-space step constants composed onto the DE; recurrence, bailout
+  and estimate untouched; the z-axis twist IS the commuting control;
+  `w` refused, 3D-only). Record: bulb-de.ts's module doc.
 - `balloon-de.ts` — the balloon inverted-union DE: the scene as
   the UNION of the attractor and its sphere-inverted echo
   `I(p) = c + R²(p−c)/|p−c|²`, bounded by
@@ -147,25 +267,6 @@ clamp(vUv.y, 0, 1))` lines, the WGSL row form, its obliged-byte-exact
   square pits, so a leg that starts to turn such a shape changes that much at
   its first step. Held to the CPU by `npm run bench:gpu -- --real-light-only`.
   What it saves: `docs/surface-real-light.md`.
-- `balloon-ball.ts` — THE ONE BALLOON SPHERE. Points, Flame and Solid
-  invert through Surface's own ball (`surfaceBalloonBall`: `balloonBall` /
-  `balloonBall4` of the prepared system), never through the
-  landed cloud's bounding sphere. An echo's shape IS its inversion centre:
-  three.js's sphere is centred on the bounding BOX, which on the Sierpinski
-  tetrahedron lies 0.09 from the set where the true centre lies 0.44 from
-  it, so at 1.6× the two echoes reached about 120 and 18 units. A system
-  with no estimator (or a live depth lift, which Surface ignores) gets the
-  same padded fit-or-origin rule read off the landed cloud
-  (`cloudBalloonBall`), so crossing the eligibility line does not jump the
-  echo to another convention. A 4D ball is centred on the 4D ORIGIN, which
-  the renderers that tumble about the cloud's pivot display at
-  `project4.ts`'s `projectedOrigin4`: Points re-poses it per tumble tick,
-  the Flame worker per settled view, and each Solid grid reports its own.
-  Asking `prepareSurface` instead of building the estimator leaves out the
-  native-pattern pilot, which is nearly all of a build's cost (about 175 ms on
-  hyperkifs), and the estimator itself. Solid's centre-density refusal
-  reads this centre too, so it can admit or refuse a system the box centre
-  answered the other way.
 - `surface-de.ts` — surface render's CPU oracle: `analyzeSurfaceSystem`
   (eligibility gate: eligible/degraded/ineligible + reasons),
   `buildSurfaceDE` (BASE inverse maps + the kaleidoscope the descent
@@ -271,25 +372,6 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   the map each point records (`surface-de-root-hidden.test.ts`, 3D and 4D),
   beside a bit-for-bit twin: the hidden system IS a one-level schedule over
   its visible maps.
-- `surface-opacity.ts` — what `Transform.opacity` means to the renderers
-  that descend the maps, 3D and 4D alike: the share of what lies behind
-  that the map's top-level piece covers, the RAW value
-  (`resolveSurfaceOpacity`), by the owner's choice from pictures of it
-  beside flam3's deposit curve (`scripts/see-through.harness.ts`).
-  THE PICTURE IS A MEAN OF WHOLE FRAMES in linear light. Each frame has a
-  faded map fully there or fully gone (`surfaceRootHides`), weighted by its
-  opacity, so shadows, floor, reflections and fog fade with the piece, the
-  two ends are exactly the solid and the hidden scene, and no kernel or
-  tracer carries text for it. `surfaceOpacityStates` lists the frames:
-  every there-or-gone combination while `2^n` fits the cap (8, so up to
-  three faded maps show through one another), else one shared threshold,
-  where each map still covers its own share and equal opacities share a
-  frame. A drag's preview caps at 3. Antialiasing carries the states
-  (`surfaceOpacityPasses`): whole rounds, so a settle at 8 samples costs
-  what it did. State 0 hides the least and its estimates bound every other
-  state's, which is what keeps the empty-space grid valid for all of them.
-  The compile gate (`surfaceHasRootOpacity`) follows the AUTHORED field,
-  an explicit 1 included, so a fading timeline leg keeps one program.
 - `surface-de-4d.ts` — `surface-de.ts` one dimension up (born as the 4D
   surface DE spike): Jacobi `singularValues4`, `analyzeSurfaceSystem4`,
   `buildSurfaceDE4` (final-transform lens included; also derives
@@ -321,22 +403,6 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   (the Mandelbox-plus-tiling acceptance case, live), the lattice arm
   still refuses. Proof:
   `docs/surface-slice-thickness.md`.
-- `surface-de-state.ts`, `surface-de-transforms.ts`, `surface-de-bounds.ts`,
-  `surface-de-inverses.ts`, `surface-de-prepare.ts`, `surface-de-build.ts`,
-  `surface-de-query.ts` — the parts of `surface-de.ts`. State: the prepared descriptor, the fold radii and the
-  constants the 4D twin imports. Transforms: singular values, fold and
-  variation classification and the whole-system refusals. Bounds: probe
-  windows, fitted and origin balls, the analytic closure, component frames,
-  schedule depth bounds and the enclosure. Inverses: recursive, schedule and
-  emitter records, chaos masks and the final lens. Prepare: eligibility and
-  `prepareSurface`, together because a swirl lens's eligibility measures the raw
-  system. Up to here nothing knows the estimator, so Points, Flame, Solid and
-  Glass ask it for the ball (`balloon-ball.ts`, the two tiling sessions,
-  `glassOrbitFrame`). Build: `buildSurfaceDE`, the prepared system and the
-  calibration of the patterns that follow its orbit, which takes the descent;
-  `patternless` leaves that out. Query: the rules every descent asks. The 4D twins carry the
-  same names with `-4d`, import what has one definition in both dimensions,
-  and keep the 4D arithmetic and its reduction order.
 - `surface-de-carriers.ts`, `surface-de-stamps.ts`, `surface-de-lens.ts` and
   their `-4d` twins — more of the estimators: the native-trap carriers the
   builder calibrates patterns with; condensation's pre-band stamp expansion,
@@ -363,107 +429,27 @@ rootDepth)`: skip a hidden map where the depth is the schedule's, admit it
   descent; `pickSurfaceGridResolution` sizes the build from a measured
   pilot slab against a 3s budget. Module doc carries the validity chain
   (floor semantics, the pricing classes) and the 3D-only refusal.
-- `tiling.ts` — the ONE space-tiling vocabulary and resolver. The legacy
-  finite arm stays `{group, clip?}`; mirrored affine-A1 repetition is
-  `{kind: "lattice", cellScale, clip?}` with required finite
-  `cellScale >= 1`, no core-authored default/max, `h = cellScale·R`
-  from the core's certified origin-centred visible radius. The
-  finite arm owns A3/B3/H3 and A4/B4/F4, their proven fold bound (32
-  including jitter guard), roots and explicit-orbit test oracle; its estimate is
-  `max(DE(fold(q)), clipDist(fold(q)))`. The lattice folds attractor-frame
-  x/z in 3D and x/z/w in 4D with fixed work (resolution refuses an `h`
-  or `4h` period the frozen f32 wire cannot represent);
-  `tiling-de.ts` is the one-core-call CPU authority for all seven inverse/forward families and
-  maxes the mandatory certified ball. Walls/seams are NEVER distance terms.
-  `latticeFoldSource` is the ONE GLSL/WGSL floor-modulo emitter; code 7 + h
-  reuse the 16-byte tail as `(7, h, 10R, 0)`; all seven WGSL and both GLSL
-  wrappers are driver-qualified, with canonical resolver/full-radius seams.
-  `lattice-march.ts` owns exact sphere∩attractor-y-slab intervals, probe/shadow
-  membership, entry-relative fog, the shared carrier-source
-  emitter and a bounded reference march against an EXPLICIT outer radius.
-  THE CARRIER IS WIRED: the live lattice session marches only inside
-  sphere(10R) ∩ slab(|attractor-y| ≤ R) on both engines/dimensions — the
-  window never becomes geometry, shadow or AO, and the 8R→10R presentation
-  stays ONE policy across every renderer, not a per-renderer lattice
-  window. Renderer-only, real-Iris gated, not document state. The panel
-  family is SPACE TILING (Scene / Look, every render mode): arm kind,
-  analytic clip on either arm, lattice cell scale over the FROZEN 1.25–4
-  range (default 1.5), per-mode edit timing disclosed beside the controls.
-  An entirely unposed clip
-  composition gets one shared per-entry pose from the folded-content fit
-  (the bailout ball for forward families), never changing the document;
-  any authored part pose preserves the whole composition. Routing resolves
-  lattice blocks PER-ARM against each DE's authority radius (visible for
-  the descents, bounding for the forward orbits — resolveTiling throws
-  without it), refuses the empty-space grid (its floors bound the
-  attractor, not the infinite mirror image), and frames the camera on
-  the canonical cell (`latticeCameraFitBounds`).
-  KALEIDOSCOPE COMPOSES in both dimensions: the nearest-copy theorem takes
-  the already-symmetrized set as content; no commuting is needed. Source
-  symmetry and schedule also govern the shared automatic clip fit.
-  Point consumers preserve symmetry → schedule → lens → membership →
-  images → 4D view → deposit, with unchanged bounded work and primary RNG.
-  FINITE BALLOON COMPOSES: tile, slice/project, then invert the displayed
-  set through its certified origin ball; lattice Balloon stays refused.
-  Solid folds live in 3D (hierarchy off) and bakes before 4D projection
-  (hierarchy kept, restarts from entry seed). Budgets, timing, backdrop and
-  refusals live in the contract's consumer matrix. Absent/refused stays
-  literal legacy; `scripts/tiling-symmetry.harness.ts` and its browser gate
-  certify the widened combination without improving the core approximation.
-  Finite WGSL wire is one
-  live u32 in a 16-byte tail (12 zero pad; maxima 560 B/848 B). Bench-pinned
-  on verified Iris and browser-gated by `scripts/surface-lattice.verify.mjs`;
-  authoring and teardown gates are catalogued in the contract;
-  `scripts/tiling-balloon.verify.mjs` gates all modes, both Surface engines,
-  reload/export and held Points. The Flame proposal-CDF refusal's sheet is
-  `scripts/flame-tiling-4d.harness.ts`. Full contract and proof:
-  `docs/tiling-contract.md`.
-- `surface-finish.ts` owns the finish domain, absent-means-classic
-  (the fixed formula's values; shininess floor 0.01), the compile
-  predicate, ONE both-dialect shader body; classic bytes pinned.
-  Finish persists/morphs/mutates like fold lengths; random-system
-  never rolls it. For exact sphere transport, see
-  `docs/surface-dielectric-transport.md` and `surface-dielectric.ts`.
-  Cinematic rigs (`surface-lighting.ts`): ONE both-dialect emitter,
-  unresolved rays dark;
-  NO PARTICIPATING MEDIUM (measured cost; a look call). DETERMINISTIC
-  DISKS: a centre-ray penumbra and exact on-axis irradiance, because
-  per-pass disk sampling read as grain (owner look gate, 2026-12-08); the
-  classic tracers' own AO and fog apply under a rig. Record:
-  `docs/cinematic-surface-lighting.md`.
-- `surface-exposure.ts` owns a rig's optional CAMERA EXPOSURE: stops to
-  gain, the AgX curve as TypeScript and as the GLSL generated from the same
-  constants, the blend between two exposures, and the gamma and decode table
-  both renderers average with. ABSENT IS CLASSIC, and resolves to null; 0
-  stops is not classic. A PRESENTATION STEP on finished averaged light: no
-  tracer, kernel, lane or frame key carries it (`surfaceLightingEqual`
-  ignores it for the same reason), so an edit recolors and never traces. The
-  pane develops in `BLIT_FRAGMENT`, captures on the CPU;
-  `scripts/surface-exposure.verify.mjs` holds the halves to each other.
-  Record: `docs/cinematic-surface-lighting.md`.
-- `real-light.ts` owns the recipe of Surface's REAL LIGHT: the sun and sky,
-  what lights a scene (`resolveRealLightRig`), the exposure it is developed
-  under (`surfaceExposureStops`), the copy's grid and every constant the
-  shaders and the CPU version share. It also says how a finish is read there:
-  `realLightGloss` makes a metal ten times as tight as its number, so that Metal
-  comes out nearly polished, and `surface-finish.ts`'s `CHROME_COLOR` is what one
-  without a color reflects. The ordinary light asks neither. `realLightMistDensity` turns
-  the Mist slider into what a unit of the way takes, by the size of the shape.
-  And `realLightBlur` makes Depth of Field and its Blur slider into the lens
-  of one picture: how large, how far a point is spread, and in which cells.
-  ABSENT IS THE ORDINARY LIGHT, and mist that is absent clear air. A document
-  stores the switch, an exposure and the two sliders, never the look.
-  `real-light-reference.ts` is the plain CPU version of every GPU pass,
-  `real-light-cells-reference.ts` of the passes for a moving view,
-  `real-light-mist-reference.ts` of the mist, and `real-light-lens-reference.ts`
-  of the lens. Their tests and the bench alone
-  call them: change a pass on both sides. One light for both dimensions, because
-  the copy of a 4D slice is a 3D grid. Record: `docs/surface-real-light.md`.
-- `glass.ts` owns the intrinsic fit, projection, cost offers,
-  and the separable minimum and blur passes.
-  `glass-optics.ts` traces the rounded field and studio, with a hook for
-  the sharp core. `glass-core.ts` mirrors the occupancy and tracing
-  oracles in WGSL. `glass-formula.ts` uses Surface estimators to seed
-  the same field and trace sharp formula cores. `glass-gpu.ts` shares
-  the Flame orbit kernels, replaces the deposit and mirrors the field
-  and transport. See `docs/rounded-glass.md` for units and gates.
+- `surface-slots.ts` — the three per-slot shading inputs every surface tracer
+  takes (per-slot "By Transform" colors, orbit-trap palette coordinates,
+  and RESOLVED finishes), keyed on `baseIndex` into the DOCUMENT's
+  transforms. Honors an authored `Transform.colorIndex`, else the
+  surface's own even spread — pure, shared by the app and `gpu-bench/`
+  so neither drifts from it. `surfaceSlotsAuthorFinish` is the finish
+  COMPILE GATE's predicate — keyed on the SLOT list, so a weight-0
+  transform's authored finish cannot force the parametric program;
+  a session's plan derives the gated list ONCE per surface enter (forward
+  sessions pass ONE slot, the head transform's, matching firstChoice 0,
+  and EVERY kind must have it — the 4D chain's shipped
+  without for one review round, so `SurfacePlan.materials` is required). `ifsShadeSlots` is the IFS slot list itself, 3D and 4D: the maps,
+  then ONE slot per base condensation emitter however many C0 records its
+  symmetry expands to. Keying on bare `de.maps` undercounts a condensation
+  system, and the WebGL packer throws on the short color list. Its
+  contiguity guard reads `includes(undefined)`, because `some` skips the
+  hole an emitter past the end leaves; it moved out of main.ts so the
+  block-leg sheet keys slots the way a session does.
+  `surfaceMaterialsWithin` keeps a list that is longer than a WebGL tracer's
+  uniform array away from that tracer, whose packer throws on it. Such a scene
+  is drawn by WebGPU; before, a finish on a map of a shape with more than 24
+  parts (the Hyper-Menger Sponge has 48) sent Surface back to Points.
+- `mesh-sdf-texture.ts` — uploads the baked distances of mesh shapes for the
+  kernels of `surfaceMeshSdfWgslSource`, which Surface and Glass both run.

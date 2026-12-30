@@ -63,7 +63,7 @@
  * builds the material: placeholder uniforms, the std140 per-map block and the
  * classic variant's source. The GLSL, the variant assembler, uniform updates,
  * rebuild decisions and system installs are the `surface-material-4d-*.ts`
- * modules (docs/modules/app-surface-webgl.md lists them). Everything
+ * modules (docs/modules/surface-webgl.md lists them). Everything
  * camera/frame/rotor is in `scene.ts`, which sets `uCamPos`, `uInvProjView`
  * and `uPixelEps` per frame, plus the view uniforms `uInvRotor`/`uW0`
  * whenever the 4D view changes. GLSL3 for the

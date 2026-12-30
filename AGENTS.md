@@ -19,14 +19,14 @@ CI caps this file and its harness shims together at 30,000 bytes.
 Keep measurements in the subsystem doc or harness and verdicts in the module
 entry and header. Only new cross-cutting rules belong here, one line each.
 
-**Before changing a module, read its entry in `docs/modules/`** (see the
-Architecture index) and its subsystem doc. Those entries carry
+**Before changing a module, read its entry in `docs/modules/<its folder>.md`** and
+its subsystem doc. Those entries carry
 the frozen layouts, refusals and measured verdicts that this file only names.
 
 References:
 
 - `docs/modules/*.md` — one entry per module: what it owns, its invariants
-  and settled verdicts, by subsystem.
+  and settled verdicts, by part.
 - `docs/gates.md` — the browser checks: which must pass, when, and what happens
   when one fails; the harness-sheet conventions.
 - `docs/architecture.md` — how the whole thing works (narrative).
@@ -259,10 +259,10 @@ Each is stated in full, with its evidence, in the module entry named.
   `SLOT4_STRIDE_BYTES` 1568) and the Surface params wire never move an
   existing offset. Appending to the params wire blind once corrupted
   `lens4Fold` at 560. Read the offset map in
-  `docs/modules/fractal-surface-gpu.md` first.
+  `docs/modules/distance-gpu.md` first.
 - **GLSL SIZE IS A CLIFF.** Mesa crashes linking around 80 KB of emitted
   source. Measure `surfaceFragmentFor(...).length` before adding text to a
-  tracer (`docs/modules/app-surface-webgl.md`).
+  tracer (`docs/modules/surface-webgl.md`).
 - **NO SUBMISSION MAY OUTRUN A WATCHDOG, AND NO AUTOMATIC GIVE-UP.** Every
   WebGL trace goes through the strip pump; its worst-case cap is applied LAST.
   Every compute dispatch is its own submission. Settles always arm and
@@ -289,56 +289,14 @@ Each is stated in full, with its evidence, in the module entry named.
 
 ### Module index
 
-- `docs/modules/fractal-core.md` — `affine`, `affine4`, `chaos-game*`,
-  `color`, `depth-lift`, `flame-look-morph`, `depth-inflate`, `inversion`, `mesh-*`, `morph*`,
-  `mutate-*`, `mutation-needs`, `palette`, `palette-ramp`, `polytopes`, `presets*`, `project4`,
-  `random-system`, `rng`, `shapes`, `subject-variation`, `types`, `variation*`, `flam3-variations*`, `vec`.
-- `docs/modules/fractal-flame-solid.md` — `flame`, `flame-*`, `chaos-gpu*`, `voxel`, `voxel-4d`, `glass`, `glass-settings`, `glass-optics`, `glass-gpu`,
-  `glass-core`, `glass-formula`, `point-tiling*`.
-- `docs/modules/fractal-surface.md` — `background-shape`, `balloon`, `balloon-de`,
-  `balloon-ball`, `block-de`, `surface-de` (+ `-*`), `surface-opacity`, `surface-de-4d`, `surface-grid`, `tiling`
-  (+ `tiling-de`, `lattice-march`), `surface-finish` (+ dielectric/optics/lighting/exposure),
-  `real-light` (+ `-reference`, `-cells-`, `-mist-`, `-lens-reference`).
-- `docs/modules/fractal-surface-gpu.md` — `surface-de-gpu` (+ `-*` WGSL cores,
-  packers and frozen layouts), `real-light-gpu*`, `real-light-cells`,
-  `real-light-mist`, `real-light-lens`.
-- `docs/modules/fractal-subject-families.md` — `menger-twist`,
-  `sphere-inversion`, `sphairahedron*`, `escape-de`, `escape-de-4d`,
-  `qjulia-de`, `bulb-de`, `bulb-system`.
-- `docs/modules/app-surface-webgl.md` — `render-tier`, `strip-planner`,
-  `surface-scene` (+ `-core`, `-systems`, `-compute`, `-job`, `-policy`, `-pump`, `-preview`, `-pictures`, `-settle`, `-capture`),
-  `surface-material*`, `surface-system-program`
-  (+ `-4d`).
-- `docs/modules/app-surface-compute.md` — `surface-compute*`,
-  `surface-frames`, `-settle`, `-progress`, `-session` (+ `-facts`), `-plan`,
-  `-door`, `-query`, `-slots`, `-eligibility*`, `-block-leg`, `-block-frame`,
-  `-look-morph`, `-motion-block`, `-force-frame-key`, `surface-grid-worker`/`-client`/`-requests`,
-  `surface-leg-verdict` (+ `-client`, `-worker`, `-worker-core`),
-  `surface-picture` (+ `-frame`), `render-backend`, `webgpu-*`, `mesh-sdf-texture`,
-  `real-light-*`, `job-pacer`, `gpu-wait`.
-- `docs/modules/app-document-ui.md` — `background`, `state*`, `append-transform`, `points-style`, `*-params`, `on-screen`,
-  `preset-load`, `preset-morph-marks`, `leg-forecasts`, `scene-snapshot`, `persist*`, `opened-link`, `address-scenes`,
-  `viewer-prefs`, `history`, `edit-session`, `evolution-*`, `collection`, `gallery-panel`, `dialog-focus`, `timeline*`,
-  `ramp-editor`, `toast`, `legend-view`, `output-panel`, `progress-view`, `help-box`, `scalar-controls`, `mode-switch`, `preset-menu`, `panel-dialogs`, `*-section*`, `*-rows`, `variation-*`, `editor-*`, `transform-*`,
-  `scene-file*`, `scene-assets`, `scene-restore`, `scene-navigation`, `scene-library`, `flame-file*`, `ui*`, `control-spec*`,
-  `range-number-control`, `legend-spec`, `describe*`/`shorten-url`,
-  `constants`, `interactions`, `slider-scroll-guard`, `surface-focus*`,
-  `focus-picker`, `canvas-pick`, `color-*`,
-  `surface-lighting-*`, `glass-panel`, `formula-panel`, `map-editor`, `shape-composer-panel`, `composition-source`, `schedule-*`, `xaos-*`, `edit-hints`, `panel-applicability`.
-- `docs/modules/app-runtime.md` — `app-clock`, `balloon-inflate`, `render-progress`, `scene`, `solid-scene`, `picture-scene` (+ `-veil`), `guide-scene`, `points-scene` (+ `-materials`, `-views`), `solid-placement`, `scene-image`, `capture-*`, `guides`, `light-guides`, `orbit`, `camera-tween`,
-  `framing-bounds`, `frame-loop`, `morph-tween`, `morph-budget`, `live-*`, `points-generation`, `points-cloud`, `points-picture`,
-  `points-look`, `point-raster`, `picture-view`, `cloud-*`, `compose-*`,
-  `block-motion`, `block-view` (+ `block-views`), `flame-motion-block`, `leg-dip`, `drift` (+ `-policy`, `-playback`), `build-replay`, `build-showcase`, `exposure`,
-  `resolution-governor`, `panel-inset`, `export-progress`, `still-export`, `*-handlers`, `*-edits`, `surface-diagnostics`, `main`, `startup`, `page-*`, `canvas-gestures`, `control-effects`, `panel-refresh`, `software-renderer-note`, `browser-queries`, `state-probes`,
-  `regen-scheduler`, the cloud/flame/voxel workers and clients,
-  `worker-host`, `flame-session`, `solid-session`, `glass-session`, `scene-backdrop`,
-  `flame-*`, `glass-*`,
-  `voxel-*`, `render-session`, `renderer-*`, `scalar-edit`, `thumbnail-patch`, `four-d-view`,
-  `rotor4`, `recorder`, `download`, `offline-export`, `timeline-clip`, `motion-export`, `clip-rate`, `clip-notes`,
-  `isolation-handoff`, `register-sw`, `sw/sw`.
+The notes on a module are in `docs/modules/<its folder>.md`. Three folders have more
+than one file: `distance-gpu.md` holds the WGSL kernels of `distance` and their frozen
+layouts, `surface-webgl.md` the WebGL path of `surface`, and `app` is split into
+`app-document-ui.md` (the document and the panel), `app-runtime.md` (scene, motion,
+sessions, export) and `app-surface.md` (Surface in the app).
 
-A module with no entry has only its own header comment. When you add a
-module, add its entry to the matching `docs/modules/` file and its name here.
+A module with no entry has only its own header comment. When you add a module, add
+its entry to the file of its folder.
 
 ## Testing
 

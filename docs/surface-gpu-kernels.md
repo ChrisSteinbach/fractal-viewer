@@ -1,6 +1,6 @@
 # Surface GPU kernels (`src/distance/surface-de-gpu.ts`)
 
-See [the module index](modules/fractal-surface-gpu.md) for the emitters,
+See [the notes on the modules](modules/distance-gpu.md) for the emitters,
 parameter packers and frozen offsets. The public entry point and options
 remain in the same import. A single dispatch selects the distance and
 hit functions together so they cannot come from different families.

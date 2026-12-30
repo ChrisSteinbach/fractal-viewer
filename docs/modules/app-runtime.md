@@ -1,29 +1,8 @@
-# Scene, motion, workers, sessions and export
+# `src/app/` — scene, motion, sessions and export
 
-The Three.js scene, camera and morph motion, shows, the generation/render workers and their clients, render sessions, 4D view, and image/video export.
+The Three.js scene, camera and morph motion, shows, the clients of the workers, render
+sessions, 4D view, and image/video export.
 
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
-
-- `solid-placement.ts` chooses the floor and echo balls. The floor uses
-  the landed sphere in 3D and full origin radius in 4D. A finite tiling
-  supplies its certified radius. The 4D echo follows the installed grid's
-  projected origin until the grid changes.
-- `solid-scene.ts` owns the installed grid and matching hierarchy, voxel
-  uniforms, tiling, center density check, floor, drawing and capture price.
-  The host supplies the live camera and renderer, projection and scale
-  overrides, shared sphere and overlays. A grid or threshold change clears
-  the price. Camera movement keeps it.
-- `scene-image.ts` snapshots a canvas as PNG, reports its dimensions and
-  registers canvas repaints on graphics restoration.
-- `capture-tiles.ts` — how a large saved picture is cut into bands (`tileRows`):
-  even ones, none above `MAX_TILE_PIXELS` or the card's own limit, on the edges of
-  a block where a renderer needs that. Surface and Glass both save by it. Pure,
-  tested.
 - `picture-scene-veil.ts` — the timeline dip's veil and its held frame
   (tested). Callers reach it as `scene.veil`.
 - `picture-scene.ts` owns the backdrop texture, gradient or generated source,
@@ -32,13 +11,6 @@ they say more.
   Restoring an inset reuses the same placement so a capture leaves the live
   Surface compositor undisturbed. Returning to a gradient drops the source
   and all placements. The Flame and Glass sessions still own regeneration.
-- `points-scene.ts` owns the installed cloud, replay cursor, display style,
-  slice, depth fog and project-then-invert echo. Its landed bounds and rotor
-  drive the guide projection and the sphere shared with Flame and Solid.
-  The fog and echo tint and palette are also inputs to both Surface engines.
-  `points-scene-materials.ts` creates the shared geometry, shaders, bloom and
-  EDL resources. `points-scene-views.ts` keeps axis cameras and computes the
-  same panes for drawing and picking. An export uses the current camera alone.
 - `scene.ts` coordinates the Three.js renderer, camera and export projection.
   `scene.surface` (`SurfaceScene`) owns the tracer, strip jobs, retained
   pictures and capture state for both dimensions; callers speak to it
@@ -145,37 +117,6 @@ they say more.
 - `light-guides.ts` — when the light's markers show (in Points while the lights'
   section is open, over Surface and Solid while Show light markers is on, never
   in a clip) and the ball the sun stands outside of.
-- `orbit.ts` — spherical orbit-camera math (pure, tested). `CameraPose.roll`
-  (optional, `(−π, π]`, absent = upright and never written for 0) turns the
-  view about its line of sight through `cameraUpVector` → Three's
-  `camera.up`; only an imported flam3 genome authors one
-  (`docs/flame-interop.md` "Camera"). Drags are un-rolled before orbiting.
-- `camera-tween.ts` — three mutually exclusive camera motions (pure, tested,
-  injected clock): smoothstep GLIDE (auto-frame on load; also eases roll
-  back to upright, the one exit from a rolled view), exponential CHASE
-  (follow morphing bounds; leaves roll alone), directed POSE GLIDE to a saved
-  `CameraPose` (moves theta/phi/roll, nearest-turn). All honor reduced
-  motion.
-- `framing-bounds.ts` — trimmed-quantile bounds (`frameBounds`/`frameRadius`)
-  and the 4D tumble `pivot`, computed worker-side so nonlinear outliers
-  neither inflate fits nor drag the pivot out of the shape. Raw `bounds`
-  still used where every point matters (color normalization, culling), and
-  its midpoint (`center`) stays the zero of the 4D signed-w signal, so the
-  pivot never moves a slice. Surface's slice has the same zero: it marches
-  about the 4D origin, so `four-d-view.ts`'s `sliceMiddle` hands it that
-  midpoint. Before, one slider position cut Surface elsewhere on any shape
-  off the origin: on the Pentatope Gasket at the identity rotor, by 0.6 of
-  the slider's half-range, with nothing drawn below -0.4. Samples are read at a moving position inside
-  each stride, never every k-th point: a large Mandelbox map alternates sides
-  per step and an even stride sees only one. Pure, tested.
-- `morph-tween.ts` — replace-load morph driver: per-frame `lerpSystem`
-  sampler with pinned seed. `points-generation.ts` streams intermediates sized by
-  `morph-budget.ts`, sends real request on terminal sample. Configurable
-  duration. Pure, tested.
-- `morph-budget.ts` — adaptive intermediate point budget: EMA of per-point
-  cost sizes each intermediate to ~one frame's chaos game, clamped
-  `[MIN, MAX]`. The session-owned Performance → Morph Detail select trades
-  smoothness for density. Pure, tested.
 - `live-camera.ts` — an arrival uses a preset view, fits the cloud or an
   empty construction’s subject ball, or tracks a morph. A camera grab
   cancels the glide. While held, a late arrival cannot re-arm it. Saved
@@ -333,21 +274,6 @@ they say more.
   resolution. It rests while the canvas is recorded or made into a clip, whose
   encoder takes one size only, and by the session-only `adaptiveResolution`
   opt-out. Pure, tested.
-- `capture-cost.ts` — a capture's cost memory out of `scene.ts`
-  (`solidCaptureMsPerPx`, `predictCaptureMs`), tested without WebGL. It
-  decides only whether the solid Save-PNG skips the modal's grace period;
-  a missing reading flashes the modal while an under-prediction costs one
-  grace period, so the reading survives everything but the voxel grid and
-  solid params (never the pose). The measured flash: its module doc; the
-  invalidation rule: `scene.ts`'s `solidCapturePxCostMs`. Also
-  `SurfaceCaptureCostError`, a picture that WebGL will not draw in one go.
-- `export-progress.ts` — the Save-PNG progress modal's DOM-free policy:
-  a run earns a blocking modal only past a slow `predictedMs`
-  or `EXPORT_MODAL_GRACE_MS` (never-flash, `render-tier.ts`'s
-  discipline), and its two stops stay apart on `ExportRun.stop` —
-  `"cancel"` means DISCARD, the optional `"deliver"` means stop and
-  keep. Cancellation is a REQUEST, never an instant stop. `aboutTime` words
-  a guess at how long something takes. Pure, tested.
 - `main.ts` — entry point: builds the parts in the order they depend on one
   another and hands each what it needs. A part declared later is passed as a
   function, so nothing is read before it exists. Nothing in it decides,
@@ -390,8 +316,6 @@ they say more.
 - `flame-balloon-snapshot.ts` — the one balloon as each renderer is told of
   it (tested): the Flame splat and gradient, and the gradient pushed to the
   others.
-- `surface-diagnostics.ts` — `?surfacetrace` and the compute frame loop's
-  sizing pins.
 - `state-probes.ts` — the diagnostics a verification script reads
   (`?surfacestate`, `?glassstate`).
   `?surfacestate` publishes `window.__surfaceState()`, the
@@ -457,21 +381,6 @@ they say more.
   gap could re-open it through the rough-save latch, are recorded in
   `docs/architecture.md`.
 - `regen-scheduler.ts` — rAF coalescer: one generation request per frame.
-- `cloud-worker.ts` / `cloud-worker-core.ts` — point cloud generation worker:
-  one-shot request/response, seeded chaos game, colors + 4D transforms
-  baked worker-side. `cullHiddenPoints` applies `Transform.opacity` to
-  every IFS cloud (3D, 4D, tiled) before colors and framing: per-point
-  arrays compact together, while bounds, centre and radii stay the whole
-  orbit's (4D Flame/Solid support reads them), and a tiling's fill
-  disclosure reads the pre-cull count. With the echo on, the result carries
-  the balloon sphere (`cloudResultBalloonBall`, over `balloon-ball.ts`); a
-  cloud that landed with it off resolves one when the echo is enabled.
-- `cloud-generator.ts` — main-thread cloud worker client: at most one request
-  in flight, latest wins, OR-merges coalesced flags. Without a worker (its
-  script is gone, it crashed) it computes on the main thread, each time in a
-  task of its own: A CLOUD NEVER LANDS INSIDE THE CALL THAT ASKED FOR IT, since
-  a load arms what its landing brings (renderer, view) just after its request
-  went out. `settle()` for offline export. Pure, tested.
 - `flame-backdrop-generator.ts` — optional backdrop worker controller over
   the existing flame protocol: one persistent CPU/transfer worker, fixed
   256px-class/1M-iteration blurred policy, 300ms trailing debounce, at most
@@ -501,60 +410,6 @@ they say more.
   first waits for the background to match the view, holding the automatic
   orbit/tumble meanwhile (not while recording). The timeline and motion clip
   exports run the same follower on their virtual clock. Gate: `scripts/flame-backdrop-view.verify.mjs`.
-- `flame-gpu-backend.ts` — drives flame WGSL kernels inside the flame worker
-  behind `FlameAccumBackend` seam. It owns the device, every live submission,
-  the operation count and the teardown; the other three build or run on what
-  it holds and destroy nothing. `destroy()` defers the real `device.destroy()`
-  until every in-flight op unwinds (`surface-compute.ts`'s
-  deferred-teardown idiom one module over, counting OPS rather than
-  frames, with the same `destroyed` = teardown REQUESTED /
-  `deviceDestroyed` = device GONE split and the same inline teardown
-  whenever nothing is in flight, which is what keeps the seam's
-  `void destroy()` and gpu-bench's one-device-at-a-time invariant
-  untouched).
-  The hazard is routine here rather than exotic: every
-  palette/supersample/symmetry edit reaches `startAccumulation`, which
-  destroys the outgoing backend ON PURPOSE while a superseded `runChunk`
-  can still be parked on `mapAsync` over a submitted copy. The ELEVEN
-  explicit `GPUBuffer.destroy()` calls that ran AHEAD of the device are
-  gone rather than reordered — two of them are the staging buffers a
-  parked map holds a pending mapping on, an independent crash vector,
-  and `device.destroy()` reclaims all eleven anyway — so the backend now
-  holds only the buffers it TOUCHES (params, hist + staging, display +
-  staging) and the rest live on their bind groups. `beginOp` refuses new
-  work once teardown is requested, which is what bounds the drain to the
-  ops already started; the only caller that can reach that refusal is a
-  stale `runChunk` whose next generation check discards the result
-  regardless. Lifecycle pinned by `flame-gpu-backend.test.ts` over a
-  fake device (the class is exported for it); browser gate
-  `scripts/flame-teardown.verify.mjs`.
-- `flame-gpu-program.ts` — what one accumulation is per dimension: kernel
-  text (point-tiled or not), packed buffers, chain count, readback
-  converters. The only one of the four that knows 3D from 4D.
-- `flame-gpu-resources.ts` — size refusals, then every buffer, bind group and
-  pipeline and the warmup dispatch under one `out-of-memory` + `validation`
-  scope pair: `createBuffer` never throws, so this is what turns a refused
-  allocation into a retryable `FlameGpuSizeError`. A failed build leaves its
-  cleanup to the backend's `device.destroy()`.
-- `flame-gpu-adaptive-pass.ts` — the finished frame's adaptive gather: its
-  lazily allocated buffers, measured row bands, abort check and readback. The
-  backend serializes passes and counts each.
-- `glass-device.ts` — one Glass session's device, its named buffers and
-  textures and compiled pipelines. It runs one job at a time and defers
-  `device.destroy()` until that job unwinds.
-- `glass-compute.ts` — the rounded-glass engine's passes
-  (`docs/rounded-glass.md`), over a `GlassDevice`.
-  `GlassCompute` keeps skin, floor light and picture under separate keys, so a
-  camera move reuses the skin outside a settled Sealed close-up. The
-  focused inclusion's descriptor participates in the shape key. Strips
-  follow the measured pace, and
-  `SUBMISSION_PIXELS` applies last (`glassStripRows`).
-  The 4D escape fill clears the atomic grid and dispatches bounded
-  groups of lattice columns. The trace pipeline key distinguishes
-  secondary normal footprints. A finished picture can go on to more samples
-  (`resume`) and is shown on its way (`refined`); `placeAt` tells which place a
-  pixel shows, by the same trace kernel. A trap with a mesh shape brings its
-  baked distances (`meshView`), in one texture until another shape is chosen.
 - `glass-view.ts` — admission, fit cache and picture inputs for
   both dimensions. The fit ignores camera, rotor and color-only edits.
   The fit cache also holds both point ramps, measured on the fit cloud, so
@@ -570,9 +425,6 @@ they say more.
   scene's own floor, backdrop, light and fog) and the lens it is seen
   through, from the settings that Surface reads. It also tells the panel how far
   off the sharp place is, and moves it. Tested.
-- `glass-schedule.ts` — which picture rounded Glass draws next, a quick one or the
-  finished one, and how coarse the next quick one is. Pure and tested. `glass-session.ts`
-  asks it every frame. Exact glass has Surface's `render-tier.ts`.
 - `glass-source.ts` — shares Surface's subject precedence, formula CPU
   builders, GPU packers, bounds and color sources in both dimensions. A
   sphairahedron's bound is measured instead (`sphairahedronObjectBall`).
@@ -591,46 +443,6 @@ they say more.
   sources. Shape trap falls back to By Transform outside the forward
   families. Map scenes take map colors, the Points ramp, or Surface's
   palette for the orbit sources, all through `surfaceColorLUTFor`.
-- `flame-worker.ts` / `flame-worker-core.ts` — flame render worker:
-  `FlameWorkerSession` driving CPU or WebGPU accumulation; SAB fast path,
-  transfer fallback. A non-flat session retains entry geometry/support but
-  accepts a settled `setFourDView` rotor/slice endpoint and restarts its
-  accumulation. `setSystem` swaps the system (maps, symmetry and a morph
-  sample's crossfade `blend`, schedule, depth lift, 4D lifted maps),
-  optionally the look, and optionally RESEEDS
-  the orbit stream, then restarts in place — one continuous-motion leg
-  frame, never a new worker. Same dimension only (refused, logged,
-  otherwise); view, size, tiling and mesh assets stay. Pinned: a swap
-  converges to the image a fresh `start` of that system and seed gives
-  (3D and 4D), and a blend-0 sample renders exactly like order 1. A live
-  `setSymmetry` is the document's own kaleidoscope, so it clears any
-  sample's `blend`. GPU failure recovery ladder: retry smaller -> fresh
-  device -> CPU fallback.
-  OWNERSHIP. `flame-worker-core.ts` owns the commands, the ONE active
-  accumulation (generation, engine, progress) and the chunk loop: only it
-  starts, replaces or reschedules. `flame-worker-scene.ts` holds what is
-  rendered (orbit, view, colors, balloon, tiling, random stream), builds the
-  engines' inputs, and each live edit answers whether the histogram is now
-  wrong. `flame-backend-selection.ts` holds engine, size and recovery
-  (budget, learned ceilings, adapter vetting, the ladder) and ASKS the
-  session to restart. `flame-worker-display.ts` owns every frame published
-  (snapshot, display slots, tone and estimator settings, the adaptive pass,
-  `progress`/`sharedFrame`) and reads the run without changing it.
-  `flame-accum-backend.ts` is the engine seam, its failure classes and the
-  two CPU engines; `flame-worker-protocol.ts` the commands and events;
-  `flame-accum-budget.ts` the memory budget the main thread sends. The
-  public names still import from `flame-worker-core.ts`.
-- `flame-perf.ts` — opt-in flame throughput diagnostics (`?flameperf`).
-- `voxel-worker.ts` / `voxel-worker-core.ts` — solid render worker (transfer
-  only). Its non-flat session shares Flame's retained-geometry,
-  restart-on-settled-`setFourDView` contract.
-- `voxel-material.ts` — the Solid raymarcher's Three.js side: material,
-  uniforms, volume and hierarchy textures, floor, tiling and balloon setters.
-- `voxel-shader.ts` — the one authority over the Solid program matrix, its
-  refusals and cache. Balloon, hierarchy, tiling and floor/environment are
-  built by their `voxel-shader-*` module out of `voxel-shader-base.ts`'s exact
-  seams; no Three.js. Every program's text is pinned by digest
-  (`voxel-shader-digest.test.ts`): a moved byte is deliberate or a bug.
 - `worker-host.ts` — disconnects queued events before terminating a worker.
   If the initial post fails, the host releases the worker before throwing.
   A departing Flame or Solid worker wakes a parked export, but only the
@@ -689,16 +501,6 @@ they say more.
   turn. Frozen Flame and parked Surface do not advance it. The two stores
   share one capture per first frame. Glass drawn by Surface reads Surface's
   image and keeps the Glass tag. Tested with the timeline editor.
-- `four-d-view.ts` — the session-owned live 4D view container. `FourDPose`
-  snapshots rotor + slice as Saved-view framing; auto-motion on/off is a
-  browser preference and speed is session-only. During non-flat Flame/Solid,
-  manual endpoints are sent to the active worker once on release or after the
-  interaction quiet period; automatic tumble stays parked. `FourDTween` is
-  the directed pose glide (rotor slerp + slice lerp). `sliceMiddle` keeps the
-  middle in use while a new cloud agrees with it to within sampling noise:
-  every cloud samples its shape anew, and an Undo would move Surface's cut.
-- `rotor4.ts` — SO(4) rotation as renormalizable unit-quaternion pair
-  (`RotorPair`); `slerpRotorPair` + `normalizeRotorPair`.
 - `recorder.ts` / `mp4-duration.ts` / `webm-duration.ts` — video capture:
   `MediaRecorder` -> MP4 (preferred) or WebM; binary patchers fix missing
   duration metadata. `download.ts` saves every file the app makes.
@@ -814,7 +616,7 @@ they say more.
   rotated copies through `chaos-game-prepare.ts`'s shared `expandedSlotWeights`, the
   CPU oracle's table).
   A SURFACE block runs the same clock inside the live session:
-  `surface-motion-block.ts` (`docs/modules/app-surface-compute.md`). The
+  `surface-motion-block.ts` (`docs/modules/app-surface.md`). The
   panel's verdicts are judged as the timeline or the scene changes, on
   `surface-leg-verdict-client.ts`'s worker: a kept verdict (by line, compute
   availability, the hatch and the two encoded keyframes) shows at once, the
