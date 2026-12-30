@@ -1,8 +1,11 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { crossings, partOf, USES } from "./parts.ts";
 import { linksOf, readSources } from "./source-measures.ts";
 
 // Here and not in a test, because it takes seconds and a test has a time limit.
-const found = crossings(linksOf(readSources()));
+const links = linksOf(readSources());
+const found = crossings(links);
 
 describe("the parts of the project", () => {
   it("use only what they may", () => {
@@ -22,6 +25,24 @@ describe("the parts of the project", () => {
         ? [[...path, part].join(" > ")]
         : USES[part].flatMap((other) => below(other, [...path, part]));
     expect(below("app")).toEqual([]);
+  });
+
+  it("have the notes on their files in documents of their own name", () => {
+    const folder = new Map(
+      [...links.keys()].map((path) => [basename(path), path.split("/")[1]]),
+    );
+    const strays = readdirSync("docs/modules").flatMap((document) => {
+      const [part] = document.split(/[-.]/);
+      const notes = readFileSync(`docs/modules/${document}`, "utf8");
+      return [...notes.matchAll(/^- `([\w-]+\.ts)`/gm)]
+        .filter(([, file]) => folder.get(file) !== part)
+        .map(([, file]) => `${file} in ${document}`);
+    });
+    expect(
+      strays,
+      "The note on a file goes along when the file moves to another part, " +
+        "and goes when the file goes.",
+    ).toEqual([]);
   });
 });
 

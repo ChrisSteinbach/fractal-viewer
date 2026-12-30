@@ -1,13 +1,6 @@
-# `src/distance/surface-de-gpu.ts` — the WGSL Surface kernels
+# `src/distance/surface-de-gpu*.ts` — the WGSL kernels
 
 The WGSL compute kernels behind the compute Surface path, including the frozen params-wire layout. The full kernel record is `docs/surface-gpu-kernels.md`.
-
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
 
 ## Where to make a change
 
@@ -192,62 +185,3 @@ bench:surface` (`--display=:0` for real-driver rows;
   `--surface-shade-width=N` reruns the probe-width A/B). Full record —
   every core in full, measured verdicts, bench legs and classifier
   design, the trap-normalizer history — in `docs/surface-gpu-kernels.md`.
-- `real-light-gpu.ts` — the wire of real light: binding numbers, the tally,
-  the frame and level structs with their packers. Its passes are in
-  `real-light-gpu-shape.ts`, `-flood.ts` and `-paths.ts`, appended to a scene's
-  `realLight` entry library (`surface-de-gpu.ts`: the shape's distance, color,
-  normal, floor and backdrop as functions, their text cut out of the classic
-  shading entry), with every program and packed buffer pinned by digest
-  (`real-light-gpu-digest.test.ts`). `REAL_LIGHT_SHAPE_PASSES_WGSL` asks the
-  exact shape: scan, copy, camera rays, floor. `REAL_LIGHT_FLOOD_WGSL` and the light passes need the
-  copy only and compile once for all scenes, except an escape-time shape's
-  (`REAL_LIGHT_CLOSE_PATHS_WGSL`), whose rays start on the exact shape. Own
-  bind group 1; the frozen Surface params wire is untouched. Held to
-  `real-light-reference.ts` by `npm run bench:gpu -- --real-light-only`.
-  A TILE CHOOSES ITS OWN NUMBER OF PATHS after the first pass: up to four times
-  as many where its light is grainy, as shiny metal's is (`rlNoise`, and
-  `realLightPathsOf` on the CPU). A path's number picks its random directions,
-  so a tile goes on from the ones it has had.
-  THIS LIBRARY'S SEARCHES LOOK ONLY SO FAR. `realLightReach` is an argument
-  kept in a variable: set it before every search, in that search's units. The
-  classic kernels never see it. `surface-de-gpu-real-light.test.ts` follows every call,
-  and the bench compares the answers with the CPU estimators.
-  A SHAPE MADE OF BLOCKS IS SEARCHED BY ITS BOXES here (`block-de.ts`). The
-  `affine` and `affine4` kernels of this library, and no classic one, branch on
-  the `blockTree` uniform at the head of `surfaceDE`: group 0, binding 13
-  (`SURFACE_GPU_BLOCKS_BINDING`), beside the frozen params wire and not in it.
-  All zero means that the shape is none, and the search by balls answers. A
-  system with a schedule, chaos, condensation or state bounds emits no branch,
-  and a thick slice takes the search by balls.
-- `real-light-cells.ts` — real light for pictures that are one of many: the
-  passes `realLightAsk`, `realLightFill` and `realLightGather`, their bindings
-  (16 on, after `real-light-gpu.ts`'s) and packers. They need the copy only and
-  compile twice for all scenes, once for estimates that leap. A CELL BELONGS TO
-  THE WORLD: its key is its place on a ladder of doubling sizes and names no
-  copy and no view. Every cell sends its paths out the same way, so what is
-  missing shows as a tone and not as grain. A PIXEL CHECKS WHAT ITS CELLS SAY
-  ABOUT A LAMP OR THE SUN: in half shadow it sends its own rays, and where they
-  agree on full light or none it sends one, for a shadow or a spot of sun can
-  be smaller than a cell. Those rays leave from the exact surface, as in a
-  finished picture. Eight storage buffers is the limit
-  of a pass; ask, fill and gather bind seven each. Held to
-  `real-light-cells-reference.ts` by the same bench.
-- `real-light-mist.ts` — mist in real light: what a camera ray gets of the sun,
-  the lamps and the soft light around on its way, from a few places on it. The
-  soft light comes from lit cells of the air, in a finished picture too. THE
-  PLACES OF 4 x 4 PIXELS ARE ONE EVENLY SPREAD SET, and each pixel reads those
-  of the 4 x 4 around it, so there is no grain to average away. What it works out
-  for itself is how much mist there is and how bright each lamp makes it: edges
-  and halos are as sharp as the picture. LIGHT ON ITS WAY TO A WALL IS NOT
-  WEAKENED, so lit cells hold whatever the slider says, and no pass outside this
-  file and the frame's `mist` lanes knows of it. Exact light has a pass of its own
-  (`realLightMist`). Held to `real-light-mist-reference.ts` by the same bench.
-- `real-light-lens.ts` — focus blur in real light. The camera's rays through a
-  lens are `rlCamera`'s (`real-light-gpu.ts`), which every pass asks, so light,
-  mist and cells know of no lens. This file has the five passes that make few
-  camera positions enough: sort each one's light into five layers by its blur,
-  spread the layers, put them together from front to back. NO SHAPE IS ASKED, so
-  they compile twice in all, for light in floats and in half floats. Bindings 26
-  to 32 of group 1. HALF FLOATS ARE ROUNDED BEFORE THEY ARE PACKED (`rlPack`): an
-  AMD card cuts off what does not fit, and pictures came out 0.4 to 0.8% too dark.
-  Held to `real-light-lens-reference.ts` by the same bench.

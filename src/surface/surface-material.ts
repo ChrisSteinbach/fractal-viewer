@@ -61,7 +61,7 @@
  * This module builds the material, with placeholder uniforms and the classic
  * variant's source. The GLSL, the variant assembler, the tiling transforms,
  * uniform and texture updates, rebuild decisions and system installs are the
- * `surface-material-*.ts` modules (docs/modules/app-surface-webgl.md lists
+ * `surface-material-*.ts` modules (docs/modules/surface-webgl.md lists
  * them). Everything camera/frame is in `scene.ts`, which sets `uCamPos`,
  * `uInvProjView` and `uPixelEps` per frame.
  * GLSL3 because the DE needs dynamic loop bounds and non-constant

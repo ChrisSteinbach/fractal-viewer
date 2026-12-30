@@ -2,7 +2,7 @@
 
 Full evidence record for `src/surface/strip-planner.ts` — the adaptive
 scissor-strip sizer behind every WebGL surface trace. The
-`strip-planner.ts` entry in `docs/modules/app-surface-webgl.md` is the
+`strip-planner.ts` entry in `docs/modules/surface-webgl.md` is the
 condensed rules-and-invariants version;
 this document is where the measured numbers, the reverted attempts and the
 historical narrative live.

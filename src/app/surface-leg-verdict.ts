@@ -410,7 +410,7 @@ export function surfaceLegLaunch(
       // fold's: on compute when it is available. The WebGL fold tracer
       // draws the neutral end's walls far too slowly to enter on: one
       // settle 51.5 s against the folded arrival's 2.5 s, past the
-      // export's capture ceiling (docs/modules/app-runtime.md). So a fold
+      // export's capture ceiling (docs/modules/app-surface.md). So a fold
       // appearing mid-morph needs WebGPU, an accepted limit. A map that only
       // starts to fade has no such wall, and WebGL enters on it.
       if (!computeAvailable && pathFoldsTheDeparture(fromEnd, path)) {

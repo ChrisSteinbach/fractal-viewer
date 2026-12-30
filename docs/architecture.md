@@ -2035,7 +2035,7 @@ file added twenty lines or less. But twenty lines are always easier to add where
 all the variables already are than to a module that first has to be given them.
 In the end a fault went live that a unit test would have shown: one kind of
 session left a variable behind, and scenes with placed lights stopped drawing
-after it (`surface-session-facts.ts` in `docs/modules/app-surface-compute.md`).
+after it (`surface-session-facts.ts` in `docs/modules/app-surface.md`).
 `scripts/source-size.test.ts` holds the sizes now.
 
 ### The parts
@@ -2064,7 +2064,8 @@ code has to be written twice.
 | `remix`    | blends, varies and invents scenes                                                            |
 | `app`      | all around it: the saved scene, the panel, the timeline, and what ties each renderer to them |
 
-Each part is a folder of `src/`, and its tests are in there with it. `scripts/parts.ts`
+Each part is a folder of `src/`, and its tests are in there with it. The notes on its
+modules are in `docs/modules/`, in the document with the part's name. `scripts/parts.ts`
 says which others each may use, and `scripts/parts.test.ts` holds that, tests
 included. A part calculates: it knows no package and no web page. The files that do
 need the browser, such as those that draw, are named in `eslint.config.mjs`.
@@ -2205,8 +2206,8 @@ handle and the first-picture latch. Three regressions exercise that division.
 handle Xaos matrix validation, asynchronous saved-source replacement and
 gesture settlement outside the panel host. A late reply cannot release a
 newer selection's mesh pins. `live-camera.ts` decides whether an arriving
-cloud can move the camera. The [drawing owners](modules/app-runtime.md)
-can change Solid grid placement or Points replay independently of the
+cloud can move the camera. The owners of the drawing ([Points](modules/points.md),
+[Solid](modules/solid.md)) can change grid placement or replay independently of the
 other renderers. [Compute scheduling](surface-compute-renderer.md) can
 change batch widths in both dimensions without changing device teardown.
 [Document projection](#scene-persistence) can clear an absent field without

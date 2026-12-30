@@ -1,13 +1,7 @@
-# Core vocabulary, affine algebra, chaos game, colour, presets
+# `src/shape/` — what a scene is made of
 
-The dependency-free core's shared vocabulary: types, affine maps (3D and 4D), the chaos-game iterators, variations, colour and palettes, morph/mutation/random generation, presets and their side tables, shapes, and the sphere-inversion identity.
-
-These entries moved word for word out of `AGENTS.md`'s Architecture section
-when the file was split to fit smaller context windows. `AGENTS.md` keeps the
-rules and a one-line index pointing here; the per-module verdicts, invariants
-and measured records live in this file and the module's own header.
-Each module's header comment and its subsystem doc remain authoritative where
-they say more.
+Maps (3D and 4D), variations, bodies, meshes, tilings and lenses, and the subject
+blocks that take the place of the maps.
 
 - `affine.ts` — Euler-XYZ rotation matrix + TRS compose/apply, matched to
   Three.js conventions; owns the shared `multiply3x3`/`inverse3x3`/
@@ -37,81 +31,6 @@ they say more.
   `post4`, so no frozen wire moved. A non-identity block makes the map
   non-flat (`wPostIsIdentity`); morph fades it against the identity;
   mutation carries it verbatim (no draws, so every stream is unchanged).
-- `chaos-game.ts` — IFS iterator: warm-up, escape-reset, bounds tracking.
-  Injected RNG for reproducibility; optional `IterationRng` keeps morphs
-  point-for-point correspondent. An optional orbit buffer records each
-  plotted step's orbit point before the post-word and lens; it draws
-  nothing, and Glass's orbit sources walk it back. `SymmetryParams.blend` fades kaleidoscope
-  weights continuously through `expandedSlotWeights`, the ONE expanded
-  weight table the 4D preparer and both GPU flame packers also build;
-  optional multi-system layers are byte-identical to classic when absent.
-  FINAL-LENS COLOR: `resolveFinalColor` is the one definition of the lens's
-  `colorIndex`/`colorSpeed`, a plot-time recolor of the PLOTTED coordinate
-  only (never fed back; the depth lift keys on the orbit's). Its absent
-  speed is 0, no recolor, unlike a base map's 0.5. Every reader that walks
-  the coordinate (flame, voxel, both twins, both packers), the `.flame`
-  export, `persist.ts`'s omit-the-default and `morph.ts`'s absent side
-  resolve through it. Record: `docs/flame-interop.md` "The lens matches".
-  PLOT OPACITY: `resolvePlotWeight` is the one definition of
-  `Transform.opacity`'s deposit weight, flam3's `adjust_percentage` curve
-  (`10^log2(opacity)`; absent and 1 are 1, exactly 0 is 0), and
-  `preparePlotWeights` the per-BASE-map array both preparers carry as
-  `plotWeight` (`null` when every map is at 1, so the hot loops run the
-  pre-feature deposit). It weighs deposits only, never the orbit, the pick
-  or the color walk. Morph lerps the raw value (absent side 1); mutation
-  carries it verbatim, drawing nothing, so a hidden map stays hidden.
-  Points reads it as a keep fraction: `visiblePointIndices` keeps point
-  `i` iff `pointKeepHash(i)` is below its map's weight (no rng drawn), and
-  `compactPoints` gathers the parallel per-point arrays.
-  Surface reads only the exact 0 (`transformHidesAtRoot`, `surface-de.ts`).
-  Record: `docs/flame-interop.md` fact 5.
-  `Transform.chaos` (flam3's xaos, graph-directed selection): row = FROM
-  map, entry j scales the pick of base j next, `systemHasChaos`/
-  `chaosRowIsNonTrivial`/`resolveChaosEntry` the ONE definitions; picks
-  stay one draw on every path; chi runs re-fuse each
-  `CHAOS_SUB_ORBIT_POINTS` (a block-diagonal orbit never leaves its
-  block); both Flame WGSL kernels transfer the oracle's row-major rows
-  and keep `prevBase` across dispatches, so xaos never forces CPU; the
-  fern|sponge preset pair is the reachability proof. `Transform.emitter`
-  resets to a shape with exactly one primary draw in every point consumer.
-  Surface admits emitter-only C0 in 3D/4D with root depth 0 and B
-  prefixes over DISTINCT maps (`dedupeScheduleTransforms`); empty bands
-  refuse. Proof:
-  `docs/emitter-only-surface.md`. `HybridSchedule`:
-  scene-level `{transforms, depth}`, B
-  AFFINE-ONLY and stripped at every producer, applied at PLOT time —
-  post-word THEN lens, `depth` primary-stream draws exactly when live,
-  never fed back — in all four inlined mirrors AND both flame WGSL
-  kernels (bench-pinned agreement scenarios); morphs never interpolate
-  it (target's block pops at the leg's first push); `spongeOfFerns` +
-  `PRESET_SCHEDULES` side table are its reachability. `Transform.post` is
-  the THIRD point-consumer layer: after the variation sum and before the
-  symmetry rotation, skipped by emitter steps. All eight CPU steppers and
-  both Flame WGSL kernels carry it, forced by oracle tests.
-  WHERE IT LIVES: `chaos-game.ts` records the ordinary cloud.
-  `chaos-game-prepare.ts` holds what a run works out once (plot
-  policy, chi rows, the schedule table, symmetry, `prepareChaosGame`),
-  `chaos-game-orbit.ts` the per-iteration reference (picks, `stepOrbit`,
-  `plotPoint`, the warm-up, escape and re-fuse numbers),
-  `chaos-game-emitters.ts` the emitters of both dimensions, and
-  `chaos-game-tiled.ts` the bounded tiled Points recorder, which builds on
-  `chaos-game.ts`. The tiled loop is its own
-  hand-inlined copy on purpose: it counts source attempts apart from
-  output points, stops at capacity or the `8N` cap and returns the tiling
-  state, and the ordinary loop keeps none of that branch.
-- `chaos-game-4d.ts` — 4D twin (`runChaosGame4`), same loop unrolled to four
-  coords, with the same optional orbit buffer (w included). Kaleidoscope copies rotate in a PLANE, optionally with a `twist`
-  (a double rotation — `affine4.ts`'s `symmetryRotation4`, which reproduces
-  the 3D `symmetryRotation` entry for entry on the w-free planes).
-  Split like its 3D twin: `chaos-game-prepare-4d.ts`,
-  `chaos-game-orbit-4d.ts` and `chaos-game-tiled-4d.ts`, with selection,
-  weights, color policy and emitters imported from the 3D modules.
-- `color.ts` — HSL→RGB and five color-mode palettes.
-  `buildColorModeLUT`/`writePaletteRampColor` is the ONE ramp definition the
-  explorer, solid render, and legend share (4D radius mode included).
-  `writePositionColor` is the ONE custom-position definition `buildColors`
-  and `accumulateVoxels` share. `fourDRenderColor` is the ONE dispatch from a
-  Flame or Solid worker's palette and 4D color mode to its render color.
 - `depth-lift.ts` — the depth lift's ONE definition (`types.ts`'s
   `DepthLift`, scene-level `{z?, w?}`): plot-time offsets that pop a planar
   flame into 3D/4D EXACTLY. z adds `z·(c − ½)`, `c` the flam3 color
@@ -172,127 +91,6 @@ they say more.
   keeps the inversion 3D, and the slab rides both terms untouched. The spherefold
   slab port that would use it stays refused on the slab work's own measurements
   (`slabExact4`), so that port is what is still owed.
-- `flame-look-morph.ts` — the non-geometry half of a continuous-motion
-  timeline leg: palette + tonemap/estimator blend beside `lerpSystem`
-  (which leaves colour to the app). Palettes blend as their shared 256×3
-  LUTs, handed on as a 256-entry classic ramp (whose LUT is its entries);
-  `"legacy"` (per-transform hue, no gradient) and `highlightPower`
-  absent-vs-present are different code paths, so they SWITCH at t = 0.5
-  rather than lerp. Endpoints by reference. Shared by 3D and 4D. Pure,
-  tested.
-- `morph.ts` — pure interpolation (`lerpSystem`): endpoint-exact at t=0/1,
-  rotation lerped nearest-turn, transform-count mismatches fade surplus by
-  weight, flat↔4D continuous via derived w-scale, kaleidoscope crossfade
-  (identity tuple = order/plane/twist; that twist never interpolates; the
-  CHAIN twist block does, `lerpTwist`, and so does the Menger carve's,
-  `lerpMengerTwist`, whose absent rotation reads as that family's default
-  and whose level count pops). Optional
-  fold lengths lerp against their CLASSIC defaults; `Transform.post` lerps
-  entrywise against IDENTITY. In both families both-absent stays absent.
-  A variation list active on one side only fades against the other side's
-  implicit `[linear 1]` (an affine map), never from nothing. Fading from
-  nothing shrank a lens fade-in to 2% of the attractor's radius at t = 0.02;
-  `variation-families.ts`'s `isActiveVariation` is the shared test. Whether two
-  blocks are the SAME (a trap that glides rather than pops) is
-  `canonicalJson`'s key-order-insensitive text, exported as the one such
-  test (`surface-block-leg.ts` compares a leg's fixed fields through it).
-  The nearest-turn rule, `nearestAngle`, is exported with a period
-  (default 2π) for the same reason: `surface-look-morph.ts` turns the light's
-  azimuth (360°) and the pentagrid floor's phases (1) and rotation (72°) by
-  it rather than restating it.
-  THE SET PATH (`setAdmissibleEnds`): a second policy for a SET renderer
-  (Surface), the owner's accepted look for a Surface leg. A set renderer
-  draws every active map's whole image, so the classic fades do not fade
-  there. A weight-0 map pops in whole at the first intermediate sample, and
-  a fold weighted against the implicit linear is a blend the IFS route
-  cannot draw. It returns rewritten ENDS that `lerpSystem` runs between,
-  or null when the classic path is unchanged. Each end draws exactly its
-  keyframe's set. A map active at one end only grows out of a DUPLICATE of
-  the other end's nearest active map, by translation with w included; a
-  duplicate adds nothing to a union. A map affine at one end and a sole
-  fold at the other takes that fold at its NEUTRAL lengths at the affine
-  end: weight 1, a sphere fold's shell closed at its fixed radius, and a
-  box wall `SET_PATH_NEUTRAL_MARGIN` (1.01x) past the map's image of the
-  end's attractor bound (`SetPathBounds`, about the origin, priced only
-  when a fold needs it). `fromSource`/`toSource` name each path map's
-  keyframe map, for a caller that shades by the keyframes' own palettes.
-  It refuses (null) on graph-directed rows or condensation emitters, where
-  a duplicate is not nothing. Mirror flips and every other warp stay
-  classic. Tests: `morph-set-path.test.ts`.
-- `morph-variations.ts` / `morph-variation-params.ts` — the rules above are
-  the whole morph's; `morph.ts` keeps the symmetry crossfade.
-  These two decide which entries of two lists correspond (pooled by type,
-  the implicit linear of a one-sided list) and lerp every parameter through
-  its classic value. A new variation parameter is added to both.
-- `morph-maps.ts` / `morph-fields.ts` — a paired map field by field, the
-  phantom padding and the final lens; xaos rows, emitter, w block, finish,
-  pattern and post. 3D and 4D maps share them.
-- `morph-blocks.ts` — the scene's subject and look blocks, and
-  `canonicalJson`.
-- `morph-set-path.ts` — `setAdmissibleEnds`, the set path above. It builds on
-  `morph.ts` and is imported by its own name.
-- `morph-lerp.ts` — blends of vectors, turns and values that may be absent. The
-  blend of two numbers is `vec.ts`'s `lerp`.
-- `mutate-system.ts` — one mutation child (`mutateSystemSeeded`): seeded
-  nudge of every field, optional keys preserved; `wildcard` adds a structural
-  kick: another warp in place of one, but a TURN of a map whose formula is the
-  shape itself (the folds, `bulb`, `qsquare`). Clamps mirror slider spans, and a span WIDENS to include the source
-  value (`clampFromSource`): a value outside it (Wood Grain's 33.6, a flat
-  axis at 0, an imported `julianPower` of 5) is nudged from where it is, never
-  further out, and an exact 0 scale or weight stays 0. Real domains
-  (including `colorIndex`) keep a hard clamp. Any jitter-rule change
-  bumps `SEEDED_MUTATION_ALGORITHM_VERSION`, whose doc comment lists every
-  version's cause. PDJ is excluded from wildcard type swaps because its
-  zero-default map is constant, but an authored PDJ still mutates.
-  Quality-gated by `scoreSystem`. Drift and breeding never call it. Of a scene
-  that is a Menger carve or a sphairahedron it varies the block, not the maps
-  behind it (`subject-variation.ts`). The file is the seeded child (attempt
-  gate). The modules below hold the rules; a change to
-  any of them is a jitter-rule change.
-- `mutate-ranges.ts` — the jitter ranges and clamps that more than one rule
-  reads, `clampFromSource` and `jitterWithinSpan`.
-- `mutate-variations.ts` / `mutate-variation-params.ts` — one variation entry:
-  which types jitter authored parameters, the fold lengths, and each family's
-  arm. The order of the arms is the order of the draws. A new parametric
-  variation gets its arm here.
-- `mutate-fields.ts` / `mutate-domains.ts` — the per-field rules (scale axes,
-  w block, finish, pattern), and what each lockable domain changes on a map.
-- `mutate-structure.ts` — the wildcard kick: its swap pool, the turn for a
-  shape formula, and the domain that owns it.
-- `mutate-streams.ts` — the algorithm's version and its history, the lockable
-  domains, the derived seed hash and the stream names. 3D and 4D maps share one
-  draw sequence; the w block only adds `fourDExtension`'s stream.
-- `mutate-subject.ts` — the carve and sphairahedron child, and the unseeded
-  sphere-inversion block.
-- `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
-  its parent's kind of shape: strength 1 for a lone Mandelbulb, even scales
-  where a shape trap has geometry, and maps that shrink space go on shrinking it
-  (`limitGrowth`). Asked per trait and from the parent alone, so a lock on one
-  trait never moves another. MEASURED WITHOUT IT, over 90 scenes: the Mandelbulbs
-  lost all their ordinary children, Fold Chain Gear all of them in Surface, and
-  the KIFS scenes, whose maps stretch 0.912 of the 0.999 allowed, 20 of 21: with
-  one map past the limit Surface takes the folds for a chain, which is an empty
-  picture. Growth stops at `10^(-4/128)`, past which Surface leaves a smooth ball
-  for detail, and not at the contraction limit. With it no scene has an empty
-  tile and Surface refuses no child of a scene it draws.
-- `palette.ts` — Iq cosine-gradient palettes (`buildPaletteLUT` → 256×3 LUT)
-  - full-resolution `RampPalette` (`{kind:"ramp"}`, up to `MAX_RAMP_ENTRIES`),
-    the authored AND imported form of Custom, plus the legacy 2–8-stop
-    `CustomPalette` that older documents carry (decodes and renders
-    unchanged; converted to a ramp only by an edit). `RampPalette.blend`:
-    absent = classic nearest-entry (= flam3 step at 256 entries), `"linear"`
-    = flam3 linear, baked into the LUT as each bin's exact mean
-    (`buildLinearRampLUT`; verdict in `docs/flame-interop.md`).
-    `PaletteSelection` = UI/state, `PaletteSpec` = worker/GPU wire,
-    `resolvePalette` = bridge.
-- `palette-ramp.ts` — the ramp editor's operations, pure: `seedRamp` (any
-  named palette → 256 entries), `editableRamp` (legacy stops → ramp, at edit
-  time only), adjust (hue/saturation/brightness/offset against a captured
-  base), reverse, range fill, blend, `parsePaletteText` (Apophysis hex /
-  flam3 `<color>` list), `sampleRampFromPixels` (arc-length path across an
-  RGBA buffer). `rampEntriesFromHex` / `rampEntriesFromIndexed` are the ONE
-  entry parsers; `.flame` import calls them. Every output is byte-quantized
-  and keeps the blend flag absent when it was absent.
 - `polytopes.ts` — the corners and edges of the five 4D polytopes among the
   presets (whose maps are made from the corners), and `polytopeOf`: which of them
   a scene's maps make. A map belongs to a corner that it leaves in place, and a
@@ -302,46 +100,10 @@ they say more.
   which has six of the 16-cell's eight, would count. Of the menu's presets the five
   are recognized and the five others that start from the same maps; every other
   one is not (all pinned).
-- `presets-*.ts` — default + named systems (`fourFinishes` is the FINISH
-  showcase: four corner maps under a boxfold lens, three finishes and
-  one deliberately UNAUTHORED control, since a showcase that authors
-  every map cannot show what absence renders), plus
-  `christmasTree` and `snowCrystal`, which are no `Preset` keys: they are the
-  shapes of two ready-made scenes (`surface-lighting-starters.ts`), plus
-  `Partial<Record<Preset, …>>` SIDE TABLES main.ts's preset handler
-  consumes: `PRESET_RENDER_HINTS`
-  (the renderer a preset was authored for), and `PRESET_FINALS`
-  (the plot-time lens a composition is built around;
-  ABSENT MEANS CLEAR, so no lens survives a preset load into a system
-  whose gate refuses one) and `PRESET_PALETTES` (the flame palette a
-  composition was chosen with — built-in ids only, flame-hinted presets
-  only); and `PRESET_SYMMETRIES` (the kaleidoscope a
-  composition IS — today only `foldChainFlower`, whose subject is the
-  five-fold query fold — on `PRESET_FINALS`'s ABSENT-MEANS-OFF rule,
-  load-bearing in both directions since `analyzeBulbSystem` refuses any
-  order above 1 and `analyzeEscapeSystem` refuses one that rotates into
-  4D; main.ts also clears the twist, and no entry may carry one),
-  `PRESET_TRAPS` (absent means CLEAR), `PRESET_SURFACE_PALETTES`
-  (set-never-clear), `PRESET_SPHERE_INVERSIONS` (absent means CLEAR),
-  `PRESET_GLASS` (sparse look settings, absent means Clear) and
-  `PRESET_VIEWS` (saved camera + 4D rotor/slice landed with the cloud;
-  absent means AUTO-FIT). Side tables rather than a wider `PRESETS` signature
-  keep every preset from declaring what it does not carry.
-  WHERE IT LIVES: the ordered `PRESETS` catalog and the `Preset` type it defines
-  are `presets-catalog.ts`. Constructors:
-  `presets-flakes.ts` (gaskets, 3D and 4D), `-fern.ts`, `-compositions.ts`
-  (xaos, schedule, condensation), `-flame.ts`, `-escape.ts`, `-surface.ts`
-  (lenses, finishes, pattern, fold systems) and `-scenes.ts` (the two
-  scene-only factories). Side tables and view types: `presets-tables.ts`.
 - `project4.ts` — SO(4) rotor→matrix + camera projection, `FourDView`,
   `sliceWeight`, `SLICE_GHOST_FLOOR` (`0.06`). Two centres: the view turns
   about the pivot, while signed w is measured from the raw bounds box's
   midpoint, the only point its `wSupport` amplitude is exact from.
-- `random-system.ts` — "Surprise Me" generator: rolls random IFS (2–4 maps,
-  optional kaleidoscope, 25% 4D), quality-gated by chaos-game probes,
-  rerolls up to 40×. Injected `Rng`; never rolls the optional post-affine,
-  whose absence stays identity. PDJ is excluded from type rolls: this
-  generator authors no parameters, and PDJ's zero defaults are constant.
 - `rng.ts` — seedable mulberry32 PRNG, and `uniform`.
 - `mesh-*` — the indexed meshes behind `ShapeSpec`'s mesh kind. A document
   carries only a stable id. `mesh-asset`
@@ -636,3 +398,129 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
   `wrapAngle`, `clone3` and `to255` helpers, and `lightDirection`, which turns a
   light's compass angle and height into the direction towards it. It imports
   nothing.
+- `menger-twist.ts` — the twisted mod-Menger family's ONE vocabulary: the
+  authored `mengerTwist` block (a `w` extension lifts to the 4D
+  hyper-Menger and decides the scene's dimension), resolved
+  sphere-inversion style; defaults are the reference construction
+  itself. NOT AN IFS — the twist sits BETWEEN levels, no per-map
+  composition closes. The estimators (`menger-de.ts`/`-4d.ts`) are the
+  single-chain carve oracles, sound at every twist (isometry), step
+  scale 1.0 measured; the 4D term is max-of-mins. ROUTED: the block is
+  the scene's subject after the sphere-inversion one; tiling/trap
+  refused, menger4 compute-only, bench-pinned fail=0 by the M9/M10
+  legs, no orbit classifier. Nothing of the block compiles into either
+  engine's program, so a continuous-motion Surface leg winds its twist in
+  place. Record: `docs/twisted-menger-family.md`.
+- `sphere-inversion.ts` — the family's ONE vocabulary: an authored
+  form resolved to an explicit construction; bad values and unknown keys
+  REFUSE, never clamp. The optional
+  `sphereInversion` block persists VERBATIM (refused included), REPLACES the
+  transform system as the subject; its arrangement decides the scene's
+  dimension (`scene-dimension.ts`). `-de.ts`/`-de-4d.ts` twins: the
+  TRANSPORTED CERTIFIED BOUND on the depth-D SEED ORBIT (never the limit
+  set), step scale 1, the cutoff contract; f64 only, pinned by
+  `sphere-inversion-oracle.ts`. SURFACE routes to bench-pinned WGSL
+  `sphereInv`/`sphereInv4`; `SURFACE_SPHERE_INVERSION` (3D GLSL fallback)
+  admits PER CONSTRUCTION (WebGL2's block). Native 4D and constructions
+  past those caps need compute. Glass uses the signed `sphereInversion`
+  transport for ball and shell seeds through depth 8, including the
+  600-cell. Per-generation optical materials are read in Glass mode.
+  The two cut-shell Vaults and deeper constructions use the formula skin.
+  Kaleidoscope/lens/per-transform finishes DORMANT; tiling, balloon, trap,
+  slab REFUSE. POINTS draws the same set; Flame/Solid REFUSE. CONTROLS:
+  Scene / Look (`sphere-inversion-controls.ts`); replaced sections
+  DISABLE. Record: docs/sphere-inversion-family.md + -gpu.md.
+- `sphairahedron.ts` (+ `-de.ts`/`-de-4d.ts`/`-sample.ts`) — the
+  SPHAIRAHEDRAL limit sets' ONE vocabulary — inversion in INTERSECTING
+  spheres (sphairahedron.net-style), the third subject block after
+  sphere-inversion and the Menger carve: an authored block (family ×
+  moduli × the AUTHORED J) resolved to an explicit construction;
+  out-of-region or unknown values REFUSE, never clamp, but a field the
+  family does not read is IGNORED (a tetra keeps cube moduli harmlessly),
+  and regions are OPEN — a threshold pair resolves, disclosed degraded.
+  The region is NOT convex: morph midpoints resolve through
+  `buildSphairahedron`, out-of-region intermediates render coherently.
+  The estimator twins are the reference's pass-restart face scan,
+  `tileSDF(folded)/|λ| · 0.2` with the fudge applied INSIDE the estimate
+  and NO cutoff (λ is not monotone); the pass cap and fudge are BAKED
+  numerics, never object parameters. Points draws by the sampler's TWO
+  ARMS — the walk on finite constructions, the estimate's sign sweep on
+  infinite ones (the family doc's Points section); the fold's last-move
+  FACE is the color slot either way; Flame/Solid refuse at
+  the mode doors; Surface routes to the bench-pinned WGSL
+  `sphaira`/`sphaira4` with the `SURFACE_SPHAIRA` GLSL fallback (3D only;
+  per-construction caps 6 faces / 8 terms / 2 pieces); Balloon, tiling,
+  trap, slab and optics REFUSE; ground plane composes (the infinite
+  families' limit set is their own parabolic fixed plane); NO camera
+  refit (the Points cloud is an exact boundary sample). Presets on the
+  `PRESET_SPHAIRAHEDRONS` side table carry the picker's PASTED J; the
+  panel's moduli sliders scope DYNAMICALLY to the region interval given
+  the other modulus. Per-face finishes author a DENSE list on the scan
+  order (absent/null classic byte-identically; optics REFUSED; an edit
+  RESTARTS; the finite flip re-orders the scan, so finishes re-map like
+  the face colors). Record: docs/sphairahedron-family.md.
+  WHERE IT LIVES: `sphairahedron.ts` the authored form, resolver and analyzer;
+  `sphairahedron-geometry.ts` what a construction is, the inversion and the
+  tile's distance; `-fold.ts` the fold evaluator and membership;
+  `-construction.ts` wall systems, the ball solve and the infinite and
+  finite geometry; `-families.ts` the family table, the open region and
+  `buildSphairahedron`. None of the four imports `sphairahedron.ts`.
+- `balloon.ts` — THE BALLOON: the sphere a scene is mirrored in, for every
+  renderer, in 3D and 4D: the inversion, the margin on the radius, how far out a
+  ray is followed, and the coordinate of the balloon's own palette. It needs
+  nothing but points; which ball a scene has is `balloon-ball.ts`'s to say.
+- `tiling.ts` — the ONE space-tiling vocabulary and resolver. The legacy
+  finite arm stays `{group, clip?}`; mirrored affine-A1 repetition is
+  `{kind: "lattice", cellScale, clip?}` with required finite
+  `cellScale >= 1`, no core-authored default/max, `h = cellScale·R`
+  from the core's certified origin-centred visible radius. The
+  finite arm owns A3/B3/H3 and A4/B4/F4, their proven fold bound (32
+  including jitter guard), roots and explicit-orbit test oracle; its estimate is
+  `max(DE(fold(q)), clipDist(fold(q)))`. The lattice folds attractor-frame
+  x/z in 3D and x/z/w in 4D with fixed work (resolution refuses an `h`
+  or `4h` period the frozen f32 wire cannot represent);
+  `tiling-de.ts` is the one-core-call CPU authority for all seven inverse/forward families and
+  maxes the mandatory certified ball. Walls/seams are NEVER distance terms.
+  `latticeFoldSource` is the ONE GLSL/WGSL floor-modulo emitter; code 7 + h
+  reuse the 16-byte tail as `(7, h, 10R, 0)`; all seven WGSL and both GLSL
+  wrappers are driver-qualified, with canonical resolver/full-radius seams.
+  `lattice-march.ts` owns exact sphere∩attractor-y-slab intervals, probe/shadow
+  membership, entry-relative fog, the shared carrier-source
+  emitter and a bounded reference march against an EXPLICIT outer radius.
+  THE CARRIER IS WIRED: the live lattice session marches only inside
+  sphere(10R) ∩ slab(|attractor-y| ≤ R) on both engines/dimensions — the
+  window never becomes geometry, shadow or AO, and the 8R→10R presentation
+  stays ONE policy across every renderer, not a per-renderer lattice
+  window. Renderer-only, real-Iris gated, not document state. The panel
+  family is SPACE TILING (Scene / Look, every render mode): arm kind,
+  analytic clip on either arm, lattice cell scale over the FROZEN 1.25–4
+  range (default 1.5), per-mode edit timing disclosed beside the controls.
+  An entirely unposed clip
+  composition gets one shared per-entry pose from the folded-content fit
+  (the bailout ball for forward families), never changing the document;
+  any authored part pose preserves the whole composition. Routing resolves
+  lattice blocks PER-ARM against each DE's authority radius (visible for
+  the descents, bounding for the forward orbits — resolveTiling throws
+  without it), refuses the empty-space grid (its floors bound the
+  attractor, not the infinite mirror image), and frames the camera on
+  the canonical cell (`latticeCameraFitBounds`).
+  KALEIDOSCOPE COMPOSES in both dimensions: the nearest-copy theorem takes
+  the already-symmetrized set as content; no commuting is needed. Source
+  symmetry and schedule also govern the shared automatic clip fit.
+  Point consumers preserve symmetry → schedule → lens → membership →
+  images → 4D view → deposit, with unchanged bounded work and primary RNG.
+  FINITE BALLOON COMPOSES: tile, slice/project, then invert the displayed
+  set through its certified origin ball; lattice Balloon stays refused.
+  Solid folds live in 3D (hierarchy off) and bakes before 4D projection
+  (hierarchy kept, restarts from entry seed). Budgets, timing, backdrop and
+  refusals live in the contract's consumer matrix. Absent/refused stays
+  literal legacy; `scripts/tiling-symmetry.harness.ts` and its browser gate
+  certify the widened combination without improving the core approximation.
+  Finite WGSL wire is one
+  live u32 in a 16-byte tail (12 zero pad; maxima 560 B/848 B). Bench-pinned
+  on verified Iris and browser-gated by `scripts/surface-lattice.verify.mjs`;
+  authoring and teardown gates are catalogued in the contract;
+  `scripts/tiling-balloon.verify.mjs` gates all modes, both Surface engines,
+  reload/export and held Points. The Flame proposal-CDF refusal's sheet is
+  `scripts/flame-tiling-4d.harness.ts`. Full contract and proof:
+  `docs/tiling-contract.md`.

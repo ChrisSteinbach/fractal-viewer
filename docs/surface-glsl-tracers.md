@@ -7,7 +7,7 @@ measurements and the verdicts.
 
 The two files build the tracers' materials. The text they emit lives in the
 `surface-material-*.ts` and `surface-material-4d-*.ts` modules listed in
-[`modules/app-surface-webgl.md`](modules/app-surface-webgl.md): one fragment
+[`modules/surface-webgl.md`](modules/surface-webgl.md): one fragment
 source per dimension that composes GLSL chunk modules, one variant assembler
 per dimension, and the material modules. Records below that name a tracer file
 measured the same emitted text.

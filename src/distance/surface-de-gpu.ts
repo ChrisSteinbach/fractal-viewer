@@ -509,7 +509,7 @@ import type { SurfaceGpuKernelOptions } from "./surface-de-gpu-options";
  * integration program.
  *
  * The byte layout and binding contract lives with the constants in
- * surface-de-gpu-layout.ts. See docs/modules/fractal-surface-gpu.md
+ * surface-de-gpu-layout.ts. See docs/modules/distance-gpu.md
  * for the file index and the frozen tail offsets.
  */
 
