@@ -453,6 +453,9 @@ sessions, 4D view, and image/video export.
 - `flame-session.ts` — starts the 3D or 4D worker, owns its seed, backend
   fallback, tiling disclosure and shared frame pair. A live tone edit reads
   the last announced slot. With transferred images the worker does that job.
+  Live rendering and the timeline dip both use the retained image during a
+  continuous-motion restart. Capture and export wait for the current
+  generation's first image. Leaving Flame releases the retained image.
 - `solid-session.ts` — owns sampled progress, tiling and the retained entry
   geometry. A changed 4D endpoint closes capture before the worker reply.
   Only a grid with the expected revision opens it again.

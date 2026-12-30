@@ -51,6 +51,13 @@
  *     never the one flat colour a dead encoder yields;
  *   - no page errors.
  *
+ * THE LIVE DIP rows hold the departing worker in its restart gap and sample
+ * the canvas during a dimension change in both directions. The flame fades
+ * to the bare backdrop, then the arriving flame fades in. On SwiftShader
+ * the restart gap originally prevented the framebuffer copy. With the
+ * retained image, the departure peaked at 242 and 249 in the two directions,
+ * the backdrop at 57, and the arrival at 255 (8-bit RGB levels).
+ *
  * THE PLAYABILITY ROWS exist because a clip passed every row above and
  * played as nothing. Its SPS carried transfer_characteristics 13 (sRGB,
  * copied from the canvas frame's colour space — Shotcut: "unknown (13)"),
@@ -489,8 +496,8 @@ async function runCase(page, { first, second, secondPalette }) {
 const FLAME_DIP_SEGMENT_S = 1;
 
 /**
- * Author a two-keyframe Flame block whose one leg the block player must
- * refuse, and export it: K1 the default 3D preset and K2 the 4D pentatope,
+ * Author a two-keyframe Flame block whose leg the block player must
+ * refuse: the default 3D preset and the 4D pentatope in either order,
  * both converged in Flame and flagged, every morph and hold
  * FLAME_DIP_SEGMENT_S. A Flame leg that changes dimension cannot morph in
  * the live session (flame-motion-block.ts), so it DIPS THROUGH THE BACKDROP
@@ -498,7 +505,7 @@ const FLAME_DIP_SEGMENT_S = 1;
  * `?surfacestate` probe's mode and veil at every encode, and count the
  * flame worker's session starts.
  */
-async function runFlameDipCase(page) {
+async function authorFlameDip(page, reverse = false) {
   await page.goto(`${url}/?surfacestate`);
   await page.evaluate(() => localStorage.removeItem("fractal-viewer:timeline"));
   await page.reload();
@@ -507,7 +514,8 @@ async function runFlameDipCase(page) {
       document.getElementById("timelineAddBtn") &&
       typeof window.__surfaceState === "function",
   );
-  const authored = await page.evaluate(async (segmentS) => {
+  const settings = { segmentS: FLAME_DIP_SEGMENT_S, reverse };
+  return page.evaluate(async ({ segmentS, reverse }) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const converge = async () => {
       const t0 = performance.now();
@@ -538,9 +546,9 @@ async function runFlameDipCase(page) {
       return ok;
     };
     await wait(2000);
-    await loadPreset("default");
+    await loadPreset(reverse ? "pentatope" : "default");
     const c1 = await addFlameKeyframe();
-    await loadPreset("pentatope");
+    await loadPreset(reverse ? "default" : "pentatope");
     const c2 = await addFlameKeyframe();
     for (let i = 0; i < 2; i++) {
       document.querySelectorAll(".timeline-step-motion-toggle")[i].click();
@@ -590,10 +598,96 @@ async function runFlameDipCase(page) {
       return info.apply(this, a);
     };
     return { converged: c1 && c2, flagged };
-  }, FLAME_DIP_SEGMENT_S);
+  }, settings);
+}
+
+async function runFlameDipCase(page) {
+  const authored = await authorFlameDip(page);
   const clip = await exportClip(page, 30);
   const infos = await page.evaluate(() => window.__infos);
   return { ...authored, ...clip, infos };
+}
+
+/** Park replacement images from the departing worker after its motion
+ * restart. The restart notification and the arrival worker run normally.
+ * Read the drawing buffer in the paint task, before the browser clears it.
+ */
+function watchLiveFlameDip() {
+  const restarting = new WeakSet();
+  const post = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (message, ...args) {
+    if (window.__liveFlameDip && message.type === "setSystem") {
+      restarting.add(this);
+    }
+    return post.call(this, message, ...args);
+  };
+  const handler = Object.getOwnPropertyDescriptor(
+    Worker.prototype,
+    "onmessage",
+  );
+  Object.defineProperty(Worker.prototype, "onmessage", {
+    ...handler,
+    set(callback) {
+      handler.set.call(
+        this,
+        callback &&
+          function (event) {
+            if (
+              restarting.has(this) &&
+              ["progress", "sharedFrame"].includes(event.data.type)
+            )
+              return;
+            callback.call(this, event);
+          },
+      );
+    },
+  });
+
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (frame) =>
+    raf((time) => {
+      frame(time);
+      const dip = window.__liveFlameDip;
+      const state = window.__surfaceState?.();
+      if (!dip || !state) return;
+      const { veil, mode } = state;
+      let phase;
+      if (veil?.still > 0.75 && veil.still < 0.98) phase = "departure";
+      else if (veil?.alpha >= 0.96 && veil.still < 0.04) phase = "backdrop";
+      else if (veil?.alpha > 0 && veil.alpha < 0.5) phase = "incoming";
+      else if (veil === null && mode === "flame" && dip.incoming)
+        phase = "arrival";
+      if (!phase || dip[phase]) return;
+      const gl = document
+        .querySelector("canvas[tabindex]")
+        ?.getContext("webgl2");
+      if (!gl) return;
+      const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+      const pixels = new Uint8Array(width * height * 4);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let peak = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        peak = Math.max(peak, pixels[i], pixels[i + 1], pixels[i + 2]);
+      }
+      // Other animation callbacks can run before the app paints this frame.
+      if (peak > 0) dip[phase] = peak;
+    });
+}
+
+async function playFlameDip(page, reverse) {
+  const authored = await authorFlameDip(page, reverse);
+  await page.evaluate(() => {
+    // Give the live sampler time to see the fade and its midpoint even when
+    // Chromium coalesces paints while opening the next renderer.
+    const arrival = document.querySelectorAll(".timeline-step")[1];
+    const morph = arrival.querySelector("input[type=number]");
+    morph.value = "2";
+    morph.dispatchEvent(new Event("change", { bubbles: true }));
+    window.__liveFlameDip = {};
+    document.getElementById("timelinePlayBtn").click();
+  });
+  await page.waitForFunction(() => window.__liveFlameDip.arrival);
+  return { ...authored, ...(await page.evaluate(() => window.__liveFlameDip)) };
 }
 
 /** The rows the Flame dip's export must pass (runFlameDipCase). */
@@ -2353,6 +2447,29 @@ try {
   if (runFlame) {
     const r = await runFlameDipCase(page);
     await checkFlameDipClip("Flame dip:", r);
+    for (const reverse of [false, true]) {
+      const live = await browser.newPage({
+        ignoreHTTPSErrors: true,
+        viewport: { width: 420, height: 300 },
+      });
+      live.on("pageerror", (e) => pageErrors.push(e.message));
+      try {
+        await live.addInitScript(watchLiveFlameDip);
+        const { converged, flagged, departure, backdrop, incoming, arrival } =
+          await playFlameDip(live, reverse);
+        check(
+          converged &&
+            flagged &&
+            backdrop < 80 &&
+            departure > backdrop + 80 &&
+            incoming > backdrop + 40 &&
+            arrival > incoming + 20,
+          `live Flame dip ${reverse ? "4D to 3D" : "3D to 4D"} fades both pictures (peak levels ${departure}, ${backdrop}, ${incoming}, ${arrival})`,
+        );
+      } finally {
+        await live.close();
+      }
+    }
   }
   if (runSurface) {
     // The Surface cases run in a browser of their own: the real driver's
