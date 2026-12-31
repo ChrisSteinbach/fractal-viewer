@@ -4844,6 +4844,39 @@ describe("SURFACE_SPHERE_INVERSION variant", () => {
     expect(u.uMapCount.value).toBe(1);
   });
 
+  it("selects a finish by generation and restores the classic sphere shader when finishes are cleared", () => {
+    const material = createSurfaceMaterial();
+    const de = siDE({ arrangement: "oct6", seed: { kind: "ball" }, depth: 5 });
+    setSphereInversionSystem(material, de, siColors(5));
+    const classic = material.fragmentShader;
+    const colorLane = () =>
+      (siBlock(material)!.uniforms[1] as THREE.Uniform<Float32Array>).value;
+    const colors = colorLane().slice();
+    const polished = resolveSurfaceMaterial({ metalness: 1 }, undefined);
+    setSurfaceMaterials(material, {
+      slots: [CLASSIC_SURFACE_MATERIAL, polished],
+      finish: true,
+      pattern: false,
+      optics: false,
+    });
+
+    const slots = material.uniforms.uMapFinishA.value as THREE.Vector4[];
+    expect(slots[0].toArray()).toEqual(
+      surfaceMaterialLanes(CLASSIC_SURFACE_MATERIAL).a,
+    );
+    expect(slots[1].toArray()).toEqual(surfaceMaterialLanes(polished).a);
+    expect(material.uniforms.uMapCount.value).toBe(2);
+    expect(material.fragmentShader).toContain(
+      "clamp(firstChoice, 0, uMapCount - 1)",
+    );
+    expect(colorLane()).toEqual(colors);
+
+    setSurfaceMaterials(material, null);
+    expect(material.uniforms.uMapCount.value).toBe(1);
+    expect(material.fragmentShader).toBe(classic);
+    expect(colorLane()).toEqual(colors);
+  });
+
   it("the wire on the material reproduces the CPU oracle through the kernel's f32 twin", () => {
     for (const authored of [
       { arrangement: "oct6", seed: { size: 0.28 }, depth: 8 },

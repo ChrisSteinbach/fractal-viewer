@@ -63,6 +63,7 @@ import {
   type SurfaceBlockSession,
 } from "./surface-block-frame";
 import type { SurfaceComputeAnyTarget } from "../surface/surface-compute-target";
+import { SURFACE_MAX_MAPS } from "../surface/surface-system-program";
 import {
   MENGER_BALLOON_REFUSAL,
   sphairahedronSessionRefusal,
@@ -508,9 +509,11 @@ function planSphereInversion(
   // material. Glass that cannot be drawn exactly is opaque, as the panel says.
   const generations = sphereInversionGenerationSlots(de.depth);
   const { colors, trapIndices } = sphereInversionShadeSlots(generations);
+  const look = glass ? sphereInversionGlassMaterials(authored) : authored;
+  const usedSlots = Math.min(generations, look.materials?.length ?? 0);
   const { materials } = sphereInversionShadeSlots(
-    generations,
-    glass ? sphereInversionGlassMaterials(authored) : authored,
+    means.compute ? generations : Math.min(usedSlots, SURFACE_MAX_MAPS),
+    look,
     de.boundingRadius,
     glass,
   );
@@ -522,15 +525,15 @@ function planSphereInversion(
       sphereInversion: construction,
       opticsBackend: materials?.optics === true ? "sphereInversion" : undefined,
       webglDetail: means.compute ? null : webglDetail(means, true),
+      webglFinishNotice:
+        !means.compute && usedSlots > SURFACE_MAX_MAPS
+          ? `WebGL uses the first ${SURFACE_MAX_MAPS} finishes. Deeper rings repeat finish ${SURFACE_MAX_MAPS}.`
+          : null,
       blankNotice: `This sphere-inversion scene ${BLANK} Try a larger seed, or a camera closer to the generators.`,
     },
     panel: "sphereInversion",
     slabReason: fourD ? "sphereInversion" : null,
-    // WebGL reads one material for every generation, so any depth fits its cap.
-    materials:
-      materials && !means.compute
-        ? { ...materials, slots: materials.slots.slice(0, 1) }
-        : materials,
+    materials,
     // Its cloud is an exact sample of the same set, so the view fits already.
     // The enclosing ball would show the pearls at a quarter of the pane.
     framing: null,

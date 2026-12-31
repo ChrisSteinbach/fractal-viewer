@@ -312,6 +312,11 @@ export function setSurfaceMaterials(
     );
   }
   const u = material.uniforms;
+  if (material.defines.SURFACE_SPHERE_INVERSION === 1) {
+    // The generation's colour comes from uSiColor. The finish clamps to
+    // the last available slot in the shared finish arrays.
+    u.uMapCount.value = Math.max(1, materials?.slots.length ?? 0);
+  }
   const laneA = u.uMapFinishA.value as THREE.Vector4[];
   const laneB = u.uMapFinishB.value as THREE.Vector4[];
   for (let j = 0; j < SURFACE_MAX_MAPS; j++) {

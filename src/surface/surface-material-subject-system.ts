@@ -497,8 +497,7 @@ export function setSphereInversionSystem(
   const R = tables.boundingRadius;
   (u.uMapColor.value as THREE.Vector3[])[0].set(...colors[0]);
   (u.uTrapIndex.value as number[])[0] = 0;
-  // One slot for the shared lanes: the finish fetch clamps firstChoice to
-  // uMapCount - 1, so every generation reads slot 0 — the ONE material.
+  // The classic default. setSurfaceMaterials installs the finish slot count.
   u.uMapCount.value = 1;
   u.uSymOrder.value = 1;
   u.uSymPlane.value = 1;
