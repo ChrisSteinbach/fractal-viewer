@@ -211,6 +211,7 @@ App state, the scene document's persistence and libraries, timelines, import/exp
 - `evolution-panel.ts` presents workspace actions, comparisons, locks and
   the nine preview cells. It forwards user actions to the lab and retains
   focus and native controls while preview and status updates arrive.
+  Rough and final tiles restore from the pixels they already painted.
 - `timeline-view.ts` builds the keyframe rows with their timing and motion
   inputs, the loaded mark and Replace, the Surface leg verdicts, and the
   Play, Export clip and Back up buttons. It keeps verdicts and the mark by
@@ -615,8 +616,9 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   replacing the native select once the catalog outgrew a dropdown: inline
   region (no popover), filter box, catalog groups, roving-tabindex tiles.
   Thumbnails paint when a tile scrolls into view (IntersectionObserver) and
-  are cached per session; without an observer (jsdom) nothing paints. Its
-  panel-ia record is in the header.
+  are cached per session. The first paint also registers recovery from the
+  cached pixels, including the icons in applied rows. Without an observer
+  (jsdom) nothing paints. Its panel-ia record is in the header.
 - `variation-surface-probe.ts` — the picker's Surface badge. Compatibility
   is CONTEXTUAL (lone fold while the map still contracts, fold/swirl on the
   final, chain links, never a blend), so there is no static per-variation
@@ -654,7 +656,8 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   own validation message. The strip draws
   every entry as its own band (`rampStripGradient`) and picks the range.
   Image sampling reads pixels through a canvas (browser-verified; jsdom has
-  no canvas) and hands them to `palette-ramp.ts`.
+  no canvas) and hands them to `palette-ramp.ts`. After a context restore,
+  the current image and path repaint without changing the ramp.
 - `control-spec.ts` assembles one ordered `SCALAR_CONTROLS` registry for
   lookup, binding and refresh. The order preserves interleaved controls
   such as the two quality selectors and the shared Floor section. Place

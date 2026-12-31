@@ -119,8 +119,12 @@ export const GATES = {
   "graphics-loss": {
     runs: ["merge"],
     covers: [
+      "app/evolution-panel",
       "app/guide-scene",
       "app/picture-scene",
+      "app/ramp-editor",
+      "app/variation-picker",
+      "app/variation-rows",
       "points/points-scene",
       "app/worker-host",
     ],

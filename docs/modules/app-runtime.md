@@ -48,8 +48,9 @@ sessions, 4D view, and image/video export.
   vanished, finished flames and glass went black. No copy of those is kept
   (`onFlameImageLost`): Flame's session delivers its picture again, and Glass,
   whose WebGPU device died too, starts over. `willReadFrequently` is no way out:
-  Chrome's software mode empties those canvases too. The panel's own small
-  previews are not covered.
+  Chrome's software mode empties those canvases too. Variation thumbnails,
+  sampled ramp images and Evolve tiles listen for their own 2D restore events.
+  All lost their pixels on an isolated Chromium graphics process restart.
   A WebGL Surface program counts as working only when the one pixel it is asked
   for arrives (`probeSurfaceProgram`, 3D and 4D). In SwiftShader crash tests the
   context was still reported live when that probe failed, then the loss event

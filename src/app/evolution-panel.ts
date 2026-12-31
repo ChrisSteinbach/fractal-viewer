@@ -1,5 +1,6 @@
 /** Evolution workspace and its nine preview cells. EvolutionLab owns
  * history, generation and the tickets that invalidate stale previews. */
+import { repaintWhenEmptied } from "../browser/scene-image";
 import type { DialogFocus } from "./dialog-focus";
 
 import type { MutationDomain } from "../remix/mutate-streams";
@@ -625,11 +626,14 @@ export class EvolutionPanel {
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      ctx.putImageData(
-        new ImageData(new Uint8ClampedArray(picture.pixels), size, size),
-        0,
-        0,
+      const pixels = new ImageData(
+        new Uint8ClampedArray(picture.pixels),
+        size,
+        size,
       );
+      const repaint = () => ctx.putImageData(pixels, 0, 0);
+      repaint();
+      repaintWhenEmptied(canvas, repaint);
     }
     return canvas;
   }

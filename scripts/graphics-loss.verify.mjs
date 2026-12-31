@@ -7,10 +7,12 @@
  * docs/modules/app-runtime.md, `scene.ts`). Each case below ends the test
  * browser's own graphics process and compares the picture before it with the
  * one after: the backdrop, a flame background, both point sprites, the label of
- * a placed lamp, a finished flame and finished glass, in 3D and 4D.
+ * a placed lamp, a finished flame and finished glass, in 3D and 4D. On
+ * SwiftShader it also checks the actual pixels of the panel's previews.
  *
  *   npm run build && npm run preview &
  *   node scripts/graphics-loss.verify.mjs [--mode=sw|x11::0] [--url=...]
+ *     [--only=case-prefix]
  *
  * Glass needs the real driver, and only SwiftShader is slow enough to be ended
  * while it starts Surface. Frames land in scripts/out/graphics-loss/ for
@@ -31,7 +33,7 @@ import {
 } from "./lib/sphere-inversion-gate.mjs";
 import { surfaceLaunchOptions } from "./lib/surface-browser-runner.mjs";
 
-const args = gateArgs(["url", "mode"]);
+const args = gateArgs(["url", "mode", "only"]);
 const url = String(args.get("url") ?? "https://localhost:4173").replace(
   /\/+$/,
   "",
@@ -107,6 +109,119 @@ const showLighting = (page) =>
       section.open = true;
   });
 
+// Opaque 64 × 32 color swatch for the image sampler.
+const panelImage = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAATklEQVR4nO3PUQkAIBTAwBfNaEYzmiH8OITBAtzm7PV1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjx2AZQUALWrZZfbAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+const panelCanvases = [
+  ".variation-tile canvas.variation-thumb[width]",
+  ".variation-row canvas.variation-row-thumb[width]",
+  "#rampCustomPaletteImageCanvas:not(.hidden)",
+  "#mutationGrid canvas",
+];
+
+async function preparePanelPreviews(page, colorControl) {
+  await set(page, colorControl, "height");
+  await set(page, "#rampPalette", "custom");
+  await page.setInputFiles("#rampCustomPaletteImage", {
+    name: "swatch.png",
+    mimeType: "image/png",
+    buffer: panelImage,
+  });
+  await page.waitForSelector(panelCanvases[2], { state: "attached" });
+  await page.locator("#transformsSection").evaluate((detail) => {
+    detail.open = true;
+  });
+  await page.locator("#finalTransformToggle").check();
+  await page
+    .locator("#transformList > .transform-btn")
+    .filter({ hasText: "Final Transform" })
+    .click();
+  await page
+    .locator("#transformEditor > details")
+    .filter({ has: page.locator("summary", { hasText: /^Variations$/ }) })
+    .evaluate((detail) => {
+      detail.open = true;
+    });
+  await page.click("#transformEditor .variation-add");
+  await page.click('#transformEditor .variation-tile[data-variation="swirl"]');
+  await page.click("#transformEditor .variation-add");
+  for (const selector of panelCanvases.slice(0, 2)) {
+    await page.waitForSelector(selector, { state: "visible" });
+  }
+  await click(page, "mutateBtn");
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll("#mutationGrid canvas").length === 9 &&
+      !document.getElementById("mutationAgainBtn").disabled,
+    null,
+    { timeout: 90_000 },
+  );
+}
+
+/** Snapshot all painted previews and follow those same canvases through loss.
+ * Recreating an editor or generating new tiles would hide a missing repaint. */
+async function recordPanelPreviews(page, colorControl) {
+  await preparePanelPreviews(page, colorControl);
+  const saved = await page.evaluateHandle((selectors) => {
+    return selectors.flatMap((selector) => {
+      const canvases = [...document.querySelectorAll(selector)];
+      if (canvases.length === 0) throw new Error(`No preview for ${selector}`);
+      return canvases.map((canvas) => {
+        const ctx = canvas.getContext("2d");
+        const { width, height } = canvas;
+        const { data } = ctx.getImageData(0, 0, width, height);
+        if (!data.some((value, i) => i % 4 === 3 && value > 0)) {
+          throw new Error(`Empty preview before loss: ${selector}`);
+        }
+        const events = [];
+        for (const event of ["contextlost", "contextrestored"]) {
+          canvas.addEventListener(event, () => events.push(event));
+        }
+        return { selector, canvas, ctx, events, picture: canvas.toDataURL() };
+      });
+    });
+  }, panelCanvases);
+  return async () => {
+    try {
+      await page.waitForFunction(
+        (previews) => previews.every(({ events }) => events.length >= 2),
+        saved,
+        { timeout: 15_000 },
+      );
+      await saved.evaluate((previews) => {
+        for (const { selector, canvas, ctx, events, picture } of previews) {
+          const matches = () =>
+            canvas.isConnected && canvas.toDataURL() === picture;
+          if (
+            events.join(",") !== "contextlost,contextrestored" ||
+            !matches()
+          ) {
+            throw new Error(`Preview did not recover: ${selector}`);
+          }
+          const putImageData = ctx.putImageData.bind(ctx);
+          let paints = 0;
+          ctx.putImageData = (...args) => {
+            paints++;
+            putImageData(...args);
+          };
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            canvas.dispatchEvent(new Event("contextrestored"));
+            if (!matches() || paints !== attempt) {
+              throw new Error(`Preview did not repaint once: ${selector}`);
+            }
+          }
+        }
+      });
+    } finally {
+      await saved.dispose();
+    }
+  };
+}
+
 /** `prepare` leads to the picture, `last` to what is under way when the process
  * ends, and `isBack` waits for what takes longer than the 3D view to return. */
 const CASES = [
@@ -129,6 +244,16 @@ const CASES = [
   { name: "finished-flame-4d", preset: "pentatope", prepare: finishedFlame },
   ...(mode === "sw"
     ? [
+        {
+          name: "panel-previews-3d",
+          preset: "sierpinski",
+          prepare: (page) => recordPanelPreviews(page, "#colorMode"),
+        },
+        {
+          name: "panel-previews-4d",
+          preset: "pentatope",
+          prepare: (page) => recordPanelPreviews(page, "#fourDColor"),
+        },
         {
           name: "surface-start-3d",
           preset: "starter:mandelbox-citadel",
@@ -177,7 +302,7 @@ async function outlives({ name, preset, prepare, last, isBack, recover }) {
     await loadPreset(page, preset);
     await page.waitForTimeout(2_500);
     assert.equal(await modeNow(page), "points", "it opens in Points");
-    await prepare?.(page);
+    const checkPreviews = await prepare?.(page);
     await page.waitForTimeout(1_500);
     const renderer = await modeNow(page);
     const before = await captureScene(page, `${out}/${name}-before.png`);
@@ -197,6 +322,7 @@ async function outlives({ name, preset, prepare, last, isBack, recover }) {
     await session.send("Browser.crashGpuProcess").catch(() => {});
     await returned;
     await isBack?.(page);
+    await checkPreviews?.();
     await page.waitForTimeout(2_500);
     assert.equal(await modeNow(page), renderer, "it stays in its renderer");
     const after = await captureScene(page, `${out}/${name}-after.png`);
@@ -215,7 +341,12 @@ async function outlives({ name, preset, prepare, last, isBack, recover }) {
 await guardFreshDist({ url });
 mkdirSync(out, { recursive: true });
 let failures = 0;
-const waiting = [...CASES];
+const only = args.get("only");
+const waiting = CASES.filter(
+  ({ name }) => only === undefined || name.startsWith(only),
+);
+assert(waiting.length, `No graphics-loss cases match ${only}`);
+const caseCount = waiting.length;
 async function lane() {
   for (let next = waiting.shift(); next; next = waiting.shift()) {
     await outlives(next).catch((error) => {
@@ -225,5 +356,5 @@ async function lane() {
   }
 }
 await Promise.all([lane(), lane(), lane()]);
-log(failures === 0 ? "PASS" : `${failures} of ${CASES.length} cases FAILED`);
+log(failures === 0 ? "PASS" : `${failures} of ${caseCount} cases FAILED`);
 process.exitCode = failures === 0 ? 0 : 1;

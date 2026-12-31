@@ -32,6 +32,7 @@
  * Space adds; Escape closes and returns focus to the toggle.
  */
 
+import { repaintWhenEmptied } from "../browser/scene-image";
 import type { VariationType } from "../shape/types";
 import { VARIATION_TYPES } from "../shape/types";
 import {
@@ -126,7 +127,12 @@ export function paintVariationThumbnail(
         const t = pending.get(entry.target);
         created.unobserve(entry.target);
         pending.delete(entry.target);
-        if (t) paintNow(entry.target as HTMLCanvasElement, t);
+        if (t) {
+          const thumbnail = entry.target as HTMLCanvasElement;
+          const repaint = () => paintNow(thumbnail, t);
+          repaint();
+          repaintWhenEmptied(thumbnail, repaint);
+        }
       }
     });
     observer = created;
