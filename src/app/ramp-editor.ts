@@ -28,6 +28,7 @@
  * keeps its entry count and blend through every edit.
  */
 
+import { repaintWhenEmptied } from "../browser/scene-image";
 import {
   enhanceRangeWithNumber,
   type RangeNumberControl,
@@ -274,6 +275,7 @@ export class RampEditor {
       "aria-label",
       `${name}Image: drag a path to sample colors along it`,
     );
+    repaintWhenEmptied(this.canvas, () => this.drawPreview());
     mount.append(this.canvas);
 
     for (const control of mount.querySelectorAll(
