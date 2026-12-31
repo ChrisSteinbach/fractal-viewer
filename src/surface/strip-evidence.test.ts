@@ -37,6 +37,16 @@ describe("StripCostEvidence", () => {
     expect(evidence.price(50)).toBe(1 * STRIP_WORST_EVIDENCE_SAFETY);
   });
 
+  it("a completed frame with a timing gap can only raise the existing evidence", () => {
+    const evidence = new StripCostEvidence();
+    evidence.retire("completed", 2);
+    evidence.retire("completed", 0.5, true);
+    expect(evidence.price(50)).toBe(2 * STRIP_WORST_EVIDENCE_SAFETY);
+    evidence.retire("completed", 4, true);
+    expect(evidence.price(50)).toBe(4 * STRIP_WORST_EVIDENCE_SAFETY);
+    expect(evidence.evidencedRawMsPerPx).toBe(2);
+  });
+
   it("a superseded job's observation can prove a pose expensive, never cheap", () => {
     const evidence = new StripCostEvidence();
     evidence.retire("superseded", 2);
@@ -82,6 +92,13 @@ describe("StripCostEvidence", () => {
     const evidence = new StripCostEvidence();
     evidence.retire("capture-completed", 3);
     expect(evidence.price(50)).toBe(3 * STRIP_WORST_EVIDENCE_SAFETY);
+  });
+
+  it("a capture with incomplete timing cannot seed an empty chain", () => {
+    const evidence = new StripCostEvidence();
+    evidence.retire("capture-completed", 3, true);
+    expect(evidence.price(50)).toBe(50);
+    expect(evidence.evidencedRawMsPerPx).toBeNull();
   });
 
   it("a completed capture never replaces a live chain — seed only", () => {

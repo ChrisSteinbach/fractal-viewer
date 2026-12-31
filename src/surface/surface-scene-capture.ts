@@ -318,12 +318,17 @@ export function finishSurfaceFullFrame(
         ` calls=${arm.job.stat.calls}`,
     );
   }
-  if (outcome !== "done") {
+  if (outcome !== "done" || arm.job.timingIncomplete) {
     this.costs.restoreFull(arm.priorPxCostMs);
     if (outcome === "ceiling") {
       throw new SurfaceCaptureCostError(
         `Surface frame passed ${Math.round(arm.job.spentMs / 1000)}s of ` +
           `GPU time — export aborted`,
+      );
+    }
+    if (outcome === "cancel-timeout") {
+      throw new SurfaceCaptureCostError(
+        "Export cancelled. The graphics card did not finish queued work in time.",
       );
     }
     return;

@@ -17,7 +17,12 @@ The WebGL Surface tracer: the interaction tier, the strip pump that bounds every
   queue, in bounded submissions with one fence accounting. The two drains
   differ in how they wait. A present owes a refill even if the next tick misses
   another deadline. Context loss is checked before and after each batch,
-  including a synchronous last strip. Each caller retires its own job once.
+  including a synchronous last strip. Unpriced work yields after its first
+  turn budget. Cancellation bounds the wait and passes pending fences to the
+  next job's backlog. Each caller retires its own job once.
+  A timer observes the last fence when frames are slow. A delayed observation
+  can raise the worst price with confirmed busy time and leaves earlier
+  estimates in place.
   It knows the card and the page by two interfaces, and has no idea what a
   strip draws: 3D and 4D, every formula and every light are the same to it.
   Tested on a stand-in card with a clock of its own (`strip-queue.fixture.ts`),

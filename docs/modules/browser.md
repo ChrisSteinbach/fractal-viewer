@@ -40,7 +40,7 @@ The graphics card, pauses, pictures and queries in the address.
   grace period, so the reading survives everything but the voxel grid and
   solid params (never the pose). The measured flash: its module doc; the
   invalidation rule: `scene.ts`'s `solidCapturePxCostMs`. Also
-  `SurfaceCaptureCostError`, a picture that WebGL will not draw in one go.
+  `SurfaceCaptureCostError`, a WebGL capture refusal or a timeout after Cancel.
 - `export-progress.ts` — the Save-PNG progress modal's DOM-free policy:
   a run earns a blocking modal only past a slow `predictedMs`
   or `EXPORT_MODAL_GRACE_MS` (never-flash, `render-tier.ts`'s

@@ -50,6 +50,7 @@ export class CardStandIn implements StripCard<unknown>, StripPage {
   private turnedAt = 0;
   private looks = 0;
   private turns = 0;
+  private readonly scheduled = new Map<() => void, number>();
 
   constructor(
     private readonly size: { width: number; height: number },
@@ -72,12 +73,29 @@ export class CardStandIn implements StripCard<unknown>, StripPage {
 
   /** Let the page's event loop turn once: the only moment at which a mark can be seen
    * to be reached. */
-  turn(ms = this.pace.turnMs): Promise<void> {
-    this.clock += ms;
+  turn(ms = this.pace.turnMs, runPolls = true): Promise<void> {
+    const end = this.clock + ms;
+    if (runPolls) {
+      // These timers all use the same delay, so they run in registration order.
+      for (const [poll, at] of this.scheduled) {
+        if (at > end) break;
+        this.scheduled.delete(poll);
+        this.clock = Math.max(this.clock, at);
+        this.turnedAt = this.clock;
+        this.looks = 0;
+        poll();
+      }
+    }
+    this.clock = end;
     this.turnedAt = this.clock;
     this.looks = 0;
     if (++this.turns > PATIENCE) throw new Error("Nobody stops waiting.");
     return Promise.resolve();
+  }
+
+  schedulePoll(delayMs: number, poll: () => void): () => void {
+    this.scheduled.set(poll, this.clock + delayMs);
+    return () => void this.scheduled.delete(poll);
   }
 
   draw(_target: unknown, { rects }: Strip): void {

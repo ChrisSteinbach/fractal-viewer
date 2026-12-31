@@ -2,6 +2,7 @@ import { createStillExport, nextPaint } from "./still-export";
 import { beginSampledSolidStatus } from "./solid-render-status";
 import type { RenderMode } from "./state-model";
 import type { ExportRun } from "../browser/export-progress";
+import { SurfaceCaptureCostError } from "../browser/capture-cost";
 
 function setup(mode: RenderMode = "surface") {
   const size = { width: 512, height: 256 };
@@ -153,6 +154,23 @@ it("uses the Glass session's own capture", async () => {
   await still.save();
   expect(glass).toHaveBeenCalledOnce();
   expect(wait).not.toHaveBeenCalled();
+});
+
+it("reports a cancellation whose submitted GPU work did not finish in time", async () => {
+  const { still, app, frames, run } = setup();
+  const message =
+    "Export cancelled. The graphics card did not finish queued work in time.";
+  frames.savePng.mockImplementationOnce(async () => {
+    Object.defineProperty(run, "cancelled", { value: true });
+    throw new SurfaceCaptureCostError(message);
+  });
+
+  await still.save();
+
+  expect(app.ui.flashToast).toHaveBeenCalledWith(message);
+  expect(app.downloadBlob).not.toHaveBeenCalled();
+  expect(run.end).toHaveBeenCalledOnce();
+  expect(frames.captureHeld).toBe(false);
 });
 it("a hidden tab can still start a capture", async () => {
   vi.useFakeTimers();

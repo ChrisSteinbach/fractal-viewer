@@ -89,6 +89,22 @@ describe("a live picture", () => {
     expect(everyPixelOnce(card)).toBe(true);
   });
 
+  it("yields when several individually cheap sync strips spend the first turn", () => {
+    const card = new CardStandIn(SIZE, () => 0.00001, {
+      waitMs: 20,
+      turnMs: 16,
+    });
+    const job = picture("plain");
+
+    const first = card.queue.pump(job, TARGET);
+
+    expect(first.done).toBe(false);
+    expect(card.now()).toBeLessThan(75);
+    expect(job.msPerPxEstimate).not.toBeNull();
+    expect(live(card, job).at(-1)?.done).toBe(true);
+    expect(everyPixelOnce(card)).toBe(true);
+  });
+
   it("never holds the page up if it is known to be heavy", () => {
     const card = new CardStandIn(SIZE, withDearRows, {
       waitMs: 20,
@@ -224,16 +240,55 @@ describe("a page that draws one frame a second", () => {
     "gets on with the picture between showing it, every $presentIntervalMs ms",
     (pace) => {
       const card = new CardStandIn(SIZE, () => 0.05);
+      const job = picture("fold", pace);
 
-      const calls = live(card, picture("fold", pace), { turnMs: 1000 });
+      const calls = live(card, job, { turnMs: 1000 });
 
       expect(calls.at(-1)?.done).toBe(true);
+      expect(calls.length).toBeLessThan(75);
+      expect(job.spentMs).toBeLessThan(10_000);
+      expect(everyPixelOnce(card)).toBe(true);
       expect(calls.some((call) => call.present)).toBe(true);
       expect(calls.some((c, i) => c.present && calls[i - 1]?.present)).toBe(
         false,
       );
     },
   );
+
+  it("keeps the existing price when the page cannot look before completion", () => {
+    const card = new CardStandIn(SIZE, () => 0.05);
+    const job = picture("fold", SETTLE_PACE, 0.05);
+    card.queue.pump(job, TARGET);
+
+    card.turn(1000, false);
+    card.queue.pump(job, TARGET);
+
+    expect(job.msPerPxEstimate).toBe(0.05);
+    expect(job.planner.observedWorstMsPerPx).toBe(0);
+    expect(job.spentMs).toBe(0);
+    expect(job.timingIncomplete).toBe(true);
+  });
+
+  it("raises the price for time confirmed busy before an interrupted poll", () => {
+    const card = new CardStandIn({ width: 8, height: 1 }, () => 600);
+    const job = newStripJob(
+      { width: 8, height: 1 },
+      stripPrices(
+        { foldClass: true, fourD: false, measuredMsPerPx: null },
+        new StripCostEvidence(),
+      ),
+      PREVIEW_PACE,
+    );
+    card.queue.pump(job, TARGET);
+    card.turn(1000, false);
+    expect(card.queue.pump(job, TARGET).done).toBe(false);
+
+    card.turn(5000, false);
+    expect(card.queue.pump(job, TARGET).done).toBe(true);
+    expect(job.msPerPxEstimate).toBeGreaterThan(10);
+    expect(job.spentMs).toBe(1000);
+    expect(job.timingIncomplete).toBe(true);
+  });
 });
 
 describe("a picture that takes over the strips of a dropped one", () => {
@@ -527,13 +582,55 @@ describe("a picture that is saved", () => {
     expect(card.marks.size).toBe(0);
   });
 
+  it("returns after a cancelled card stops reporting and preserves the pending fences", async () => {
+    const card = new CardStandIn(SIZE, () => 1);
+    const job = picture("fold", CAPTURE_PACE);
+    card.hangs = true;
+    let activeMarks = 0;
+
+    const outcome = await card.queue.drainAsync(job, TARGET, {
+      cancelled: () => {
+        activeMarks = card.marksMade;
+        return activeMarks > 0;
+      },
+    });
+
+    expect(outcome).toBe("cancel-timeout");
+    expect(card.now()).toBeLessThan(5100);
+    expect(card.marksMade).toBe(activeMarks);
+    expect(card.queue.backlogSnapshot?.count).toBe(activeMarks);
+    expect(job.inFlight).toHaveLength(0);
+
+    const next = picture("fold");
+    card.queue.adoptBacklog(next);
+    expect(next.inFlight).toHaveLength(activeMarks);
+    card.hangs = false;
+    expect(live(card, next).at(-1)?.done).toBe(true);
+    expect(card.marks.size).toBe(0);
+  });
+
+  it("does not submit any strips for a save cancelled before tracing", async () => {
+    const card = new CardStandIn(SIZE, () => 1);
+    const outcome = await card.queue.drainAsync(
+      picture("fold", CAPTURE_PACE),
+      TARGET,
+      {
+        cancelled: () => true,
+      },
+    );
+
+    expect(outcome).toBe("cancelled");
+    expect(drawn(card)).toBe(0);
+  });
+
   it("can be cancelled on a card that dies meanwhile", async () => {
     const card = new CardStandIn(SIZE, () => 5);
+    let looks = 0;
 
     const outcome = await card.queue.drainAsync(
       picture("fold", CAPTURE_PACE),
       TARGET,
-      { cancelled: () => (card.lost = true) },
+      { cancelled: () => ++looks === 2 && (card.lost = true) },
     );
 
     expect(outcome).toBe("cancelled");

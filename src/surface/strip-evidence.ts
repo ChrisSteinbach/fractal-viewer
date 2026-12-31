@@ -102,13 +102,18 @@ export class StripCostEvidence {
    * live job should price from, and an export-scale observation must
    * tighten that floor, never own it. "capture-completed" adds the one
    * thing a capture may do beyond raising: SEED a chain that is empty.
-   * A job that measured NOTHING (superseded before its first
+   * Timing that missed some completions can only raise the price. A job
+   * that measured NOTHING (superseded before its first
    * strip completed, or done in a single strip) carries no information
    * and changes nothing.
    */
-  retire(outcome: StripJobOutcome, observedWorstMsPerPx: number): void {
+  retire(
+    outcome: StripJobOutcome,
+    observedWorstMsPerPx: number,
+    timingIncomplete = false,
+  ): void {
     const observed = observedWorstMsPerPx;
-    if (outcome === "completed") {
+    if (outcome === "completed" && !timingIncomplete) {
       if (observed > 0) {
         this.evidencedWorstMsPerPx = observed;
         this.partialWorstMsPerPx = 0;
@@ -129,6 +134,7 @@ export class StripCostEvidence {
     // reads HIGH — tighter strips, never looser.
     if (
       outcome === "capture-completed" &&
+      !timingIncomplete &&
       observed > 0 &&
       this.evidencedWorstMsPerPx === null
     ) {

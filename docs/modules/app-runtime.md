@@ -359,7 +359,8 @@ sessions, 4D view, and image/video export.
   the button while a stopped motion clip finishes writing and releases the
   canvas and Surface tracer. The tracer can draw during the first-frame wait.
   A recorder keeps the view moving and pins the capture scale at 1×.
-  Tests cover this handoff, the mode choices and cleanup on failure.
+  Tests cover this handoff, the mode choices and cleanup on failure. A WebGL
+  cancel that times out on the card names that cause when the modal closes.
   SAVE-PNG'S ARM IS THE RENDER MODE'S, FULL STOP: a render that has not
   produced its picture yet is WAITED for behind the export
   modal (`planPngExport`'s `awaitReady`, disclosed and cancellable), never

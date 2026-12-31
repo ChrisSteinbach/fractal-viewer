@@ -145,9 +145,10 @@ cost (~20-30ms) triples under a 3-rect strip. The canvas blit rides
 PRESENT-ON-DRAIN gaps: presents share the strips' GL queue, and the first
 pipelined cut presented behind that queue and stalled the page's own rAF.
 
-No-prior jobs (affine) keep the legacy sync-collapse behavior: serial
-joined strips that complete a whole light job in one call, escaping to the
-pipelined behavior past `SURFACE_STRIP_SYNC_ESCAPE_MS`.
+No-prior jobs keep the synchronous path for cheap pictures. A joined strip
+taking over 25 ms or a turn spending 50 ms across draws and waits seeds the
+first pipeline estimate. The next pump takes over, so the turn can exceed its
+budget by at most one synchronous strip.
 
 ## The two-term cost model
 
@@ -287,10 +288,10 @@ between calls:
   crease strip.
 
 A capture job never presents (the export-scale target must not reach the
-canvas), ADOPTS the fence backlog exactly like live jobs (a pipelined
-refill has to price the real GL queue to work at all), and winds its own
-queue down before returning from an abort, so no export leftovers outlive
-the export.
+canvas) and adopts the fence backlog exactly like live jobs. After Cancel it
+stops submitting and waits up to five seconds for outstanding fences. If a
+fence still has not retired, the save reports the timeout and leaves its fences
+in the shared backlog. The next job sees the work still queued on the card.
 
 The synchronous drain retires its fences WITHOUT polling them, immediately
 after its readback: the readback is the stronger barrier. A sync object's
@@ -335,17 +336,29 @@ built app of before and after opened the same links through WebGL: five scenes i
 Menger sponge) and two in 4D in software (plain, lit). The settled picture, Save
 PNG and the thumbnail were equal byte for byte.
 
-The stand-in proves the bookkeeping and no driver. Three things it showed are
-as they were before:
+The stand-in reproduces the three weaknesses the queue originally had:
 
 - A picture without a price is traced on the spot, and only a strip of over
   25 ms ends that. Strips of 12 ms each never do. A plain picture of 2.2 s held
   the page up for 2.2 s, if waiting for the card costs nothing (SwiftShader).
-- What a strip costs is measured from one look at the card to the next, so a page
-  with a frame a second takes its own slowness for the card's. A fold picture of
-  5 ms of work took it 94 s in a settle and 338 s in a preview.
-- A cancelled save waits for what is on the card. If the card never reports
-  again, it waits for ever.
+- The old price learned one second of busy time from each fence first seen ready
+  at a 1 Hz frame clock. A fold picture with 540 ms of simulated work took 94
+  calls for a settle and 338 for a preview.
+- A cancelled save waited for what was on the card. A card that never reported
+  could keep its dialog open indefinitely.
+
+When 120 ms passes without a fence poll, a timer looks at the newest fence.
+It records when the queued batch is seen ready. The next frame retires it as
+one batch and assigns busy time by each job's share of the pixels. When the
+browser also delays the timer, a completion seen more than 240 ms after the
+last relevant wait observation credits only confirmed busy time. That lower
+bound can raise the price. A frame missing timings cannot relax the strip
+cap or supply a whole-frame price to the preview governor or a capture.
+
+Both 1 Hz stand-in traces now finish in 56 pump calls with 3.36 s of observed
+busy time. At 60 Hz they finish in 59 preview calls and 56 settle calls, with
+0.86 s of observed busy time. The fold work is 540 ms in each case. The live
+preview also uses the lighting-aware strip prior when it has no measurement.
 
 ## What a save can replace
 
