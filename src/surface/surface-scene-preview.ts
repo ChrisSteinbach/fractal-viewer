@@ -8,7 +8,6 @@ import {
   createSurfaceOpacityMixMaterial,
   surfaceOpacityStatesOf,
 } from "./surface-material-present";
-import { STRIP_FOLD_PRIOR_MS_PER_PX } from "./strip-planner";
 import {
   newStripJob,
   PREVIEW_PACE,
@@ -50,7 +49,11 @@ export function retireStripJob(
   job: StripJob,
   outcome: StripJobOutcome,
 ): void {
-  this.stripEvidence.retire(outcome, job.planner.observedWorstMsPerPx);
+  this.stripEvidence.retire(
+    outcome,
+    job.planner.observedWorstMsPerPx,
+    job.timingIncomplete,
+  );
 }
 
 /**
@@ -87,7 +90,7 @@ export function armSurfacePreview(
     // zeroes the counters.
     const tracedPx = job.planner.plannedPx - (job.inFlightPx - job.inheritedPx);
     this.strips.poolBacklog(job);
-    if (tracedPx > 0 && job.spentMs > 0) {
+    if (!job.timingIncomplete && tracedPx > 0 && job.spentMs > 0) {
       this.surfacePreviewGovernor.sample(
         ((job.spentMs * job.planner.totalPx) / tracedPx) *
           this.surfacePreviewStates.length,
@@ -138,18 +141,17 @@ export function armSurfacePreview(
   // submission stays bounded (priming the PACING alone used to leave
   // the probe's SIZE fixed at a rows fraction, which on fold systems
   // was seconds of GPU in the one unmeasured submission).
-  const previewPrior =
-    pxCostMs ?? (this.surfaceDeFoldClass ? STRIP_FOLD_PRIOR_MS_PER_PX : null);
   if (SURFPERF) {
     // The evidence-chain components behind worst= (the instruments the
     // off-centre-slice cost diagnosis shipped): evidenced= is the
     // completed-job floor (null until one completes), partial= the
     // superseded-job term — both RAW, before STRIP_WORST_EVIDENCE_SAFETY
     // scales them into worst.
+    const prices = this.surfaceStripPrices();
     console.log(
       `[surfperf] preview armed ${String(w)}x${String(h)}` +
-        ` prior=${String(previewPrior)}` +
-        ` worst=${this.surfaceStripPrices().worstMsPerPx.toFixed(2)}` +
+        ` prior=${String(pxCostMs ?? prices.priorMsPerPx)}` +
+        ` worst=${prices.worstMsPerPx.toFixed(2)}` +
         ` evidenced=${String(this.stripEvidence.evidencedRawMsPerPx)}` +
         ` partial=${this.stripEvidence.partialRawMsPerPx.toFixed(3)}`,
     );
@@ -160,7 +162,7 @@ export function armSurfacePreview(
   );
   this.surfacePreviewPass = 0;
   this.surfacePreviewPassesMs = 0;
-  this.surfacePreviewJob = this.newSurfacePreviewJob(w, h, previewPrior);
+  this.surfacePreviewJob = this.newSurfacePreviewJob(w, h, pxCostMs);
   // Inherit whatever the superseded job (or an abandoned settle — one
   // GL queue, whichever target owned it) still has executing:
   // the refill ceiling then sees the real queue instead of stacking
@@ -181,9 +183,10 @@ export function newSurfacePreviewJob(
     this.surfacePreviewStates,
     this.surfacePreviewPass,
   );
+  const prices = this.surfaceStripPrices();
   return newStripJob(
     { width, height },
-    { ...this.surfaceStripPrices(), priorMsPerPx },
+    { ...prices, priorMsPerPx: priorMsPerPx ?? prices.priorMsPerPx },
     PREVIEW_PACE,
   );
 }
@@ -317,8 +320,14 @@ export function stepSurfacePreviewPass(
     // fence-pace instead of blocking for seconds on the devices this
     // matters for.
     const measured = job.spentMs / Math.max(1, width * height);
-    this.costs.observePreview(measured);
-    this.surfacePreviewPassesMs += job.spentMs;
+    if (job.timingIncomplete) {
+      this.surfacePreviewPassesMs = null;
+    } else {
+      this.costs.observePreview(measured);
+      if (this.surfacePreviewPassesMs !== null) {
+        this.surfacePreviewPassesMs += job.spentMs;
+      }
+    }
     if (this.surfacePreviewStates.length > 1 && !this.mixSurfacePreviewPass()) {
       this.surfacePreviewPass += 1;
       this.surfacePreviewJob = this.newSurfacePreviewJob(
@@ -328,7 +337,9 @@ export function stepSurfacePreviewPass(
       );
       return "next-pass";
     }
-    this.surfacePreviewGovernor.sample(this.surfacePreviewPassesMs);
+    if (this.surfacePreviewPassesMs !== null) {
+      this.surfacePreviewGovernor.sample(this.surfacePreviewPassesMs);
+    }
     if (SURFPERF) {
       console.log(
         `[surfperf] preview complete ${String(width)}x${String(height)}` +

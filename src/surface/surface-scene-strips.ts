@@ -15,6 +15,10 @@ export function surfaceStripQueue(
   return new StripQueue(new WebGLStripCard(host, quad), {
     now: () => performance.now(),
     turn: nextDrainTick,
+    schedulePoll: (delayMs, poll) => {
+      const timer = setTimeout(poll, delayMs);
+      return () => clearTimeout(timer);
+    },
     log: SURFPERF ? (line) => console.log(line) : undefined,
   });
 }

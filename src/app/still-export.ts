@@ -355,12 +355,10 @@ export function createStillExport(app: StillDeps) {
         captureMode === "solid" ? app.solidStatus() : undefined,
       );
     } catch (err: unknown) {
-      if (run.cancelled) return cancelled();
-      // No surface arm refuses on cost any more, so anything reaching here is
-      // a genuine failure. A SurfaceCaptureCostError still carries a
-      // user-presentable message — only the synchronous drain raises one now,
-      // which this path cannot reach, but honouring the message costs nothing
-      // and beats swallowing it.
+      // The WebGL drain can report that work already on the card timed out
+      // after Cancel. That message explains why the cancellation took time.
+      if (run.cancelled && !(err instanceof SurfaceCaptureCostError))
+        return cancelled();
       ui.flashToast(
         captureMode === "solid"
           ? `PNG export failed · ${sampledSolidStatusText(endSampledSolidStatus(app.solidStatus(), "failed"))} · no file saved`

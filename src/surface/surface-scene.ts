@@ -243,7 +243,7 @@ export class SurfaceScene {
    * state, so one job is the whole preview. */
   surfacePreviewStates: readonly SurfaceOpacityState[] = [];
   surfacePreviewPass = 0;
-  surfacePreviewPassesMs = 0;
+  surfacePreviewPassesMs: number | null = 0;
 
   /** The running mean of a faded preview's passes and its back buffer, built
    * on the first one that needs them. */

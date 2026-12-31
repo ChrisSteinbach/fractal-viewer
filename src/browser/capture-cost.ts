@@ -70,7 +70,7 @@ export function predictCaptureMs(
  * A Surface picture that WebGL would have to draw in one go was refused: it
  * would cost, or has cost, more than a page may hang for, or the graphics
  * context was lost under it. There is no picture, and the message is for the
- * user. A clip keeps the frames that it has, a thumbnail shows the points
- * instead, and Save PNG, which draws in small pieces, never meets it.
+ * user. A clip keeps the frames that it has and a thumbnail shows the points
+ * instead. Save PNG uses it if queued work times out after cancellation.
  */
 export class SurfaceCaptureCostError extends Error {}

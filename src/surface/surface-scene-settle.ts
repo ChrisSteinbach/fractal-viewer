@@ -663,7 +663,9 @@ function pumpSettle(scene: SurfaceScene, job: StripJob): PumpResult {
     scene.retireStripJob(job, "superseded");
   } else if (result.done) {
     scene.retireStripJob(job, "completed");
-    scene.costs.observeFull(job.spentMs, job.planner.totalPx);
+    if (!job.timingIncomplete) {
+      scene.costs.observeFull(job.spentMs, job.planner.totalPx);
+    }
     if (SURFPERF) {
       console.log(
         `[surfperf] settle complete ${target.width}x${target.height}` +

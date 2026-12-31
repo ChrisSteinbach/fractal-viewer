@@ -38,17 +38,12 @@ export interface StripJob {
    * bound ({@link StripPrices.queueWorstMsPerPx}) — {@link queuedPxPrices}
    * raises it live with the planner's own ratcheted observations. */
   queueWorstMsPerPx: number;
-  /** Accumulated GPU-busy wall time (ms) — the preview governor's sample,
-   * the px-cost numerator, and the capture drains' spend ceiling. "Busy" is
-   * measured as WALL WITH THE QUEUE OUTSTANDING, not as GPU time: a batch
-   * is charged from the moment its group was fenced to the moment a poll
-   * observed it complete, so a queue that empties between polls bills the
-   * idle remainder too (up to one caller tick). At saturation — the regime
-   * the pacing aims for and the one where the numbers are used — the two
-   * agree; a queue pinned small by the worst-price bound over a
-   * cheap band is where they diverge, and the drift is one-directional
-   * (reads high, refuses early, never over-spends). */
+  /** Observed busy wall time of this job's own pixels. A long gap before a
+   * ready fence counts only the time up through its last waiting poll. */
   spentMs: number;
+  /** Some completed strips have only a lower time bound. Their frame cannot
+   * provide a whole-frame price or relax a worst-price bound. */
+  timingIncomplete: boolean;
   /** Fenced strips submitted but not yet observed complete, in
    * submission order. `inherited` entries are a superseded predecessor's
    * fences adopted at arm — same GL queue, so they complete
@@ -67,6 +62,11 @@ export interface StripJob {
    * the base of the next poll's busy-time attribution. Null while the
    * queue is empty. */
   busyMark: number | null;
+  /** Latest observations of the oldest or newest outstanding fence still waiting. */
+  headWaitingAt: number | null;
+  tailWaitingAt: number | null;
+  /** A ready tail proves the entire queued batch completed by this time. */
+  queueReadyAt: number | null;
   /** When the pump next drains the queue for a present (0 = set on first
    * pump call). */
   presentDue: number;
@@ -124,10 +124,14 @@ export function newStripJob(
     msPerPxEstimate: priorMsPerPx,
     queueWorstMsPerPx: prices.queueWorstMsPerPx,
     spentMs: 0,
+    timingIncomplete: false,
     inFlight: [],
     inFlightPx: 0,
     inheritedPx: 0,
     busyMark: null,
+    headWaitingAt: null,
+    tailWaitingAt: null,
+    queueReadyAt: null,
     presentDue: 0,
     refillOwed: false,
     presentIntervalMs,

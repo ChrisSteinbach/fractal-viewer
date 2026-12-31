@@ -23,6 +23,7 @@ import {
   SURFACE_STRIP_QUEUE_WORST_MS,
   type StripJob,
   type StripMark,
+  type StripMarkState,
 } from "./strip-job";
 import type { Strip } from "./strip-planner";
 
@@ -72,6 +73,12 @@ const SURFACE_STRIP_SYNC_TAX_MS = 80;
  * ~10-25ms forced-completion drain per strip for thousands of strips
  * (the perf-review regression that made the pump pipelined). */
 const SURFACE_STRIP_SYNC_ESCAPE_MS = 25;
+/** Limit all of the synchronous probe work to one short turn plus the last strip. */
+const SURFACE_STRIP_SYNC_TURN_MS = 50;
+/** A cancelled save can wait this long for work it already submitted. */
+const SURFACE_STRIP_CANCEL_WAIT_MS = 5_000;
+/** Look at fences between frames when the page's animation clock runs slowly. */
+const SURFACE_STRIP_POLL_BACKSTOP_MS = 120;
 /** `?surfperf` tells of any batch that took longer than this (ms): the field signal
  * for the GPU-watchdog class. A healthy
  * planner never plans a strip past `STRIP_WORST_CASE_CAP_MS` of
@@ -105,13 +112,17 @@ export interface StripPage {
   now(): number;
   /** Hand it back between two looks at the card. */
   turn(): Promise<void>;
+  /** Arrange a later, cancellable observation without asking for a frame. */
+  schedulePoll(delayMs: number, poll: () => void): () => void;
   /** Who listens to `?surfperf`, if anybody does. */
   log?(line: string): void;
 }
 
 /** How a drain ended. "ceiling" is the spending limit, a refusal that the caller
- * reports. "cancelled" is the user's own choice, and no error at all. */
-export type DrainOutcome = "done" | "ceiling" | "cancelled" | "context-lost";
+ * reports. "cancelled" is the user's own choice. "cancel-timeout" also
+ * reports that the submitted work did not finish in time. */
+export type DrainOutcome =
+  "done" | "ceiling" | "cancelled" | "cancel-timeout" | "context-lost";
 
 /** What a pump call leaves its caller to do. The owner of a finished or lost job
  * retires it once, by its own rules. */
@@ -154,6 +165,7 @@ export class StripQueue<Target> {
    * new job of a drag stacked its first strip behind them, and charged their time to
    * its own pixels (measured at about 90 times the truth on a 4D kaleidoscope). */
   private backlog: StripBacklog | null = null;
+  private readonly scheduledPolls = new WeakMap<StripJob, () => void>();
 
   constructor(
     private readonly card: StripCard<Target>,
@@ -188,16 +200,13 @@ export class StripQueue<Target> {
     // Only on an EMPTY queue. A job without a price that took over a backlog looks at
     // those fences first: a wait here would stand behind all of them and charge them
     // to one strip.
-    if (
-      job.msPerPxEstimate === null &&
-      job.inFlight.length === 0 &&
-      !this.collapse(job, target)
-    ) {
+    if (job.msPerPxEstimate === null && job.inFlight.length === 0) {
+      const done = !this.collapse(job, target) || job.planner.done;
       // No next call would notice a loss during the last strip.
       if (card.lost) return this.lost(job);
-      diagnostic.lastExitReason = "sync-complete";
+      diagnostic.lastExitReason = done ? "sync-complete" : "sync-budget";
       diagnostic.lastPumpExitAt = page.now();
-      return { done: true, present: true, lost: false };
+      return { done, present: done, lost: false };
     }
     this.collect(job);
     const now = page.now();
@@ -216,6 +225,7 @@ export class StripQueue<Target> {
     }
     card.release(target);
     if (card.lost) return this.lost(job);
+    this.schedulePoll(job);
     diagnostic.lastPumpExitAt = page.now();
     return {
       done: job.planner.done && job.inFlight.length === 0,
@@ -224,10 +234,47 @@ export class StripQueue<Target> {
     };
   }
 
-  private lost({ diagnostic }: StripJob): PumpResult {
+  private lost(job: StripJob): PumpResult {
+    this.stopPoll(job);
+    const { diagnostic } = job;
     diagnostic.lastExitReason = "context-lost";
     diagnostic.lastPumpExitAt = this.page.now();
     return { done: true, present: false, lost: true };
+  }
+
+  /** Observe completion on a slow frame clock. The pump owns batch retirement. */
+  private schedulePoll(job: StripJob): void {
+    if (job.inFlight.length === 0 || this.scheduledPolls.has(job)) return;
+    const stop = this.page.schedulePoll(SURFACE_STRIP_POLL_BACKSTOP_MS, () => {
+      this.scheduledPolls.delete(job);
+      const tail = job.inFlight.at(-1);
+      if (!tail || this.card.lost) return;
+      const now = this.page.now();
+      const lastLook = job.diagnostic.lastFencePollAt ?? job.busyMark;
+      if (now - (lastLook ?? now) >= SURFACE_STRIP_POLL_BACKSTOP_MS) {
+        const state = this.poll(job, tail.mark, now);
+        if (state === "reached") {
+          job.queueReadyAt = now;
+          return;
+        }
+        if (state === "waiting") job.tailWaitingAt = now;
+      }
+      this.schedulePoll(job);
+    });
+    this.scheduledPolls.set(job, stop);
+  }
+
+  private stopPoll(job: StripJob): void {
+    this.scheduledPolls.get(job)?.();
+    this.scheduledPolls.delete(job);
+  }
+
+  private poll(job: StripJob, mark: StripMark, now: number): StripMarkState {
+    const state = mark.state();
+    job.diagnostic.fencePolls += 1;
+    job.diagnostic.lastFenceState = state;
+    job.diagnostic.lastFencePollAt = now;
+    return state;
   }
 
   /**
@@ -328,30 +375,30 @@ export class StripQueue<Target> {
    * "waiting" for ever: a thumbnail of 4.3 s became a hang of more than 300 s, which
    * not even the spending limit could end, because nothing was ever counted as spent.
    *
-   * The time since the card was last seen busy goes to three places by three rules:
-   * - `spentMs` takes the share of the job's OWN pixels. Inherited strips belong to
-   *   a picture that was dropped.
-   * - The estimate and the planner take the whole batch. The card really did trace
-   *   that many pixels of this system in that time.
-   * - The mark moves only when time was just accounted for. Moved on every look, it
-   *   would lose the time since the last one, and both figures would read low.
+   * Own pixels get their share of measured time. The planner can learn from
+   * the whole batch, including inherited pixels. If even the timer could not
+   * look within two intervals, a completion only bounds the work from above.
+   * Keep the existing price unless an earlier waiting fence proves it too low.
    */
   private collect(job: StripJob, assumeComplete = false): void {
     const { diagnostic } = job;
     const now = this.page.now();
+    const busySince = job.busyMark ?? now;
+    const headWaitingAt = job.headWaitingAt ?? busySince;
+    const readyAt = job.queueReadyAt ?? now;
     let px = 0;
     let ownPx = 0;
     let groups = 0;
     while (job.inFlight.length > 0) {
       const head = job.inFlight[0];
-      if (!assumeComplete) {
-        const state = head.mark.state();
-        diagnostic.fencePolls += 1;
-        diagnostic.lastFenceState = state;
-        diagnostic.lastFencePollAt = now;
+      if (!assumeComplete && job.queueReadyAt === null) {
+        const state = this.poll(job, head.mark, now);
         // The card works in order, so the first unfinished group ends the batch. A
         // failed one counts as finished, or this never ends.
-        if (state === "waiting") break;
+        if (state === "waiting") {
+          job.headWaitingAt = now;
+          break;
+        }
       }
       head.mark.release();
       diagnostic.fencesRetired += 1;
@@ -363,13 +410,33 @@ export class StripQueue<Target> {
       groups += 1;
     }
     if (groups > 0) {
-      const busyMs = now - (job.busyMark ?? now);
+      // The tail's wait only proves the busy time of a batch that reached it.
+      const tailWaitingAt =
+        job.inFlight.length === 0
+          ? (job.tailWaitingAt ?? busySince)
+          : busySince;
+      const knownBusyThrough = Math.max(
+        busySince,
+        headWaitingAt,
+        tailWaitingAt,
+      );
+      const incomplete =
+        !assumeComplete &&
+        readyAt - knownBusyThrough > 2 * SURFACE_STRIP_POLL_BACKSTOP_MS;
+      const busyMs = (incomplete ? knownBusyThrough : readyAt) - busySince;
+      job.timingIncomplete ||= incomplete;
       job.spentMs += busyMs * (ownPx / px);
       const ms = marginalMs(busyMs);
-      job.msPerPxEstimate = ms / Math.max(1, px);
-      // Here and not with the next strip, or a job's last batch would teach nothing,
-      // and in a picture traced from the top that is often the dear one.
-      job.planner.observe(ms, px);
+      const pxEstimate = ms / px;
+      const { interceptMs, marginalMsPerPx } = job.planner.cost;
+      if (
+        !incomplete ||
+        (pxEstimate > (job.msPerPxEstimate ?? 0) &&
+          ms > interceptMs + marginalMsPerPx * px)
+      ) {
+        job.msPerPxEstimate = pxEstimate;
+        job.planner.observe(ms, px);
+      }
       job.stat.polls += 1;
       if (busyMs > HEAVY_STRIP_MS) {
         this.page.log?.(
@@ -381,14 +448,22 @@ export class StripQueue<Target> {
     if (groups > 0 || job.inFlight.length === 0) {
       job.busyMark = job.inFlight.length > 0 ? now : null;
     }
+    if (job.inFlight.length === 0) {
+      job.queueReadyAt = null;
+      job.headWaitingAt = null;
+      job.tailWaitingAt = null;
+      this.stopPoll(job);
+    }
   }
 
   /** Trace a job that nothing prices on the spot, a strip and a wait at a time. A
    * cheap picture is finished within this call, in a handful of strips. A strip of
-   * more than {@link SURFACE_STRIP_SYNC_ESCAPE_MS} says that this one is not cheap:
-   * its time becomes the job's first price. True if the job goes on that way. */
+   * more than {@link SURFACE_STRIP_SYNC_ESCAPE_MS}, or a turn that has used
+   * its total budget, seeds the job's first price and yields the rest of the
+   * picture back to the pipelined pump. True if the job changes pace. */
   private collapse(job: StripJob, target: Target): boolean {
     const { card, page } = this;
+    const deadline = page.now() + SURFACE_STRIP_SYNC_TURN_MS;
     let lastMs: number | null = null;
     let escaped = false;
     for (;;) {
@@ -407,7 +482,7 @@ export class StripQueue<Target> {
           `[surfperf] heavy strip px=${strip.px} ms=${lastMs.toFixed(0)}`,
         );
       }
-      if (lastMs > SURFACE_STRIP_SYNC_ESCAPE_MS) {
+      if (lastMs > SURFACE_STRIP_SYNC_ESCAPE_MS || page.now() >= deadline) {
         job.msPerPxEstimate = marginalMs(lastMs) / Math.max(1, strip.px);
         escaped = true;
         break;
@@ -429,7 +504,7 @@ export class StripQueue<Target> {
     job: StripJob,
     target: Target,
     spendCeilingMs: number,
-  ): Exclude<DrainOutcome, "cancelled"> {
+  ): Exclude<DrainOutcome, "cancelled" | "cancel-timeout"> {
     for (;;) {
       const { done, lost } = this.pump(job, target);
       if (lost) return "context-lost";
@@ -462,20 +537,25 @@ export class StripQueue<Target> {
       cancelled?: () => boolean;
     },
   ): Promise<Exclude<DrainOutcome, "ceiling">> {
-    for (;;) {
+    while (hooks.cancelled?.() !== true) {
       const { done, lost } = this.pump(job, target);
       if (lost) return "context-lost";
       if (done) return "done";
       hooks.onProgress?.(stripJobCoverage(job));
       await this.page.turn();
-      if (hooks.cancelled?.() === true) break;
     }
     // What is submitted cannot be recalled. It draws into a target of the export's
-    // size, which the next picture resizes, and its time belongs to this job and not
-    // to the live one that comes after.
+    // size, which the next picture resizes. Wait for it unless the card stops
+    // reporting. Keep any outstanding fences for the next job's queue budget.
+    const deadline = this.page.now() + SURFACE_STRIP_CANCEL_WAIT_MS;
     while (job.inFlight.length > 0) {
-      await this.page.turn();
       this.collect(job);
+      if (job.inFlight.length === 0) break;
+      if (this.page.now() >= deadline) {
+        this.poolBacklog(job);
+        return "cancel-timeout";
+      }
+      await this.page.turn();
     }
     return "cancelled";
   }
@@ -489,7 +569,9 @@ export class StripQueue<Target> {
 
   /** Keep what a dropped job still has on the card for the next one to take over. */
   poolBacklog(job: StripJob | null): void {
-    if (!job || job.inFlight.length === 0) return;
+    if (!job) return;
+    this.stopPoll(job);
+    if (job.inFlight.length === 0) return;
     const busyMark = job.busyMark ?? this.page.now();
     const pool = (this.backlog ??= {
       entries: [],
