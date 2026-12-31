@@ -148,7 +148,8 @@ Its path on WebGPU, and Real light. The path on WebGL is in
 - `surface-compute-frame-buffers.ts` — the per-frame buffers and their one
   owner: kept while they fit, replaced whole, released exactly once, a
   half-made set disposed of where it failed, and the device's allocation
-  errors turned into `SurfaceComputeFrameSizeError`.
+  errors turned into `SurfaceComputeFrameSizeError`. Both error scopes pop
+  before yielding, including when a buffer or bind group creation throws.
 - `surface-compute-bindings.ts` — every bind group over a frame's buffers, a
   joint frame's per-sample arena ranges included; the sources are read at each
   call, since a swap and a new backdrop replace them.
