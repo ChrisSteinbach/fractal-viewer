@@ -383,7 +383,8 @@ cosh 2y`, `cosh 2y − cos 2x` and their hyperbolic swaps). Parameterless,
 - `variation-params.ts` — what an absent or out-of-domain parameter means:
   one resolver and classic value per parametric flam3 warp, the pre-affine
   coupling and the `pre_blur` weight. Read by both dimensions, the GPU
-  packers, the editor and `.flame` I/O.
+  packers, the editor and `.flame` I/O. The editor and Evolve read the
+  asymmetric flam3 slider floors from `FLAM3_VARIATION_FLOORS`.
 - `variation-families.ts` — the type guards and active-entry lists the
   composers and the analyzers' named refusals share; `isActiveVariation`.
 - `variation-constants.ts` — `EPS`, `FLAM3_EPS`, `TWO_PI` for both

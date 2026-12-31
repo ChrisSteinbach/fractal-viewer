@@ -10,6 +10,28 @@ import { clamp } from "./vec";
  * from here.
  */
 
+/** Floors shared by the editor and Evolve for these asymmetric flam3 spans.
+ * Imported values outside the spans remain valid authored parameters. */
+export const FLAM3_VARIATION_FLOORS = {
+  superShapeM: 0,
+  superShapeN1: -2,
+  superShapeN2: -2,
+  superShapeN3: -2,
+  superShapeHoles: -1,
+  flowerPetals: 0,
+  flowerHoles: -1,
+  blobLow: -1,
+  blobHigh: -1,
+  blobWaves: 0,
+  ngonSides: -4,
+  ngonPower: -2,
+  ngonCorners: -6,
+  ngonCircle: -1,
+  pieSlices: -6,
+  conicEccentricity: 0,
+  conicHoles: -1,
+} as const;
+
 /* ---- the parametric julia family and curl --------------------------- */
 
 /** The julian/juliascope classic power. An absent `Variation.julianPower`

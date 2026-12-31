@@ -115,8 +115,13 @@ import type { Transform } from "../shape/types";
  * each trait may go. And a Menger carve or a sphairahedron is varied instead of
  * the maps that it hides ({@link mutateSubject}). Version 16 nodes refuse rather
  * than re-derive.
+ *
+ * Version 18 uses each asymmetric flam3 slider's lower bound when nudging
+ * its parameter, including the 17 spans previously treated as symmetric.
+ * A value already outside the span can still move inwards from its source.
+ * Version 17 nodes refuse rather than re-derive.
  */
-export const SEEDED_MUTATION_ALGORITHM_VERSION = 17 as const;
+export const SEEDED_MUTATION_ALGORITHM_VERSION = 18 as const;
 
 export type SeededMutationAlgorithmVersion =
   typeof SEEDED_MUTATION_ALGORITHM_VERSION;

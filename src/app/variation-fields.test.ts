@@ -10,10 +10,11 @@ import { variationFields } from "./variation-fields";
  * from its first day, and fails them until a morph, a saved scene and a mutation each
  * carry it. */
 const SETTINGS = VARIATION_TYPES.flatMap((type) =>
-  variationFields({ type, weight: 1 }).map(({ key, classic, max }) => ({
+  variationFields({ type, weight: 1 }).map(({ key, classic, min, max }) => ({
     type,
     key,
     classic,
+    min,
     max,
   })),
 );
@@ -117,6 +118,30 @@ describe("a setting of a variation in a mutation", () => {
       expect(Math.max(...(mutants as number[]))).toBe(max);
     },
   );
+
+  it.each(SETTINGS)(
+    "$type $key goes no lower than the panel does",
+    ({ type, key, min }) => {
+      const lowest: Variation = { type, weight: 1, [key]: min };
+
+      const mutants = SEEDS.map(
+        (seed) => jitterVariationEntry(mulberry32(seed), lowest, 1)[key],
+      );
+
+      expect(Math.min(...(mutants as number[]))).toBe(min);
+    },
+  );
+
+  it("nudges imported negative flower petals towards the slider span from their authored value", () => {
+    const flower: Variation = { type: "flower", weight: 1, flowerPetals: -0.5 };
+    const petals = SEEDS.map(
+      (seed) => jitterVariationEntry(mulberry32(seed), flower, 1).flowerPetals!,
+    );
+
+    expect(Math.min(...petals)).toBe(-0.5);
+    expect(Math.max(...petals)).toBeGreaterThan(-0.5);
+    expect(Math.max(...petals)).toBeLessThan(0);
+  });
 
   it.each(SETTINGS)(
     "$type $key stays where it is at a spread of nothing",
