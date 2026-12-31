@@ -11,6 +11,8 @@ does. No single change has to pay for it: it comes after a set amount of change.
 - **It is due after 25 merged pull requests** since the last one. That was a week at
   the pace of December 2026, and in a quiet month it is never. `npm test` says so
   when the tests are through, and so does the run of every pull request.
+- **Whoever is at work then tells the owner**, in the message that ends the work.
+  Nothing else does, so it would pass unnoticed.
 - **It holds nothing up.** It says something about the project, and nothing about the
   change that is about to be merged or deployed.
 
@@ -21,6 +23,11 @@ in the last column of the results below.
 
 A session that did not write the code it looks at. Whoever has just built something
 knows why it is the way it is, and no longer sees what that costs.
+
+The owner starts it with "Do the health check in docs/health-check.md", in a copy of
+the project of its own (a git worktree). Nothing else may be at work on the computer
+meanwhile, or the tests and browser checks below can fail falsely. The first one took
+two hours.
 
 ## How
 
