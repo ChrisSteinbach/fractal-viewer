@@ -69,7 +69,7 @@ How the app chooses an engine for Surface, and its session, progress and picture
   blocks that replace the transforms (their wordings, session and render-mode
   refusals), `-forward.ts` the escape-time and Mandelbulb routes tried when the
   attractor tracer refuses, `-capacity.ts` the authored source budget and the
-  record and chain-link ceilings, `-engine.ts` the compute-or-WebGL choice,
+  record, chain-link and xaos state ceilings, `-engine.ts` the compute-or-WebGL choice,
   `-twist.ts` the chain twist's gate, `-types.ts` the vocabulary. The gate is
   document in, `{status, note, kind}` out — the routing across
   the five analyzers TESTABLE instead of an untestable closure inside
@@ -79,7 +79,10 @@ How the app chooses an engine for Surface, and its session, progress and picture
   name: a chain twist and a Menger carve have the same fields, and in a list of
   twelve arguments Glass once handed one over as the other. `kind` is
   what a session's plan goes by too, so the button and the session cannot
-  disagree. `surface-block-leg.ts` reads it
+  disagree. A live xaos graph may have up to 24 active maps and emitters in
+  either dimension on either engine. Each base transform contributes one
+  state, and the gate uses the builder's limit before pricing engine records.
+  `surface-block-leg.ts` reads the route
   per sample of a block leg. `surfaceComputePreferred` is the plain-IFS
   routing beside it: where WebGPU is up, a fold, a fold final, a lighting
   rig, the `?surfacecompute` hatch or a descent record count past the

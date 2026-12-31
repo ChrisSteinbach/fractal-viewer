@@ -2,11 +2,16 @@
  * What a document costs a tracer: authored shape source, records and chain
  * links against each engine's ceilings.
  */
-import { dedupeScheduleTransforms } from "../bounds/surface-de-transforms";
+import {
+  dedupeScheduleTransforms,
+  isActive,
+} from "../bounds/surface-de-transforms";
+import { MAX_SURFACE_CHAOS_STATES } from "../bounds/surface-de-inverses";
 import {
   buildScheduleTable,
   effectiveSymmetryOrder,
   resolveScheduleDepth,
+  systemHasChaos,
 } from "../chaos/chaos-game-prepare";
 import { transformHasEmitter } from "../chaos/chaos-game-emitters";
 import { shapeSdfSource } from "../shape/shapes";
@@ -203,7 +208,7 @@ export function withSurfaceShapeSourceBudget(
  * (both tracers sweep kaleidoscope sectors instead of expanding them into
  * slots, so order costs nothing). */
 export function activeMapCount(transforms: Transform[]): number {
-  return transforms.filter((t) => (t.weight ?? 1) > 0).length;
+  return transforms.filter(isActive).length;
 }
 
 /** Storage records used by a condensation descent: recursive maps occupy one
@@ -335,6 +340,12 @@ export function descentRecordRefusal(
   fourD: boolean,
   computeAvailable: boolean,
 ): string | null {
+  if (systemHasChaos(transforms)) {
+    const active = activeMapCount(transforms);
+    if (active > MAX_SURFACE_CHAOS_STATES) {
+      return `${active} active maps with xaos exceed Surface's limit of ${MAX_SURFACE_CHAOS_STATES}. Disable some maps or remove xaos.`;
+    }
+  }
   const records = surfaceDescentRecordCount(transforms, symmetry, schedule);
   const webglCap = fourD ? SURFACE4_MAX_MAPS : SURFACE_MAX_RECORDS;
   if (records <= webglCap) return null;
