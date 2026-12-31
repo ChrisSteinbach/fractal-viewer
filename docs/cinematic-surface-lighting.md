@@ -231,6 +231,27 @@ difference 0.64/255 with the new starting rig and 0.47/255 with default
 lighting. But the lit WebGL settle took 119.5 s against 8.0 s on compute and
 4.6 s for WebGL with default lighting.
 
+## Stable shadows with jumping distance bounds
+
+Sphere inversion and sphairahedra use conservative distance bounds. When
+successive samples jump upward, triangulating the space between them can
+produce zero clearance on a clear ray. In Cube Pearls this drew comb bands
+on the floor and across the balls. Hexagram Orb and Quasi-Sphere showed rings
+on the floor.
+
+The shared GLSL and WGSL shadow march triangulates while the distance bound
+falls. A level or rising bound contributes its own angular clearance. The
+CPU oracle and both shader dialects cover a clear ray whose bound jumps from
+0.1 to 0.4. The thin-plate test still holds the partial penumbra.
+
+Matched Cube Pearls pictures on the RX 7900 XTX used the starter rig, a 720×480
+viewport and the saved preset view. In the 145×52 floor crop, the share of
+pixels with an absolute horizontal second difference over four luma levels
+fell from 4.4% to 0.07% in WebGPU and WebGL. The browser check measures this
+crop after the picture settles. The 3D sphere-inversion shader with authored
+lights and finishes grew from 51,441 to 51,464 bytes. The largest GLSL variant
+in the digest matrix grew from 77,899 to 77,922 bytes.
+
 ## THE PARTICIPATING MEDIUM WAS REMOVED — 10 September 2026
 
 **Everything below this section describes a feature that shipped with a

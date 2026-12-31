@@ -18,7 +18,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     globals: true,
-    include: ["scripts/**/*.harness.ts"],
+    include: ["scripts/*.harness.ts"],
     testTimeout: 900_000,
     reporters: ["default"],
   },

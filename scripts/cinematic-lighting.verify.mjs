@@ -6,7 +6,8 @@
  *     --engine=compute --size=256 --export=none --checks=appearance
  *
  * Defaults: both engines, cathedral/Balloon/simple non-flat 4D, 256 square,
- * full authored AA, edit/restore/cancel checks, and untiled+tiled PNGs. Narrow
+ * full authored AA, edit/restore/cancel checks, and untiled+tiled PNGs. Cube
+ * Pearls also checks the shadow penumbra in a fixed 720×480 floor crop. Narrow
  * the flags while diagnosing. `--samples=N` is explicitly diagnostic and is
  * recorded; only an unoverridden run qualifies the authored sampling budget.
  * GPU work is serial. Run on a quiet machine with a verified display cookie.
@@ -38,6 +39,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { decodePng } from "./lib/pattern-release-artifacts.mjs";
 import {
   launchSurfaceBrowser,
   PINNED_GRID,
@@ -70,7 +72,8 @@ for (const raw of process.argv.slice(2)) {
   else if (Object.hasOwn(args, key) && value !== undefined) args[key] = value;
   else throw new Error(`Unknown or incomplete option ${raw}`);
 }
-assert(["all", "cathedral", "balloon-cavern", "slice4"].includes(args.scene));
+const SCENES = ["cathedral", "balloon-cavern", "slice4", "cube-pearls"];
+assert(["all", ...SCENES].includes(args.scene));
 assert(["both", "compute", "webgl"].includes(args.engine));
 assert(["none", "single", "tiled", "both"].includes(args.export));
 assert(["all", "appearance"].includes(args.checks));
@@ -413,6 +416,86 @@ async function memory(page) {
       : null,
     heartbeat: window.__cinematicHeartbeat,
   }));
+}
+
+/** Count abrupt changes in slope along rows of a floor-only patch. The
+ * comb bands covered 4.4% of this crop on both engines before the fix.
+ */
+function pearlFloorComb({ data, width, height }) {
+  assert.equal(width, 720);
+  assert.equal(height, 480);
+  const luma = (x, y) => {
+    const i = 4 * (y * width + x);
+    return Math.round(
+      0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2],
+    );
+  };
+  let comb = 0;
+  let count = 0;
+  let min = 255;
+  let max = 0;
+  for (let y = 415; y < 467; y++) {
+    for (let x = 326; x < 469; x++) {
+      const current = luma(x, y);
+      min = Math.min(min, current);
+      max = Math.max(max, current);
+      if (Math.abs(luma(x - 1, y) - 2 * current + luma(x + 1, y)) > 4) comb++;
+      count++;
+    }
+  }
+  return { combFraction: comb / count, span: max - min };
+}
+
+async function runPearlShadowCase(browser, engine) {
+  const scene = "cube-pearls";
+  const label = `${scene}-${engine}`;
+  const row = { scene, engine, status: "running", errors: [] };
+  report.cases.push(row);
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 720, height: 480 },
+    deviceScaleFactor: 1,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => row.errors.push(error.message));
+  try {
+    await boot(page, engine);
+    await uiValue(page, "#presetSelect", "inversionCubePearls");
+    await settled(page, engine, `${label}/preset`);
+    await uiValue(page, "#floorEnabledCheckbox", true, true);
+    await uiValue(page, "#surfaceRigEnabled", true, true);
+    const { document } = await savedDocument(page);
+    assert.equal(document.groundPlane, true, `${label}: floor is missing`);
+    await boot(page, engine, encode({ ...document, openIn: "surface" }));
+    await settled(page, engine, label);
+    const bytes = await screenshot(page, `${label}.png`);
+    row.floor = pearlFloorComb(await decodePng(page, bytes));
+    const { combFraction, span } = row.floor;
+    assert(span > 15, `${label}: the floor crop is flat (${span} levels)`);
+    assert(
+      combFraction < 0.012,
+      `${label}: ${(100 * combFraction).toFixed(2)}% of the crop has abrupt bands`,
+    );
+    assert.deepEqual(row.errors, [], `${label}: page errors`);
+    row.status = "pass";
+    log(
+      `${label}: floor comb ${(100 * combFraction).toFixed(2)}%, span ${span}`,
+    );
+  } catch (error) {
+    row.status = "fail";
+    row.failure = error.stack ?? String(error);
+    await screenshot(page, `${label}-failure.png`).catch(() => {});
+    log(`${label}: FAIL ${error.message}`);
+  } finally {
+    row.settles = settleProbes;
+    settleProbes = [];
+    await writeFile(
+      path.join(args.out, `${label}.report.json`),
+      JSON.stringify(row, null, 2),
+    );
+    await context.close();
+  }
 }
 
 async function runCase(browser, scene, engine) {
@@ -769,9 +852,7 @@ try {
   const browserCdp = await browser.newBrowserCDPSession();
   report.browserGpu = (await browserCdp.send("SystemInfo.getInfo")).gpu;
   await browserCdp.detach();
-  for (const scene of args.scene === "all"
-    ? ["cathedral", "balloon-cavern", "slice4"]
-    : [args.scene]) {
+  for (const scene of args.scene === "all" ? SCENES : [args.scene]) {
     for (const engine of args.engine === "both"
       ? ["compute", "webgl"]
       : [args.engine]) {
@@ -787,7 +868,8 @@ try {
         report.skipped = [...(report.skipped ?? []), { scene, engine, reason }];
         continue;
       }
-      await runCase(browser, scene, engine);
+      if (scene === "cube-pearls") await runPearlShadowCase(browser, engine);
+      else await runCase(browser, scene, engine);
     }
   }
   report.verdict = report.cases.every((row) => row.status === "pass")

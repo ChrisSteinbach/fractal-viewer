@@ -117,10 +117,10 @@ const colorValid = (v: Vec3): boolean =>
 
 /** The visible fraction of a disk of `radius` centred at `to`, seen from
  * `from`: the narrowest angular clearance any surface leaves the centre
- * ray, in units of the disk's angular radius, each step triangulating its
- * closest approach with the last (Quilez's improved soft shadow), mapped
- * through smoothstep. Reaching the emitter is tested before contact, and
- * the segment's last radius is never scored, so geometry behind the
+ * ray, in units of the disk's angular radius, mapped through smoothstep.
+ * Triangulate the closest approach while the bound falls. A rising bound
+ * scores its own angular clearance. Reaching the emitter is tested before
+ * contact, and the segment's last radius is never scored, so geometry behind the
  * emitter cannot shadow it. Contact within `epsilon` is a full shadow;
  * exhaustion and nonfinite estimates refuse and never leak light. The
  * caller lifts a surface origin off the surface. */
@@ -172,7 +172,7 @@ export function traceLightVisibility(
     }
     if (d <= epsilon) return result("occluded");
     if (length - t > radius) {
-      const y = (d * d) / (2 * previous);
+      const y = d < previous ? (d * d) / (2 * previous) : 0;
       const closest = Math.sqrt(Math.max(d * d - y * y, 0));
       clearance = Math.min(
         clearance,

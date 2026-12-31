@@ -79,6 +79,18 @@ describe("finite DE light visibility", () => {
     expect(open.fraction).toBe(1);
   });
 
+  it("keeps a clear ray lit across a jump in the distance bound", () => {
+    const result = traceLightVisibility(
+      (p) => (p[2] < 0.05 ? 0.1 : 0.4),
+      [0, 0, 0],
+      [0, 0, 2],
+      0.4,
+      options,
+    );
+    expect(result.status).toBe("visible");
+    expect(result.fraction).toBe(1);
+  });
+
   it("does not invent visibility when its work budget runs out", () => {
     const result = traceLightVisibility(
       () => 0.002,

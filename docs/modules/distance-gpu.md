@@ -31,6 +31,10 @@ The suffixes below all follow `surface-de-gpu-`.
   the default entry, which `entry` adapts for cinematic or Real light.
   `header` emits the WGSL types and bindings. `assemble` combines these
   pieces and selects the Glass field or complete Surface program.
+- `surface-lighting-shader.ts` emits the authored shadow march for both
+  dimensions and shader dialects. Its penumbra triangulates falling distance
+  bounds and uses direct angular clearance on rising or level bounds. See
+  [cinematic lighting](../cinematic-surface-lighting.md#stable-shadows-with-jumping-distance-bounds).
 
 ## Layout and measured decisions
 
