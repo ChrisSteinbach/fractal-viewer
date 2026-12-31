@@ -1,8 +1,94 @@
 // @vitest-environment jsdom
 import { Ui } from "./ui";
 import { usePanelMarkup, noopHandlers } from "./ui-panel.fixture";
+import {
+  createDescribeSession,
+  type DescribeSessionDeps,
+} from "./describe-session";
+import type { ShortenOutcome } from "./shorten-url";
+import { initialState } from "./state-initial";
 
 usePanelMarkup();
+
+describe("Describe scene link", () => {
+  function dialog() {
+    const ui = new Ui(document);
+    const meshScene = vi.fn(() => false);
+    const pending: ((outcome: ShortenOutcome) => void)[] = [];
+    const linkToScreen = vi
+      .fn<DescribeSessionDeps["linkToScreen"]>()
+      .mockReturnValueOnce({
+        url: "https://example.test/scene/first",
+        renderMode: "flame",
+      })
+      .mockReturnValueOnce({
+        url: "https://example.test/scene/second",
+        renderMode: "surface",
+      });
+    const { handlers } = createDescribeSession({
+      state: () => initialState(true),
+      meshScene,
+      linkToScreen,
+      shorten: () => new Promise((resolve) => pending.push(resolve)),
+      copy: () => Promise.resolve(true),
+      ui,
+    });
+    ui.bind({ ...noopHandlers(), ...handlers });
+    return {
+      meshScene,
+      pending,
+      linkToScreen,
+      open: () => document.getElementById("describeSceneBtn")!.click(),
+      close: () => document.getElementById("describeCloseBtn")!.click(),
+      checkbox: document.querySelector<HTMLInputElement>(
+        "#describeIncludeLink",
+      )!,
+      text: document.querySelector<HTMLTextAreaElement>("#describeText")!,
+      count: document.getElementById("describeChars")!,
+    };
+  }
+
+  it("reopens unchecked and adds the current link on the next opt-in", async () => {
+    const view = dialog();
+    view.open();
+    view.checkbox.click();
+    expect(view.text.value).toMatch(/https:\/\/example\.test\/scene\/first$/);
+    expect(view.count.textContent).toContain("link opens in Flame");
+    view.close();
+
+    view.open();
+    expect(view.checkbox.disabled).toBe(false);
+    expect(view.checkbox.checked).toBe(false);
+    expect(view.text.value).not.toContain("https://");
+    expect(view.count.textContent).toMatch(/^\d+ characters$/);
+    expect(view.linkToScreen).toHaveBeenCalledOnce();
+    view.pending[0]({ ok: true, shortUrl: "https://example.test/short/first" });
+    await Promise.resolve();
+    expect(view.text.value).not.toContain("https://");
+
+    view.checkbox.click();
+    expect(view.text.value.match(/https:\/\/\S+/g)).toEqual([
+      "https://example.test/scene/second",
+    ]);
+    expect(view.count.textContent).toContain("link opens in Surface");
+    expect(view.linkToScreen).toHaveBeenCalledTimes(2);
+  });
+
+  it("reopens with a disabled, cleared checkbox when the next scene uses a mesh", () => {
+    const view = dialog();
+    view.open();
+    view.checkbox.click();
+    expect(view.checkbox.checked).toBe(true);
+    view.close();
+
+    view.meshScene.mockReturnValue(true);
+    view.open();
+    expect(view.checkbox.disabled).toBe(true);
+    expect(view.checkbox.checked).toBe(false);
+    expect(view.text.value).not.toContain("https://");
+    expect(view.linkToScreen).toHaveBeenCalledOnce();
+  });
+});
 
 describe("Ui toast", () => {
   function toastEl(): HTMLElement {

@@ -111,6 +111,7 @@ export class PanelDialogs {
    * `describe.ts` + main.ts, and this layer never reads state.
    */
   openDescribe(): void {
+    this.describeIncludeLink.checked = false;
     this.describeModal.classList.remove("hidden");
     this.focus.trap(this.describeModal, this.describeCloseBtn, () =>
       this.closeDescribe(),
