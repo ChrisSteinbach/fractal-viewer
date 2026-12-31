@@ -283,11 +283,9 @@ async function copy(browser, dim, scene) {
   }
   await click(page, "describeSceneBtn");
   await set(page, "#describeIncludeLink", true);
-  const text = await page.evaluate(
-    () => document.getElementById("describeText").value,
-  );
+  const description = () => page.locator("#describeText").inputValue();
   assert.equal(
-    decodeDocumentHash(text)?.openIn,
+    decodeDocumentHash(await description())?.openIn,
     "glass",
     `${dim}: the link in a description`,
   );
@@ -298,6 +296,16 @@ async function copy(browser, dim, scene) {
     /opens in Glass/,
     `${dim}: and the note below it`,
   );
+  await click(page, "describeCloseBtn");
+  await click(page, "describeSceneBtn");
+  assert.equal(await page.locator("#describeIncludeLink").isChecked(), false);
+  assert(
+    !(await description()).includes("#v1="),
+    `${dim}: reopened without a link`,
+  );
+  assert(await page.locator("#linkRendererToggle").isChecked());
+  await set(page, "#describeIncludeLink", true);
+  assert.equal(decodeDocumentHash(await description())?.openIn, "glass");
   await context.close();
   log(`${dim}: Copy link asks for the renderer on screen when it is told to`);
 }

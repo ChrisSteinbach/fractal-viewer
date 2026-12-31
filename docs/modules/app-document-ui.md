@@ -270,7 +270,8 @@ App state, the scene document's persistence and libraries, timelines, import/exp
 - `scalar-controls.ts` binds the `control-spec.ts` table: exact numeric
   companions, listeners, sync from state and availability.
 - `help-box.ts` lists the canvas gestures for the renderer and selection.
-- `panel-dialogs.ts` opens About and Describe; both are pure view.
+- `panel-dialogs.ts` opens About and Describe. Each Describe opening clears the
+  scene-link checkbox to match the new session's opt-in.
 - `scene-file-actions.ts` covers the file and collection buttons, Copy link
   and the renderer its link opens in.
 - `preset-menu.ts` is the "Replace with preset" menu and the Real light scenes
