@@ -447,7 +447,10 @@ Its path on WebGPU, and Real light. The path on WebGL is in
   a smaller one saves. Finer copies go around what the last picture saw, of
   whatever kind it was (`rested`), or what a look around finds once the camera
   has STRAYED from that: behind a wall, a copy planned from what lay before it
-  lets light leak through.
+  lets light leak through. Inside the coarsest grid, a moving view uses two
+  thirds as many cells across the image height and twice the paths per cell,
+  within the existing path ceiling and cell-count floor. Both dimensions use
+  the same policy.
 - `real-light-jobs.ts` — hands real light's work to the GPU in short jobs, one
   running while the next waits, keeps their times and the buffers they share.
   Where the browser lets it read the GPU's own clock, that clock's times

@@ -459,8 +459,32 @@ is off by 2.5 and 2.3 levels and takes 68 and 48 ms a picture inside; the
 Hyper-Menger Sponge is off by 4.4 and 2.4, at worst by 17 and 9, and takes 145
 and 58 ms.
 
-What stays off there is the light. It comes in through small openings, which 64
-paths find or miss, so walls look blotchy until the view rests.
+Light in a sponge comes in through small openings, which 64 paths can miss.
+Inside the coarse copy's bounds, a moving view uses two thirds as many cells
+across the image height and twice the base paths in each. The 12-cell minimum
+and 256-path limit still apply. The direct shadow tests and front-side cell
+weights are the same in both dimensions.
+
+MEASURED on the RX 7900 XTX, at 480 × 300, over three paired 60-frame flights per
+scene. Eye `(0.225, 0.12, 2.4 × 0.97^i)` for `i = 1…60`, looking along
+`(0.48, −0.2, −1)` with a 60° field of view and zero exposure stops. The
+Hyper-Menger uses the identity rotor and a thin slice at world
+`w = 0.7497713763`. Error is the mean absolute difference of 16 × 16 block RGB
+averages against matched uncompressed clip frames, including the partial
+bottom-origin blocks. Each row shows the median of the runs. Times are moving
+frame wall times, in ms.
+
+| Scene             | Exterior error, first ten | Interior error, last ten | Interior median ms | Whole flight median ms |
+| ----------------- | ------------------------: | -----------------------: | -----------------: | ---------------------: |
+| Menger Sponge     |               0.58 → 0.58 |              5.10 → 3.64 |        31.6 → 32.0 |            28.3 → 28.0 |
+| Hyper-Menger (4D) |               0.86 → 0.86 |              5.40 → 3.81 |        41.9 → 40.5 |            41.6 → 43.4 |
+
+Using 1,024 paths at the original cell density brought the interior error to
+0.76 and 1.86, with median interior frame times of 93 and 90 ms. Giving the
+existing refinement budget to newly visible cells brought the errors to 4.08
+and 3.42, with median times of about 42 and 57 ms. At 32 cells across and 128
+paths, the last ten frames needed about 18,400 and 17,000 cells, down from
+28,300 and 23,800.
 
 **Clips** are drawn from the same kind of cells, but nothing in them depends on
 how fast the computer is: 8 camera positions a pixel, 1,024 paths a cell, 64
