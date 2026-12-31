@@ -131,10 +131,23 @@ export class SurfaceComputeFrameResources {
     if (refusal !== null) throw new SurfaceComputeFrameSizeError(refusal);
     this.device.pushErrorScope("validation");
     this.device.pushErrorScope("out-of-memory");
-    const buffers = this.ensure(rays, sampleSlots);
-    const oom = await this.device.popErrorScope();
-    const validation = await this.device.popErrorScope();
-    const error = oom ?? validation;
+    let buffers: SurfaceComputeFrameBuffers | undefined;
+    let error: GPUError | null;
+    try {
+      buffers = this.ensure(rays, sampleSlots);
+    } finally {
+      // Pop in stack order before yielding to any other work on the device.
+      const [oom, validation] = await Promise.all([
+        this.device.popErrorScope(),
+        this.device.popErrorScope(),
+      ]).catch((cause: unknown) => {
+        // A failed ensure already disposed of its buffers and throws its cause.
+        if (!buffers) return [null, null];
+        this.release();
+        throw cause;
+      });
+      error = oom ?? validation;
+    }
     if (error) {
       // The buffers behind an error scope are invalid but still cached,
       // and a later (smaller) frame would happily reuse them — drop them

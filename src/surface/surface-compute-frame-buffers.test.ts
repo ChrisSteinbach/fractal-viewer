@@ -125,12 +125,15 @@ describe("SurfaceComputeFrameResources", () => {
     expect(timesDestroyed(buffers)).toEqual(buffers.map(() => 1));
   });
 
-  it("destroys a half-made set when a creation throws, and holds nothing", () => {
-    const { device, buffers } = fakeDevice({ failAt: 3 });
+  it("destroys the half-made set and unwinds only its scopes when a buffer creation throws", async () => {
+    const { device, buffers, scopes, submit } = fakeDevice({ failAt: 3 });
+    device.pushErrorScope("internal");
     const frames = new SurfaceComputeFrameResources(device, classic, groups);
-    expect(() => frames.ensure(100)).toThrow("no buffer");
+    await expect(frames.allocate(100)).rejects.toThrow("no buffer");
     expect(frames.current).toBeNull();
     expect(timesDestroyed(buffers)).toEqual([1, 1, 1]);
+    expect(scopes).toEqual(["internal"]);
+    expect(submit).not.toHaveBeenCalled();
     frames.release();
     expect(timesDestroyed(buffers)).toEqual([1, 1, 1]);
   });
@@ -162,14 +165,15 @@ describe("SurfaceComputeFrameResources", () => {
     expect(sizes(true) - sizes(false)).toBe(100 * 2 * (16 - 4));
   });
 
-  it("destroys the new buffers when their bind groups cannot be made", () => {
-    const { device, buffers } = fakeDevice();
+  it("destroys the new buffers and unwinds both scopes when a bind group creation throws", async () => {
+    const { device, buffers, scopes } = fakeDevice();
     const frames = new SurfaceComputeFrameResources(device, classic, () => {
       throw new Error("no bind group");
     });
-    expect(() => frames.ensure(100)).toThrow("no bind group");
+    await expect(frames.allocate(100)).rejects.toThrow("no bind group");
     expect(frames.current).toBeNull();
     expect(timesDestroyed(buffers)).toEqual(buffers.map(() => 1));
+    expect(scopes).toEqual([]);
   });
 
   it.each([
