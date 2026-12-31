@@ -84,8 +84,7 @@ Morphs, mutations and random systems.
 - `mutate-streams.ts` — the algorithm's version and its history, the lockable
   domains, the derived seed hash and the stream names. 3D and 4D maps share one
   draw sequence; the w block only adds `fourDExtension`'s stream.
-- `mutate-subject.ts` — the carve and sphairahedron child, and the unseeded
-  sphere-inversion block.
+- `mutate-subject.ts` — the seeded carve and sphairahedron child.
 - `mutation-needs.ts` — what a child has to keep for Surface to go on drawing
   its parent's kind of shape: strength 1 for a lone Mandelbulb, even scales
   where a shape trap has geometry, and maps that shrink space go on shrinking it

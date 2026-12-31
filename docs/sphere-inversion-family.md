@@ -908,20 +908,8 @@ their rows describe what a lift would need to make it READ.
   sound even within one arrangement: a length moving between two admitted
   values can pass through a refused one (a shell sphere through a generator
   centre, a seed entering one generator ball), and the depth is an integer.
-- **Mutation.** `mutateSphereInversionBlock` nudges only PRESENT continuous
-  lengths (radius fraction ±0.01 capped at kissing; seed size, thickness and
-  cut radius ±3%; cut offset ±0.02). It never moves the arrangement, kind,
-  depth or cut direction, and never writes an absent field. Every candidate
-  must resolve (8 attempts, then the block itself), and a refused block is
-  returned by reference. The `MorphSystem` mutation grid cannot carry a block
-  at all, so it can never materialize one. GENERATOR CENTRES ARE STRUCTURAL
-  and never move, a verdict the look study's jitter sweep decided rather than
-  one left to omission: perturbing a regular set measured as DECAY at every
-  amplitude sampled — intact to ~5–10% of an edge, degraded by 20%, dust by
-  35–50%, with the crossing itself draw-dependent — so a mutation that moved
-  centres could only damage the arrangement it was handed, and
-  irreproducibly. The registry growth changes none of this: the arrangement
-  is still one string the mutation never touches.
+- **Mutation.** Evolution Lab refuses sphere-inversion scenes in 3D and 4D.
+  The seeded mutation grid has no sphere-inversion block.
 - **Random.** `randomSystem` never rolls a block.
 - **Flame.** No mapping exists (a seed orbit is neither an xform list nor a
   variation). Export writes the preserved transform system byte-identically
