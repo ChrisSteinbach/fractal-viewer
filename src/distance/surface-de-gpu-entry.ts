@@ -50,7 +50,7 @@ export function buildEntry({
   const {
     slabCover,
     coveredProbe,
-    probeDe,
+    normalDe,
     latticeRadiusExpr,
     latticeFadeStartMultText,
     latticeCarrierArgs,
@@ -316,7 +316,7 @@ ${floorFog}
       normalStart,
       "  // Soft shadow: DE penumbra",
       entryStart,
-    ).replaceAll(`${probeDe}(`, "realLightTap(");
+    ).replaceAll(`${normalDe}(`, "realLightTap(");
     const floorText = groundPlane
       ? classicText(
           "  var floorAlbedo = params.groundAlbedo;",
@@ -473,7 +473,7 @@ fn realLightProbe(i: u32, pos: vec3f, t: f32, rd: vec3f, moving: bool, li: u32) 
   _ = realLightNormalOf(vec4f(0.0), pos, t, rd, li);
   let apart = max(shade.tracePixelEps * t, params.boundingRadius * 2.0e-4);
   realLightReach = select(1.0e30, 8.0 * apart, moving);
-  return ${probeDe}(realLightProbePoint, select(0.0, 0.1 * apart, moving), li);
+  return ${normalDe}(realLightProbePoint, select(0.0, 0.1 * apart, moving), li);
 }
 fn realLightNormal(pos: vec3f, t: f32, rd: vec3f, li: u32) -> vec3f {
   var probes: vec4f;

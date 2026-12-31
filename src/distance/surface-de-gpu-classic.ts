@@ -57,6 +57,7 @@ export function buildClassic({
   const {
     marchSample,
     probeDe,
+    normalDe,
     floorDe,
     marchRd,
     latticeRadiusExpr,
@@ -444,10 +445,10 @@ ${coverWinnerSeed}  let hi = surfaceDEHitInfo(pos, li);${finishLanesFetch}${
   // of dividing by ~zero.
   let h = max(shade.tracePixelEps * t, R * 2.0e-4);
   let e = vec2f(1.0, -1.0) * 0.5773;
-  let grad = e.xyy * ${probeDe}(pos + e.xyy * h, 0.0, li) +
-    e.yyx * ${probeDe}(pos + e.yyx * h, 0.0, li) +
-    e.yxy * ${probeDe}(pos + e.yxy * h, 0.0, li) +
-    e.xxx * ${probeDe}(pos + e.xxx * h, 0.0, li);
+  let grad = e.xyy * ${normalDe}(pos + e.xyy * h, 0.0, li) +
+    e.yyx * ${normalDe}(pos + e.yyx * h, 0.0, li) +
+    e.yxy * ${normalDe}(pos + e.yxy * h, 0.0, li) +
+    e.xxx * ${normalDe}(pos + e.xxx * h, 0.0, li);
   let n = select(-rd, normalize(grad), dot(grad, grad) > 1e-12);
   // Soft shadow: DE penumbra toward the light, started just off the
   // surface; near-black penumbras and leaving the sphere end early.${

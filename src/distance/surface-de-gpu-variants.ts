@@ -234,6 +234,7 @@ export function buildVariants({ settings }: { settings: SettingsSource }) {
   const coveredProbe = slabCover && mode === "shade";
   const probeDe =
     coveredProbe || probeWidth !== null ? "surfaceDEProbe" : "surfaceDE";
+  const normalDe = siCore && !optics ? "surfaceNormalDE" : probeDe;
   const floorDe = coveredProbe ? "surfaceDEFloorProbe" : probeDe;
   const W = `${width}u`;
   const arrays = [
@@ -706,6 +707,7 @@ ${open}                  let open = ${V}u(open0) + 2u * ${V}u(open1) + 4u * ${V}
     coverWinnerMarch,
     coveredProbe,
     probeDe,
+    normalDe,
     floorDe,
     W,
     arrays,

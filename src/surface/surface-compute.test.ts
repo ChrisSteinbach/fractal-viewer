@@ -2295,7 +2295,9 @@ describe("SurfaceComputeRenderer sphere-inversion targets", () => {
     expect(plain.shaderSources).toHaveLength(2);
     for (const source of plain.shaderSources) {
       expect(source).toContain("var<storage, read> siTable: array<vec4f>;");
-      expect(source).toContain("fn siEstimate(q: vec3f) -> SiResult");
+      expect(source).toMatch(
+        /fn siEstimate\(q: vec3f(?:, signedQuery: bool)?\) -> SiResult/,
+      );
     }
     plain.renderer.destroy();
     const floor = await createPaletteResourceHarness(false, {
@@ -2326,7 +2328,9 @@ describe("SurfaceComputeRenderer sphere-inversion targets", () => {
     expect(plain.bufferDescriptors.some((d) => d.size === 472_416)).toBe(true);
     expect(plain.shaderSources).toHaveLength(2);
     for (const source of plain.shaderSources) {
-      expect(source).toContain("fn siEstimate(q: vec4f) -> SiResult");
+      expect(source).toMatch(
+        /fn siEstimate\(q: vec4f(?:, signedQuery: bool)?\) -> SiResult/,
+      );
       expect(source).toContain("liftSphereInv4(");
     }
     plain.renderer.destroy();

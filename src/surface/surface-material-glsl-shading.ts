@@ -62,10 +62,17 @@ export const SURFACE_SHADING_GLSL = /* glsl */ `\
     // than dividing by ~zero.
     float h = max(uPixelEps * t, uBoundingRadius * 2.0e-4);
     vec2 e = vec2(1.0, -1.0) * 0.5773;
+#if SURFACE_SPHERE_INVERSION
+    vec3 grad = e.xyy * surfaceNormalDE(pos + e.xyy * h) +
+      e.yyx * surfaceNormalDE(pos + e.yyx * h) +
+      e.yxy * surfaceNormalDE(pos + e.yxy * h) +
+      e.xxx * surfaceNormalDE(pos + e.xxx * h);
+#else
     vec3 grad = e.xyy * surfaceDE(pos + e.xyy * h) +
       e.yyx * surfaceDE(pos + e.yyx * h) +
       e.yxy * surfaceDE(pos + e.yxy * h) +
       e.xxx * surfaceDE(pos + e.xxx * h);
+#endif
     vec3 n = dot(grad, grad) > 1e-12 ? normalize(grad) : -rd;
 
     // Base color by source. Sources 1-5 sample the LUT built CPU-side by

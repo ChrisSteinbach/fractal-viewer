@@ -249,7 +249,9 @@ describe("surfaceDeKernelWgsl sphere-inversion cores", () => {
     ] as const) {
       for (const mode of ["eval", "march", "shade"] as const) {
         const src = surfaceDeKernelWgsl(opts(core, mode));
-        expect(src).toContain(sphereInversionWgslSource(dim));
+        expect(src).toContain(
+          sphereInversionWgslSource(dim, mode === "shade" ? "normal" : false),
+        );
         expect(src).toContain(
           "@group(0) @binding(1) var<storage, read> siTable: array<vec4f>;",
         );
@@ -264,6 +266,25 @@ describe("surfaceDeKernelWgsl sphere-inversion cores", () => {
       "return siEstimate(liftSphereInv4(pIn)).d;",
     );
   });
+
+  it.each(["sphereInv", "sphereInv4"] as const)(
+    "%s uses the signed field only for ordinary, authored and Real light normal taps",
+    (core) => {
+      const lift = core === "sphereInv4" ? "liftSphereInv4(p)" : "p";
+      for (const extra of [{}, { lighting: true }, { finish: true }]) {
+        const source = surfaceDeKernelWgsl(opts(core, "shade", extra));
+        expect(source).toContain("let grad = e.xyy * surfaceNormalDE(");
+        expect(source).toContain(`let res = siEstimate(${lift}, true);`);
+        expect(source).toContain(`let res = siEstimate(${lift}, false);`);
+        expect(source).toContain("(hh - surfaceDE(pos + n * hh");
+      }
+      const real = surfaceDeKernelWgsl(
+        opts(core, "shade", { realLight: true }),
+      );
+      expect(real).toContain("let grad = e.xyy * realLightTap(");
+      expect(real).toContain("return surfaceNormalDE(realLightProbePoint,");
+    },
+  );
 
   it("declares the header at the variant block and keeps the plane block's frozen offset through the pads", () => {
     const plane3 = surfaceDeKernelWgsl(

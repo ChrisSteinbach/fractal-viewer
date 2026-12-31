@@ -1,4 +1,7 @@
-import { sphereInversionWgslSource } from "./surface-sphere-inversion-gpu";
+import {
+  SPHERE_INVERSION_SIGNED_VALUE_WGSL,
+  sphereInversionWgslSource,
+} from "./surface-sphere-inversion-gpu";
 
 import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
@@ -11,8 +14,18 @@ export function sphereInvSource(
   { settings }: KernelContext,
   lift: string,
 ): KernelCore {
-  const { workgroupSize, opts, core, core4, siCore, optics, siExactNormal } =
-    settings;
+  const {
+    workgroupSize,
+    opts,
+    mode,
+    core,
+    core4,
+    siCore,
+    optics,
+    siExactNormal,
+  } = settings;
+  const shadeNormals = mode === "shade" && !optics;
+  const unsignedArg = shadeNormals ? ", false" : "";
 
   // The SPHERE-INVERSION hit-info (decision 6): one siEstimate, whose
   // bookkeeping already names the winning term. "By Transform" colours by
@@ -23,7 +36,7 @@ export function sphereInvSource(
   // sheets = the binding seed member (0 for a wall, gap ball or pole).
   const siHitInfoText = /* wgsl */ `fn surfaceDEHitInfo(p: vec3f, li: u32) -> SurfaceHitInfo {
   var info = SurfaceHitInfo(0, 0.0, 1.0, 1.0, 0.0);
-  let res = siEstimate(${core === "sphereInv4" ? "liftSphereInv4(p)" : "p"});
+  let res = siEstimate(${core === "sphereInv4" ? "liftSphereInv4(p)" : "p"}${unsignedArg});
   let generation = siGeneration(res);
   let member = siSeedMember(res);
   info.firstChoice = i32(generation);
@@ -37,11 +50,19 @@ export function sphereInvSource(
   return info;
 }`;
   const siDescentText = siCore
-    ? /* wgsl */ `${sphereInversionWgslSource(core4 ? 4 : 3, optics, siExactNormal, opts.sphereInversionShape, opts.sphereInversionWorkgroupTable ? { vec4s: opts.sphereInversionWorkgroupTable, stride: workgroupSize } : undefined)}
+    ? /* wgsl */ `${sphereInversionWgslSource(core4 ? 4 : 3, shadeNormals ? "normal" : optics, siExactNormal, opts.sphereInversionShape, opts.sphereInversionWorkgroupTable ? { vec4s: opts.sphereInversionWorkgroupTable, stride: workgroupSize } : undefined)}
 ${lift}
 fn surfaceDE(pIn: vec3f, cutoff: f32, li: u32) -> f32 {
-  return siEstimate(${core === "sphereInv4" ? "liftSphereInv4(pIn)" : "pIn"}).d;
+  return siEstimate(${core === "sphereInv4" ? "liftSphereInv4(pIn)" : "pIn"}${unsignedArg}).d;
+}${
+        shadeNormals
+          ? `
+fn surfaceNormalDE(p: vec3f, cutoff: f32, li: u32) -> f32 {
+  let res = siEstimate(${core4 ? "liftSphereInv4(p)" : "p"}, true);
+  return ${SPHERE_INVERSION_SIGNED_VALUE_WGSL};
 }`
+          : ""
+      }`
     : "";
   return {
     rawCoreHitInfoText: siHitInfoText,

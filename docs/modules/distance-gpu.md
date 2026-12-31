@@ -35,6 +35,9 @@ The suffixes below all follow `surface-de-gpu-`.
   dimensions and shader dialects. Its penumbra triangulates falling distance
   bounds and uses direct angular clearance on rising or level bounds. See
   [cinematic lighting](../cinematic-surface-lighting.md#stable-shadows-with-jumping-distance-bounds).
+- Opaque sphere-inversion normals read the signed field in the displayed
+  slice. March, shadow and occlusion queries read `SiResult.d`. See the
+  [sphere-inversion family record](../sphere-inversion-family.md#transported-clearance-for-opaque-surface-normals).
 
 ## Layout and measured decisions
 

@@ -15,6 +15,7 @@ import {
   siExactNormalWgsl,
 } from "./surface-de-gpu-helpers";
 import type { SettingsSource } from "./surface-de-gpu-settings";
+import { SPHERE_INVERSION_SIGNED_VALUE_WGSL } from "./surface-sphere-inversion-gpu";
 
 export type VisibilitySource = ReturnType<typeof buildVisibility>;
 
@@ -40,7 +41,7 @@ export function buildVisibility({ settings }: { settings: SettingsSource }) {
   }
 fn transportSolidField(p: vec3f) -> f32 {
   let res = siEstimate(${siLift});
-  return select(res.d, -res.clear, res.clear >= 0.0);
+  return ${SPHERE_INVERSION_SIGNED_VALUE_WGSL};
 }
 
 // EXACT membership in the displayed set (sphereInversionContains${core4 ? "4" : ""}):

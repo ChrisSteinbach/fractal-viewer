@@ -338,8 +338,9 @@ export function packSphereInversionGpuTables(
  * and `siTable`, the table binding; the host kernel declares all of them and
  * owns the public `surfaceDE`/`surfaceDEHitInfo` wrappers.
  *
- * `signed` adds the INTERIOR HALF for the optical transport's
- * sphere-inversion backend: an `SiResult.clear` member carrying a member's
+ * `signed` adds the interior half for Surface normals and optical transport.
+ * The `normal` mode requests transport only at the four normal taps.
+ * `SiResult.clear` carries a member's
  * transported clearance (−1 for a non-member, so it is also the membership
  * bit) — {@link sphereInversionSignedF32}'s arithmetic. Nothing else moves:
  * `d` keeps its unsigned meaning, so the primary march and hit-info read the
@@ -378,9 +379,13 @@ export interface SphereInversionWgslShape {
   depth: number;
 }
 
+/** WGSL for the world-space signed value of an SiResult named `res`. */
+export const SPHERE_INVERSION_SIGNED_VALUE_WGSL =
+  "select(res.d, -res.clear, res.clear >= 0.0)";
+
 export function sphereInversionWgslSource(
   dim: 3 | 4,
-  signed = false,
+  signed: boolean | "normal" = false,
   recordFold = false,
   shape?: SphereInversionWgslShape,
   /** The construction's table in WORKGROUP memory: `vec4s` entries, copied
@@ -481,7 +486,7 @@ var<private> siFoldGen: array<u32, ${MAXD}>;
 `
     : ""
 }// sphere-inversion-de${dim === 4 ? "-4d" : ""}.ts's evaluate${dim} in f32, cutoff ignored.
-fn siEstimate(q: ${V}) -> SiResult {
+fn siEstimate(q: ${V}${signed === "normal" ? ", signedQuery: bool" : ""}) -> SiResult {
   let n = params.siCounts.x;
   let s = params.siCounts.y;
   let depth = params.siCounts.z;
@@ -647,7 +652,7 @@ fn siEstimate(q: ${V}) -> SiResult {
   // clearance of the seed intersection; the full-ball law is the empty-ball
   // law, so the same transport carries it out, then the same absolute f32
   // slack comes off the MAGNITUDE (sphereInversionSignedF32's doc).
-  if (status == ${SPHERE_INVERSION_FOLD_DOMAIN}u && best <= 0.0) {
+  if (${signed === "normal" ? "signedQuery && " : ""}status == ${SPHERE_INVERSION_FOLD_DOMAIN}u && best <= 0.0) {
     var c = -best;
     for (var i = k; i > 0u; i--) {
       c = inversionDistanceLowerBound(foldR[i - 1u], foldR2[i - 1u], c);
