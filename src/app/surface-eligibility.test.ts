@@ -1124,6 +1124,89 @@ describe("deriveSurfaceEligibility for shape-trap geometry", () => {
 });
 
 describe("deriveSurfaceEligibility chaos rows", () => {
+  function xaosMaps(preset: "menger" | "pentatope", count: number) {
+    const seed = presetTransforms(preset);
+    return Array.from({ length: count }, (_, id) => ({
+      ...seed[id % seed.length],
+      id,
+      chaos: Array.from({ length: count }, (_, column) =>
+        column === id ? 0 : 1,
+      ),
+    }));
+  }
+
+  it.each([
+    ["menger", "ifs"],
+    ["pentatope", "ifs4"],
+  ] as const)(
+    "limits %s xaos to 24 active maps on either engine",
+    (preset, kind) => {
+      for (const computeAvailable of [false, true]) {
+        const eligibility = (count: number) =>
+          deriveSurfaceEligibility(xaosMaps(preset, count), null, NO_SYMMETRY, {
+            computeAvailable,
+          });
+        expect(eligibility(24)).toMatchObject({ status: "eligible", kind });
+        expect(eligibility(25)).toMatchObject({
+          status: "ineligible",
+          kind: null,
+          note: expect.stringMatching(/25 active maps.*24.*remove xaos/i),
+        });
+      }
+    },
+  );
+
+  it.each(["menger", "pentatope"] as const)(
+    "allows %s over the xaos limit after a map is disabled or all rows are unity",
+    (preset) => {
+      const maps = xaosMaps(preset, 25);
+      const eligible = (transforms: Transform[]) =>
+        deriveSurfaceEligibility(transforms, null, NO_SYMMETRY, {
+          computeAvailable: true,
+        }).status;
+      expect(eligible(maps.map((map) => ({ ...map, chaos: undefined })))).toBe(
+        "eligible",
+      );
+      expect(
+        eligible(
+          maps.map((map) => ({ ...map, chaos: map.chaos.map(() => 1) })),
+        ),
+      ).toBe("eligible");
+      maps[24].weight = 0;
+      expect(eligible(maps)).toBe("eligible");
+    },
+  );
+
+  it.each(["menger", "pentatope"] as const)(
+    "counts a %s emitter as one xaos state",
+    (preset) => {
+      const maps: Transform[] = xaosMaps(preset, 25);
+      maps[24].emitter = {
+        parts: [
+          { primitive: { kind: "sphere", radius: 0.3 }, combine: "union" },
+        ],
+      };
+      const result = deriveSurfaceEligibility(maps, null, NO_SYMMETRY, {
+        computeAvailable: true,
+      });
+      expect(result).toMatchObject({
+        status: "ineligible",
+        note: expect.stringMatching(/25 active maps.*24.*remove xaos/i),
+      });
+    },
+  );
+
+  it("keeps xaos on replaced maps dormant", () => {
+    const result = surfaceEligibilityOf(
+      {
+        ...presetDocument("inversionPearls"),
+        transforms: xaosMaps("menger", 25),
+      },
+      { computeAvailable: true },
+    );
+    expect(result.kind).toBe("sphereInversion");
+  });
+
   it("admits both shipped chi showcases through inverse Surface", () => {
     for (const preset of ["fernSponge", "fernSpongeLeak"] as const) {
       const result = derivePreset(preset);

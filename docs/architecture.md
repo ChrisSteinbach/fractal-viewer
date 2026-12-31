@@ -1459,11 +1459,12 @@ escape/bulb forward core would ignore B or the graph and render a different
 object. Otherwise the existing route remains in force: plain 3D affine systems
 naturally use GLSL, fold/fold-lens 3D prefers compute, every 4D IFS prefers
 compute, and their established fragment fallbacks remain available where that
-system class has one. Both shader wires enforce one physical 24-record cap
-across A, supported B and symmetry-expanded emitters; B does not consume a
-shade slot, and xaos adds state masks rather than map records. Null/zero-depth
-schedules and absent/all-one xaos rows keep their classic source and packed
-bytes exact.
+system class has one. Each engine prices its physical records across A,
+supported B and symmetry-expanded emitters. Xaos has its own 24-state ceiling
+on both engines, with one state per active recursive map or base emitter. B
+uses inverse records and leaves the shade and graph slots to A and the
+emitters. Null/zero-depth schedules and absent/all-one xaos rows keep their
+classic source and packed bytes exact.
 
 Two speedups shave that per-ray cost without touching the oracle
 discipline. The march hands its own acceptance epsilon to the DE as an
