@@ -3683,3 +3683,42 @@ record (the per-ray timings, the ISA statistics, the clock polls):
   clock polls — stand in the sections above; the cold frame's floor is
   the guard's traces and the chain's p0, and its accepted-miss verdict
   is unchanged.
+
+## Transported clearance for opaque Surface normals
+
+The four tetrahedron taps straddle the hit on a mirrored ball. The distance
+query used to return the folded-space member signal for the interior taps,
+so those taps outweighed the world-space distances on the exterior. This
+tilted the normal into rings across highlights and metal reflections.
+
+The normal taps use the signed field already defined for optical transport.
+The 3D GLSL arm and both WGSL cores transport the interior clearance through
+the fold before taking its negative. Each displayed 4D tap lifts through the
+current rotor and slice. March, hit attribution, shadows and ambient occlusion
+continue to read the existing estimate in `SiResult.d` and skip the interior
+transport.
+
+The regression projects the four taps onto the known outward direction of
+the first generator's image of a seed ball. It checks the f64 oracle and f32
+shader twin against a 0.5° bound. These are angular errors of the f32 twin.
+
+| Fixture                                       | Folded member signal | Transported clearance |
+| --------------------------------------------- | -------------------: | --------------------: |
+| 3D octahedral image ball                      |                9.99° |                0.065° |
+| 4D cross-polytope image ball, unturned slice  |                5.96° |                0.041° |
+| 4D cross-polytope image ball, XW turn 0.3 rad |                5.13° |                0.042° |
+
+The 3D GLSL source measures 43,144 bytes for the ordinary arm and 52,047 bytes
+with authored lights and a finish. The floor, finish and authored light
+combination resolves to 69,404 bytes and emits 29,186 after stripping.
+
+At 720×480 on the Radeon RX 7900 XTX, six interleaved pairs after a warmup
+put the median time from page load to the first settled picture within 1.5%
+of the previous build. The WebGPU settle timer varied by at most 2.2%.
+
+| Preset and look               | Engine | Load to settle, ms | WebGPU settle, ms |
+| ----------------------------- | ------ | -----------------: | ----------------: |
+| Cube Pearls, ordinary         | WebGL  |        2071 → 2040 |                 — |
+| Kissing Pearls, ordinary      | WebGPU |        2470 → 2450 |       1356 → 1328 |
+| Kissing Pearls, metal         | WebGPU |        2392 → 2401 |       1274 → 1281 |
+| 600-Cell Medallions, authored | WebGPU |        4633 → 4581 |       2795 → 2803 |

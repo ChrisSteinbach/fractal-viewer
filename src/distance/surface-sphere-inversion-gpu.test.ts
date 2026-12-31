@@ -414,6 +414,87 @@ const FIXTURES_3D: [string, SphereInversionAuthored][] = [
     { arrangement: "ico12", seed: { kind: "cutShell" }, depth: 5 },
   ],
 ];
+
+it.each([
+  ["3D mirrored ball", "oct6", 0.28, 0],
+  ["4D mirrored ball", "cross8", 0.42, 0],
+  ["turned 4D mirrored ball", "cross8", 0.42, 0.3],
+] as const)(
+  "shades the %s with its sphere direction",
+  (_name, arrangement, size, angle) => {
+    const c = construction({
+      arrangement,
+      radiusFraction: 0.99,
+      seed: { kind: "ball", size },
+      depth: 3,
+    });
+    const de =
+      c.dim === 3 ? buildSphereInversionDE(c) : buildSphereInversionDE4(c);
+    const gpu = packSphereInversionGpuTables(de);
+    const g = c.generators[0];
+    const seed = c.seed[0];
+    const displacement = seed.center.map(
+      (value, axis) => value - g.center[axis],
+    );
+    const scale =
+      g.radius ** 2 / (Math.hypot(...displacement) ** 2 - seed.radius ** 2);
+    const center = displacement.map(
+      (value, axis) => g.center[axis] + scale * value,
+    );
+    const radius = scale * seed.radius;
+
+    // Express the image sphere in display coordinates before taking the slice.
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const w = center[3] ?? 0;
+    const displayedCenter = [cos * center[0] + sin * w, center[1], center[2]];
+    const sliceOffset = angle === 0 ? 0 : radius * 0.15;
+    const sliceW = -sin * center[0] + cos * w + sliceOffset;
+    const sliceRadius = Math.sqrt(radius ** 2 - sliceOffset ** 2);
+    const expected = [1, 2, 3].map((value) => value / Math.sqrt(14));
+    const hit = displayedCenter.map(
+      (value, axis) => value + sliceRadius * expected[axis],
+    );
+    const lift = ([x, y, z]: Vec3): Vec4 => [
+      cos * x - sin * sliceW,
+      y,
+      z,
+      sin * x + cos * sliceW,
+    ];
+    const offsets = [
+      [1, -1, -1],
+      [-1, -1, 1],
+      [-1, 1, -1],
+      [1, 1, 1],
+    ];
+    const normalAgreement = (field: (point: Vec3) => number) => {
+      const grad = [0, 0, 0];
+      for (const offset of offsets) {
+        const sample = field(
+          hit.map(
+            (value, axis) => value + 0.001 * 0.5773 * offset[axis],
+          ) as Vec3,
+        );
+        for (let axis = 0; axis < 3; axis++)
+          grad[axis] += offset[axis] * sample;
+      }
+      return (
+        grad.reduce((sum, value, axis) => sum + value * expected[axis], 0) /
+        Math.hypot(...grad)
+      );
+    };
+    const minDot = Math.cos((0.5 * Math.PI) / 180);
+    const cpu = (point: Vec3) =>
+      c.dim === 3
+        ? sphereInversionSignedDistance(de, point)
+        : sphereInversionSignedDistance4(de, lift(point));
+    const packed = (point: Vec3) =>
+      sphereInversionSignedF32(gpu, c.dim === 3 ? point : lift(point)).field;
+    expect(normalAgreement(cpu), "CPU oracle").toBeGreaterThan(minDot);
+    expect(normalAgreement(packed), "shader f32 twin").toBeGreaterThan(minDot);
+  },
+);
+
 const FIXTURES_4D: [string, SphereInversionAuthored][] = [
   [
     "cell24 shell D5",

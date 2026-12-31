@@ -55,6 +55,7 @@ export const sphereInversionArmGlsl = (): string => /* glsl */ `
     int termJ;
     int termGap;
     float ring;
+    float clear;
   };
 
   vec3 siCenter(int i) {
@@ -73,7 +74,7 @@ export const sphereInversionArmGlsl = (): string => /* glsl */ `
   }
 
   // sphere-inversion-de.ts's evaluate3 in f32, cutoff ignored.
-  SiResult siEstimate(vec3 q) {
+  SiResult siEstimate(vec3 q, bool signedQuery) {
     int n = uSiCounts.x;
     int s = uSiCounts.y;
     int depth = uSiCounts.z;
@@ -154,7 +155,7 @@ export const sphereInversionArmGlsl = (): string => /* glsl */ `
       k++;
       parent = found;
     }
-    SiResult res = SiResult(0.0, x, k, status, parent, first, -1, -1, ring);
+    SiResult res = SiResult(0.0, x, k, status, parent, first, -1, -1, ring, -1.0);
     if (status == ${SPHERE_INVERSION_FOLD_POLE}) {
       return res;
     }
@@ -223,6 +224,15 @@ export const sphereInversionArmGlsl = (): string => /* glsl */ `
       }
       v = max(0.0, v - slack);
     }
+    // Transport the exact folded clearance at a member before comparing
+    // interior and exterior samples in the normal taps.
+    if (signedQuery && status == ${SPHERE_INVERSION_FOLD_DOMAIN} && best <= 0.0) {
+      float c = -best;
+      for (int i = k; i > 0; i--) {
+        c = inversionDistanceLowerBound(foldR[i - 1], foldR2[i - 1], c);
+      }
+      res.clear = max(0.0, c - slack);
+    }
     res.d = v;
     res.termJ = termJ;
     res.termGap = termGap;
@@ -276,11 +286,16 @@ export const sphereInversionArmGlsl = (): string => /* glsl */ `
   }
 
   float surfaceDE(vec3 p, float cutoff) {
-    return siEstimate(p).d;
+    return siEstimate(p, false).d;
   }
 
   float surfaceDE(vec3 p) {
-    return siEstimate(p).d;
+    return siEstimate(p, false).d;
+  }
+
+  float surfaceNormalDE(vec3 p) {
+    SiResult res = siEstimate(p, true);
+    return res.clear >= 0.0 ? -res.clear : res.d;
   }
 
   /** Hit-shading overload, the WGSL core's surfaceDEHitInfo: firstChoice is
@@ -294,7 +309,7 @@ export const sphereInversionArmGlsl = (): string => /* glsl */ `
     out float rings,
     out float sheets
   ) {
-    SiResult res = siEstimate(p);
+    SiResult res = siEstimate(p, false);
     int generation = siGeneration(res);
     int member = siSeedMember(res);
     firstChoice = generation;

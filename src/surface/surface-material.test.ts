@@ -4541,7 +4541,7 @@ describe("SURFACE_SPHERE_INVERSION variant", () => {
   });
 
   it("is the WGSL core's estimator statement for statement, the dialects normalized", () => {
-    const wgsl = sphereInversionWgslSource(3);
+    const wgsl = sphereInversionWgslSource(3, "normal");
     const wgslBody = wgsl.slice(wgsl.indexOf("fn siCenter("));
     const glsl = siSource();
     const glslBody = glsl.slice(
@@ -4563,6 +4563,16 @@ describe("SURFACE_SPHERE_INVERSION variant", () => {
       expect(g).toContain(name);
     }
     expect(g).toEqual(w);
+  });
+
+  it("uses transported signed samples for the normal in ordinary and authored lighting", () => {
+    for (const lighting of [0, 1]) {
+      const source = siSource(0, 1, lighting);
+      expect(source).toContain("vec3 grad = e.xyy * surfaceNormalDE(");
+      expect(source).toContain("return res.clear >= 0.0 ? -res.clear : res.d;");
+      expect(source).toContain("SiResult res = siEstimate(p, true);");
+      expect(source).toContain("return siEstimate(p, false).d;");
+    }
   });
 
   it("carries the WGSL hit-info's attribution: generation slot, trap over D + 2, fold ring, seed member", () => {
@@ -4718,8 +4728,8 @@ describe("SURFACE_SPHERE_INVERSION variant", () => {
         1,
       );
     // Plain: under the threshold, so it reaches the driver unstripped.
-    expect(resolved(0, 0, 0).length).toBe(42561);
-    expect(emitted(0, 0, 0).length).toBe(42561);
+    expect(resolved(0, 0, 0).length).toBe(43144);
+    expect(emitted(0, 0, 0).length).toBe(43144);
     expect(resolved(0, 0, 0).length).toBeLessThan(SURFACE_GLSL_STRIP_BYTES);
     // Plane + finish + lighting crosses the threshold and strips. The
     // plane leg re-recorded for the pentagrid floor: its body (~6KB
@@ -4729,9 +4739,10 @@ describe("SURFACE_SPHERE_INVERSION variant", () => {
     // The lighting leg re-recorded for the smooth-lights transport: its
     // hit and floor splices now carry the tracer's own ambient occlusion
     // and fog (+1,523 resolved, +704 emitted). Guarding the triangulation
-    // on an approaching ray adds 23 characters to both forms.
-    expect(resolved(1, 1, 1).length).toBe(68821);
-    expect(emitted(1, 1, 1).length).toBe(28790);
+    // on an approaching ray adds 23 characters to both forms. The signed
+    // normal taps add another 523 resolved and 336 emitted.
+    expect(resolved(1, 1, 1).length).toBe(69404);
+    expect(emitted(1, 1, 1).length).toBe(29186);
     expect(emitted(1, 1, 1).length).toBeLessThan(SURFACE_GLSL_STRIP_BYTES);
   });
 
