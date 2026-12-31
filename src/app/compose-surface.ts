@@ -190,7 +190,10 @@ export function composeSurface(deps: SurfaceDeps) {
         deps.shows().noteRenderProgress("surface", 1, 1);
       else renderProgress.changed();
     },
-    onFirstPicture: (mode) => deps.shows().thumbnails.firstFrame(mode),
+    onFirstPicture: (mode) => {
+      rendererModes.surface.ready();
+      deps.shows().thumbnails.firstFrame(mode);
+    },
     onLeft: (replaced) => {
       if (!replaced) rendererModes.surface.leave();
       deps.shows().thumbnails.dropStale();

@@ -16,6 +16,7 @@ function setup(preset: "sierpinski" | "pentatope" = "sierpinski") {
     state: () => state,
     replace,
     trackAutoBackground: vi.fn(),
+    renderErrorRecovery: () => () => {},
   });
   const snapshot = () => encodeScene(toSnapshot(state));
   const restore = vi.fn((encoded: string, _replaced: boolean) => {

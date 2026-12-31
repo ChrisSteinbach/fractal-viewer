@@ -30,7 +30,9 @@ How the app chooses an engine for Surface, and its session, progress and picture
   Every start has its own number (`serial`), against which each late answer is
   checked: a renderer that comes for a session that is over is destroyed, a
   failure of one is ignored. Where WebGPU fails, at the start or later, it enters
-  again without. `fitOwed` moves the camera once to an object that its cloud does
+  again without. A failed WebGL compile or first draw checks for a lost
+  context before reporting the failure and returning to Points.
+  `fitOwed` moves the camera once to an object that its cloud does
   not show (`docs/modules/app-runtime.md` has the rule and its history). What
   the rest of the app does then comes as events (`onEntered`, `onFirstPicture`,
   `onLeft`), so the class is tested without a browser.

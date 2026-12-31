@@ -51,10 +51,12 @@ sessions, 4D view, and image/video export.
   Chrome's software mode empties those canvases too. The panel's own small
   previews are not covered.
   A WebGL Surface program counts as working only when the one pixel it is asked
-  for arrives (`probeSurfaceProgram`, 3D and 4D). A context lost on that draw is
-  reported a moment too late to be an error, and building the program again at
-  once ended the graphics process a second time, after which Chrome refuses the
-  page WebGL. MEASURED on SwiftShader: the Christmas Tree's program (68 KB) is not
+  for arrives (`probeSurfaceProgram`, 3D and 4D). In SwiftShader crash tests the
+  context was still reported live when that probe failed, then the loss event
+  arrived 19 ms later in 3D and 16 ms later in 4D. A failed start observes the
+  canvas for up to 100 ms so the notice can name the loss. Building the program
+  again at once ended the graphics process a second time, after which Chrome
+  refuses the page WebGL. MEASURED on SwiftShader: the Christmas Tree's program (68 KB) is not
   through its first draw after 12 s, when Chrome ends the process; the Mandelbox
   Citadel's (41 KB) needs 4 s. Tests: `scene-panel-placement.test.ts`. Gates:
   `scripts/graphics-loss.verify.mjs`, `scripts/flame-export.verify.mjs`,
@@ -300,7 +302,10 @@ sessions, 4D view, and image/video export.
   drawing (tested).
 - `page-events.ts` — undo keys, dropped files, resizes, address changes, page
   hide and reduced motion (tested). `page-notices.ts` — the error, update and
-  render-failure banners and crash reporting (tested). `browser-queries.ts` —
+  render-failure banners and crash reporting (tested). The fallback to Points
+  leaves a render failure readable. The active renderer's first picture clears
+  the notice it inherited at entry, and any newer failure stays visible.
+  `browser-queries.ts` —
   WebGL support, clipboard, reduced motion and the flame perf flag (tested).
 - `canvas-gestures.ts` — which renderer a canvas gesture reaches: the frozen
   camera, 4D turns, the slice keys and Space (tested).

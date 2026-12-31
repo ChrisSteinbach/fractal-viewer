@@ -8,6 +8,7 @@ import { glassUsesExactSpheres } from "./surface-optics-backend";
 
 export interface SessionMode {
   activate(): void;
+  ready(): void;
   leave(): boolean;
 }
 
@@ -19,13 +20,21 @@ export function createRendererModes(app: {
   state: () => AppState;
   replace: (state: AppState) => void;
   trackAutoBackground: () => void;
+  renderErrorRecovery: () => () => void;
 }) {
   type Owner = Exclude<RenderMode, "points">;
   let current: Owner | null = null;
+  let recover: (() => void) | null = null;
   function commit(owner: Owner | null, mode: RenderMode) {
     current = owner;
+    recover = owner === null ? null : app.renderErrorRecovery();
     app.replace(setRenderMode(app.state(), mode));
     app.trackAutoBackground();
+  }
+  function ready(owner: Owner) {
+    if (current !== owner) return;
+    recover?.();
+    recover = null;
   }
   function leave(owner: Owner) {
     if (current !== owner) return false;
@@ -33,7 +42,11 @@ export function createRendererModes(app: {
     return true;
   }
   function fixed(mode: "flame" | "solid" | "glass"): SessionMode {
-    return { activate: () => commit(mode, mode), leave: () => leave(mode) };
+    return {
+      activate: () => commit(mode, mode),
+      ready: () => ready(mode),
+      leave: () => leave(mode),
+    };
   }
   return {
     flame: fixed("flame"),
@@ -44,6 +57,7 @@ export function createRendererModes(app: {
         return current === "surface";
       },
       activate: (mode: SurfaceSessionMode) => commit("surface", mode),
+      ready: () => ready("surface"),
       leave: () => leave("surface"),
     },
   };

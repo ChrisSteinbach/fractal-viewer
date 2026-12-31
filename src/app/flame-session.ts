@@ -501,6 +501,7 @@ export function createFlameSession(app: FlameSessionDeps) {
     // The flame's first image lands: any entry saved during the startup gap
     // can now be re-photographed as the flame it was tagged with.
     onFirstFrame: () => {
+      app.mode.ready();
       hasImage = true;
       thumbnails.firstFrame("flame");
     },

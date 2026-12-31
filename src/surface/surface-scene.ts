@@ -559,6 +559,8 @@ export class SurfaceScene {
   readonly surfaceStripDiagnostics = preview.surfaceStripDiagnostics;
   readonly compileSurfaceMaterial = settle.compileSurfaceMaterial;
   readonly probeSurfaceProgram = settle.probeSurfaceProgram;
+  readonly waitForSurfaceProgramContextLoss =
+    settle.waitForSurfaceProgramContextLoss;
   readonly beginSurfaceSamples = settle.beginSurfaceSamples;
   readonly armSurfaceSamplePass = settle.armSurfaceSamplePass;
   readonly foldSurfaceSample = settle.foldSurfaceSample;

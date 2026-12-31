@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   installCrashReporting,
+  renderErrorRecovery,
   showError,
   showRenderError,
   showUpdateBanner,
@@ -59,6 +60,27 @@ describe("the render-failed notice", () => {
     byId("renderErrorDismissBtn").click();
 
     expect(byId("renderError").classList.contains("hidden")).toBe(true);
+  });
+
+  it("stays visible until the next render has a picture", () => {
+    showRenderError("Surface lost its context.");
+    const firstPicture = renderErrorRecovery();
+
+    expect(byId("renderError").classList.contains("hidden")).toBe(false);
+    firstPicture();
+
+    expect(byId("renderError").classList.contains("hidden")).toBe(true);
+  });
+
+  it("keeps a failure that happened after the renderer started", () => {
+    showRenderError("Surface lost its context.");
+    const firstPicture = renderErrorRecovery();
+    showRenderError("Solid stopped.");
+
+    firstPicture();
+
+    expect(byId("renderError").classList.contains("hidden")).toBe(false);
+    expect(byId("renderError").textContent).toContain("Solid stopped.");
   });
 });
 
