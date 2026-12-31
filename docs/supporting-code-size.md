@@ -65,6 +65,30 @@ estimator files.
 The 29 other test files are between 1,000 and 2,500 lines, each about one
 module. Split one when work on its module makes the file hard to use.
 
+### Document codec split
+
+The 571 codec cases now follow the codec's domains. Each suite still exercises
+the public wire and snapshot entry points. The shared fixture supplies a fresh
+snapshot and raw payload helpers. Node's browser-compatible base64 functions and
+the existing injected location, history and storage objects cover these cases.
+
+| Suite                   | Cases |
+| ----------------------- | ----: |
+| Scene, link and storage |    60 |
+| Transform fields        |    76 |
+| Variations              |    35 |
+| Renderer settings       |    89 |
+| Look                    |   186 |
+| View                    |    55 |
+| Subjects                |    46 |
+| Emitters                |    24 |
+
+Compared against main before the split, all 571 case names and verdicts match.
+For each of the nine codec modules, the selector still reaches every codec
+case and exactly the same files outside these suites. With six workers, the
+eight suites took 2.83 seconds wall time, down from 3.66 seconds for the one
+jsdom file. Peak reported heap in a worker went from 95 MB to 40 MB.
+
 ## Bench
 
 Until 2026-12-29 one page compared every renderer: `gpu-bench/main.ts`, 21,567
