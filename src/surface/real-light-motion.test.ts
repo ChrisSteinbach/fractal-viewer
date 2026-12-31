@@ -10,7 +10,7 @@ import type {
 } from "./real-light-view";
 import type { RealLightJobs } from "./real-light-jobs";
 import type { SeenPoint } from "./real-light-levels";
-import type { LitPipelines, RealLightLit } from "./real-light-lit";
+import type { LitPicture, LitPipelines, RealLightLit } from "./real-light-lit";
 import { Effort, litCellsAcross, RealLightMotion } from "./real-light-motion";
 
 /** Pictures in a row, each with a part of `size` that takes `cost(size)` ms and
@@ -128,6 +128,7 @@ describe("the finer copies of a view that moves", () => {
     const world = { places: wall(0) };
     const looks: number[] = [];
     const wanted: (readonly RealLightGrid[])[] = [];
+    const litPictures: LitPicture[] = [];
     const copies = {
       copy: {
         key: "sponge",
@@ -160,22 +161,30 @@ describe("the finer copies of a view that moves", () => {
       part: (_: number, __: number, run: () => unknown) => run(),
     };
     const lit = {
-      draw: (_: unknown, __: unknown, { eye }: RealLightView) =>
-        Promise.resolve({ seen: from(world.places, eye[2]) }),
+      draw: (
+        _: unknown,
+        __: unknown,
+        { eye }: RealLightView,
+        ___: unknown,
+        how: LitPicture,
+      ) => {
+        litPictures.push(how);
+        return Promise.resolve({ seen: from(world.places, eye[2]) });
+      },
     };
     const motion = new RealLightMotion(
       jobs as unknown as RealLightJobs,
       copies as unknown as RealLightCopies,
       lit as unknown as RealLightLit,
     );
-    const draw = (z: number): Promise<unknown> =>
+    const draw = (z: number, height = 300): Promise<unknown> =>
       motion.draw(
         { key: "sponge" } as RealLightShape,
         {} as RealLightCopyPipelines & LitPipelines,
-        viewFrom(z),
+        { ...viewFrom(z), imageExtent: [480, height] },
         { index: 0, count: 1 },
       );
-    return { world, looks, wanted, motion, draw };
+    return { world, looks, wanted, motion, draw, litPictures };
   }
   const around = ({ lo, h, dim }: RealLightGrid, z: number): boolean =>
     lo[2] < z && z < lo[2] + dim[2] * h;
@@ -206,6 +215,24 @@ describe("the finer copies of a view that moves", () => {
     await draw(6);
     expect(looks).toEqual([]);
     expect(wanted.at(-1)).toEqual([]);
+  });
+
+  it("uses fewer cells with more paths only while the camera is inside the copy", async () => {
+    const { draw, litPictures } = setup();
+    await draw(3);
+    await draw(0.1);
+    await draw(3);
+    expect(litPictures.map(({ across, paths }) => [across, paths])).toEqual([
+      [48, 64],
+      [32, 128],
+      [48, 64],
+    ]);
+  });
+
+  it("keeps the minimum cell count in very small previews", async () => {
+    const { draw, litPictures } = setup();
+    await draw(0.1, 60);
+    expect(litPictures[0]).toMatchObject({ across: 12, paths: 64 });
   });
 
   it("start from what the finished picture saw, not the last move", async () => {

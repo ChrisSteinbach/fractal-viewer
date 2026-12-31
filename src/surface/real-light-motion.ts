@@ -64,9 +64,13 @@ const LIT_ACROSS = 48;
 const LIT_PIXELS = 5;
 /** nor fewer of them than this. */
 const LIT_LEAST = 12;
+/** Inside the shape's grid, spend the light budget on more paths in fewer
+ * cells. Narrow openings are too rare to sample well with the exterior mix. */
+const INTERIOR_CELL_SHARE = 2 / 3;
+const INTERIOR_PATH_FACTOR = 2;
 /** Rays a pixel in half shadow sends to a light itself. */
 export const REAL_LIGHT_OWN_SHADOWS = 32;
-/** What a cell of a turning shape remembers, in shares of its new paths. */
+/** What a cell of a turning shape remembers, in shares of its base paths. */
 const MEMORY = 3;
 /** A camera that has come this share of the way to what it saw looks around
  * again. */
@@ -254,17 +258,26 @@ export class RealLightMotion {
       ? copies.rays.sendFloorRays(group0, pipelines, view, copy, true)
       : copies.floors.placeFloor(group0, pipelines, view, copy, true));
     if (!placed) return null;
-    const paths = this.paths.size;
+    const basePaths = this.paths.size;
+    const across = litCellsAcross(view.imageExtent[1]);
+    const coarse = copy.levels[0];
+    const interiorPaths = basePaths * INTERIOR_PATH_FACTOR;
+    const interiorAcross = across * INTERIOR_CELL_SHARE;
+    const interior =
+      coarse !== undefined &&
+      interiorAcross >= LIT_LEAST &&
+      interiorPaths <= LIGHT_PATHS[LIGHT_PATHS.length - 1] &&
+      holdsBox(coarse, [view.eye, view.eye], 0);
     const done = turned ? COPY_SHARE : 0;
     const frame = await jobs.part(done, 1 - done, () =>
       this.lit.draw(pipelines, group0, view, copy, {
         views: 1,
         jitter: () => [0.5, 0.5],
-        paths,
-        across: litCellsAcross(view.imageExtent[1]),
+        paths: interior ? interiorPaths : basePaths,
+        across: interior ? interiorAcross : across,
         shadows: REAL_LIGHT_OWN_SHADOWS,
         // Another state's light would show pieces that are not there.
-        memory: state.count > 1 ? 0 : MEMORY * paths,
+        memory: state.count > 1 ? 0 : MEMORY * basePaths,
         asks: this.asks.size,
       }),
     );
