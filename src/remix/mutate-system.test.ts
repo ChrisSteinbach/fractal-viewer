@@ -1489,15 +1489,16 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     ).not.toEqual(mutateSystemSeeded(base, request));
   });
 
-  it("pins the complete v17 output behind the algorithm version", () => {
+  it("pins the complete v18 output behind the algorithm version", () => {
     // Deliberate versioned output changes: v3 88abb300 -> v4 57a19825 -> v5
     // d57d3022 -> v6 b2f81abe -> v7 2b558927 -> v8 ef0d54d2 -> v9 062c4ffd ->
     // v10 1607b43a -> v11 4d753e23 -> v12 3bf8d33e -> v13 82ff4808 -> v14
-    // f65353ab -> v15 46d75ce6 -> v16 f086cecc. The wild kick turns a map with
-    // a fold from v17 on, and the version is part of every seed.
+    // f65353ab -> v15 46d75ce6 -> v16 f086cecc -> v17 c956faca.
+    // Version 18 corrects asymmetric floors. The version is part of every seed.
+    expect(SEEDED_MUTATION_ALGORITHM_VERSION).toBe(18);
     expect(
       jsonFnv1a(mutateSystemSeeded(richSeededMutationBase(), request)),
-    ).toBe("c956faca");
+    ).toBe("01fe7611");
   });
 
   it("keeps every unrelated domain byte-identical when any one domain is locked", () => {
@@ -1616,9 +1617,9 @@ describe("mutateSystemSeeded versioned domain streams", () => {
     expect(() =>
       mutateSystemSeeded(base, {
         ...request,
-        algorithmVersion: 3 as typeof SEEDED_MUTATION_ALGORITHM_VERSION,
+        algorithmVersion: 17 as typeof SEEDED_MUTATION_ALGORITHM_VERSION,
       }),
-    ).toThrow("Unsupported seeded mutation algorithm version: 3");
+    ).toThrow("Unsupported seeded mutation algorithm version: 17");
     expect(() =>
       mutateSystemSeeded(base, {
         ...request,

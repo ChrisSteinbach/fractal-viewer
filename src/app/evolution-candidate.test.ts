@@ -22,6 +22,7 @@ import {
   type EvolutionMutationCandidateResult,
 } from "./evolution-candidate";
 import { evaluateEvolutionSurfaceAdmission } from "./evolution-surface-constraint";
+import { evolutionChildOrdinal } from "./evolution-generation";
 import { presetLoadState } from "./preset-load";
 import { surfaceShows } from "./surface-picture-frame";
 
@@ -92,10 +93,9 @@ function scheduledParent(): SceneSnapshot {
 function accepted(
   result: EvolutionMutationCandidateResult,
 ): EvolutionMutationCandidate {
-  expect(result.accepted).toBe(true);
   if (!result.accepted) {
     throw new Error(
-      `unexpected rejection: ${result.rejection.quality.minimum}`,
+      `Unexpected ${result.rejection.reason} rejection at ordinal ${result.rejection.childOrdinal} (quality ${result.rejection.quality.minimum}).`,
     );
   }
   return result.candidate;
@@ -446,15 +446,24 @@ describe("a child is judged by the picture it gets", () => {
 describe("a scene of a special shape", () => {
   const sceneOf = (preset: Preset): SceneSnapshot =>
     toSnapshot(presetLoadState(initialState(false), preset));
-  const child = (
+  function child(
     parent: SceneSnapshot,
-    childOrdinal: number,
-  ): EvolutionMutationCandidateResult =>
-    createEvolutionMutationCandidate(parent, {
-      ...REQUEST,
-      childOrdinal,
-      profile: { wildcard: childOrdinal === 7 },
-    });
+    tile: number,
+  ): EvolutionMutationCandidateResult {
+    // Like the lab, give each tile eight ordinals to reject copies or poor candidates.
+    const attempts = 8;
+    let attempt = 0;
+    let result: EvolutionMutationCandidateResult;
+    do {
+      result = createEvolutionMutationCandidate(parent, {
+        ...REQUEST,
+        childOrdinal: evolutionChildOrdinal(0, tile, attempt, attempts),
+        profile: { wildcard: tile === 7 },
+      });
+      attempt++;
+    } while (!result.accepted && attempt < attempts);
+    return result;
+  }
   const judge = (
     snapshot: SceneSnapshot,
     parent: SceneSnapshot,

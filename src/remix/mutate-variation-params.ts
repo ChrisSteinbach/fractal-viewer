@@ -10,7 +10,10 @@ import {
 import { uniform } from "../shape/rng";
 import type { Rng } from "../shape/rng";
 import type { Variation } from "../shape/types";
-import { JULIA_POWER_FLOOR } from "../shape/variation-params";
+import {
+  FLAM3_VARIATION_FLOORS,
+  JULIA_POWER_FLOOR,
+} from "../shape/variation-params";
 
 /**
  * How each variation family's authored parameters are nudged, and the weight
@@ -291,6 +294,7 @@ export function jitterParametricVariationEntry(
       v.superShapeM,
       spread,
       SUPER_SHAPE_M_CLAMP,
+      FLAM3_VARIATION_FLOORS.superShapeM,
     );
   }
   if (v.superShapeN1 !== undefined) {
@@ -299,6 +303,7 @@ export function jitterParametricVariationEntry(
       v.superShapeN1,
       spread,
       SUPER_SHAPE_EXPONENT_CLAMP,
+      FLAM3_VARIATION_FLOORS.superShapeN1,
     );
   }
   if (v.superShapeN2 !== undefined) {
@@ -307,6 +312,7 @@ export function jitterParametricVariationEntry(
       v.superShapeN2,
       spread,
       SUPER_SHAPE_EXPONENT_CLAMP,
+      FLAM3_VARIATION_FLOORS.superShapeN2,
     );
   }
   if (v.superShapeN3 !== undefined) {
@@ -315,6 +321,7 @@ export function jitterParametricVariationEntry(
       v.superShapeN3,
       spread,
       SUPER_SHAPE_EXPONENT_CLAMP,
+      FLAM3_VARIATION_FLOORS.superShapeN3,
     );
   }
   if (v.superShapeHoles !== undefined) {
@@ -323,6 +330,7 @@ export function jitterParametricVariationEntry(
       v.superShapeHoles,
       spread,
       SUPER_SHAPE_HOLES_CLAMP,
+      FLAM3_VARIATION_FLOORS.superShapeHoles,
     );
   }
   if (v.parabolaHeight !== undefined) {
@@ -395,6 +403,7 @@ export function jitterParametricVariationEntry(
       v.flowerPetals,
       spread,
       12,
+      FLAM3_VARIATION_FLOORS.flowerPetals,
     );
   }
   if (v.flowerHoles !== undefined) {
@@ -403,13 +412,26 @@ export function jitterParametricVariationEntry(
       v.flowerHoles,
       spread,
       4,
+      FLAM3_VARIATION_FLOORS.flowerHoles,
     );
   }
   if (v.blobLow !== undefined) {
-    result.blobLow = jitterExactFlam3Coefficient(rng, v.blobLow, spread, 2);
+    result.blobLow = jitterExactFlam3Coefficient(
+      rng,
+      v.blobLow,
+      spread,
+      2,
+      FLAM3_VARIATION_FLOORS.blobLow,
+    );
   }
   if (v.blobHigh !== undefined) {
-    result.blobHigh = jitterExactFlam3Coefficient(rng, v.blobHigh, spread, 2);
+    result.blobHigh = jitterExactFlam3Coefficient(
+      rng,
+      v.blobHigh,
+      spread,
+      2,
+      FLAM3_VARIATION_FLOORS.blobHigh,
+    );
   }
   if (v.blobWaves !== undefined) {
     result.blobWaves = jitterExactFlam3Coefficient(
@@ -417,6 +439,7 @@ export function jitterParametricVariationEntry(
       v.blobWaves,
       spread,
       16,
+      FLAM3_VARIATION_FLOORS.blobWaves,
     );
   }
   if (v.ngonSides !== undefined) {
@@ -425,10 +448,17 @@ export function jitterParametricVariationEntry(
       v.ngonSides,
       spread,
       16,
+      FLAM3_VARIATION_FLOORS.ngonSides,
     );
   }
   if (v.ngonPower !== undefined) {
-    result.ngonPower = jitterExactFlam3Coefficient(rng, v.ngonPower, spread, 4);
+    result.ngonPower = jitterExactFlam3Coefficient(
+      rng,
+      v.ngonPower,
+      spread,
+      4,
+      FLAM3_VARIATION_FLOORS.ngonPower,
+    );
   }
   if (v.ngonCorners !== undefined) {
     result.ngonCorners = jitterExactFlam3Coefficient(
@@ -436,6 +466,7 @@ export function jitterParametricVariationEntry(
       v.ngonCorners,
       spread,
       9,
+      FLAM3_VARIATION_FLOORS.ngonCorners,
     );
   }
   if (v.ngonCircle !== undefined) {
@@ -444,6 +475,7 @@ export function jitterParametricVariationEntry(
       v.ngonCircle,
       spread,
       5,
+      FLAM3_VARIATION_FLOORS.ngonCircle,
     );
   }
   if (v.fan2X !== undefined) {
@@ -458,6 +490,7 @@ export function jitterParametricVariationEntry(
       v.pieSlices,
       spread,
       12,
+      FLAM3_VARIATION_FLOORS.pieSlices,
     );
   }
   if (v.pieRotation !== undefined) {
@@ -486,6 +519,7 @@ export function jitterParametricVariationEntry(
       v.conicEccentricity,
       spread,
       2,
+      FLAM3_VARIATION_FLOORS.conicEccentricity,
     );
   }
   if (v.conicHoles !== undefined) {
@@ -494,6 +528,7 @@ export function jitterParametricVariationEntry(
       v.conicHoles,
       spread,
       4,
+      FLAM3_VARIATION_FLOORS.conicHoles,
     );
   }
   if (v.splitXSize !== undefined) {
