@@ -4728,9 +4728,10 @@ describe("SURFACE_SPHERE_INVERSION variant", () => {
     // the cinematic floor's own pentagrid dispatch rides the lighting leg.
     // The lighting leg re-recorded for the smooth-lights transport: its
     // hit and floor splices now carry the tracer's own ambient occlusion
-    // and fog (+1,523 resolved, +704 emitted).
-    expect(resolved(1, 1, 1).length).toBe(68798);
-    expect(emitted(1, 1, 1).length).toBe(28767);
+    // and fog (+1,523 resolved, +704 emitted). Guarding the triangulation
+    // on an approaching ray adds 23 characters to both forms.
+    expect(resolved(1, 1, 1).length).toBe(68821);
+    expect(emitted(1, 1, 1).length).toBe(28790);
     expect(emitted(1, 1, 1).length).toBeLessThan(SURFACE_GLSL_STRIP_BYTES);
   });
 

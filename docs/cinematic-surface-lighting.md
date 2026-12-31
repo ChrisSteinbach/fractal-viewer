@@ -252,6 +252,12 @@ crop after the picture settles. The 3D sphere-inversion shader with authored
 lights and finishes grew from 51,441 to 51,464 bytes. The largest GLSL variant
 in the digest matrix grew from 77,899 to 77,922 bytes.
 
+The browser check detected bands on the earlier build in 4.95% of the crop
+on both engines. Both scored 0.11% after the fix, below the 1.2% ceiling. In
+matched WebGPU views of Menger Sponge, Twisted Menger Carve and Pentatope,
+the mean absolute channel differences were 0.020, 0.015 and 0.050 levels out
+of 255, respectively.
+
 ## THE PARTICIPATING MEDIUM WAS REMOVED — 10 September 2026
 
 **Everything below this section describes a feature that shipped with a
