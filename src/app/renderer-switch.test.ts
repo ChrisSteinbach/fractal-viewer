@@ -10,12 +10,14 @@ import { SurfaceDoor, type SurfaceEntry } from "./surface-door";
 
 function setup(mode: RenderMode = "points") {
   let state = initialState(false);
+  const recovered = vi.fn();
   const modes = createRendererModes({
     state: () => state,
     replace: (next) => {
       state = next;
     },
     trackAutoBackground: vi.fn(),
+    renderErrorRecovery: () => recovered,
   });
   if (mode === "surface") modes.surface.activate(mode);
   else if (mode !== "points") modes[mode].activate();
@@ -76,6 +78,7 @@ function setup(mode: RenderMode = "points") {
   return {
     deps,
     modes,
+    recovered,
     start,
     events,
     request: createRendererSwitch(deps),
@@ -160,12 +163,25 @@ it("a stale worker exit leaves the replacement and its background alone", () => 
       state = next;
     },
     trackAutoBackground,
+    renderErrorRecovery: () => () => {},
   });
   modes.solid.activate();
   modes.flame.activate();
   expect(modes.solid.leave()).toBe(false);
   expect(state.renderMode).toBe("flame");
   expect(trackAutoBackground).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the failure through a fallback and a stale frame until its replacement draws", () => {
+  const { modes, recovered } = setup("surface");
+  modes.surface.leave();
+  modes.flame.activate();
+  modes.surface.ready();
+  expect(recovered).not.toHaveBeenCalled();
+
+  modes.flame.ready();
+  modes.flame.ready();
+  expect(recovered).toHaveBeenCalledOnce();
 });
 
 it("returns to Four when a refused worker request cancels a pending tracer", async () => {

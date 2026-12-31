@@ -38,11 +38,23 @@ export function showUpdateBanner(acceptUpdate: () => void): void {
   banner.classList.remove("hidden");
 }
 
+let renderErrorRevision = 0;
+
+/** At render entry, capture the notice its first picture can dismiss. */
+export function renderErrorRecovery(): () => void {
+  const revision = renderErrorRevision;
+  return () => {
+    if (revision === renderErrorRevision) {
+      document.getElementById("renderError")?.classList.add("hidden");
+    }
+  };
+}
+
 /**
  * Small dismissible notice (top-center, so it never overlaps the bottom-
- * center update banner) shown when a flame/solid render fails and we fall
- * back to the explorer — otherwise the fallback just looks like "nothing
- * happens" on Render. Two triggers, two messages:
+ * center update banner) shown when a renderer fails. When a failure returns
+ * to the explorer, the notice explains why the requested renderer went away.
+ * Two forms of the message:
  *
  *  - Default ("try reloading"): a worker that fails to LOAD or
  *    crashes (`worker.onerror`). A reload often clears this (a stale-deploy
@@ -63,6 +75,7 @@ export function showRenderError(
   const notice = document.getElementById("renderError");
   const dismiss = document.getElementById("renderErrorDismissBtn");
   if (!notice || !dismiss) return;
+  renderErrorRevision++;
   const text = notice.querySelector("span");
   if (text) text.textContent = message;
   // onclick (not addEventListener) so repeated worker failures rewire the

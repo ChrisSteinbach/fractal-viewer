@@ -17,6 +17,7 @@ function setup() {
       state = next;
     },
     trackAutoBackground: vi.fn(),
+    renderErrorRecovery: () => () => {},
   });
   const app = {
     get state() {

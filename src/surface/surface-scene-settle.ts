@@ -153,6 +153,26 @@ export function probeSurfaceProgram(this: SurfaceScene): boolean {
   return ok;
 }
 
+/** A failed first draw can precede the browser's loss event by a frame. */
+export function waitForSurfaceProgramContextLoss(
+  this: SurfaceScene,
+): Promise<boolean> {
+  const { domElement } = this.host.renderer;
+  const gl = this.host.renderer.getContext();
+  if (gl.isContextLost()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const lost = () => {
+      clearTimeout(deadline);
+      resolve(true);
+    };
+    const deadline = setTimeout(() => {
+      domElement.removeEventListener("webglcontextlost", lost);
+      resolve(gl.isContextLost());
+    }, 100);
+    domElement.addEventListener("webglcontextlost", lost, { once: true });
+  });
+}
+
 /**
  * Open a supersampling sequence over a `width` x `height` frame in
  * {@link samples.target} — the compute arm's supersampling shape

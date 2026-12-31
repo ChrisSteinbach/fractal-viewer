@@ -456,7 +456,10 @@ export function createSolidSession(app: SolidSessionDeps) {
     },
     // The first accumulated grid: the solid twin of the flame session's own
     // late-thumbnail correction.
-    onFirstFrame: () => thumbnails.firstFrame("solid"),
+    onFirstFrame: () => {
+      app.mode.ready();
+      thumbnails.firstFrame("solid");
+    },
   });
   function applySolidTilingEdit() {
     if (app.state.renderMode !== "solid") return;

@@ -67,6 +67,7 @@ export interface SurfaceSessionDeps {
         | "setSurfaceParams"
         | "setSurfaceSettleSamples"
         | "surfaceRealLight"
+        | "waitForSurfaceProgramContextLoss"
       >;
     };
   readonly ui: Pick<
@@ -409,7 +410,13 @@ export class SurfaceSession {
         "Surface tracer failed to compile; returning to explorer.",
         error,
       );
-      app.showError("Surface could not start in this browser.");
+      const lost = await app.scene.surface.waitForSurfaceProgramContextLoss();
+      if (!this.live(serial)) return;
+      app.showError(
+        lost
+          ? "WebGL context lost — Surface could not start."
+          : "Surface could not start — its WebGL program failed.",
+      );
       this.exit();
     }
   }

@@ -74,6 +74,7 @@ import { createPanelRefresh } from "./panel-refresh";
 import { createSoftwareRendererNote } from "./software-renderer-note";
 import {
   installCrashReporting,
+  renderErrorRecovery,
   showError,
   showUpdateBanner,
 } from "./page-notices";
@@ -276,6 +277,7 @@ async function main(): Promise<void> {
       state = next;
     },
     trackAutoBackground: () => trackAutoBackground(),
+    renderErrorRecovery,
   });
   const {
     surfaceFrames,

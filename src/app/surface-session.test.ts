@@ -27,6 +27,8 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
     fail: (error: Error) => void;
   }[] = [];
   let programLinks = true;
+  const compile = vi.fn(() => Promise.resolve());
+  const waitForContextLoss = vi.fn(() => Promise.resolve(false));
   const pictures: (() => void)[] = [];
   const frames = {
     reset: () => {},
@@ -73,8 +75,9 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
     scene: writeDown("scene ", {
       surface: writeDown("scene ", {
         surfaceRealLight: false,
-        compileSurfaceMaterial: () => Promise.resolve(),
+        compileSurfaceMaterial: compile,
         probeSurfaceProgram: () => programLinks,
+        waitForSurfaceProgramContextLoss: waitForContextLoss,
       }),
     }) as unknown as SurfaceSessionDeps["scene"],
     ui: writeDown("ui ", {
@@ -122,6 +125,8 @@ function setUp(preset: Preset = "mandelboxClassic", webgpuAnswers = true) {
     breakLink: () => {
       programLinks = false;
     },
+    compile,
+    waitForContextLoss,
     /** WebGPU is ready for the latest start. */
     ready: async () => {
       const renderer = fakeRenderer();
@@ -308,9 +313,59 @@ describe("a session that cannot start", () => {
     session.enter();
     await turn();
     expect(app.showError).toHaveBeenCalledWith(
-      "Surface could not start in this browser.",
+      "Surface could not start — its WebGL program failed.",
     );
     expect(shown()).toBe("points");
+  });
+
+  it.each(["menger", "pentatope"] as const)(
+    "names a graphics context lost on the first tracer draw for %s",
+    async (preset) => {
+      const { session, app, breakLink, shown, waitForContextLoss } = setUp(
+        preset,
+        false,
+      );
+      breakLink();
+      waitForContextLoss.mockResolvedValueOnce(true);
+      session.enter();
+      await turn();
+      expect(app.showError).toHaveBeenCalledWith(
+        "WebGL context lost — Surface could not start.",
+      );
+      expect(shown()).toBe("points");
+    },
+  );
+
+  it("checks for graphics loss when compile rejects before the probe", async () => {
+    const { session, app, compile, waitForContextLoss } = setUp("menger");
+    compile.mockRejectedValueOnce(new Error("compilation interrupted"));
+    waitForContextLoss.mockResolvedValueOnce(true);
+    session.enter();
+    await turn();
+    expect(app.showError).toHaveBeenCalledWith(
+      "WebGL context lost — Surface could not start.",
+    );
+  });
+
+  it("ignores a loss report that arrives after the failing session was replaced", async () => {
+    const { session, app, compile, waitForContextLoss, shown } =
+      setUp("menger");
+    compile.mockRejectedValueOnce(new Error("compilation interrupted"));
+    let report!: (lost: boolean) => void;
+    waitForContextLoss.mockReturnValueOnce(
+      new Promise((resolve) => {
+        report = resolve;
+      }),
+    );
+    session.enter();
+    await turn();
+    session.enter();
+    await turn();
+    report(true);
+    await turn();
+    expect(app.showError).not.toHaveBeenCalled();
+    expect(session.canDraw).toBe(true);
+    expect(shown()).toBe("surface");
   });
 
   it("knows the new blocks by then, so no refresh starts it again", async () => {

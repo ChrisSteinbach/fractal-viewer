@@ -80,12 +80,25 @@ async function startSurface(page) {
 }
 
 /** Built again at once, the program would end the process a second time. */
-const surfaceGaveUp = (page) =>
-  page.waitForFunction(
+async function surfaceGaveUp(page) {
+  await page.waitForFunction(
     () => !document.getElementById("renderError").matches(".hidden"),
     undefined,
     { timeout: 15_000 },
   );
+  assert.match(
+    await page.locator("#renderError").innerText(),
+    /WebGL context lost/,
+  );
+}
+
+/** A confirmed picture dismisses the notice that survived the Points fallback. */
+async function recoverThroughFlame(page) {
+  assert(await page.locator("#renderError").isVisible());
+  await finishedFlame(page);
+  assert.equal(await modeNow(page), "flame");
+  assert(!(await page.locator("#renderError").isVisible()));
+}
 
 const showLighting = (page) =>
   page.evaluate(() => {
@@ -121,12 +134,14 @@ const CASES = [
           preset: "starter:mandelbox-citadel",
           last: startSurface,
           isBack: surfaceGaveUp,
+          recover: recoverThroughFlame,
         },
         {
           name: "surface-start-4d",
           preset: "pentatope",
           last: startSurface,
           isBack: surfaceGaveUp,
+          recover: recoverThroughFlame,
         },
       ]
     : [
@@ -147,7 +162,7 @@ const CASES = [
 
 /** Every case has a browser of its own, never the one `npm run verify` shares:
  * Chrome refuses a page WebGL after repeated losses. */
-async function outlives({ name, preset, prepare, last, isBack }) {
+async function outlives({ name, preset, prepare, last, isBack, recover }) {
   const browser = await chromium.launch({
     executablePath: chromium.executablePath(),
     headless: false,
@@ -187,6 +202,7 @@ async function outlives({ name, preset, prepare, last, isBack }) {
     const after = await captureScene(page, `${out}/${name}-after.png`);
     const changed = await differingFraction(page, before, after);
     assert(changed < 0.002, `${(100 * changed).toFixed(1)} % changed`);
+    await recover?.(page);
     log(
       `${name}: ok, ${distinctColors} colors, ` +
         `${(100 * changed).toFixed(2)} % changed`,

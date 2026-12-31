@@ -250,7 +250,10 @@ export function createGlassSession(app: GlassSessionDeps) {
       renderProgress.restart("glass");
       ui.glass.setProgress("Preparing Glass…");
     },
-    onFirstFrame: () => thumbnails.firstFrame("glass"),
+    onFirstFrame: () => {
+      app.mode.ready();
+      thumbnails.firstFrame("glass");
+    },
   });
 
   function glassIsNonFlat(): boolean {

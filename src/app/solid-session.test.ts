@@ -28,6 +28,7 @@ function setup(nonFlat = true) {
       state = next;
     },
     trackAutoBackground: vi.fn(),
+    renderErrorRecovery: () => () => {},
   });
   const app = {
     get state() {
