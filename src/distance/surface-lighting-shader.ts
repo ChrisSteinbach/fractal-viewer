@@ -72,10 +72,11 @@ export function surfaceLightingShaderSource(
   // The visible fraction of a disk of the given radius centred at endP, seen
   // from startP. The DE penumbra estimate: the narrowest angular clearance
   // any surface leaves the centre ray, in units of the disk's own angular
-  // radius (so softness = distance / radius). Each step triangulates the
-  // closest approach between this DE sphere and the last (Quilez's improved
-  // soft shadow), so a ridge the stride steps over still narrows the
-  // clearance. The segment's last radius is never scored: a DE cannot tell
+  // radius (so softness = distance / radius). On approach, triangulate
+  // the closest miss between samples so a thin ridge can narrow clearance.
+  // When the bound rises, use its own angular clearance. A jump between
+  // lower bounds can make the triangulation report a false contact.
+  // The segment's last radius is never scored: a DE cannot tell
   // a wall behind the emitter from one in front, so a light mounted against
   // a wall would otherwise dim itself. Reaching the emitter is tested
   // before surface contact for the same reason. Contact within the world
@@ -116,7 +117,7 @@ export function surfaceLightingShaderSource(
     if (stride >= end - t) { reached = 1; break; }
     if (d <= epsilon) { return 0.0; }
     if (distance - t > radius) {
-      ${f} y = d * d / (2.0 * previous);
+      ${f} y = ${choose("0.0", "d * d / (2.0 * previous)", "d < previous")};
       ${f} closest = sqrt(max(d * d - y * y, 0.0));
       clearance = min(clearance, softness * closest / max(t - y, epsilon));
       if (clearance <= 0.001) { return 0.0; }

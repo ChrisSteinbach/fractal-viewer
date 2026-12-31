@@ -10,6 +10,8 @@
  * scripts/surface-lighting-agreement.harness.ts
  * Defaults to SwiftShader. For the actual display driver, supply a verified
  * XAUTHORITY and SURFACE_LIGHTING_DISPLAY=:0; software fallback then fails.
+ * The hardware leg skips the 4D GLSL programs because they can reset the
+ * desktop. SwiftShader covers those programs.
  *
  * ENVIRONMENT REFUSALS ARE DISCLOSED, NOT FATAL — a production GLSL
  * program whose compile/link fails with an EMPTY info log is a driver or
@@ -44,6 +46,7 @@ import { createSurfaceMaterial } from "../src/surface/surface-material";
 import { surfaceFragmentFor } from "../src/surface/surface-material-assembler";
 import { createSurfaceMaterial4 } from "../src/surface/surface-material-4d";
 import { surface4FragmentFor } from "../src/surface/surface-material-4d-assembler";
+import { SURFACE_SHADE_WIDTH_DEFINE } from "../src/surface/surface-material-limits";
 
 const N = 2048;
 
@@ -180,7 +183,12 @@ in vec2 uv;
       folds: 0,
       dim: 1,
     },
-  ].map((row) => ({ ...row, vertex: vertices[row.dim] }));
+  ].map((row) => ({
+    ...row,
+    vertex: vertices[row.dim],
+    bytes: row.fragment.length,
+    fragment: `#version 300 es\nprecision highp int;\n#define SURFACE_FOLDS ${row.folds}\n#define ${SURFACE_SHADE_WIDTH_DEFINE} 1\n${row.fragment}`,
+  }));
 }
 
 const rig: SurfaceLighting = {
@@ -236,6 +244,7 @@ function sources(language: "glsl" | "wgsl") {
       }
       if (kind == 5) { return 2.1 - p.z; }
       if (kind == 6) { return 0.002; }
+      if (kind == 7) { return ${choose("0.4", "0.1", "p.z < 0.05")}; }
       return 100.0;
     `,
     ) +
@@ -313,6 +322,7 @@ const OBSTACLES: Record<
   // A wall 0.1 behind the emitter, walked up to in half strides.
   5: { de: (p) => 2.1 - p[2], stepScale: 0.5 },
   6: { de: () => 0.002, stepScale: 1 },
+  7: { de: (p) => (p[2] < 0.05 ? 0.1 : 0.4), stepScale: 1 },
 };
 
 /** The CPU oracle's red channel for one scenario: the emitted test main's
@@ -359,6 +369,7 @@ it("agrees with the CPU oracle's disk transport and preserves finite visibility"
     { name: "partial penumbra", kind: 4 },
     { name: "wall just behind emitter", kind: 5 },
     { name: "finite shadow exhaustion", kind: 6 },
+    { name: "clear ray with a rising distance bound", kind: 7 },
   ].map((row) => {
     const authored = structuredClone(rig);
     const shadowSteps = row.kind === 6 ? 2 : 128;
@@ -490,7 +501,14 @@ it("agrees with the CPU oracle's disk transport and preserves finite visibility"
         }),
       });
     }
-    const productionPrograms = productionGlslPrograms();
+    const programs = productionGlslPrograms();
+    const productionPrograms = programs.filter(
+      (row) => !display || row.dim === 0,
+    );
+    if (productionPrograms.length !== programs.length)
+      console.log(
+        "4D WebGL production programs compile on the SwiftShader leg.",
+      );
     const results = await page.evaluate(
       async ({ wgsl, glsl, rows, cores, programs, hardware, count }) => {
         const adapter = await navigator.gpu.requestAdapter();
@@ -712,7 +730,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0
           const fragment = compile(
             sweep,
             sweep.FRAGMENT_SHADER,
-            `#version 300 es\nprecision highp int;\n#define SURFACE_FOLDS ${row.folds}\n${row.fragment}`,
+            row.fragment,
             `${row.name} fragment`,
           );
           if (fragment === null) continue;
@@ -734,7 +752,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0
             }
             throw new Error(`${row.name}: ${log}`);
           }
-          compiled.push({ name: row.name, bytes: row.fragment.length });
+          compiled.push({ name: row.name, bytes: row.bytes });
           sweep.deleteProgram(linked);
           sweep.deleteShader(vertex);
           sweep.deleteShader(fragment);
@@ -809,7 +827,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0
       }
       // The unoccluded rows also meet the exact on-axis disk irradiance,
       // which checks the oracle itself; the penumbra row must be partial.
-      const analytic = [0, 2, 3, 5].includes(row.kind)
+      const analytic = [0, 2, 3, 5, 7].includes(row.kind)
         ? 9 / (Math.PI ** 2 * (4 + 0.4 ** 2))
         : row.kind === 1 || row.kind === 6
           ? 0
