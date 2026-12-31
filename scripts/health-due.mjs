@@ -2,6 +2,7 @@
 // Is a health check of the project due (docs/health-check.md)? One line says how
 // many pull requests were merged since the commit that the last one looked at. It
 // follows `npm test` and stands on every pull request's run, and it never fails.
+// Only whoever is at work sees it, so it asks for the owner to be told.
 //
 // THE COUNT COMES FROM GIT. A rebase merge leaves no number in the commits, but
 // GitHub makes all the commits of one merge within three seconds of each other.
@@ -87,7 +88,7 @@ export function verdict(merged) {
       }
     : {
         warning: true,
-        text: `A health check is due: ${count}. docs/health-check.md says how to do one.`,
+        text: `A health check is due: ${count}. Tell the owner when you finish. docs/health-check.md says who does it and how.`,
       };
 }
 

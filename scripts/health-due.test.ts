@@ -91,8 +91,11 @@ describe("the script", () => {
     );
   });
 
-  it("says so when one is due", () => {
-    expect(after(DUE)).toMatch(/^A health check is due: 25 /);
+  it("says so when one is due, and asks for the owner to be told", () => {
+    expect(after(DUE)).toBe(
+      "A health check is due: 25 pull requests merged since the last health check. " +
+        "Tell the owner when you finish. docs/health-check.md says who does it and how.\n",
+    );
   });
 
   it("says when it cannot count", () => {

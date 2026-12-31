@@ -384,8 +384,9 @@ by mistake.
 that no CI has seen: two changes that pass apart can fail together. Rebased,
 the PR's own run was on exactly what `main` gets.
 
-**A HEALTH CHECK IS DUE AFTER 25 MERGED PULL REQUESTS**, and `npm test` says when. A
-session that did not write the code does it, as `docs/health-check.md` says.
+**A HEALTH CHECK IS DUE AFTER 25 MERGED PULL REQUESTS**, and `npm test` says when. Then
+tell the owner, in the message that ends your work: nothing else does. A session that
+did not write the code does it, as `docs/health-check.md` says.
 
 **Merge, then WAIT for main's CI before dispatching a deploy.** A rebase merge
 mints NEW SHAs, so the PR's green checks do not transfer: deploy.yml's gate
