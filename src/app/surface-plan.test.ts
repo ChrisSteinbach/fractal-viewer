@@ -2,6 +2,7 @@ import { PRESET_NAMES, type Preset } from "../examples/presets-catalog";
 import { presetLoadState } from "./preset-load";
 import { initialState } from "./state-initial";
 import type { AppState } from "./state-model";
+import type { SphereInversionMaterial } from "../shape/sphere-inversion";
 import {
   planSurface,
   type SurfaceInstaller,
@@ -148,6 +149,82 @@ describe("what the camera shows of a scene just opened", () => {
       expect(planOf(scene(preset)).framing).toBeNull();
     },
   );
+});
+
+describe("sphere-inversion finishes", () => {
+  function pearls(materials?: SphereInversionMaterial[], depth = 32) {
+    const doc = scene("inversionPearls");
+    return {
+      ...doc,
+      sphereInversion: { ...doc.sphereInversion!, depth, materials },
+    };
+  }
+
+  it("keeps an absent or classic-only finish on the classic WebGL path", () => {
+    expect(planOf(pearls(), { means: WEBGL }).materials).toBeNull();
+    expect(planOf(pearls([{}]), { means: WEBGL }).materials).toBeNull();
+  });
+
+  it("uses the authored WebGL slots, including classic entries between finishes", () => {
+    const doc = pearls([
+      { finish: { metalness: 0.4 } },
+      {},
+      { finish: { metalness: 1 } },
+    ]);
+    const { materials, facts } = planOf(doc, { means: WEBGL });
+    expect(materials?.slots.map(({ finish }) => finish.metalness)).toEqual([
+      0.4, 0, 1,
+    ]);
+    expect(facts.webglFinishNotice).toBeNull();
+  });
+
+  it.each([24, 25])(
+    "packs at most 24 WebGL finishes and discloses overflow for %i authored entries",
+    (count) => {
+      const finishes = Array.from({ length: count }, (_, i) => ({
+        finish: { metalness: (i + 1) / count },
+      }));
+      const doc = pearls(finishes);
+      const { materials, facts } = planOf(doc, { means: WEBGL });
+      expect(materials?.slots).toHaveLength(24);
+      expect(materials?.slots.at(-1)?.finish.metalness).toBe(24 / count);
+      expect(facts.webglFinishNotice).toBe(
+        count === 24
+          ? null
+          : "WebGL uses the first 24 finishes. Deeper rings repeat finish 24.",
+      );
+      expect(doc.sphereInversion.materials).toEqual(finishes);
+      expect(planOf(doc).materials?.slots).toHaveLength(35);
+      expect(planOf(doc).materials?.slots[24].finish.metalness).toBe(1);
+    },
+  );
+
+  it("uses only reachable slots without a limit notice when the deeper entries are dormant", () => {
+    const doc = pearls(
+      Array.from({ length: 25 }, () => ({ finish: { metalness: 1 } })),
+      5,
+    );
+    const { materials, facts } = planOf(doc, { means: WEBGL });
+    expect(materials?.slots).toHaveLength(8);
+    expect(facts.webglFinishNotice).toBeNull();
+  });
+
+  it("keeps all authored generation finishes in 4D compute", () => {
+    const doc = scene("inversionVault4");
+    doc.sphereInversion = {
+      ...doc.sphereInversion!,
+      depth: 32,
+      materials: Array.from({ length: 25 }, (_, i) => ({
+        finish: { metalness: (i + 1) / 25 },
+      })),
+    };
+    const { facts, materials } = planOf(doc);
+    expect(facts.is4D).toBe(true);
+    expect(facts.webglFinishNotice).toBeNull();
+    expect(materials?.slots).toHaveLength(35);
+    expect(materials?.slots[24].finish.metalness).toBe(1);
+    expect(refusalOf(doc, { means: WEBGL }).refusal).toContain("WebGPU");
+  });
 });
 
 describe("the thickness of a 4D slice", () => {

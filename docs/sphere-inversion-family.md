@@ -2454,6 +2454,20 @@ and supplies the default dielectric in the session otherwise. Entering
 Glass does not author a field. The resolver validates the list, with one
 to `sphereInversionGenerationSlots(32)` entries and finite numeric leaves.
 
+The 3D WebGL arm packs up to 24 authored finishes used by the current depth.
+It uses the same generation for the finish fetch and the independent color
+lookup. Past the last packed finish, later generations repeat that finish.
+When the cap is reached and more entries are used, Surface shows the limit
+with the first picture. Both WebGPU arms use all reachable entries. The
+native 4D geometry requires WebGPU.
+
+A matched 720×480 comparison on the Radeon RX 7900 XTX used the depth-nine
+rhombicuboctahedral scene with a satin center and metal in generations one
+and two. Mean WebGL-to-WebGPU RGB error fell from 2.842 to 0.043 levels
+under ordinary lighting and from 3.345 to 0.022 with authored lights. The
+WebGL render with the finish list removed and both WebGPU frames matched
+their earlier pixels exactly. The GLSL source fingerprints also matched.
+
 Exact Glass requires WebGPU. The transport's bounded continuation
 supports every generator count, including the 600-cell's 120 generators.
 The native 4D kernel lifts each query through the live zero-thickness

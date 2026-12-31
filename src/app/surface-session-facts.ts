@@ -50,6 +50,8 @@ export interface SurfaceSessionFacts {
   /** Why the session runs on WebGL where WebGPU would have been its home, for
    * the progress row. Null where WebGL is the natural engine. */
   webglDetail: string | null;
+  /** The 3D sphere-inversion finish limit, when it affects this picture. */
+  webglFinishNotice: string | null;
   /** What to say if the session's first finished picture is empty. Null for
    * maps that contract, whose attractor is never empty. */
   blankNotice: string | null;
@@ -73,6 +75,7 @@ export function newSurfaceSession(
     computeForRealLight: false,
     realLightFailed: false,
     webglDetail: null,
+    webglFinishNotice: null,
     blankNotice: null,
   };
 }

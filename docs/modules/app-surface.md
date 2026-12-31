@@ -32,6 +32,8 @@ How the app chooses an engine for Surface, and its session, progress and picture
   failure of one is ignored. Where WebGPU fails, at the start or later, it enters
   again without. A failed WebGL compile or first draw checks for a lost
   context before reporting the failure and returning to Points.
+  The first sphere-inversion picture also reports when WebGL repeats the
+  last of its 24 finish entries for deeper generations.
   `fitOwed` moves the camera once to an object that its cloud does
   not show (`docs/modules/app-runtime.md` has the rule and its history). What
   the rest of the app does then comes as events (`onEntered`, `onFirstPicture`,

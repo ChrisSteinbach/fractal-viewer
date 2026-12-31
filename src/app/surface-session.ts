@@ -160,10 +160,11 @@ export class SurfaceSession {
       deactivate: () => this.deactivate(),
       onFirstFrame: () => {
         const { opener } = this;
-        if (opener?.tip) {
-          app.ui.flashReason(opener.tip);
-          opener.tip = null;
-        }
+        const notice = [opener?.tip, this.facts.webglFinishNotice]
+          .filter(Boolean)
+          .join(" ");
+        if (notice) app.ui.flashReason(notice);
+        if (opener) opener.tip = null;
         app.onFirstPicture(this.mode);
       },
     });

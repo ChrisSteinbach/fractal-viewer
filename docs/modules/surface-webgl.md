@@ -508,7 +508,8 @@ graphics card new text for nothing. A deliberate change of a shader corrects the
   compiles, when it relinks and its live uniforms, both dimensions.
 - `surface-material-scene.ts` — balloon, ground plane, materials and lighting
   over whatever system is installed; each reassembles only when its define
-  flips.
+  flips. Sphere inversion sets the shared finish slot count from the packed
+  generations. Its color uses its own table.
 
 The 4D tracer's modules:
 

@@ -38,6 +38,7 @@ describe("what a Surface session decides at its start", () => {
       computeForRealLight: false,
       realLightFailed: false,
       webglDetail: null,
+      webglFinishNotice: null,
       blankNotice: null,
     });
   });
