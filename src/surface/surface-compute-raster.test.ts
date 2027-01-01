@@ -8,6 +8,7 @@ import {
 } from "../look/finite-transport-work";
 import {
   SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
+  SURFACE_COMPUTE_WORKGROUP_SIZE,
   surfaceComputeMaxDispatchRays,
 } from "./surface-compute-batches";
 import { setSurfaceComputeSchedulePins } from "./surface-compute-pins";
@@ -355,5 +356,48 @@ describe("the joint arena's sample count", () => {
         roomy,
       ),
     ).toBe(0);
+  });
+});
+
+describe("surfaceComputeMaxDispatchRays", () => {
+  it("buys 4,194,240 rays at WebGPU's spec-minimum workgroup ceiling", () => {
+    // The device is requested without raising maxComputeWorkgroupsPerDimension
+    // (only the two storage limits are), which pins it at the spec floor of
+    // 65535 on every shipped adapter — so this is the figure that actually
+    // bounds a dispatch in the field, since every dispatch this module issues
+    // is one-dimensional at SURFACE_COMPUTE_WORKGROUP_SIZE (64) threads per
+    // workgroup.
+    const rays = surfaceComputeMaxDispatchRays({
+      maxComputeWorkgroupsPerDimension: 65535,
+    });
+    expect(rays).toBe(65535 * SURFACE_COMPUTE_WORKGROUP_SIZE);
+    expect(rays).toBe(4_194_240);
+  });
+
+  it("scales linearly with a larger reported ceiling", () => {
+    // A device advertising 4x the spec-minimum workgroup ceiling buys 4x
+    // the rays — the relationship is a straight multiply, not a curve.
+    expect(
+      surfaceComputeMaxDispatchRays({
+        maxComputeWorkgroupsPerDimension: 65535 * 4,
+      }),
+    ).toBe(4_194_240 * 4);
+  });
+
+  it("floors at one workgroup's worth of rays rather than 0 on a degenerate limit", () => {
+    // A zero-reported ceiling would zero out the multiplication, and a
+    // zero-length dispatch drains no queue and never terminates the loop
+    // that sized it — so the floor holds it at SURFACE_COMPUTE_WORKGROUP_SIZE.
+    expect(
+      surfaceComputeMaxDispatchRays({ maxComputeWorkgroupsPerDimension: 0 }),
+    ).toBe(SURFACE_COMPUTE_WORKGROUP_SIZE);
+  });
+});
+
+describe("surface compute composite layer storage", () => {
+  it("prices the second output and staging buffers at 44 GPU bytes per ray", () => {
+    // states 16 + active 4 + color/staging 8 + layer/staging 8 +
+    // status/staging 8.
+    expect(SURFACE_COMPUTE_RAY_BYTES).toBe(44);
   });
 });
