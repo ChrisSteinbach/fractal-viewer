@@ -700,4 +700,9 @@ sessions, 4D view, and image/video export.
   first and the app can snapshot session state the reload is about to destroy
   (any throw swallowed; isolation matters more). A page bound for that reload
   registers immediately instead of waiting for `load`.
-- `sw/sw.ts` — Workbox precache + COOP/COEP headers (own TS program).
+- `sw/sw.ts` — Workbox precache + COOP/COEP headers (own TS program). The build
+  uses a Glob override scoped to `workbox-build`. Workbox 7.4.1 requests Glob
+  11, whose dependency range cannot install the patched Minimatch 11. The
+  override uses Glob 15 on the project's Node 22 floor. The built precache
+  and isolation reload cover this path.
+  [Workbox's dependency range](https://github.com/GoogleChrome/workbox/blob/v7.4.1/packages/workbox-build/package.json).
