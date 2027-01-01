@@ -41,6 +41,7 @@ export interface EvolutionPicturesDeps {
 
 interface Tile {
   readonly scene: SceneSnapshot;
+  readonly view?: PictureView;
   readonly renderer: Renderer;
   /** Whether Points has something to show of it. */
   readonly dotted: boolean;
@@ -72,6 +73,10 @@ export class EvolutionPictures {
     return this.openedBy(surfaceShows(scene));
   }
 
+  snapshotView(): PictureView {
+    return { ...this.deps.pictureView() };
+  }
+
   private openedBy(shows: ReturnType<typeof surfaceShows>): Renderer {
     return shows === "alone" || (shows && this.deps.surfaceShown())
       ? "surface"
@@ -80,10 +85,16 @@ export class EvolutionPictures {
 
   /** Paint this scene's picture now, and again whenever there is a better one.
    * `key` names the scene for as long as its picture is kept. */
-  show(key: string, scene: SceneSnapshot, paint: Tile["paint"]): void {
+  show(
+    key: string,
+    scene: SceneSnapshot,
+    paint: Tile["paint"],
+    view?: PictureView,
+  ): void {
     const shows = surfaceShows(scene);
     this.tiles.set(key, {
       scene,
+      view,
       renderer: this.openedBy(shows),
       dotted: shows !== "alone",
       paint,
@@ -169,7 +180,10 @@ export class EvolutionPictures {
       }
       let pixels: Uint8ClampedArray | null = null;
       try {
-        pixels = this.deps.pointsPicture(wanting[1].scene, this.options());
+        pixels = this.deps.pointsPicture(
+          wanting[1].scene,
+          this.options(wanting[1]),
+        );
       } catch (error) {
         console.warn("No Points picture.", error);
       }
@@ -191,7 +205,7 @@ export class EvolutionPictures {
     this.traced = wanting[1];
     const { turn } = this;
     void this.deps.surfacePictures
-      .draw(wanting[1].scene, this.options())
+      .draw(wanting[1].scene, this.options(wanting[1]))
       .then((pixels) => {
         if (turn !== this.turn) return;
         this.traced = null;
@@ -200,7 +214,7 @@ export class EvolutionPictures {
       });
   }
 
-  private options(): { size: number; view: PictureView } {
-    return { size: PICTURE_SIZE, view: this.deps.pictureView() };
+  private options(tile: Tile): { size: number; view: PictureView } {
+    return { size: PICTURE_SIZE, view: tile.view ?? this.deps.pictureView() };
   }
 }

@@ -117,6 +117,11 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
   let seed = 1;
   const lab: EvolutionLab = new EvolutionLab({
     ui: {
+      evolutionSweep: {
+        render: vi.fn(),
+        paint: vi.fn(),
+        applying: vi.fn(),
+      },
       flashToast: (message) => app.toasts.push(message),
       mutationsOpen: () => app.dialogOpen,
       openMutations: () => {
@@ -139,6 +144,7 @@ function openApp(screen: SceneSnapshot = sceneOf("sierpinski")) {
       },
     },
     currentDocument: () => app.screen,
+    selectedTransform: () => 0,
     loadScene: (scene, arrival, renderer) => {
       app.arrivals.push(arrival);
       app.renderers.push(renderer);

@@ -1374,6 +1374,14 @@ Peace` is the color example; `Fold Chain Gear` is the geometry example.
   each; until then a scene's points stand in for it, dimmed. They need WebGPU:
   without it the points stay, and a shape without any says **No preview**.
 
+  **Explore two settings** shows 25 combinations around the selected
+  transform, or the first transform if none is selected. Choose the horizontal
+  and vertical settings and their step sizes. Values beyond a setting’s range
+  stay visible as unavailable tiles. Pick a preview to apply its exact values
+  in one undo step and explore around the new center. Browse or close the grid
+  with the displayed scene intact. The 4D choices include W translation and
+  W-plane rotation.
+
   **Keep traits unchanged** exposes independent locks for spatial geometry,
   nonlinear variations, the final lens, 4D extension fields, map selection or
   Xaos, and appearance. Locks affect only children generated next; they never

@@ -35,10 +35,11 @@
  *
  *   npm run build && npm run preview &
  *   node scripts/evolution-lab.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=3D|4D|refused|morphs-3D|morphs-4D|previews-3D|previews-4D]
+ *     [--only=3D|4D|refused|morphs-3D|morphs-4D|previews-3D|previews-4D|sweep-3D|sweep-4D]
  *
  * Frames land in scripts/out/evolution-lab/ for eyeballing.
  */
+import { checkEvolutionSweep } from "./lib/evolution-sweep-check.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
@@ -711,6 +712,8 @@ const parts = {
   "morphs-4D": () => morphs(browser, "4D"),
   "previews-3D": () => previews(browser, "3D"),
   "previews-4D": () => previews(browser, "4D"),
+  "sweep-3D": () => checkEvolutionSweep(browser, url, "3D", log),
+  "sweep-4D": () => checkEvolutionSweep(browser, url, "4D", log),
 };
 try {
   // Pages of their own and nothing measured: the parts run side by side.

@@ -16,6 +16,8 @@
  * to fetch its shapes. Everything that waits therefore holds a ticket, and
  * what comes back after a newer request is dropped.
  */
+import { EvolutionSweep } from "./evolution-sweep";
+import type { SweepTarget } from "./evolution-parameter-sweep";
 import { pinCustomMeshAssets } from "../shape/mesh-registry";
 import type { CustomMeshAssetId } from "../shape/mesh-asset";
 import { MUTATION_DOMAINS, type MutationDomain } from "../remix/mutate-streams";
@@ -79,7 +81,7 @@ import {
 import type { SurfaceEligibilityResult } from "./surface-eligibility-types";
 import type { SurfaceLegForecastCopy } from "./surface-leg-verdict";
 import type { Ui } from "./ui";
-import type { UiHandlers } from "./ui-handlers";
+import type { EvolutionHandlers } from "./evolution-panel";
 
 const TILES = 8;
 const ATTEMPTS_PER_TILE = 8;
@@ -99,6 +101,7 @@ const NOT_RESTORED =
 export interface EvolutionLabDeps extends EvolutionPicturesDeps {
   readonly ui: Pick<
     Ui,
+    | "evolutionSweep"
     | "flashToast"
     | "mutationsOpen"
     | "openMutations"
@@ -110,6 +113,7 @@ export interface EvolutionLabDeps extends EvolutionPicturesDeps {
   >;
   /** The scene on screen, with its view. */
   readonly currentDocument: () => SceneSnapshot;
+  readonly selectedTransform: () => SweepTarget | null;
   /** Bring a scene on screen as a step that can be undone, in Surface or in
    * Points; false when it did not arrive. The Lab knows what it asked for, so
    * the app does not {@link EvolutionLab.reconcile} after this one. */
@@ -138,30 +142,6 @@ export interface EvolutionLabDeps extends EvolutionPicturesDeps {
   readonly rollSeed: () => number;
 }
 
-type EvolutionLabHandlers = Pick<
-  UiHandlers,
-  | "onOpenMutations"
-  | "onMutationPick"
-  | "onMutateAgain"
-  | "onEvolutionBack"
-  | "onEvolutionForward"
-  | "onEvolutionBranch"
-  | "onEvolutionPrune"
-  | "onEvolutionReset"
-  | "onEvolutionSave"
-  | "onEvolutionComparePin"
-  | "onEvolutionCompareCollectionPin"
-  | "onEvolutionCompareShow"
-  | "onEvolutionCompareClear"
-  | "onEvolutionCompareExit"
-  | "onEvolutionCompareAnimate"
-  | "onEvolutionBreed"
-  | "onEvolutionClose"
-  | "onEvolutionLock"
-  | "onEvolutionSurfaceConstraint"
-  | "onEvolutionMorphConstraint"
->;
-
 /** What there is once a first root was made. */
 interface Family {
   readonly lineage: EvolutionLineage;
@@ -179,8 +159,9 @@ const messageOf = (error: unknown, otherwise: string): string =>
   error instanceof Error ? error.message : otherwise;
 
 export class EvolutionLab {
+  private readonly sweep: EvolutionSweep;
   /** The dialog's controls, for `Ui.bind`. */
-  readonly handlers: EvolutionLabHandlers = {
+  readonly handlers: EvolutionHandlers = {
     onOpenMutations: () => this.open(),
     onMutationPick: (index) => {
       const nodeId = this.tileNodeIds.at(index);
@@ -226,7 +207,15 @@ export class EvolutionLab {
       this.sync();
     },
     onEvolutionBreed: (primarySlot) => this.breed(primarySlot),
+    onEvolutionSweepToggle: () => this.toggleSweep(),
+    onEvolutionSweepParameter: (direction, id) =>
+      this.sweep.parameter(direction, id),
+    onEvolutionSweepStep: (direction, step) => this.sweep.step(direction, step),
+    onEvolutionSweepPick: (index) => {
+      void this.sweep.adopt(index);
+    },
     onEvolutionClose: () => {
+      this.sweep.close();
       this.pinTicket += 1;
       this.stopWork();
       this.pictures.rest();
@@ -271,6 +260,12 @@ export class EvolutionLab {
 
   constructor(private readonly deps: EvolutionLabDeps) {
     this.pictures = new EvolutionPictures(deps);
+    this.sweep = new EvolutionSweep({
+      panel: deps.ui.evolutionSweep,
+      pictures: this.pictures,
+      load: (scene, renderer) => deps.loadScene(scene, "snap", renderer),
+      cancelLoad: deps.cancelSceneLoad,
+    });
   }
 
   /** What the undo history remembers beside a scene's text, which is rounded:
@@ -316,7 +311,13 @@ export class EvolutionLab {
    * redraws for other reasons, as when Surface opens; the Lab then goes on with
    * what it is doing. */
   reconcile(): void {
-    if (!this.family || this.reconcilingPaused || this.showsOwnScene()) return;
+    if (!this.family || this.reconcilingPaused) return;
+    if (this.sweep.active) {
+      if (this.sweep.owns(this.deps.currentDocument())) return;
+      this.sweep.close();
+      if (this.showsOwnScene() && this.deps.ui.mutationsOpen()) this.render();
+    }
+    if (this.showsOwnScene()) return;
     const { workspace, comparison } = this.family;
     this.pinTicket += 1;
     this.stopWork();
@@ -359,6 +360,26 @@ export class EvolutionLab {
         shown,
         this.deps.currentDocument(),
       )
+    );
+  }
+
+  private toggleSweep(): void {
+    if (this.sweep.active) {
+      this.sweep.close();
+      if (this.showsOwnScene()) this.render();
+      else this.reconcile();
+      return;
+    }
+    if (
+      !this.family ||
+      this.work !== null ||
+      this.comparisonPending ||
+      this.family.comparison.active()
+    )
+      return;
+    this.sweep.open(
+      this.deps.currentDocument(),
+      this.deps.selectedTransform() ?? 0,
     );
   }
 
@@ -530,6 +551,7 @@ export class EvolutionLab {
 
   /** Draw the selected scene and the children it has. */
   private render(): void {
+    if (this.sweep.active) return;
     const { ui } = this.deps;
     if (this.work === "scene") this.workTicket += 1;
     else this.stopWork();

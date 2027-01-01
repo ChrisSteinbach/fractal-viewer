@@ -20,8 +20,8 @@ const MODAL_FOCUSABLE_SELECTOR =
  *
  * Visibility is the `hidden` CLASS, this project's one display-toggle idiom
  * (`style.css`'s `.hidden { display: none }`), checked up the ancestor chain
- * to and including the modal itself, plus the `hidden` attribute for
- * completeness. Deliberately NOT `offsetParent`/`getComputedStyle`: jsdom
+ * to and including the modal itself, along with `hidden` and `inert`
+ * attributes. Deliberately NOT `offsetParent`/`getComputedStyle`: jsdom
  * loads no stylesheet and lays nothing out, so a geometric check would read
  * every element invisible and silently empty the ring in the very tests that
  * gate this. An element the document has REMOVED is absent from the query
@@ -33,7 +33,7 @@ function modalFocusRing(modal: HTMLElement): HTMLElement[] {
   return Array.from(found).filter((el) => {
     // `disabled` is a reflected boolean attribute on every element type that
     // has it, so the attribute and the property cannot disagree.
-    if (el.hasAttribute("disabled") || el.hasAttribute("hidden")) return false;
+    if (el.hasAttribute("disabled")) return false;
     const closedDetails = el.closest<HTMLDetailsElement>("details:not([open])");
     if (
       closedDetails &&
@@ -42,7 +42,12 @@ function modalFocusRing(modal: HTMLElement): HTMLElement[] {
       return false;
     }
     for (let node: HTMLElement | null = el; node; node = node.parentElement) {
-      if (node.classList.contains("hidden")) return false;
+      if (
+        node.classList.contains("hidden") ||
+        node.hasAttribute("hidden") ||
+        node.hasAttribute("inert")
+      )
+        return false;
       if (node === modal) break;
     }
     return true;

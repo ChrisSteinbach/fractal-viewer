@@ -4362,6 +4362,15 @@
             + Generate 8 variations
           </button>
           <button
+            id="evolutionSweepToggle"
+            class="btn"
+            type="button"
+            aria-controls="evolutionSweepPanel"
+            aria-expanded="false"
+          >
+            Explore two settings
+          </button>
+          <button
             id="mutationCloseBtn"
             class="notice-dismiss"
             type="button"
@@ -4370,6 +4379,38 @@
             ✕
           </button>
         </div>
+        <section id="evolutionSweepPanel" class="evolution-sweep" hidden>
+          <p id="evolutionSweepTarget" class="evolution-status"></p>
+          <div class="evolution-sweep-controls">
+            <label>
+              Horizontal setting
+              <select id="evolutionSweepXParameter"></select>
+            </label>
+            <label>
+              Horizontal step
+              <input id="evolutionSweepXStep" type="number" step="any" />
+            </label>
+            <label>
+              Vertical setting
+              <select id="evolutionSweepYParameter"></select>
+            </label>
+            <label>
+              Vertical step
+              <input id="evolutionSweepYStep" type="number" step="any" />
+            </label>
+          </div>
+          <p
+            id="evolutionSweepStatus"
+            class="evolution-status"
+            role="status"
+          ></p>
+          <div
+            id="evolutionSweepGrid"
+            class="mutation-grid evolution-sweep-grid"
+            role="group"
+            aria-label="Parameter previews"
+          ></div>
+        </section>
         <p id="evolutionLifetimeHint" class="mutation-hint">
           Pick a surrounding preview to make it the new center and generate
           eight variations. Previews appear one at a time. Your exploration
