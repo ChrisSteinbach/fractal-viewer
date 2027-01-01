@@ -66,5 +66,10 @@
   "dependencies": {
     "three": "^0.187.0",
     "workbox-precaching": "^7.4.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.21"
+    }
   }
 }
