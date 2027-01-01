@@ -706,3 +706,12 @@ sessions, 4D view, and image/video export.
   override uses Glob 15 on the project's Node 22 floor. The built precache
   and isolation reload cover this path.
   [Workbox's dependency range](https://github.com/GoogleChrome/workbox/blob/v7.4.1/packages/workbox-build/package.json).
+
+## Surface graphics comparison
+
+- `surface-section.ts` prepares cases in order, owns one WebGPU device and one
+  result, and publishes each leg. The `surface-bench-*.ts` core files prepare
+  the CPU fixtures and run their GPU agreements. The separate slab, lens,
+  tiling, shape-trap, march and frame modules hold checks that span cores.
+  The device canary, final verdict and teardown stay in the section driver.
+  [Bench fixtures and verdicts](../gpu-bench-surface.md).

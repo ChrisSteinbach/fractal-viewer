@@ -143,17 +143,18 @@ subject: the scenarios, the engines and the runs of Flame; the rows, the systems
 f32 mirrors and the leg families of Surface. Everything was moved as it stood. The
 names of the scenarios and the shard roster are the same.
 
-What is left is `surface-section.ts` (7,840): one function, `runSurfaceDeSection`,
-which spans 8,882 physical lines and goes through the kernel cores one after another.
-Its legs share the device, the reporter and a few buffers as local variables, so it
-has to be cut by hand:
+`runSurfaceDeSection` went from 8,884 to 1,136 physical lines. The section
+builds its CPU fixtures and runs the GPU legs in order through the
+`surface-bench-*.ts` modules. Each core owns its agreement code. The lens,
+slab, shape-trap, march and finished-frame checks each have their own modules
+for cases that span cores. The driver owns the result and the device lifecycle,
+including the canary, final verdict and teardown.
 
-- One module for each core, handed the device and the reporter as
-  `sphere-inversion-legs.ts` is.
-- Before and after: the same row names and verdicts on a real driver. CI does not run
-  Surface's comparison ([gpu-bench-surface.md](gpu-bench-surface.md)).
-
-The other six are each one family or one roster. Keep them.
+The full comparison on a quiet RX 7900 XTX matched 167 agreement rows,
+20 cross-check rows, four transport rows and all 456 boolean results in order.
+The 19 kernel canvases matched byte for byte. The split run took 422 seconds
+with `npm run bench:surface -- --chrome=bundled --display=:0 --duration=1`.
+[Surface's comparison protocol](gpu-bench-surface.md).
 
 ## Browser gates
 
@@ -198,6 +199,6 @@ Keep them.
 
 Each is mergeable alone.
 
-1. Cut `runSurfaceDeSection` by kernel core.
+1. The `runSurfaceDeSection` partition is recorded above.
 2. The Surface WGSL, DE and GLSL partition is recorded above.
 3. Partition the codec's tests by document domain, as the codec now is.
