@@ -151,10 +151,20 @@ async function checkView(browser, decoder, url, scene, renderer, log) {
       contextOptions: { viewport },
       initScripts: [[CLIPBOARD_STUB]],
     });
-    if (await app.page.locator("#panel.open").count()) {
-      await click(app.page, "menuToggle");
+    try {
+      await until(app.page, renderer, () => true, `${renderer} framing page`);
+      if (await app.page.locator("#panel.open").count()) {
+        await click(app.page, "menuToggle");
+      }
+      // Closing removes the open class immediately, but the sliding panel
+      // stays visible until its CSS transition finishes. Its pixels would
+      // otherwise be counted as part of the silhouette on fast settles.
+      await app.page.locator("#panel").waitFor({ state: "hidden" });
+      return app;
+    } catch (error) {
+      await app.context.close();
+      throw error;
     }
-    return app;
   };
   const rendered = async (app) => {
     // Let resize invalidate any previous settle before reading the latch.
