@@ -231,7 +231,7 @@ const EYE: Vec3 = [1.55, 1.1, 1.8];
 
 // ----------------------------------------------------------------- systems
 
-/** `surface-de-4d.test.ts`'s `map4` — a minimal contracting 4D map each
+/** `surface-de-4d.fixture.ts`'s `map4` — a minimal contracting 4D map each
  * factory below merges its own fields over. */
 function map4(overrides: Partial<Transform> = {}): Transform {
   return {
@@ -331,7 +331,7 @@ function boxfoldLensBase4(): Transform[] {
   ];
 }
 
-/** The lens itself. The SMALL weight matters (`surface-de-4d.test.ts`'s own
+/** The lens itself. The SMALL weight matters (`surface-de-4d.fixture.ts`'s own
  * note on `boxfoldFinal4`): `u = p/w` has to reach past the fold planes or
  * the lens degenerates to its affine part. */
 function boxfoldLens4(): Transform {
@@ -645,7 +645,7 @@ function rind(
 // --------------------------------------------------------- true distances
 
 /** Distance from the SEGMENT `q ± halfExtent` to the nearest cloud point —
- * `surface-de-4d.test.ts`'s `nearestSegmentDistance4`, restated here (it is
+ * `surface-de-4d.fixture.ts`'s `nearestSegmentDistance4`, restated here (it is
  * private there) as the soundness reference both forms are checked against.
  * With `halfExtent` all-zero this is the plain point distance. */
 function nearestSegmentDistance4(

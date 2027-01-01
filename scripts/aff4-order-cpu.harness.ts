@@ -93,7 +93,7 @@ function surfaceAff4Kaleido(): Transform[] {
 }
 
 /** The bench's `surfaceFold4Boxfold` fixture, copied verbatim (gpu-bench
- * surface-systems.ts; `surface-de-4d.test.ts`'s `pureBoxfoldPair4`). */
+ * surface-systems.ts; `surface-de-4d.fixture.ts`'s `pureBoxfoldPair4`). */
 function surfaceFold4Boxfold(): Transform[] {
   return [
     {

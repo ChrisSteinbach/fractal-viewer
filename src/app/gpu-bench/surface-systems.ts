@@ -260,7 +260,7 @@ export function surfaceLensMandelboxFinal(): Transform {
 
 /** Stage B (M1c)'s BASE: the pure-fold branch sweep's two-map boxfold pair
  * (scripts/surface-fold.probe.mjs's BOXFOLD_HASH shape, also
- * surface-de-gpu.test.ts's `foldSystemTransforms`) — a minimal eligible
+ * surface-de-gpu.fixture.ts's `foldSystemTransforms`) — a minimal eligible
  * FOLD base, so the lens leg pins the wrapper around the fold core too. */
 export function surfaceFoldBoxfoldPair(): Transform[] {
   return [
@@ -445,7 +445,7 @@ export function surfaceAff4FinalBase(): Transform[] {
 
 /** M3 (c): a 4D affine FINAL lens with a live w block (w offset +
  * yw rotation over a rotated, offset, isotropically shrunk affine part —
- * surface-de-gpu.test.ts's `fourDFinalTransform` shape with a smaller w
+ * surface-de-gpu-pack4.test.ts's `fourDFinalTransform` shape with a smaller w
  * offset, so the posed slice still cuts the lensed set), exercising the
  * packed `final4M`/`final4T`/`final4SigmaMin` tail and the oracle's own
  * lens prologue. The def views it through a NON-identity `xw` pose rotor. */
@@ -460,7 +460,7 @@ export function surfaceAff4Final(): Transform {
   };
 }
 
-/** M4's boxfold base: `surface-de-4d.test.ts`'s `pureBoxfoldPair4`
+/** M4's boxfold base: `surface-de-4d.fixture.ts`'s `pureBoxfoldPair4`
  * verbatim (same numbers, same seed of live w blocks) — bench and CPU
  * tests pin the identical system on purpose. Isometric branches only
  * (sigma_c = 1 on every one of the 81), so `fold4Boxfold` is the fold4
@@ -487,7 +487,7 @@ export function surfaceFold4Boxfold(): Transform[] {
   ];
 }
 
-/** M4's mandelbox base: `surface-de-4d.test.ts`'s
+/** M4's mandelbox base: `surface-de-4d.fixture.ts`'s
  * `pureMandelboxPair4` verbatim — the RETUNED weights (1.3/1.2) and small
  * scales (0.12/0.13) the CPU suite settled on so the width-12 frontier
  * actually SATURATES at a shallow depth (~20): see that test file's doc
@@ -614,7 +614,7 @@ export function surfaceFold4Parameterized(): Transform[] {
   ];
 }
 
-/** The 4D lens leg's boxfold LENS final — `surface-de-4d.test.ts`'s
+/** The 4D lens leg's boxfold LENS final — `surface-de-4d.fixture.ts`'s
  * `boxfoldFinal4` verbatim (same numbers, same live w block): bench and
  * CPU tests pin the identical lens, the same discipline
  * `surfaceFold4Boxfold`'s `pureBoxfoldPair4` copy above already follows.
@@ -639,9 +639,9 @@ export function surfaceLens4BoxfoldFinal(): Transform {
 /** The 4D lens leg's mandelbox LENS final over the affine (`pentatope`)
  * base — `lens4MandelboxOverAffine`, the 243-branch lens fan and this
  * leg's widest per-query branch count. A FRESH weight (~1.1, an
- * EXPANDING lens) rather than `surface-de-4d.test.ts`'s own
+ * EXPANDING lens) rather than `surface-de-4d.fixture.ts`'s own
  * `mandelboxFinal4` (weight 0.6, shrinking): mirrors 3D's own M1b
- * decision (`surfaceLensMandelboxFinal`, weight 1 vs `surface-de.test.ts`'s
+ * decision (`surfaceLensMandelboxFinal`, weight 1 vs `surface-de-fold.test.ts`'s
  * own mandelbox-lens fixture) to retune the CPU test's fixture for this
  * leg's field-class/worst-case role rather than reuse it verbatim — a
  * growing lens is also the shape that most exercises the

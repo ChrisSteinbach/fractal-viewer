@@ -1,5 +1,5 @@
 /**
- * BYTE LAYOUT CONTRACT (pinned by surface-de-gpu.test.ts):
+ * BYTE LAYOUT CONTRACT (pinned by the Surface GPU packing suites):
  *
  * Params uniform — {@link SURFACE_GPU_PARAMS_BYTES} = 288 bytes:
  *   offset  0  vec3f boundCenter          12  f32 boundingRadius
@@ -556,7 +556,7 @@ export const SURFACE_GPU_PARAMS_PLANE_SCHEDULE_CONDENSATION_BYTES = 448;
 export const SURFACE_GPU_CHAOS_BYTES = 24 * 4;
 export const SURFACE_GPU_PARAMS_CHAOS_BYTES =
   SURFACE_GPU_PARAMS_BYTES + SURFACE_GPU_CHAOS_BYTES;
-/** The one chaos COMBINATION with a reader: surface-de-gpu.test.ts's
+/** The one chaos COMBINATION with a reader: surface-de-gpu-schedule.test.ts's
  * mask-placement test asserts {@link packSurfaceGpuParams}' byte length
  * against this exact size. The sibling BALLOON/PLANE/CONDENSATION/SCHEDULE
  * chaos sums had no references anywhere in the repo and are gone. */

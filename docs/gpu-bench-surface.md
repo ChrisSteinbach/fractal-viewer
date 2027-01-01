@@ -236,12 +236,12 @@ landings, run the static gates before adapter evidence:
 npx vitest run src/app/gpu-bench/condensation.test.ts \
   src/app/gpu-bench/chaos.test.ts \
   src/app/gpu-bench/schedule.test.ts \
-  src/shape/condensation-de.test.ts src/distance/surface-de-gpu.test.ts \
+  src/shape/condensation-de.test.ts src/distance/surface-de-gpu*.test.ts \
   src/distance/surface-de-schedule.test.ts src/distance/surface-de-chaos.test.ts \
   src/shape/shape-trap.test.ts src/distance/escape-de.test.ts \
   src/distance/escape-de-4d.test.ts \
   src/surface/surface-compute.test.ts src/app/surface-eligibility.test.ts \
-  src/surface/surface-material.test.ts src/surface/surface-material-4d.test.ts \
+  src/surface/surface-material*.test.ts \
   src/distance/surface-grid.test.ts src/distance/balloon-de.test.ts \
   src/shape/tiling.test.ts
 npx tsc --noEmit

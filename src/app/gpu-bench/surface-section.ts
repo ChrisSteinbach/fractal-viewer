@@ -2560,7 +2560,7 @@ export async function runSurfaceDeSection(
   // for the same reason (fixed fixtures; an ineligible one is a bench bug).
   // Four systems (a fifth for the authored lengths — see its own comment
   // below), each `surfaceFold4Boxfold`/`surfaceFold4Mandelbox`
-  // (`surface-de-4d.test.ts`'s own fixtures verbatim, so bench and CPU
+  // (`surface-de-4d.fixture.ts`'s own fixtures verbatim, so bench and CPU
   // tests pin the identical systems) under a different view/symmetry: the
   // pure DE at a nonzero w0 (fold4Boxfold), the widest fold class at the
   // same view (fold4Mandelbox, 243 branches per map), the 4D kaleidoscope
@@ -2704,7 +2704,7 @@ export async function runSurfaceDeSection(
   // gate throws" idiom as affine4SystemDefs/fold4SystemDefs above (fixed
   // fixtures; an ineligible one is a bench bug, not a leg quietly running
   // short). The base for the affine-ladder trio is `pentatope()` —
-  // `surface-de-4d.test.ts`'s lens suite uses it throughout ("Base
+  // `surface-de-4d-fold.test.ts`'s lens suite uses it throughout ("Base
   // transforms are pentatope() ... 4D's analogue of 3D's
   // sierpinskiTetrahedron() base"), so bench and CPU tests pin the same
   // lensed systems, exactly like `fold4Boxfold` already pins

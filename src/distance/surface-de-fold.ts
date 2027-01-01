@@ -92,7 +92,7 @@ export interface FoldFrontierCandidate {
  * the kept set is exactly the level's FOLD_W smallest floored keys, a
  * full frontier replacing its first-scanned worst slot only when a
  * STRICTLY smaller key arrives (ties evict the newcomer). The cross-check
- * lives in surface-de.test.ts as a brute-force replay of the candidate
+ * lives in surface-de-fold.test.ts as a brute-force replay of the candidate
  * stream. Production never installs a tap: the null path costs one
  * pointer check per inserted candidate and per level, and the GLSL/WGSL
  * mirrors carry no counterpart — the tap reads state, never perturbs it.
