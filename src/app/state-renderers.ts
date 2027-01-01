@@ -1,14 +1,11 @@
 /** Points sampling, Flame, Solid, Surface and Glass renderer settings. */
+import { DEFAULT_FLAME_HIGHLIGHT_POWER } from "../flame/flame-params";
 import type { AppState } from "./state-model";
 import type {
   SurfaceParams,
   SurfaceColorSource,
 } from "../surface/surface-params";
-import {
-  clampToSpec,
-  PARAM,
-  DEFAULT_FLAME_HIGHLIGHT_POWER,
-} from "./state-params";
+import { clampToSpec, PARAM } from "./state-params";
 import { type GlassSettings, compactGlass } from "../look/glass-settings";
 import { cloneFloorPentagridBlock } from "../look/pentagrid-floor";
 import {

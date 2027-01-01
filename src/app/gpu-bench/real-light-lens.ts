@@ -24,7 +24,7 @@ import {
 import { dot, scaled } from "../../surface/real-light-reference";
 import { mulberry32 } from "../../shape/rng";
 import { blurOf } from "../../surface/real-light-view";
-import { unpackHalves } from "./glass";
+import { unpackHalves } from "./page";
 import { CellsCheck, HOW, type CellsCase } from "./real-light-cells";
 import {
   comparePixels,

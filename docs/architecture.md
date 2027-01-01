@@ -2073,6 +2073,13 @@ says which others each may use, and `scripts/parts.test.ts` holds that, tests
 included. A part calculates: it knows no package and no web page. The files that do
 need the browser, such as those that draw, are named in `eslint.config.mjs`.
 
+The graphics comparisons share Vite's `src/app/gpu-bench/` directory. The
+part check assigns their comparison code to Flame, Glass or Surface and
+allows all three to use the common runner and the ready-made scenes. Entry
+pages supply the fixtures that need the app, including Glass's edited scenes
+and Surface's saved Pearls views. Only the entry pages and their fixture
+builders use the app.
+
 **How it came about.** On 29 December 2026 the owner asked why Flame needs things
 that belong to Surface. It did not need Surface: the distance estimate describes
 the shape and only carried Surface's name, and the choice of a palette stood among

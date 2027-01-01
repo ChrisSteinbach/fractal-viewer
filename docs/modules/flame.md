@@ -3,6 +3,8 @@
 The accumulator, its worker and what it makes of the counts. The kernels that land the
 points on the graphics card are in [chaos.md](chaos.md).
 
+- `flame-params.ts` defines authored Flame settings and their defaults and
+  ranges for both dimensions. The app and the graphics comparison import them.
 - `flame-look-morph.ts` — the non-geometry half of a continuous-motion
   timeline leg: palette + tonemap/estimator blend beside `lerpSystem`
   (which leaves colour to the app). Palettes blend as their shared 256×3

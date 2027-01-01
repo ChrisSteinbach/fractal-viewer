@@ -1,4 +1,9 @@
 import {
+  sampleTraceBackground,
+  sampleTraceBackgroundImage,
+  type TraceBackgroundSpec,
+} from "../look/background-sample";
+import {
   backgroundColorAt,
   backgroundImageUv,
   backgroundRadialScale,
@@ -8,16 +13,11 @@ import {
   compositeSurfaceBackgroundLayer,
   decodeSurfaceBackgroundLayer,
   encodeSurfaceBackgroundLayer,
-  sampleTraceBackground,
-  sampleTraceBackgroundImage,
   snapshotTraceBackground,
   surfaceBackgroundWeight,
   traceBackgroundsEqual,
 } from "./surface-background-layer";
-import type {
-  SurfaceBackgroundLayerBytes,
-  TraceBackgroundSpec,
-} from "./surface-background-layer";
+import type { SurfaceBackgroundLayerBytes } from "./surface-background-layer";
 import type { TraceBackgroundImage } from "../look/background-shape";
 
 const uniformBackground = (

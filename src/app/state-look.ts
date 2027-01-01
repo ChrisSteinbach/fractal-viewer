@@ -1,4 +1,5 @@
 /** Shared and balloon palettes, background, position colors, fog and glow. */
+import { DEFAULT_FLAME_PALETTE } from "../flame/flame-params";
 import {
   type AppState,
   type BalloonPaletteSelection,
@@ -6,7 +7,7 @@ import {
 } from "./state-model";
 import { type RenderStyle } from "../points/points-style";
 import type { ColorMode, FourDColorMode } from "../shape/types";
-import { clampToSpec, PARAM, DEFAULT_FLAME_PALETTE } from "./state-params";
+import { clampToSpec, PARAM } from "./state-params";
 import {
   type PaletteSelection,
   CUSTOM_PALETTE_ID,

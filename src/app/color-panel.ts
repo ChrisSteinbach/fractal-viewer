@@ -1,5 +1,6 @@
 /** Ramps, position-axis triples, background pairs and single tint pickers.
  * A state refresh updates only changed values to preserve the active drag. */
+import { DEFAULT_FLAME_PALETTE } from "../flame/flame-params";
 import {
   LEGACY_POSITION_AXIS_COLORS,
   type PositionAxisColors,
@@ -15,7 +16,7 @@ import {
 } from "../look/palette";
 import { resolveBackground, type BackgroundGradient } from "../look/background";
 import { backgroundStopLabels } from "../look/background-shape";
-import { DEFAULT_FLAME_PALETTE } from "./state-params";
+
 import { resolveBalloonPalette } from "./state-look";
 import type { AppState } from "./state-model";
 import { RampEditor } from "./ramp-editor";

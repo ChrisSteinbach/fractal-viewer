@@ -7,7 +7,7 @@
 
 import { activeMeshSdfAtlas } from "../distance/mesh-sdf-atlas-cache";
 import type { MeshAssetId } from "../shape/mesh-asset";
-import { sampleTraceBackgroundImage } from "./surface-background-layer";
+import { sampleTraceBackgroundImage } from "../look/background-sample";
 import { type TraceBackgroundImage } from "../look/background-shape";
 import { meshSdfTexture } from "../distance/mesh-sdf-texture";
 import { SurfaceComputeFrameSizeError } from "./surface-compute-raster";

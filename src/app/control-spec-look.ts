@@ -1,14 +1,11 @@
 /** Scene color, background, fog and balloon appearance, including their 4D controls. */
+import { DEFAULT_FLAME_PALETTE } from "../flame/flame-params";
 import type { ColorMode, FourDColorMode } from "../shape/types";
 import { resolvePalette } from "../look/palette";
 import type { PaletteSelection } from "../look/palette";
 import { hexToRgb01 } from "../look/color";
 import { isLatticeTilingSpec } from "../shape/tiling";
-import {
-  DEFAULT_FLAME_PALETTE,
-  DEFAULT_SOLID_PALETTE,
-  PARAM,
-} from "./state-params";
+import { DEFAULT_SOLID_PALETTE, PARAM } from "./state-params";
 import {
   setBackgroundFlamePaletteId,
   setBackgroundShape,

@@ -2,6 +2,7 @@
  * Projection deals only in typed values. The portable codec and the exact
  * parent validator decide independently which inputs to admit. The wire
  * helpers named below live in `persist-*.ts`. */
+import { type FlameParams } from "../flame/flame-params";
 import type { PositionAxisColors } from "../look/color";
 import type {
   CustomPalette,
@@ -27,11 +28,7 @@ import {
   DEFAULT_FOG_TINT_STRENGTH,
 } from "./state-params";
 import { cloneSurfaceParams } from "./state-renderers";
-import type {
-  AppState,
-  BalloonPaletteSelection,
-  FlameParams,
-} from "./state-model";
+import type { AppState, BalloonPaletteSelection } from "./state-model";
 import type { SurfaceParams } from "../surface/surface-params";
 import type { SolidParams } from "../solid/solid-params";
 import type { RenderStyle } from "../points/points-style";

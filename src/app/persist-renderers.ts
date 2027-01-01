@@ -1,6 +1,7 @@
 /** Wire form of the Flame, Solid and Surface settings blocks, floor and
  * lighting included. */
 
+import { DEFAULT_FLAME_PALETTE, type FlameParams } from "../flame/flame-params";
 import { resolveHighlightPower } from "../flame/flame-tonemap";
 import {
   cloneSurfaceLighting,
@@ -18,7 +19,6 @@ import { CUSTOM_PALETTE_ID } from "../look/palette";
 import type { PaletteSelection } from "../look/palette";
 import type { Vec3 } from "../shape/vec";
 import {
-  DEFAULT_FLAME_PALETTE,
   DEFAULT_SOLID_ENV_LIGHT,
   DEFAULT_SOLID_FLOOR_EMISSION,
   DEFAULT_SOLID_FLOOR_ENABLED,
@@ -31,7 +31,7 @@ import {
 } from "./state-params";
 import { SURFACE_COLOR_SOURCES } from "../surface/surface-params";
 import { PRESENTATION_FLOOR_PATTERNS } from "../look/presentation-floor";
-import type { FlameParams } from "./state-model";
+
 import type {
   SurfaceColorSource,
   SurfaceParams,

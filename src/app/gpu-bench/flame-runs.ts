@@ -3,6 +3,11 @@
  * same number of iterations, whose pictures and hit densities are compared.
  */
 import {
+  DEFAULT_FLAME_EXPOSURE,
+  DEFAULT_FLAME_GAMMA,
+  DEFAULT_FLAME_VIBRANCY,
+} from "../../flame/flame-params";
+import {
   DEFAULT_GAMMA_THRESHOLD,
   tonemapFlame,
 } from "../../flame/flame-tonemap";
@@ -14,11 +19,7 @@ import { mulberry32 } from "../../shape/rng";
 import { clamp } from "../../shape/vec";
 import { FLAME_FILTER_RADIUS } from "../../flame/flame-accum-backend";
 import type { FlameAccumBackend } from "../../flame/flame-accum-backend";
-import {
-  DEFAULT_FLAME_EXPOSURE,
-  DEFAULT_FLAME_GAMMA,
-  DEFAULT_FLAME_VIBRANCY,
-} from "../state-params";
+
 import { resolveEqualNCalls } from "./equal-n";
 import {
   compareDisplayDownsample,
