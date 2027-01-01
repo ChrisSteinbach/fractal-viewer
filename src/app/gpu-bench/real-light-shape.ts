@@ -18,7 +18,7 @@ import type { RealLightCopies } from "../../surface/real-light-copy";
 import type { RealLightShape } from "../../surface/real-light-view";
 import type { RealLightJobs } from "../../surface/real-light-jobs";
 import type { RealLightLit } from "../../surface/real-light-lit";
-import { unpackHalves } from "./glass";
+import { unpackHalves } from "./page";
 
 /** The ball's middle and radius, and the block's half sides. */
 const BALL: Vec3 = [0.1, 0.35, 0.05];

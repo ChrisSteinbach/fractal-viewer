@@ -1,5 +1,5 @@
 import { backgroundRadialScale } from "../../look/background-shape";
-import { sampleTraceBackground } from "../../surface/surface-background-layer";
+import { sampleTraceBackground } from "../../look/background-sample";
 /**
  * Rounded glass against its CPU reference, stage by stage, so a failure names
  * where it is: the fixed-point grid, the integer passes, the distances and
@@ -67,6 +67,7 @@ import {
   traceGlass,
   type GlassTrace,
 } from "../../glass/glass-optics";
+import type { GlassColorSource, GlassLook } from "../../look/glass-settings";
 import type { Preset } from "../../examples/presets-catalog";
 import { mulberry32 } from "../../shape/rng";
 import type { Vec3, Vec4 } from "../../shape/vec";
@@ -80,13 +81,7 @@ import {
   type GlassResult,
 } from "../../glass/glass-compute";
 import type { GlassDevice } from "../../glass/glass-device";
-import {
-  GLASS_FORMULA_FIXTURES,
-  GLASS_FORWARD_FIXTURES,
-  glassColorScene,
-  glassOutdoors,
-  glassScene,
-} from "./glass-scenes";
+import { unpackHalves } from "./page";
 
 /** Measured before it was set: see docs/rounded-glass.md's Scene color. */
 const SOURCE_COLOR_RATIO = 1.25;
@@ -142,18 +137,6 @@ function within(value: number, limit: number, stage: string): number {
       `Glass agreement failed at ${stage}: ${String(value)} exceeds ${String(limit)}`,
     );
   return value;
-}
-
-/** Half floats as numbers. */
-export function unpackHalves(packed: ArrayBuffer): Float32Array {
-  return Float32Array.from(new Uint16Array(packed), (bits) => {
-    const exponent = (bits >> 10) & 31,
-      fraction = bits & 1023;
-    const size = exponent
-      ? (1 + fraction / 1024) * 2 ** (exponent - 15)
-      : fraction * 2 ** -24;
-    return bits >> 15 ? -size : size;
-  });
 }
 
 /** Rays from a ring of directions, aimed off the middle so that they enter
@@ -1104,7 +1087,36 @@ const CHAIN_SCENES: readonly Preset[] = [
   "hopfBloom",
 ];
 
-export async function checkGlass() {
+interface GlassComparisonScenes {
+  readonly glassScene: (
+    key: Preset,
+    look: GlassLook,
+    width: number,
+    height: number,
+    software: boolean,
+  ) => GlassPicture;
+  readonly glassColorScene: (
+    key: Preset,
+    source: Exclude<GlassColorSource, "transform">,
+    width: number,
+    height: number,
+    software: boolean,
+  ) => GlassPicture;
+  readonly glassOutdoors: (picture: GlassPicture) => GlassPicture;
+  readonly formulas: readonly (readonly [string, Preset])[];
+  readonly forward: readonly (readonly [
+    string,
+    (width: number, height: number, software: boolean) => GlassPicture,
+  ])[];
+}
+
+export async function checkGlass({
+  glassScene,
+  glassColorScene,
+  glassOutdoors,
+  formulas: formulaFixtures,
+  forward,
+}: GlassComparisonScenes) {
   const start = performance.now();
   const engine = await GlassCompute.create();
   try {
@@ -1210,7 +1222,7 @@ export async function checkGlass() {
       ...(await wholeChain(engine, brick)),
       bands: await bandSeams(engine, brick),
     });
-    for (const [family, key] of GLASS_FORMULA_FIXTURES) {
+    for (const [family, key] of formulaFixtures) {
       const state = small(key);
       const measured = await engine.gpu.job(() =>
         checkFormulaSeeds(engine.gpu, state),
@@ -1219,12 +1231,12 @@ export async function checkGlass() {
         throw new Error(`${key} reached ${measured.family}`);
       formulas.push({ key, ...measured });
     }
-    for (const [name, key, edit] of GLASS_FORWARD_FIXTURES) {
-      const picture = glassScene(key, "colored", 32, 24, true, edit);
+    for (const [key, scene] of forward) {
+      const picture = scene(32, 24, true);
       const measured = await engine.gpu.job(() =>
         checkFormulaSeeds(engine.gpu, picture),
       );
-      formulas.push({ key: `${key}, ${name}`, ...measured });
+      formulas.push({ key, ...measured });
     }
     return {
       pass: true as const,

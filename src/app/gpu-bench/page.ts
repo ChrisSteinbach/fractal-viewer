@@ -43,6 +43,18 @@ export function describeError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** Half floats as numbers. */
+export function unpackHalves(packed: ArrayBuffer): Float32Array {
+  return Float32Array.from(new Uint16Array(packed), (bits) => {
+    const exponent = (bits >> 10) & 31,
+      fraction = bits & 1023;
+    const size = exponent
+      ? (1 + fraction / 1024) * 2 ** (exponent - 15)
+      : fraction * 2 ** -24;
+    return bits >> 15 ? -size : size;
+  });
+}
+
 export function requireElement<T extends Element>(id: string): T {
   const el = document.getElementById(id);
   if (!el) {

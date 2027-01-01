@@ -1,5 +1,6 @@
 /** Exact crossover checks for each renderer's saved settings: Flame, Solid,
  * Surface with its lighting and floor, and Glass. */
+import { type FlameParams } from "../flame/flame-params";
 import {
   GLASS_COLOR_SOURCES,
   GLASS_LOOKS,
@@ -19,7 +20,7 @@ import {
   type FloorPentagrid,
 } from "../look/pentagrid-floor";
 import { PARAM } from "./state-params";
-import type { FlameParams } from "./state-model";
+
 import {
   SURFACE_COLOR_SOURCES,
   type SurfaceParams,

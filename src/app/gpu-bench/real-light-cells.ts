@@ -35,7 +35,7 @@ import type {
 } from "../../surface/real-light-compute";
 import type { RealLightShape } from "../../surface/real-light-view";
 import type { LitPicture } from "../../surface/real-light-lit";
-import { unpackHalves } from "./glass";
+import { unpackHalves } from "./page";
 import {
   HEIGHT,
   PIXEL_ANGLE,

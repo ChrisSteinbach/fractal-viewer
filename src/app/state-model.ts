@@ -1,4 +1,5 @@
 /** Live state shape, renderer vocabulary and authored setting types. */
+import { type FlameParams } from "../flame/flame-params";
 import {
   type PaletteSelection,
   FLAME_PALETTE_IDS,
@@ -102,72 +103,6 @@ export const EXPORT_SCALES = [1, 2, 4] as const;
 
 /** One of {@link EXPORT_SCALES}. */
 export type ExportScale = (typeof EXPORT_SCALES)[number];
-
-/**
- * Render-current-view settings for the flame renderer (`src/flame/flame.ts`).
- * Persists as a render setting like `colorMode` / `renderStyle`, independent
- * of which render mode is currently active (see {@link AppState.renderMode}).
- */
-export interface FlameParams {
-  /** Brightness multiplier over the log-density tone-map; 1 = neutral. */
-  exposure: number;
-  /** Total chaos-game iterations to accumulate before a render is "done". */
-  iterations: number;
-  /**
-   * Gamma-reshapes the log-density curve (see `flame-tonemap.ts`'s `TonemapParams`);
-   * 1 = neutral (the original curve, unchanged). Applied live over the
-   * current accumulation — never needs a re-accumulate.
-   */
-  gamma: number;
-  /**
-   * Blends density-scaled color (1) against a flat gamma-only color that
-   * ignores density (0) — see `TonemapParams`. Applied live, like `gamma`.
-   */
-  vibrancy: number;
-  /**
-   * flam3's `highlight_power` (see `flame-tonemap.ts`'s
-   * `TonemapParams.highlightPower`): ABSENT is the classic per-channel clip;
-   * a value `>= 0` brings a clipping bucket back along its hue instead.
-   * Written only by the `.flame` importer (no panel control yet), always
-   * through `resolveHighlightPower`, so a stored value is finite and `>= 0`.
-   */
-  highlightPower?: number;
-  /**
-   * Linear supersample factor: accumulates into a `supersample`x-larger
-   * histogram (in each axis), then downfilters it to display resolution
-   * every frame for antialiasing (see `flame-downsample.ts`'s `downsampleFlame`).
-   * Changing it mid-render restarts accumulation — the histogram's
-   * dimensions change, so there is nothing to keep.
-   */
-  supersample: number;
-  /**
-   * Widest per-cell blur radius (output pixels), used for near-zero-density
-   * cells — see `flame-adaptive.ts`'s `DensityEstimatorParams.estimatorRadius`. Only
-   * ever applied to the finished/paused frame (the adaptive pass is too
-   * costly to run on every progressive preview); a change while a render is
-   * still accumulating takes effect once it finishes, and re-runs just that
-   * pass (not a re-accumulate) if it already had.
-   */
-  estimatorRadius: number;
-  /** Narrowest per-cell blur radius, used for fully-sampled cells; 0 leaves
-   * them pin-sharp. Live-reactive like `estimatorRadius`. */
-  estimatorMinimumRadius: number;
-  /** Shapes how quickly the radius narrows as density rises — see
-   * `flame-adaptive.ts`'s `DensityEstimatorParams.estimatorCurve`. Live-reactive like
-   * `estimatorRadius`. */
-  estimatorCurve: number;
-  /**
-   * Structural-coloring palette (see `palette.ts`). A cosine-gradient
-   * id paints continuous color along the orbit; `"legacy"` keeps the original
-   * per-transform-hue coloring; `"custom"` selects the user-authored
-   * gradient in {@link AppState.customPalette}. Defaults to a gradient
-   * (`DEFAULT_FLAME_PALETTE`) — an absent or unrecognized decoded value
-   * falls back to the same default (see `persist.ts`). Changing it restarts
-   * accumulation — the accumulated color sums bake in the palette, so there
-   * is nothing to keep (see `main.ts`).
-   */
-  paletteId: PaletteSelection;
-}
 
 /** Snapshot of everything the UI and renderer need to draw a frame. */
 export interface AppState {

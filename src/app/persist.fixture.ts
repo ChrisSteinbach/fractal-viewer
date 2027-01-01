@@ -1,6 +1,4 @@
-import type { SceneSnapshot } from "./scene-snapshot";
 import {
-  DEFAULT_COLOR_GAMMA,
   DEFAULT_ESTIMATOR_CURVE,
   DEFAULT_ESTIMATOR_MINIMUM_RADIUS,
   DEFAULT_ESTIMATOR_RADIUS,
@@ -10,6 +8,10 @@ import {
   DEFAULT_FLAME_PALETTE,
   DEFAULT_FLAME_SUPERSAMPLE,
   DEFAULT_FLAME_VIBRANCY,
+} from "../flame/flame-params";
+import type { SceneSnapshot } from "./scene-snapshot";
+import {
+  DEFAULT_COLOR_GAMMA,
   DEFAULT_GLOW_BRIGHTNESS,
   DEFAULT_RAMP_PALETTE,
   DEFAULT_SOLID_AMBIENT,

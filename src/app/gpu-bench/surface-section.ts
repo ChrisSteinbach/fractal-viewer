@@ -289,6 +289,7 @@ import type { SurfaceTilingAbiSpec } from "./surface-tiling-legs";
 import {
   GLASS_ENVELOPE_PREVIEW_LINE_MS,
   runSurfaceTransportEnvelopeLeg,
+  type SurfaceTransportEnvelopeInputs,
   surfaceTransportEnvelopeNote,
   surfaceTransportEnvelopeRowFailures,
 } from "./surface-transport-envelope";
@@ -312,6 +313,7 @@ export async function runSurfaceDeSection(
   dom: SurfaceSectionDom,
   activity: ActivityBadge,
   onUpdate: (results: SurfaceDeResults) => void,
+  makeEnvelopeInputs: () => SurfaceTransportEnvelopeInputs,
 ): Promise<SurfaceDeResults> {
   const results: SurfaceDeResults = {
     verdict: "skipped",
@@ -3803,6 +3805,7 @@ export async function runSurfaceDeSection(
             );
           try {
             envelope.rows = await runSurfaceTransportEnvelopeLeg(
+              makeEnvelopeInputs(),
               dom,
               status,
               activity,

@@ -1,3 +1,4 @@
+import { DEFAULT_FLAME_PALETTE } from "../flame/flame-params";
 import { decodeScene, encodeScene } from "./persist";
 import { fromSnapshot, toSnapshot } from "./scene-snapshot";
 import type { SceneSnapshot } from "./scene-snapshot";
@@ -14,7 +15,6 @@ import {
   DEFAULT_BALLOON_TINT,
   DEFAULT_BALLOON_TINT_STRENGTH,
   DEFAULT_COLOR_GAMMA,
-  DEFAULT_FLAME_PALETTE,
   DEFAULT_FOG_DENSITY,
   DEFAULT_FOG_TINT,
   DEFAULT_FOG_TINT_STRENGTH,

@@ -78,6 +78,37 @@ describe("what crosses a border", () => {
     );
   });
 
+  it("keeps graphics comparisons within their renderer's dependencies", () => {
+    expect(link("app/gpu-bench/flame-runs.ts", "flame/flame.ts")).toEqual([]);
+    expect(
+      link("app/gpu-bench/flame-runs.ts", "app/state-model.ts"),
+    ).toHaveLength(1);
+    expect(
+      link("app/gpu-bench/real-light-cells.ts", "app/gpu-bench/glass.ts"),
+    ).toHaveLength(1);
+    expect(
+      link("app/gpu-bench/glass.ts", "app/gpu-bench/glass-scenes.ts"),
+    ).toHaveLength(1);
+    expect(
+      link("app/gpu-bench/glass-page.ts", "app/gpu-bench/glass-scenes.ts"),
+    ).toEqual([]);
+  });
+
+  it("allows fixtures and shared helpers in the graphics comparisons", () => {
+    expect(
+      link("app/gpu-bench/surface-section.ts", "examples/presets-flakes.ts"),
+    ).toEqual([]);
+    expect(
+      link("app/gpu-bench/surface-section.ts", "app/gpu-bench/page.ts"),
+    ).toEqual([]);
+    expect(
+      link("app/gpu-bench/page.ts", "app/gpu-bench/surface-section.ts"),
+    ).toHaveLength(1);
+    expect(link("app/gpu-bench/page.ts", "browser/render-backend.ts")).toEqual(
+      [],
+    );
+  });
+
   it("is not a file in a folder that nobody named a part", () => {
     expect(partOf("src/flame/something-new.ts")).toBe("flame");
     expect(() => partOf("src/something-new/a.ts")).toThrow("something-new");

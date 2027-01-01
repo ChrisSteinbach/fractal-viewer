@@ -10,33 +10,19 @@ import {
 } from "../../look/finite-transport-work";
 import { presentationFloorSpec } from "../../look/presentation-floor";
 import {
-  PRESET_SPHERE_INVERSIONS,
-  PRESET_SURFACE_ROOMS,
-  PRESET_VIEWS,
-} from "../../examples/presets-tables";
-import {
   resolveSphereInversion,
   sphereInversionGenerationSlots,
 } from "../../shape/sphere-inversion";
-import type { SphereInversionDE } from "../../shape/sphere-inversion";
+import type {
+  SphereInversionAuthored,
+  SphereInversionDE,
+} from "../../shape/sphere-inversion";
 import { buildSphereInversionDE } from "../../distance/sphere-inversion-de";
 import { buildSphereInversionDE4 } from "../../distance/sphere-inversion-de-4d";
 import type { SurfaceGpu4View } from "../../distance/surface-de-gpu-pack4";
 import type { SurfaceMaterialSlots } from "../../distance/surface-material-wire";
-import { hexToRgb01 } from "../../look/color";
-import { createGlassStudioBackground } from "../preset-background";
-import { presetCameraPose, presetRotorPair } from "../preset-view";
-import { rotorMatrix } from "../../view/rotor4";
-import {
-  DEFAULT_FOG_DENSITY,
-  DEFAULT_FOG_TINT,
-  DEFAULT_FOG_TINT_STRENGTH,
-  DEFAULT_SOLID_AMBIENT,
-  DEFAULT_SOLID_LIGHT_AZIMUTH,
-  DEFAULT_SOLID_LIGHT_ELEVATION,
-  DEFAULT_SURFACE_COLOR_SPEED,
-  DEFAULT_SURFACE_ENV_LIGHT,
-} from "../state-params";
+import type { BackgroundStops } from "../../look/background-shape";
+import type { CameraPose } from "../../view/orbit";
 import { SURFACE_COLOR_SOURCES } from "../../surface/surface-params";
 import {
   SURFACE_COMPUTE_JOINT_RAY_BYTES,
@@ -60,9 +46,7 @@ import {
   SURFACE_PREVIEW_MARCH_STEPS,
   SURFACE_PREVIEW_SHADOW_STEPS,
 } from "../../surface/surface-material-limits";
-import { SPHERE_INVERSION_GLASS_MAX_DEPTH } from "../surface-optics-backend";
 import { sphereInversionShadeSlots } from "../../distance/surface-slots";
-import { lightDirection } from "../../shape/vec";
 import type { ActivityBadge } from "./page";
 import {
   drawSurfaceComputeFrame,
@@ -229,8 +213,39 @@ export function surfaceTransportEnvelopeNote(
   );
 }
 
+/** Authored fixtures and render settings prepared by the comparison page. */
+export interface SurfaceTransportEnvelopeInputs {
+  scenes: readonly {
+    preset: NonNullable<SurfaceTransportEnvelopeRow["presetScene"]>["preset"];
+    block: SphereInversionAuthored;
+    camera: CameraPose & { fov: number };
+    view4: SurfaceGpu4View | null;
+    room: {
+      groundPlane: boolean;
+      floorPattern: "solid" | "checker";
+      floorTileScale: number;
+      floorEmission: number;
+    };
+  }[];
+  background: BackgroundStops;
+  look: Required<
+    Pick<
+      SurfaceComputeFrameSpec,
+      | "lightDir"
+      | "ambient"
+      | "envLight"
+      | "fogDensity"
+      | "fogTint"
+      | "fogTintStrength"
+      | "colorSpeed"
+    >
+  >;
+  maxDepth: number;
+}
+
 /** Opt-in measurements of the two exact Pearls presets and their depth curves. */
 export async function runSurfaceTransportEnvelopeLeg(
+  inputs: SurfaceTransportEnvelopeInputs,
   dom: SurfaceSectionDom,
   status: (text: string) => void,
   activity: ActivityBadge,
@@ -240,25 +255,13 @@ export async function runSurfaceTransportEnvelopeLeg(
   depthCurve?: SurfaceGlassDepthPoint[],
 ): Promise<SurfaceTransportEnvelopeRow[]> {
   const rows: SurfaceTransportEnvelopeRow[] = [];
+  const { background, look } = inputs;
 
   const heapNow = (): number | undefined =>
     (performance as { memory?: { usedJSHeapSize?: number } }).memory
       ?.usedJSHeapSize;
 
-  for (const preset of ["glassPearls", "glassPearls4"] as const) {
-    const view = PRESET_VIEWS[preset];
-    const block = PRESET_SPHERE_INVERSIONS[preset]?.();
-    const room = PRESET_SURFACE_ROOMS[preset];
-    if (!view || !block || !room)
-      throw new Error(`glass envelope: ${preset} lost its view, block or room`);
-    const camera = { ...presetCameraPose(view), fov: view.camera.fov };
-    const view4: SurfaceGpu4View | null = view.fourD
-      ? {
-          rotor: rotorMatrix(presetRotorPair(view.fourD)),
-          w0: view.fourD.w0,
-          sliceHalfW: 0,
-        }
-      : null;
+  for (const { preset, block, camera, view4, room } of inputs.scenes) {
     const core = view4 ? "sphereInv4" : "sphereInv";
     const siBuild = (depth?: number): SphereInversionDE => {
       const resolution = resolveSphereInversion({
@@ -278,7 +281,6 @@ export async function runSurfaceTransportEnvelopeLeg(
       boundingRadius: siDe.boundingRadius,
       visibleBoundingRadius: siDe.boundingRadius,
     };
-    const studio = createGlassStudioBackground().custom!;
     // One optical material per generation, as in the live renderer.
     const { materials, colors, trapIndices } = sphereInversionShadeSlots(
       sphereInversionGenerationSlots(siDe.depth),
@@ -391,13 +393,10 @@ export async function runSurfaceTransportEnvelopeLeg(
           hitFloor: preview
             ? SURFACE_PREVIEW_HIT_FLOOR
             : SURFACE_FULL_HIT_FLOOR,
-          lightDir: lightDirection(
-            DEFAULT_SOLID_LIGHT_AZIMUTH,
-            DEFAULT_SOLID_LIGHT_ELEVATION,
-          ),
-          ambient: DEFAULT_SOLID_AMBIENT,
-          bgTop: [...studio.top],
-          bgBottom: [...studio.bottom],
+          lightDir: [...look.lightDir],
+          ambient: look.ambient,
+          bgTop: [...background.top],
+          bgBottom: [...background.bottom],
           groundPlane:
             presentationFloorSpec(
               room.groundPlane
@@ -409,12 +408,12 @@ export async function runSurfaceTransportEnvelopeLeg(
                 emission: room.floorEmission,
               },
             ) ?? undefined,
-          envLight: DEFAULT_SURFACE_ENV_LIGHT,
-          fogDensity: DEFAULT_FOG_DENSITY,
-          fogTint: hexToRgb01(DEFAULT_FOG_TINT),
-          fogTintStrength: DEFAULT_FOG_TINT_STRENGTH,
+          envLight: look.envLight,
+          fogDensity: look.fogDensity,
+          fogTint: [...look.fogTint],
+          fogTintStrength: look.fogTintStrength,
           colorSource: SURFACE_COLOR_SOURCES.indexOf("transform"),
-          colorSpeed: DEFAULT_SURFACE_COLOR_SPEED,
+          colorSpeed: look.colorSpeed,
           lut: null,
           lutVersion: 0,
           dither: true,
@@ -643,11 +642,7 @@ export async function runSurfaceTransportEnvelopeLeg(
       // depth). Wall, census and worst submission per point: the curve a
       // later look decision is spent against.
       if (depthCurve) {
-        for (
-          let depth = 1;
-          depth <= SPHERE_INVERSION_GLASS_MAX_DEPTH;
-          depth++
-        ) {
+        for (let depth = 1; depth <= inputs.maxDepth; depth++) {
           const atDepth = siBuild(depth);
           const slots = sphereInversionShadeSlots(
             sphereInversionGenerationSlots(atDepth.depth),

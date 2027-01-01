@@ -6,6 +6,7 @@ import { openPage, requireElement, runPage } from "./page";
 import { buildSurfaceSectionDom } from "./surface-canvases";
 import { parseSurfaceConfig } from "./surface-config";
 import type { SurfaceDeResults } from "./surface-rows";
+import { surfaceEnvelopeInputs } from "./surface-page-scenes";
 import { runSurfaceDeSection } from "./surface-section";
 
 await runPage(async (params) => {
@@ -17,9 +18,15 @@ await runPage(async (params) => {
   return addRun("Run", async () => {
     window.__BENCH_ACTIVE__ = "surface-de";
     // It takes minutes, so what it has so far is in the open meanwhile.
-    await runSurfaceDeSection(config, dom, activity, (soFar) => {
-      results.surfaceDe = soFar;
-      show();
-    });
+    await runSurfaceDeSection(
+      config,
+      dom,
+      activity,
+      (soFar) => {
+        results.surfaceDe = soFar;
+        show();
+      },
+      surfaceEnvelopeInputs,
+    );
   });
 });

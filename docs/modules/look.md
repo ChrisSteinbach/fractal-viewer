@@ -32,6 +32,9 @@ Colours, palettes, finishes, patterns, light and backdrop.
   `GLASS_SAMPLE_CHOICES`, absent at the usual 64. It stands apart from `glass.ts`
   so that a file that only reads a setting does not load the skin, and with it
   the chaos games and Surface's bounds.
+- `background-sample.ts` evaluates the analytic gradient or samples the
+  top-origin RGBA image at bottom-origin UVs. Glass's comparison and
+  Surface's retained-layer compositor share the CPU sampling rules.
 - `background-shape.ts` — the backdrop gradient's SHAPE: "given
   a pixel, what is the mix parameter between the two stops", as against
   `background.ts`'s "given a mode, what are the two stops". The ONE

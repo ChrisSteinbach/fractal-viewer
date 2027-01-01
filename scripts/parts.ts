@@ -71,11 +71,43 @@ export function partOf(path: string): Part {
   return folder as Part;
 }
 
+/** Benchmark pages stay in Vite's app root. Their comparisons belong to the
+ * renderer they exercise. Shared runner support serves every comparison. */
+function comparisonPart(path: string): Part | "shared" | undefined {
+  const prefix = "src/app/gpu-bench/";
+  if (!path.startsWith(prefix)) return undefined;
+  if (/\.(css|html)$/.test(path)) return "app";
+  const name = path.slice(prefix.length).replace(/(?:\.test)?\.ts$/, "");
+  if (
+    /-page(?:-scenes)?$/.test(name) ||
+    name.startsWith("scratch-") ||
+    name === "glass-scenes"
+  )
+    return "app";
+  if (name.startsWith("flame-")) return "flame";
+  if (name === "glass") return "glass";
+  if (
+    /^(real-light|surface-|sphere-inversion|condensation)/.test(name) ||
+    ["chaos", "schedule", "root-hidden", "tiling-symmetry"].includes(name)
+  )
+    return "surface";
+  if (["page", "equal-n", "shard"].includes(name) || name.startsWith("runner-"))
+    return "shared";
+  throw new Error(`${path}: scripts/parts.ts knows no comparison owner`);
+}
+
 /** Whether this file may use that one. A test belongs to the part of the file it
  * tests, and may use the ready-made scenes as examples. */
 export function mayUse(path: string, other: string): boolean {
-  const [part, needed] = [partOf(path), partOf(other)];
-  const isTest = /\.(test|fixture)\.ts$/.test(path);
+  const fromComparison = comparisonPart(path);
+  const toComparison = comparisonPart(other);
+  if (!fromComparison && toComparison) return false;
+  if (toComparison === "shared") return true;
+  const needed = toComparison ?? partOf(other);
+  if (fromComparison === "shared") return needed === "browser";
+  const part = fromComparison ?? partOf(path);
+  const isTest =
+    fromComparison !== undefined || /\.(test|fixture)\.ts$/.test(path);
   return (
     needed === part ||
     USES[part].includes(needed) ||
@@ -87,10 +119,8 @@ export function mayUse(path: string, other: string): boolean {
 export function crossings(
   links: ReadonlyMap<string, ReadonlySet<string>>,
 ): string[] {
-  // The pages in gpu-bench/ each compare one renderer, but nothing holds them to
-  // these borders yet (open: fr-svrx).
   const inside = (path: string) =>
-    path.startsWith("src/") && !/\/(gpu-bench|sw)\/|\.d\.ts$/.test(path);
+    path.startsWith("src/") && !/\/sw\/|\.d\.ts$/.test(path);
   return [...links]
     .filter(([path]) => inside(path))
     .flatMap(([path, from]) => {

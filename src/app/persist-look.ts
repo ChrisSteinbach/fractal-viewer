@@ -1,5 +1,6 @@
 /** Wire form of palettes, position colors, background and symmetry. */
 
+import { DEFAULT_FLAME_PALETTE } from "../flame/flame-params";
 import type { PositionAxisColors } from "../look/color";
 import {
   CUSTOM_PALETTE_ID,
@@ -18,12 +19,7 @@ import type {
 } from "../look/palette";
 import { SYMMETRY_PLANES } from "../shape/types";
 import type { SymmetryParams, SymmetryPlane } from "../shape/types";
-import {
-  DEFAULT_FLAME_PALETTE,
-  DEFAULT_SYMMETRY_PLANE,
-  PARAM,
-  clampToSpec,
-} from "./state-params";
+import { DEFAULT_SYMMETRY_PLANE, PARAM, clampToSpec } from "./state-params";
 import type { RenderStyle } from "../points/points-style";
 import { BACKGROUND_MODES } from "../look/background";
 import type {

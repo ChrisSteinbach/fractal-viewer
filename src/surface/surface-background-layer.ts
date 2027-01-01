@@ -29,23 +29,12 @@ import {
   backgroundColorAt,
   backgroundImageUv,
 } from "../look/background-shape";
-import type {
-  BackgroundShapeSpec,
-  BackgroundStops,
-  TraceBackgroundImage,
-} from "../look/background-shape";
+import {
+  sampleTraceBackgroundImageUnchecked,
+  validateTraceBackgroundImage,
+  type TraceBackgroundSpec,
+} from "../look/background-sample";
 import { clamp } from "../shape/vec";
-
-/**
- * A background as captured when a trace starts, or as resolved live later.
- * Stops/shape remain the trace fallback and the gradient source when `image`
- * is absent. When `image` is present it is the per-pixel color source instead.
- */
-export interface TraceBackgroundSpec {
-  readonly stops: BackgroundStops;
-  readonly shape: BackgroundShapeSpec;
-  readonly image?: TraceBackgroundImage;
-}
 
 /** An owned snapshot: later mutations of an app-layer value cannot alter it. */
 export type TraceBackgroundReference = TraceBackgroundSpec;
@@ -101,84 +90,6 @@ export interface SurfaceBackgroundCompositeSpec {
    * seam-free presentation pass.
    */
   readonly outputAlpha?: "opaque" | "circle-of-confusion";
-}
-
-function validateImage(image: TraceBackgroundImage): void {
-  if (!Number.isInteger(image.width) || image.width <= 0) {
-    throw new Error(
-      `Surface background image width must be a positive integer`,
-    );
-  }
-  if (!Number.isInteger(image.height) || image.height <= 0) {
-    throw new Error(
-      `Surface background image height must be a positive integer`,
-    );
-  }
-  const byteLength = image.width * image.height * 4;
-  if (image.rgba.length !== byteLength) {
-    throw new Error(
-      `Surface background image RGBA length ${String(image.rgba.length)} does not match ${String(byteLength)}`,
-    );
-  }
-}
-
-function sampleImageUnchecked(
-  image: TraceBackgroundImage,
-  u: number,
-  v: number,
-): [number, number, number] {
-  // Match a clamp-to-edge, linearly filtered normalized texture lookup. The
-  // half texel converts normalized coordinates to texel-index space. ImageData
-  // rows run top-down while Surface's v=0 is the bottom, hence `1 - v` here.
-  const x = u * image.width - 0.5;
-  const topY = (1 - v) * image.height - 0.5;
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(topY);
-  const tx = x - x0;
-  const ty = topY - y0;
-  const left = Math.max(0, Math.min(image.width - 1, x0));
-  const right = Math.max(0, Math.min(image.width - 1, x0 + 1));
-  const top = Math.max(0, Math.min(image.height - 1, y0));
-  const bottom = Math.max(0, Math.min(image.height - 1, y0 + 1));
-  const rgba = image.rgba;
-  const topLeft = (top * image.width + left) * 4;
-  const topRight = (top * image.width + right) * 4;
-  const bottomLeft = (bottom * image.width + left) * 4;
-  const bottomRight = (bottom * image.width + right) * 4;
-  const out: [number, number, number] = [0, 0, 0];
-  for (let lane = 0; lane < 3; lane++) {
-    const topMix =
-      (rgba[topLeft + lane] * (1 - tx) + rgba[topRight + lane] * tx) / 255;
-    const bottomMix =
-      (rgba[bottomLeft + lane] * (1 - tx) + rgba[bottomRight + lane] * tx) /
-      255;
-    out[lane] = topMix * (1 - ty) + bottomMix * ty;
-  }
-  return out;
-}
-
-/**
- * Sample top-origin RGBA bytes through Surface's bottom-origin normalized UV.
- * Filtering matches a WebGL clamp-to-edge `LinearFilter` texture lookup.
- */
-export function sampleTraceBackgroundImage(
-  image: TraceBackgroundImage,
-  u: number,
-  v: number,
-): [number, number, number] {
-  validateImage(image);
-  return sampleImageUnchecked(image, u, v);
-}
-
-/** Sample either an image source or the existing analytic gradient source. */
-export function sampleTraceBackground(
-  background: TraceBackgroundSpec,
-  u: number,
-  v: number,
-): [number, number, number] {
-  return background.image === undefined
-    ? backgroundColorAt(u, v, background.stops, background.shape)
-    : sampleTraceBackgroundImage(background.image, u, v);
 }
 
 function copyPair(value: readonly [number, number]): [number, number] {
@@ -360,10 +271,10 @@ export function compositeSurfaceBackgroundLayer(
     );
   }
   if (spec.referenceBackground.image !== undefined) {
-    validateImage(spec.referenceBackground.image);
+    validateTraceBackgroundImage(spec.referenceBackground.image);
   }
   if (spec.liveBackground.image !== undefined) {
-    validateImage(spec.liveBackground.image);
+    validateTraceBackgroundImage(spec.liveBackground.image);
   }
 
   const out = new Uint8ClampedArray(byteLength);
@@ -391,7 +302,11 @@ export function compositeSurfaceBackgroundLayer(
                 spec.referenceBackground.stops,
                 spec.referenceBackground.shape,
               )
-            : sampleImageUnchecked(spec.referenceBackground.image, u, v);
+            : sampleTraceBackgroundImageUnchecked(
+                spec.referenceBackground.image,
+                u,
+                v,
+              );
         const live =
           spec.liveBackground.image === undefined
             ? backgroundColorAt(
@@ -400,7 +315,11 @@ export function compositeSurfaceBackgroundLayer(
                 spec.liveBackground.stops,
                 spec.liveBackground.shape,
               )
-            : sampleImageUnchecked(spec.liveBackground.image, u, v);
+            : sampleTraceBackgroundImageUnchecked(
+                spec.liveBackground.image,
+                u,
+                v,
+              );
         const beta = layerRgba[p + SURFACE_LAYER_BACKGROUND_WEIGHT_BYTE];
         out[p] = adjustedByte(legacyRgba[p], beta, reference[0], live[0]);
         out[p + 1] = adjustedByte(
