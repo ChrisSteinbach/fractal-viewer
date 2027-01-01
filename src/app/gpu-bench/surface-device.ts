@@ -32,7 +32,7 @@ export const SURFACE_AFFINE_LADDER_WIDTH = 4;
  * device must be asked for more at acquisition (surface-de-gpu.ts doc). */
 export const SURFACE_DEFAULT_WORKGROUP_STORAGE = 16_384;
 
-interface SurfaceDeviceHandle {
+export interface SurfaceDeviceHandle {
   device: GPUDevice;
   adapterInfo: BenchAdapterInfo;
   software: boolean;
