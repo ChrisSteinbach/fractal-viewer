@@ -302,6 +302,13 @@ App state, the scene document's persistence and libraries, timelines, import/exp
   `evolution-breeding.ts`, `evolution-crossover.ts` and
   `evolution-crossover-candidate.ts` (breeding), `evolution-seed.ts` (the one
   seed derivation they share) and `evolution-lab-view.ts` (what the dialog says).
+  `evolution-parameter-sweep.ts` builds the five-by-five grid from one exact
+  transform and view. `evolution-sweep.ts` owns its browsing session and
+  cancellable adoption. Both dimensions share the spatial controls, and a
+  4D scene also exposes W translation and the XW, YW and ZW angles. Every
+  preview goes through `EvolutionPictures` with the same seed and framing.
+  An out-of-range value leaves the combination unavailable. Adopting a tile
+  takes the ordinary exact undoable load and recenters the grid on it.
   THE VIEW IS NO PART OF WHICH SCENE IT IS: the digest leaves out the camera and
   the 4D pose, because automatic motion, which is on by default, moves them all
   the time. With them in, every second opening said that the scene was none of

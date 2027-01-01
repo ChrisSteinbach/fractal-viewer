@@ -350,6 +350,7 @@ async function main(): Promise<void> {
     ui,
     collection,
     currentDocument: () => currentDocument(),
+    selectedTransform: () => state.selectedTransform,
     loadScene: async (scene, arrival, renderer) => {
       const loaded = await loadSceneSnapshot(scene, false, arrival);
       if (loaded && renderer === "surface") loadHints.armMode("surface");

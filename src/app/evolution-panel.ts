@@ -1,5 +1,9 @@
 /** Evolution workspace and its nine preview cells. EvolutionLab owns
  * history, generation and the tickets that invalidate stale previews. */
+import {
+  EvolutionSweepPanel,
+  type EvolutionSweepHandlers,
+} from "./evolution-sweep-panel";
 import { repaintWhenEmptied } from "../browser/scene-image";
 import type { DialogFocus } from "./dialog-focus";
 
@@ -48,7 +52,7 @@ export interface EvolutionWorkspaceView {
   readonly status: string;
 }
 
-export interface EvolutionHandlers {
+export interface EvolutionHandlers extends EvolutionSweepHandlers {
   /** "🧬 Mutate" was clicked: open the mutation-grid modal. The app builds
    * the candidates and fills the cells via `openMutations` /
    * `setMutationCell`. */
@@ -102,6 +106,7 @@ export interface EvolutionHandlers {
 }
 
 export class EvolutionPanel {
+  readonly sweep: EvolutionSweepPanel;
   private handlers: EvolutionHandlers | null = null;
   // Mutation grid: the Presets section's "🧬 Mutate" button and the 3×3 modal
   // it opens — the gallery modal's chrome with a fixed grid of candidate
@@ -159,6 +164,12 @@ export class EvolutionPanel {
     private readonly focus: DialogFocus,
     byId: <T extends HTMLElement>(id: string) => T,
   ) {
+    this.sweep = new EvolutionSweepPanel(
+      doc,
+      byId,
+      (picture) => this.mutationPicture(picture),
+      () => this.handlers,
+    );
     this.mutateBtn = byId("mutateBtn");
     this.mutationModal = byId("mutationModal");
     this.mutationBackdrop = byId("mutationBackdrop");
@@ -358,6 +369,7 @@ export class EvolutionPanel {
           : null;
     const comparing = view.comparisonActive !== null;
     const comparisonOccupied = comparing || view.comparisonPending;
+    this.sweep.setToggleDisabled(view.busy || comparisonOccupied);
     this.evolutionComparisonActive = view.comparisonActive;
     this.evolutionComparisonPending = view.comparisonPending;
     this.evolutionCompareSummary.setAttribute(

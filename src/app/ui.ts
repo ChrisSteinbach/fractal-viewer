@@ -21,6 +21,7 @@ import { SubjectSections } from "./subject-sections";
 import { ProgressView, type SurfaceProgress } from "./progress-view";
 import { GalleryPanel, galleryTimestamp } from "./gallery-panel";
 import { EvolutionPanel, type EvolutionWorkspaceView } from "./evolution-panel";
+import type { EvolutionSweepPresentation } from "./evolution-sweep";
 import {
   TransformEditor,
   type FinalSwirlRadiusState,
@@ -884,6 +885,9 @@ export class Ui {
     return paletteDisplayName(this.scalars.select(control), id);
   }
 
+  get evolutionSweep(): EvolutionSweepPresentation {
+    return this.evolution.sweep;
+  }
   openMutations(): void {
     this.evolution.openMutations();
   }
