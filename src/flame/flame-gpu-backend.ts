@@ -36,6 +36,7 @@
  * tells the user-visible fallback story once the next `accumulate()`
  * throws.
  */
+import { gpuDone } from "../browser/gpu-wait";
 import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../chaos/chaos-gpu-wire";
 import { WARMUP_ITERATIONS } from "../chaos/chaos-game-orbit";
 import { planGpuDispatches } from "../chaos/chaos-gpu-pack";
@@ -320,7 +321,7 @@ export class GpuFlameBackend implements FlameAccumBackend {
       }
       pass.end();
       this.device.queue.submit([encoder.finish()]);
-      await this.device.queue.onSubmittedWorkDone();
+      await gpuDone(this.device.queue, this.device.queue.onSubmittedWorkDone());
       return plan.iterations;
     } finally {
       this.releaseOp();
@@ -345,7 +346,10 @@ export class GpuFlameBackend implements FlameAccumBackend {
         this.histBytes,
       );
       this.device.queue.submit([encoder.finish()]);
-      await this.stagingBuffer.mapAsync(GPUMapMode.READ);
+      await gpuDone(
+        this.device.queue,
+        this.stagingBuffer.mapAsync(GPUMapMode.READ),
+      );
       // Convert BEFORE unmap(): unmap() detaches the ArrayBuffer backing
       // getMappedRange()'s view, so reading `words` after it would throw.
       try {
@@ -392,7 +396,10 @@ export class GpuFlameBackend implements FlameAccumBackend {
         this.displayBytes,
       );
       this.device.queue.submit([encoder.finish()]);
-      await this.displayStagingBuffer.mapAsync(GPUMapMode.READ);
+      await gpuDone(
+        this.device.queue,
+        this.displayStagingBuffer.mapAsync(GPUMapMode.READ),
+      );
       // Convert BEFORE unmap() — same reason as snapshot()'s own readback above.
       try {
         const data = new Float32Array(

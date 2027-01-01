@@ -70,7 +70,8 @@ The skin and the light of rounded glass, on the processor and on the graphics ca
   source oracle and the GPU packer. See `docs/rounded-glass.md`.
 - `glass-device.ts` — one Glass session's device, its named buffers and
   textures and compiled pipelines. It runs one job at a time and defers
-  `device.destroy()` until that job unwinds.
+  `device.destroy()` until that job unwinds. The job's drain fence, dispatch
+  fences and staging readback use the shared `gpuDone` wait.
 - `glass-compute.ts` — the rounded-glass engine's passes
   (`docs/rounded-glass.md`), over a `GlassDevice`.
   `GlassCompute` keeps skin, floor light and picture under separate keys, so a

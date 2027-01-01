@@ -3,6 +3,7 @@
  * The shape, shadow and image have distinct lifetimes. In particular a
  * camera drag does not generate another cloud. See docs/rounded-glass.md.
  */
+import { gpuDone } from "../browser/gpu-wait";
 import { WARMUP_ITERATIONS } from "../chaos/chaos-game-orbit";
 import { WORKGROUP_SIZE } from "../chaos/chaos-gpu-wire";
 import { glassCloud, glassGrid, glassPalette } from "./glass";
@@ -198,7 +199,7 @@ export async function fillGlassFormula(
     );
     gpu.dispatch(pass, [Math.min(perSubmit, blocks - first)]);
     if ((first / perSubmit + 1) % 8 === 0) {
-      await q.onSubmittedWorkDone();
+      await gpuDone(q, q.onSubmittedWorkDone());
       gpu.check(cancelled);
     }
   }
@@ -393,7 +394,7 @@ export class GlassCompute {
       gpu.dispatch(pass, [chains / WORKGROUP_SIZE]);
       i += n;
       if (++batch % (gpu.software ? 1 : 8) === 0) {
-        await q.onSubmittedWorkDone();
+        await gpuDone(q, q.onSubmittedWorkDone());
         gpu.check(options.cancelled);
       }
     }
@@ -508,7 +509,10 @@ export class GlassCompute {
         gpu.dispatch(pass, [Math.ceil(span / 8), Math.ceil(rows / 8)]);
         this.queued += rows * span;
         if (this.queued >= (pace ? pace * QUEUE_MS : start)) {
-          await gpu.device.queue.onSubmittedWorkDone();
+          await gpuDone(
+            gpu.device.queue,
+            gpu.device.queue.onSubmittedWorkDone(),
+          );
           if (picture) this.measure();
           this.queued = 0;
           gpu.check(options.cancelled);
@@ -615,7 +619,8 @@ export class GlassCompute {
       );
     }
     this.shadowKey = shadow;
-    if (rebuild) await gpu.device.queue.onSubmittedWorkDone();
+    if (rebuild)
+      await gpuDone(gpu.device.queue, gpu.device.queue.onSubmittedWorkDone());
     this.queued = 0;
     const buildMs = performance.now() - start;
     gpu.check(options.cancelled);

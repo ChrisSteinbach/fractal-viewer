@@ -658,6 +658,22 @@ grid passes and the waits for the card, and has not been taken apart further.
 The first picture of a session also compiles the kernels: up to 1.2 s, under
 0.1 s once the browser has them cached.
 
+### Firefox queue waits
+
+Rounded Glass uses the shared `gpuDone` helper for dispatch fences, readback
+and the device job's final drain. The dispatch sizes and deferred teardown
+remain owned by the Glass engine.
+
+MEASURED in Firefox 159.0 on the RX 7900 XTX, median of three paired runs at
+800 × 500 with the rounded Clear look. Settled time starts at mode entry.
+Moving time starts at the first pointer motion and ends when the next
+one-sample preview appears.
+
+| Scene           | Settled, before → after | First moving preview, before → after |
+| --------------- | ----------------------: | -----------------------------------: |
+| Sierpinski (3D) |          2,044 → 409 ms |                          124 → 20 ms |
+| Pentatope (4D)  |          2,147 → 582 ms |                          142 → 18 ms |
+
 ## Checks
 
 `npm run bench:gpu -- --glass-only` compares WGSL and reference. The full
