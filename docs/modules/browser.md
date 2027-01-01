@@ -18,9 +18,10 @@ The graphics card, pauses, pictures and queries in the address.
   one of its queues is awaited it gets an empty submission every 4 ms. Each
   queue is asked once whether it needs that (`gpuUnnoticed`); Chrome's do not.
   The same answer picks Surface's clock: a browser that must be made to look
-  times its groups of jobs by the wall clock, the other by the GPU's own. Every
-  wait of `surface-compute.ts` and `real-light-compute.ts` goes through
-  `gpuDone` (`docs/surface-compute-renderer.md`).
+  times its groups of jobs by the wall clock, the other by the GPU's own.
+  Surface, Flame accumulation and rounded Glass use
+  `gpuDone` for their submitted-work fences and mapped readbacks. Each
+  renderer keeps its own deferred device teardown.
 - `render-backend.ts` — the "which engine, and is it software?"
   vocabulary: ONE `SOFTWARE_RENDERER_RE`, adapter-status derivation,
   unmasked-renderer read and warning-string pair, so every site deciding

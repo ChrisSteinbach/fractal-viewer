@@ -217,6 +217,25 @@ What this adds beyond bigger numbers:
 Raw JSON preserved locally as
 `bench-results/desktop-firefox-152-results.json` (gitignored artifacts).
 
+## Firefox queue waits
+
+The worker's warmup, accumulation, snapshots, and finished adaptive gather use
+the browser's shared `gpuDone` helper. Its calibration asks each device queue
+whether it needs empty submissions to observe completed work. The worker's
+batch sizing still uses elapsed time, now with the shorter wait it actually pays.
+
+MEASURED in Firefox 159.0 on the RX 7900 XTX, median of three paired runs at
+800 × 500 with the 20-million iteration budget, in ms. The timer starts at
+mode entry. The 4D rotor gesture starts a new accumulation on release.
+
+| Scene           | First picture, before → after | Finished, before → after | First picture after rotor release |
+| --------------- | ----------------------------: | -----------------------: | --------------------------------: |
+| Sierpinski (3D) |                     419 → 266 |              8,114 → 417 |                                   |
+| Pentatope (4D)  |                     416 → 254 |              8,131 → 396 |                         363 → 211 |
+
+Flat Flame freezes its camera, so the 3D case measures mode entry. Rounded
+Glass uses the same wait for its own preview and settle passes.
+
 ## Reproducing
 
 ```bash

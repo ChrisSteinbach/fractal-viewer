@@ -74,7 +74,8 @@ points on the graphics card are in [chaos.md](chaos.md).
   stale `runChunk` whose next generation check discards the result
   regardless. Lifecycle pinned by `flame-gpu-backend.test.ts` over a
   fake device (the class is exported for it); browser gate
-  `scripts/flame-teardown.verify.mjs`.
+  `scripts/flame-teardown.verify.mjs`. Its fences and the two snapshot maps
+  use the shared `gpuDone` wait, as do the warmup and adaptive gather.
 - `flame-gpu-program.ts` — what one accumulation is per dimension: kernel
   text (point-tiled or not), packed buffers, chain count, readback
   converters. The only one of the four that knows 3D from 4D.

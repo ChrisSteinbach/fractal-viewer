@@ -6,6 +6,7 @@
  * `flame-gpu-backend.ts` owns the device, and destroying that reclaims
  * whatever a failed build left behind.
  */
+import { gpuDone } from "../browser/gpu-wait";
 import { BYTES_PER_GPU_BUCKET, WORKGROUP_SIZE } from "../chaos/chaos-gpu-wire";
 import { FLAME_GPU_ADAPTIVE_WGSL } from "./flame-gpu-adaptive";
 import {
@@ -663,6 +664,6 @@ async function runWarmup(
     pass.dispatchWorkgroups(workgroupCount);
     pass.end();
     device.queue.submit([encoder.finish()]);
-    await device.queue.onSubmittedWorkDone();
+    await gpuDone(device.queue, device.queue.onSubmittedWorkDone());
   }
 }

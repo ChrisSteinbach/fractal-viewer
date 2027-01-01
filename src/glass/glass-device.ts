@@ -3,6 +3,7 @@
  * has compiled, dispatch and readback, and a teardown that waits for the job
  * in flight. What is drawn with it, and when, is glass-compute.ts.
  */
+import { gpuDone } from "../browser/gpu-wait";
 import type { MeshSdfAtlas } from "../shape/mesh-bake";
 import type { TraceBackgroundImage } from "../look/background-shape";
 import { meshSdfTexture } from "../distance/mesh-sdf-texture";
@@ -72,7 +73,9 @@ export class GlassDevice {
         const [validation, memory] = await Promise.all([
           d.popErrorScope(),
           d.popErrorScope(),
-          d.queue.onSubmittedWorkDone().catch(() => undefined),
+          gpuDone(d.queue, d.queue.onSubmittedWorkDone()).catch(
+            () => undefined,
+          ),
         ]);
         fault = validation ?? memory;
       }
@@ -254,7 +257,10 @@ export class GlassDevice {
     const e = this.device.createCommandEncoder();
     e.copyBufferToBuffer(buffer, 0, staging, 0, bytes);
     this.device.queue.submit([e.finish()]);
-    await staging.mapAsync(GPUMapMode.READ, 0, bytes);
+    await gpuDone(
+      this.device.queue,
+      staging.mapAsync(GPUMapMode.READ, 0, bytes),
+    );
     try {
       return staging.getMappedRange(0, bytes).slice(0);
     } finally {

@@ -30,6 +30,12 @@ import type {
 import { createFlameHistogram } from "./flame-histogram";
 import type { FlameHistogram } from "./flame-histogram";
 
+// These tests settle the operation's fence or map directly. Queue detection
+// and polling have their own fake-clock tests in browser/gpu-wait.test.ts.
+vi.mock("../browser/gpu-wait", () => ({
+  gpuDone: <T>(_queue: GPUQueue, pending: Promise<T>) => pending,
+}));
+
 // `GPUMapMode` is a real runtime global in a browser/WebGPU context, not just
 // the compile-time ambient type `@webgpu/types` declares — `snapshot()`/
 // `snapshotDisplay()` read `GPUMapMode.READ` directly, mirroring the real

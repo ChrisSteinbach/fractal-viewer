@@ -81,7 +81,9 @@ describe("buildFlameGpuResources", () => {
 
     await buildFlameGpuResources(fake.device, program());
 
-    expect(fake.submit).toHaveBeenCalledTimes(1);
+    expect(fake.submit).toHaveBeenCalledTimes(2);
+    expect(fake.submit).toHaveBeenNthCalledWith(1, [expect.anything()]);
+    expect(fake.submit).toHaveBeenNthCalledWith(2, []);
     expect(fake.openScopes()).toBe(0);
     expect(fake.destroy).not.toHaveBeenCalled();
   });

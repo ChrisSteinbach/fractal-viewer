@@ -5,6 +5,7 @@
  * and destroys nothing — `GpuFlameBackend.adaptiveDisplay` serializes the
  * passes and counts each one, and the device reclaims these buffers.
  */
+import { gpuDone } from "../browser/gpu-wait";
 import {
   ADAPTIVE_PARAMS_BAND_OFFSET_BYTES,
   ADAPTIVE_PARAMS_BYTES,
@@ -135,7 +136,7 @@ export class FlameGpuAdaptivePass {
     );
     occupancyPass.end();
     queue.submit([occupancy.finish()]);
-    await queue.onSubmittedWorkDone();
+    await gpuDone(queue, queue.onSubmittedWorkDone());
 
     // The banded gather: one compute pass per band, with the band's row
     // range rewritten into the params uniform and the work charged from
@@ -173,7 +174,7 @@ export class FlameGpuAdaptivePass {
       );
       pass.end();
       queue.submit([encoder.finish()]);
-      await queue.onSubmittedWorkDone();
+      await gpuDone(queue, queue.onSubmittedWorkDone());
       const elapsed = performance.now() - bandStart;
 
       let bandWork = 0;
@@ -211,7 +212,7 @@ export class FlameGpuAdaptivePass {
       displayBytes,
     );
     queue.submit([readback.finish()]);
-    await resources.staging.mapAsync(GPUMapMode.READ);
+    await gpuDone(queue, resources.staging.mapAsync(GPUMapMode.READ));
     // Convert BEFORE unmap() — same reason as snapshot()'s own readback.
     try {
       const data = new Float32Array(resources.staging.getMappedRange());

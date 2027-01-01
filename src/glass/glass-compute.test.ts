@@ -120,7 +120,7 @@ function fakeDevice() {
       addEventListener: vi.fn(),
       pushErrorScope: vi.fn(),
       popErrorScope: () => Promise.resolve(null),
-      queue: { onSubmittedWorkDone: () => drained.promise },
+      queue: { onSubmittedWorkDone: () => drained.promise, submit: vi.fn() },
       destroy,
     } as unknown as GPUDevice,
     false,
