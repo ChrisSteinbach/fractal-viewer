@@ -12,6 +12,10 @@ The camera and the turn in 4D.
   view about its line of sight through `cameraUpVector` → Three's
   `camera.up`; only an imported flam3 genome authors one
   (`docs/flame-interop.md` "Camera"). Drags are un-rolled before orbiting.
+  A restored pose or directed pose glide uses `squareFramingFov` in portrait.
+  The saved vertical half-angle becomes the horizontal half-angle on a tall
+  screen. Orbit, zoom and persistence keep the canonical lens. An automatic
+  fit or chase already uses the viewport aspect and ends saved framing.
 - `camera-tween.ts` — three mutually exclusive camera motions (pure, tested,
   injected clock): smoothstep GLIDE (auto-frame on load; also eases roll
   back to upright, the one exit from a rolled view), exponential CHASE

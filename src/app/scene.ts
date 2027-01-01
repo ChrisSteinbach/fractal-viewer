@@ -17,7 +17,11 @@ import { clamp } from "../shape/vec";
 import type { Vec3, Mat4 } from "../shape/vec";
 import { type PresentationFloorSpec } from "../look/presentation-floor";
 
-import { DEFAULT_CAMERA_FOV, type OrbitCamera } from "../view/orbit";
+import {
+  DEFAULT_CAMERA_FOV,
+  squareFramingFov,
+  type OrbitCamera,
+} from "../view/orbit";
 import { contextAntialias } from "./constants";
 import { SurfaceCaptureCostError } from "../browser/capture-cost";
 import type { BackgroundGradient } from "../look/background";
@@ -96,8 +100,12 @@ export class FractalScene {
    * its no-change fast path. `null` until the first apply ever runs.
    */
   private lastCameraPose:
-    | [number, number, number, number, number, number, number, number, number]
-    | null = null;
+    [number, number, number, number, number, number, number, number] | null =
+    null;
+
+  // Keep the applied canonical lens so resize can reframe a frozen Flame.
+  private cameraLens = DEFAULT_CAMERA_FOV;
+  private savedFraming = false;
 
   /**
    * Adaptive-resolution scale multiplied into the base pixel ratio:
@@ -260,8 +268,25 @@ export class FractalScene {
   setGuideGeometry(...args: Parameters<GuideScene["setGuideGeometry"]>) {
     return this.guides.setGuideGeometry(...args);
   }
+  /** The applied lens before adapting it to the viewport. */
+  get canonicalFov(): number {
+    return this.cameraLens;
+  }
+
+  private projectedFov(): number {
+    return this.savedFraming
+      ? squareFramingFov(
+          this.cameraLens,
+          this.viewportWidth / this.viewportHeight,
+        )
+      : this.cameraLens;
+  }
+
   /** Place the camera from the orbit state. */
   applyCamera(orbit: OrbitCamera): void {
+    this.cameraLens = orbit.fov;
+    this.savedFraming = orbit.savedFraming;
+    const fov = this.projectedFov();
     const [x, y, z] = orbit.position();
     const tx = orbit.target[0];
     const ty = orbit.target[1];
@@ -285,13 +310,13 @@ export class FractalScene {
       last[3] === tx &&
       last[4] === ty &&
       last[5] === tz &&
-      last[6] === orbit.fov &&
-      last[7] === near &&
-      last[8] === orbit.roll
+      last[6] === near &&
+      last[7] === orbit.roll &&
+      this.camera.fov === fov
     ) {
       return;
     }
-    this.lastCameraPose = [x, y, z, tx, ty, tz, orbit.fov, near, orbit.roll];
+    this.lastCameraPose = [x, y, z, tx, ty, tz, near, orbit.roll];
     this.renderNeeded = true;
     // NOTE a pose change deliberately does NOT clear
     // {@link solidCapturePxCostMs} — the argument is at that field.
@@ -302,8 +327,8 @@ export class FractalScene {
     const [upX, upY, upZ] = orbit.up();
     this.camera.up.set(upX, upY, upZ);
     this.camera.lookAt(tx, ty, tz);
-    if (this.camera.fov !== orbit.fov || this.camera.near !== near) {
-      this.camera.fov = orbit.fov;
+    if (this.camera.fov !== fov || this.camera.near !== near) {
+      this.camera.fov = fov;
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
     }
@@ -451,10 +476,14 @@ export class FractalScene {
     this.picture.placeFlameBackdrop();
   }
 
-  resize(width: number, height: number): void {
+  /** Resize the viewport and report whether it changed the applied lens. */
+  resize(width: number, height: number): boolean {
     this.renderNeeded = true;
     this.viewportWidth = width;
     this.viewportHeight = height;
+    const fov = this.projectedFov();
+    const reframed = fov !== this.camera.fov;
+    this.camera.fov = fov;
     // A radial vignette's SCALE is derived from the viewport's own
     // aspect (backgroundRadialScale), so a resize that changes that aspect
     // must repaint the backdrop canvas and re-push uBgScale even though
@@ -484,6 +513,7 @@ export class FractalScene {
     } else {
       this.points.syncBufferDependents();
     }
+    return reframed;
   }
 
   /**

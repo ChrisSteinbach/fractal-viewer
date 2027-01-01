@@ -160,8 +160,10 @@ export function composeSurface(deps: SurfaceDeps) {
     renderMode: () => state().renderMode,
     samples: effectiveSurfaceSettleSamples,
     fitCamera: (bounds) => {
-      const { fov, aspect } = scene.camera;
-      deps.cameraTween().fitToBounds(bounds, { fov, aspect });
+      deps.cameraTween().fitToBounds(bounds, {
+        fov: scene.canonicalFov,
+        aspect: scene.camera.aspect,
+      });
     },
     placeSlice: () => deps.placeSlice(),
     sliceIsThick: () => deps.fourDView().sliceThickness > 0,

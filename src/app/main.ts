@@ -1004,7 +1004,8 @@ async function main(): Promise<void> {
   });
 
   followWindowResize((width, height) => {
-    scene.resize(width, height);
+    const reframed = scene.resize(width, height);
+    if (reframed && state.renderMode === "flame") flame.restart(true);
     trackAutoBackground();
     // Backdrop visibility depends on the viewport width (mobile scrim), so
     // crossing MOBILE_BREAKPOINT — e.g. rotating a phone to landscape with

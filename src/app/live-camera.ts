@@ -159,6 +159,7 @@ export function createLiveCamera(app: CameraDeps) {
     orbit.spherical.phi = pose.phi;
     orbit.roll = normalizeRoll(pose.roll ?? 0);
     orbit.fov = clampCameraFov(pose.fov ?? DEFAULT_CAMERA_FOV);
+    orbit.savedFraming = true;
     orbit.infiniteZoom =
       pose.infiniteZoom === true || orbit.fov < DEFAULT_CAMERA_FOV;
     syncContinuousZoomUi();

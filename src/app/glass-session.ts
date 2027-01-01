@@ -223,7 +223,7 @@ export function createGlassSession(app: GlassSessionDeps) {
               minR: 0,
               maxR: radius,
             },
-            { fov: scene.camera.fov, aspect: scene.camera.aspect },
+            { fov: orbit.fov, aspect: scene.camera.aspect },
           );
         }
       }
@@ -278,7 +278,7 @@ export function createGlassSession(app: GlassSessionDeps) {
       orbit.position(),
       orbit.target,
       orbit.up(),
-      orbit.fov,
+      scene.camera.fov,
     );
     if (!centered) {
       camera.shiftX =
@@ -487,6 +487,7 @@ export function createGlassSession(app: GlassSessionDeps) {
     const { width, height } = scene.exportSize(scale);
     // Freeze the scene, camera, slice and backdrop before the export modal
     // starts yielding. Band coordinates remain in the full centered frame.
+    scene.applyCamera(orbit);
     const picture = glassPictureForView(
       glassPose(),
       glassCameraForView(true),
