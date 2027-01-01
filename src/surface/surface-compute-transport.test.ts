@@ -1,4 +1,15 @@
 import {
+  shadeHitBatchSize,
+  SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
+  SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS,
+  SURFACE_COMPUTE_SHADE_HIT_CAP_START,
+  SURFACE_COMPUTE_WORKGROUP_SIZE,
+} from "./surface-compute-batches";
+import {
+  transportBatchSize,
+  SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS,
+  nextTransportQuantum,
+  transportQuantumCap,
   newTransportTally,
   runTransportBatches,
   runTransportPool,
@@ -90,4 +101,85 @@ it("a superseded pool map neither reports its terminal word nor replaces the nex
   expect(result).toBeNull();
   expect(tally.resolved).toBe(0);
   expect(present).not.toHaveBeenCalled();
+});
+
+describe("transportBatchSize", () => {
+  it("holds a transport dispatch's predicted total under its own ceiling, far below the shade lane's", () => {
+    // A heavy transport shape: 400 ms fixed, 400 us a ray. The shade
+    // ceiling lets the batch grow until the prediction reaches 2 s — the
+    // AMD box's measured job cut, which a heavy-tailed transport batch
+    // overshoots (tess16 glass landed 1.85 s, the 600-cell lost the
+    // device). The transport lane stops at its own 500 ms.
+    const cost = { interceptUs: 400_000, marginalUs: 400 };
+    expect(shadeHitBatchSize(cost, SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH)).toBe(
+      4000,
+    );
+    const batch = transportBatchSize(cost, SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH);
+    expect(batch).toBe(250);
+    expect(cost.interceptUs + batch * cost.marginalUs).toBeLessThanOrEqual(
+      SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS * 1000,
+    );
+  });
+
+  it("never asks for more than the shade sizer would, so a light lane is unchanged", () => {
+    const light = { interceptUs: 2_000, marginalUs: 5 };
+    expect(transportBatchSize(light, SURFACE_COMPUTE_SHADE_HIT_CAP_START)).toBe(
+      shadeHitBatchSize(light, SURFACE_COMPUTE_SHADE_HIT_CAP_START),
+    );
+  });
+
+  it("floors at one workgroup even when the fixed cost alone passes the ceiling", () => {
+    // Below a workgroup buys no watchdog safety (shadeHitBatchSize's doc);
+    // a single workgroup that outruns the watchdog needs a resumable trace.
+    expect(
+      transportBatchSize(
+        { interceptUs: 900_000, marginalUs: 500 },
+        SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH,
+      ),
+    ).toBe(SURFACE_COMPUTE_WORKGROUP_SIZE);
+  });
+});
+
+describe("nextTransportQuantum", () => {
+  const T = SURFACE_COMPUTE_TRANSPORT_QUANTUM_TARGET_MS;
+
+  it("doubles only after a chunk under half the target", () => {
+    expect(nextTransportQuantum(32, 32, T / 2 - 1, 2048)).toBe(64);
+    expect(nextTransportQuantum(32, 32, T / 2, 2048)).toBe(32);
+  });
+
+  it("holds between half the target and the target", () => {
+    expect(nextTransportQuantum(256, 32, T, 2048)).toBe(256);
+  });
+
+  it("halves over the target and returns to the base past twice it", () => {
+    expect(nextTransportQuantum(256, 32, T + 1, 2048)).toBe(128);
+    expect(nextTransportQuantum(256, 32, 2 * T + 1, 2048)).toBe(32);
+    expect(nextTransportQuantum(256, 32, Number.NaN, 2048)).toBe(32);
+  });
+
+  it("stays inside [base, max]", () => {
+    expect(nextTransportQuantum(2048, 32, 0, 2048)).toBe(2048);
+    expect(nextTransportQuantum(32, 32, T + 1, 2048)).toBe(32);
+  });
+
+  it("is capped by a full-width base chunk's per-path price", () => {
+    // Pearls-like: a 46 ms full-width chunk may grow five-fold at most.
+    expect(transportQuantumCap(32, 46, 2048)).toBe(160);
+    // 600-cell-like: a heavy full-width chunk pins the base.
+    expect(transportQuantumCap(32, 560, 2048)).toBe(32);
+    expect(transportQuantumCap(32, Number.NaN, 2048)).toBe(32);
+    // Never past the processed-path guard.
+    expect(transportQuantumCap(32, 0, 2048)).toBe(2048);
+    // At the cap, that chunk's per-path price stays under half the
+    // transport ceiling.
+    const cap = transportQuantumCap(32, 46, 2048);
+    expect((cap / 32) * 46).toBeLessThanOrEqual(
+      SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS / 2,
+    );
+  });
+
+  it("targets far inside the transport ceiling", () => {
+    expect(4 * T).toBeLessThan(SURFACE_COMPUTE_TRANSPORT_DISPATCH_CEILING_MS);
+  });
 });

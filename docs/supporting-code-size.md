@@ -89,6 +89,25 @@ case and exactly the same files outside these suites. With six workers, the
 eight suites took 2.83 seconds wall time, down from 3.66 seconds for the one
 jsdom file. Peak reported heap in a worker went from 95 MB to 40 MB.
 
+### Surface compute and Flame worker tests
+
+Surface's renderer suite went from 5,895 to 616 physical lines. The pure
+batch, raster and transport checks sit by those modules. Session, system
+swap, lighting, optics and shader agreement have focused suites at
+their original entry points. The existing plan and sample suites keep their
+device-free checks. Flame's worker suite went from 5,149 to 1,042 physical
+lines, with backend, display, 4D view, system swap and tiling checks alongside
+it. Each renderer shares its fake device or worker harness within its part.
+
+The seven original suites and eighteen resulting suites ran the same 446
+named cases, all passing. One-worker wall time went from 7.25 s to 9.56 s,
+with more per-file imports. Peak reported worker heap fell from 106 MB to
+74 MB. The CI selector chose identical unrelated test files for all fifteen
+sampled production changes. For example, a renderer entry change now selects
+six Surface suites instead of the original combined suite. A Flame worker core
+change similarly selects six worker suites. Pure Surface batch and raster
+checks can run without loading the renderer fixture.
+
 ## Bench
 
 Until 2026-12-29 one page compared every renderer: `gpu-bench/main.ts`, 21,567
@@ -156,4 +175,3 @@ Each is mergeable alone.
 1. Cut `runSurfaceDeSection` by kernel core.
 2. Partition the Surface WGSL, DE and GLSL tests along the module families.
 3. Partition the codec's tests by document domain, as the codec now is.
-4. Partition the compute renderer's and Flame worker's tests.
