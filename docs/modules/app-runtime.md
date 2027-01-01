@@ -124,7 +124,20 @@ sessions, 4D view, and image/video export.
   empty construction’s subject ball, or tracks a morph. A camera grab
   cancels the glide. While held, a late arrival cannot re-arm it. Saved
   poses restore the lens and roll. The zoom disclosure follows the actual
-  renderer and Surface depth cap.
+  renderer and Surface depth cap. The scene camera and rounded Glass use the
+  same display lens in portrait. The width is the entire viewport, independent
+  of the panel inset. Rotating a phone reapplies the canonical pose at the new
+  aspect. Flame rebuilds its centered projection with the same seed when the
+  display lens changes. Orbit, roll and the 4D rotor and slice stay saved in
+  their original coordinates.
+  In the `shared-link` framing gate, Menger and Hyper-Menger both kept
+  their left and right margins at 390 × 844 and 844 × 390. Compared with
+  1440 × 900 on the RX 7900 XTX, the largest portrait silhouette displacement
+  was 0.57% of the short side across the five renderers. The 3D Surface
+  fixture ran in WebGL and the 4D fixture in compute. Copy link, reload and
+  rotation preserved the authored pose, including the absent default FOV
+  and the 4D roll and slice. Before the fix, the 3D Points fixture reached
+  both portrait edges.
 - `live-view.ts` — one browser motion preference for 3D orbit and 4D
   tumble, independent session speeds. Owns the live slice, Surface capture
   hold, and worker entry and settled snapshots. Entry reads the displayed

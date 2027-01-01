@@ -14,6 +14,7 @@ import {
   boundsCenter,
   fitRadius,
   sphericalToCartesian,
+  squareFramingFov,
 } from "./orbit";
 import { smoothstep } from "../shape/vec";
 
@@ -35,6 +36,25 @@ describe("sphericalToCartesian", () => {
       [0, 3, 0],
     );
   });
+});
+
+describe("squareFramingFov", () => {
+  it.each([1, 1440 / 900, 844 / 390])(
+    "preserves the authored lens exactly at aspect %f",
+    (aspect) => expect(squareFramingFov(17.25, aspect)).toBe(17.25),
+  );
+
+  it.each([DEFAULT_CAMERA_FOV, MIN_DEEP_ZOOM_FOV])(
+    "preserves the horizontal span of the central square at %i degrees",
+    (fov) => {
+      const portraitAspect = 390 / 844;
+      const displayed = squareFramingFov(fov, portraitAspect);
+      expect(displayed).toBeGreaterThan(fov);
+      expect(
+        Math.tan((displayed * Math.PI) / 360) * portraitAspect,
+      ).toBeCloseTo(Math.tan((fov * Math.PI) / 360), 12);
+    },
+  );
 });
 
 describe("OrbitCamera", () => {

@@ -211,6 +211,7 @@ export function applyCameraPoseGlide(
   orbit.spherical.theta = mix(glide.fromTheta, glide.toTheta);
   orbit.spherical.phi = mix(glide.fromPhi, glide.toPhi);
   orbit.fov = mix(glide.fromFov, glide.toFov);
+  orbit.savedFraming = true;
   const roll = mix(glide.fromRoll, glide.toRoll);
   orbit.roll = t >= 1 ? normalizeRoll(roll) : roll;
   orbit.infiniteZoom =
@@ -325,6 +326,7 @@ export class CameraTween {
    * {@link track} chase: the glide is the landing's settle.
    */
   fitToBounds(bounds: Bounds, framing: CameraFraming): void {
+    this.orbit.savedFraming = false;
     const { toTarget, toRadius } = this.fitFor(bounds, framing);
     if (this.reducedMotion()) {
       this.snapTo(toTarget, toRadius, true);
@@ -356,6 +358,7 @@ export class CameraTween {
    * the fit instantly — morphs don't run there, so this is belt-and-braces.
    */
   track(bounds: Bounds, framing: CameraFraming): void {
+    this.orbit.savedFraming = false;
     const { toTarget, toRadius } = this.fitFor(bounds, framing);
     if (this.reducedMotion()) {
       this.snapTo(toTarget, toRadius);

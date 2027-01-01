@@ -464,6 +464,7 @@ describe("CameraTween.glideToPose", () => {
     expect(orbit.spherical.radius).toBeCloseTo(SAMPLE_POSE.radius);
     expect(orbit.spherical.theta).toBeCloseTo(SAMPLE_POSE.theta);
     expect(orbit.spherical.phi).toBeCloseTo(SAMPLE_POSE.phi);
+    expect(orbit.savedFraming).toBe(true);
     expect(tween.active).toBe(false);
   });
 

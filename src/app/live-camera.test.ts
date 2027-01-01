@@ -74,11 +74,19 @@ describe("camera ownership on arrival", () => {
     expect(camera.cameraPose().target).toEqual([4, 2, 4]);
   });
   it("a restored close-up cancels a glide and retains its optical zoom", () => {
-    const { camera, tween } = setup();
+    const { camera, orbit, tween } = setup();
     camera.frameArrival(arrival);
     const saved = { ...camera.cameraPose(), fov: 5, infiniteZoom: true };
     camera.applyCameraPose(saved);
     expect(tween.active).toBe(false);
     expect(camera.cameraPose()).toEqual(saved);
+    expect(orbit.savedFraming).toBe(true);
+  });
+
+  it("a whole-scene fit ends the saved view's display framing", () => {
+    const { camera, orbit } = setup();
+    camera.applyCameraPose(camera.cameraPose());
+    camera.frameArrival(arrival);
+    expect(orbit.savedFraming).toBe(false);
   });
 });

@@ -23,6 +23,7 @@
  *      the renderer that was left;
  *   7. refused: a browser that cannot follow the link shows Points and says
  *      why, also after the first visit's reload. Scene and settings stay.
+ *   8. framing: the saved central square remains visible on an upright phone.
  *
  * On four SwiftShader threads, reloading the Flame pages side by side took
  * 36 s per page. Running them in sequence took 17–20 s per page over two
@@ -30,7 +31,7 @@
  *
  *   npm run build && npm run preview &
  *   node scripts/shared-link.verify.mjs [--mode=sw|x11::0] [--url=...]
- *     [--only=copy,open,still,close,first,tab,refused]
+ *     [--only=copy,open,still,close,first,tab,refused,framing]
  */
 import assert from "node:assert/strict";
 import { guardFreshDist } from "./lib/dist-freshness.mjs";
@@ -52,6 +53,7 @@ import {
 } from "./lib/sphere-inversion-gate.mjs";
 import { launchSurfaceBrowser } from "./lib/surface-browser-runner.mjs";
 import { serveUnisolated } from "./lib/unisolated-server.mjs";
+import { checkSharedLinkFraming } from "./lib/shared-link-framing.mjs";
 
 const args = gateArgs(["url", "mode", "only"]);
 const url = String(args.get("url") ?? "https://localhost:4173").replace(
@@ -676,16 +678,23 @@ const LANES = [
 await guardFreshDist({ url });
 const browser = await launchSurfaceBrowser(mode);
 try {
-  const scenes = await compose(browser);
-  log("scenes composed");
-  const lane = async (names) => {
-    for (const name of names) {
-      if (!only || only.includes(name)) await GROUPS[name](browser, scenes);
-    }
-  };
-  // Side by side on a graphics card; software has the one processor.
-  if (mode === "sw") await lane(LANES.flat());
-  else await Promise.all(LANES.map(lane));
+  if (!only || only.some((name) => name in GROUPS)) {
+    const scenes = await compose(browser);
+    log("scenes composed");
+    const lane = async (names) => {
+      for (const name of names) {
+        if (!only || only.includes(name)) await GROUPS[name](browser, scenes);
+      }
+    };
+    // Side by side on a graphics card; software has the one processor.
+    if (mode === "sw") await lane(LANES.flat());
+    else await Promise.all(LANES.map(lane));
+  }
+  if (!only || only.includes("framing")) {
+    const renderers =
+      mode === "sw" ? ["points"] : ["points", ...Object.keys(NAMES)];
+    await checkSharedLinkFraming(browser, url, log, renderers);
+  }
   log("PASS");
 } finally {
   await browser.close();

@@ -136,6 +136,13 @@ export function cameraUpVector(
   return [-s * rx + c * ux, -s * ry + c * uy, -s * rz + c * uz];
 }
 
+/** Widen a saved view's display lens just enough to keep its central square
+ * visible in portrait. The authored FOV stays in the camera pose. */
+export function squareFramingFov(fov: number, aspect: number): number {
+  if (!(aspect > 0 && aspect < 1)) return fov;
+  return (Math.atan(Math.tan((fov * Math.PI) / 360) / aspect) * 360) / Math.PI;
+}
+
 export function clampCameraFov(fov: number): number {
   return Math.max(MIN_DEEP_ZOOM_FOV, Math.min(MAX_CAMERA_FOV, fov));
 }
@@ -219,6 +226,8 @@ export class OrbitCamera {
   /** Vertical perspective field of view in degrees. Owned beside the orbit so
    * input, persistence, timelines and the Three.js projection share one pose. */
   fov = DEFAULT_CAMERA_FOV;
+  /** Whether the display preserves this authored view's central square. */
+  savedFraming = false;
   infiniteZoom = false;
   /** Rotation about the line of sight ({@link CameraPose.roll}). */
   roll = 0;
@@ -292,6 +301,7 @@ export class OrbitCamera {
   /** Return to the ordinary lens without changing whether the mode is armed. */
   resetLens(): void {
     this.fov = DEFAULT_CAMERA_FOV;
+    this.savedFraming = false;
   }
 
   get deepMagnification(): number {
