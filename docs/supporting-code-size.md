@@ -112,10 +112,18 @@ The other six are each one family or one roster. Keep them.
 
 ## Browser gates
 
-`tiling-ui.verify.mjs` (4,227) holds several independent legs; the longest,
-authoring, is 513 lines. Move leg bodies into `scripts/lib/`, keeping the
-verdicts and the order in the gate. The other six are between 1,000 and
-1,950 lines and each judges one subject from one browser session. Keep them.
+`tiling-ui.verify.mjs` keeps the CLI, fixture roster, verdicts and execution
+order. Its independent legs and shared browser setup now live in nine
+`scripts/lib/tiling-ui-*.mjs` files. The gate went from 4,853 to 816 physical
+lines. The other six large gates each judge one subject from one browser
+session and stay whole.
+
+The full 800×640 settled run on a quiet Radeon RX 7900 XTX produced the
+same 231 passing rows in order and the same 51 PNG filenames before and
+after the move. Wall time was 162.35 s and 161.06 s, respectively. Peak
+sampled Node runner heap was 59.1 MiB and 59.0 MiB. The selector returned
+identical test lists for changes to the gate (35 files), `tiling-section.ts`
+(107), `tiling.ts` (315), and `tiling-de.ts` (36).
 
 ## Harness sheets
 
@@ -149,4 +157,3 @@ Each is mergeable alone.
 2. Partition the Surface WGSL, DE and GLSL tests along the module families.
 3. Partition the codec's tests by document domain, as the codec now is.
 4. Partition the compute renderer's and Flame worker's tests.
-5. Move `tiling-ui`'s legs into `scripts/lib/`.
