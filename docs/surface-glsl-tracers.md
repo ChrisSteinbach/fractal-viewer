@@ -1378,7 +1378,7 @@ has already been folded at generation, and the terminal is redundant; only
 the pre-band levels, which no C0 term can speak for, keep it. The gate is
 one shared predicate (`condensationBandOpenAtNextDepth`) mirrored in the CPU
 oracles, both fragment tracers and the WGSL cores. It leaves the closed-band
-adversary intact (`surface-de.test.ts` "evaluates every child C0 before beam
+adversary intact (`surface-de-emitters.test.ts` "evaluates every child C0 before beam
 pruning and covers evicted future bands") and is pinned by the open-band
 regression beside it ("never folds an evicted in-ball subtree's enclosing
 ball as a hit once the band is open": a gearworks plus remote-contraction
@@ -1434,7 +1434,7 @@ piece's scale was read under `SURFACE_CONDENSATION` from the commit that added
 emitters and declared only under `SURFACE_SCHEDULE`, so the driver refused the
 program (`'evScale' : undeclared identifier`). 3D fold scenes prefer WebGPU, so
 only the WebGL fallback met it. The evicted tuple is now declared by the arm
-that reads it, and `surface-material.test.ts` checks that pairing.
+that reads it, and `surface-material-schedule.test.ts` checks that pairing.
 
 Mesh-bearing trap or condensation bodies call the same catalog-indexed
 `shapeMeshSdf` seam. The material lazily creates one cached 64³ R32F

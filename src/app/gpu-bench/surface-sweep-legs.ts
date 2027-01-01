@@ -146,7 +146,7 @@ function buildAff4SweepSystem(order: number): {
  * bench bug), same identity-rotor / `w0 = 0.2 · boundingRadius` /
  * zero-thickness view recipe, same order-parametrized `plane: "xz",
  * twist: 1` kaleidoscope — but over `surfaceFold4Boxfold()`'s base pair
- * (M4's own `fold4Boxfold` fixture, `surface-de-4d.test.ts`'s
+ * (M4's own `fold4Boxfold` fixture, `surface-de-4d.fixture.ts`'s
  * `pureBoxfoldPair4` verbatim) instead of the affine ladder's base maps.
  * Boxfold's 4D branch fan is 81 branches per map — the heaviest COMMON
  * fold family (isometric-only, `sigma_c = 1` on all 81 — M4's own doc) —

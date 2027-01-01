@@ -1707,7 +1707,7 @@ interface GlslRow {
 /** The largest legal 3D variant combinations — the resolver's own refusal
  * matrix (plane∧balloon, escape∧bulb, trap without a forward arm,
  * trap∧balloon, condensation/schedule/chaos with a forward arm) bounds
- * them; the 24 entries of `surface-material.test.ts`'s strip-rule matrix
+ * them; the 24 entries of `surface-material-ifs.test.ts`'s strip-rule matrix
  * are mirrored verbatim and the biggest legal compositions sit on top. */
 function glsl3Rows(): GlslRow[] {
   const sphere: ShapeSpec = {

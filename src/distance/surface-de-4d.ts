@@ -569,7 +569,7 @@ export function estimateDistance4Sample(
  * section already leans on). `max`ing that in against the untouched base
  * case can only RAISE the certificate, never lower it:
  * `estimateDistance4Refined(de, p) >= estimateDistance4(de, p)` at every
- * `p` — pinned by `surface-de-4d.test.ts`'s "never falls below the base
+ * `p` — pinned by `surface-de-4d-queries.test.ts`'s "never falls below the base
  * estimate" test.
  *
  * WHY THIS EXISTS. The spike measured WHICH term of

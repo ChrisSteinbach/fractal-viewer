@@ -496,7 +496,7 @@ reproduced and fixed on the record):
    no coverage assertion) and shipped the emptiness through every
    verdict=pass since the child landed. Fixed at 12/16 (both the emitted
    declaration and the allocated value arrays, pinned in
-   `surface-material.test.ts`), and the gate leg now fails a settled
+   `surface-material-sphaira.test.ts`), and the gate leg now fails a settled
    render whose census covers nothing.
 
 The WebGPU adapter probe failing in a driven launch ("No available
@@ -563,7 +563,7 @@ cores, both engines on the AMD RX 7900 XTX: engine=compute census covered
 186598/655360, engine=webgl 186604/655360, 14.2% of pixels differing from
 the classic render either way); the GLSL sphaira+finish combination
 resolves to 43,836 B — 21,700 B under `SURFACE_GLSL_STRIP_BYTES`
-(pinned in `surface-material.test.ts`). The finish gate's flip sites
+(pinned in `surface-material-ifs.test.ts`). The finish gate's flip sites
 (`setSurfaceMaterials`/`setSurfaceLighting`/`setSurfaceBalloon`/
 `setSurfaceGroundPlane`) read the subject defines
 (`SURFACE_MENGER`/`SURFACE_SPHAIRA`) like every other flag — without

@@ -482,7 +482,7 @@ const FOLD_KIND_NAMES = ["affine", "boxfold", "spherefold", "mandelbox"];
 const WIDTH_INVARIANCE_PROBES = 200;
 
 /** DEEP-void threshold: the criterion the pure-fold branch sweep itself
- * measured against (and the one `surface-de.test.ts`'s pure-fold void suites
+ * measured against (and the one `surface-de-fold.test.ts`'s pure-fold void suites
  * pin at zero), reported alongside `collect`'s shared `voidFalseHit` column
  * so the two are comparable. `collect` calls anything past `0.05 * R` a void;
  * the shallow `0.05R-0.15R` band inside that is where a VALID but loose fold
@@ -957,7 +957,7 @@ describe("surface beam harness", () => {
       // Hard zero: the region floors exist precisely so a spurious
       // never-escaping chain cannot fabricate a hit across genuine DEEP
       // void — the branch sweep's criterion, pinned at zero by the pure-fold
-      // suites in surface-de.test.ts — except where a disclosed, verified
+      // suites in surface-de-fold.test.ts — except where a disclosed, verified
       // reading says otherwise (DEEP_VOID_ALLOWANCES). The gate reads the
       // production row; the probe-fit ball's allowance is
       // estimator-independent — the mandelbox pair reads 1/200 identically

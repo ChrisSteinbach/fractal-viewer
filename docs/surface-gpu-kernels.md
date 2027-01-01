@@ -253,8 +253,8 @@ and failed. The fix passes each site's own level radius explicitly; the
 scheduled systems' refined estimates are restored bit for bit (fixed-query
 dump equality against the pre-arc oracle), the schedule rows return to
 fail=0 maxAbs 2.9e-7, and the full agreement section reads `verdict=pass`
-on the same driver. Unit pins in `surface-de.test.ts` /
-`surface-de-4d.test.ts` (48 near-attractor jittered queries per dimension,
+on the same driver. Unit pins in `surface-de-emitters.test.ts` and
+`surface-de-4d-emitters.test.ts` (48 near-attractor jittered queries per dimension,
 exact-float) fail on the pre-fix descent and pass on the fixed one.
 
 ## Condensation shape term
@@ -358,7 +358,7 @@ Porting it found three slips in the CPU oracles. `descendFold4` dropped an
 evicted in-ball piece's region floor once the band was open, where 3D and both
 kernels fold it: up to 18 of 1,500 queries read higher, by up to 0.128 on a
 radius of 3.1, and one of them stepped past the set (0.0710 against a sampled
-point 0.0610 away, pinned in `surface-de-4d.test.ts`).
+point 0.0610 away, pinned in `surface-de-4d-emitters.test.ts`).
 `expandPreBandStampsFold4` measured from a xaos component's own centre against
 the level's radius; a fold descent has only the level ball.
 

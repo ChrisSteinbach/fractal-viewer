@@ -108,6 +108,32 @@ six Surface suites instead of the original combined suite. A Flame worker core
 change similarly selects six worker suites. Pure Surface batch and raster
 checks can run without loading the renderer fixture.
 
+### Surface distance and material checks
+
+The four large files above are now 35 suites with shared, file-read-free
+fixtures. The CPU estimators have matching analysis, queries, symmetry, fold and
+emitter suites, plus a 4D slab suite. The WGSL tests follow the packers and
+kernel families, and the GLSL tests follow the installed variants and fragment
+arms.
+
+The 1,388 case names and verdicts matched across the four partitions and their
+neighboring suites, including 976 cases moved from the four original files. All
+273 suite and helper bodies matched after formatting. For 27 representative
+production files, the CI selector chose the same suites once the fragments were
+mapped to their original file. The four families measured as follows on one
+worker. Test seconds are the sum of the time spent in each family's files.
+
+| Original family | Checks | Test seconds before | Test seconds after | Peak heap before | Peak heap after |
+| --------------- | -----: | ------------------: | -----------------: | ---------------: | --------------: |
+| 3D CPU distance |    157 |               10.88 |              11.49 |            50 MB |           38 MB |
+| 4D CPU distance |    146 |               16.38 |              17.09 |            55 MB |           43 MB |
+| GPU distance    |    472 |                3.73 |               4.95 |            71 MB |           53 MB |
+| GLSL material   |    201 |                3.71 |               4.28 |            96 MB |           81 MB |
+
+Wall time for all 1,388 cases moved from 71.01 to 80.22 seconds on one worker
+and from 19.41 to 24.00 seconds on six. The partition groups checks with their
+modules and reduces peak worker heap. More files add startup and transform time.
+
 ## Bench
 
 Until 2026-12-29 one page compared every renderer: `gpu-bench/main.ts`, 21,567
@@ -173,5 +199,5 @@ Keep them.
 Each is mergeable alone.
 
 1. Cut `runSurfaceDeSection` by kernel core.
-2. Partition the Surface WGSL, DE and GLSL tests along the module families.
+2. The Surface WGSL, DE and GLSL partition is recorded above.
 3. Partition the codec's tests by document domain, as the codec now is.
