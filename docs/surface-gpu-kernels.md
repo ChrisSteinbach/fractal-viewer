@@ -737,8 +737,28 @@ same test (40 s with the first).
 The CPU oracle deliberately does NOT carry the skip. It walks every branch,
 which is what makes the bench's agreement rows evidence that the skip is a
 no-op. Per branch, stage 2 stays unemitted: 3D measured it 1.4-1.6x slower.
-No other program's text moved; the digest pin shows the six covered fold4
-configurations and nothing else.
+At the cover change, only the six covered fold4 programs changed in the
+digest pin.
+
+**Ordinary point queries skip runs too.** The 3D and 4D fold cores share the
+run generator. In 3D the 27-branch fan and its runs of 9 and 3 use the
+3D map's existing bound lanes. In 4D the 81-branch fan and its runs of 27,
+9 and 3 retain the cover's arithmetic. The exact segment query keeps its
+extent-aware loop. The new ordinary branch skips neither condensation
+queries nor optical shading. The covered programs and the Real light
+point programs retain their previous text.
+
+On a quiet RX 7900 XTX, two paired runs per preset at 1280×720 and one
+sample used the same saved view and ordinary WebGPU settings. These are
+the only shipped presets whose recursive maps take the fold cores. Fold finals over affine bases use the affine cores.
+
+| Preset         | Full-fan settle | Run-skip settle | Speedup |
+| -------------- | --------------: | --------------: | ------: |
+| Mandelbox KIFS |         19.28 s |         13.24 s |   1.46× |
+| Hyperbox KIFS  |         17.06 s |         11.54 s |   1.48× |
+
+All four paired Save PNG files and pane captures matched byte for byte.
+Both presets finished with the same hit count and zero exhausted rays.
 
 The option requires `slabExt` and
 refuses `tiling` (tiled 4D slabs are refused at pack); `lens` composes

@@ -804,7 +804,7 @@ describe("surfaceDeKernelWgsl fold4 core (core)", () => {
     expect(w4).toContain("if (keptCount == 4u && key >= fnWorstKey) {");
   });
 
-  it("ignores sharedFrontier and bnbStage2 — the frontier is private by measured verdict and stage 2 is never emitted", () => {
+  it("ignores sharedFrontier and bnbStage2 while emitting only the group bounds", () => {
     const base = surfaceDeKernelWgsl(
       kernelOpts({ mode: "eval", core: "fold4", width: 12 }),
     );
@@ -825,8 +825,8 @@ describe("surfaceDeKernelWgsl fold4 core (core)", () => {
     ).toBe(base);
     expect(base).not.toContain("var<workgroup>");
     expect(base).not.toContain("bnbSigmaSq");
-    expect(base).not.toContain("m.bnb");
-    expect(base).not.toContain("m.p1");
+    expect(base).not.toContain("let rEsc");
+    expect(base).toContain("if (skipRun) {");
   });
 
   it("emits the narrow shading probe from the same body at the probe width, with no index helper to rename (both frontiers are function-scope)", () => {

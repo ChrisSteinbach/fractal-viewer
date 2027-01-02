@@ -1,3 +1,7 @@
+import {
+  foldGroupSkipText,
+  foldGroupSkipVars,
+} from "./surface-de-gpu-fold-group-skip";
 import { buildFold4Hit } from "./surface-de-gpu-fold4-hit";
 import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
@@ -31,97 +35,16 @@ export function buildFold4(context: KernelContext): KernelCore {
   // private (3D measured shared 2-3.3x slower), and the stage-2
   // skips are NOT emitted (3D measured them 1.4-1.6x slower GPU-side;
   // they are value no-ops, so the oracle agreement is untouched) — the
-  // stage-1 floor prune, priced before the child transform, is the
-  // whole branch-and-bound story in this body, the covered variant's
-  // group skip aside.
+  // stage-1 floor prune is priced before the child transform, and
+  // the group skip below can reject a run before that calculation.
   //
-  // THE FOLD FAN'S GROUP SKIP — the covered fold4 body only. Every piece of a
-  // slab cover walks the whole 81-branch box fan (243 for the mandelbox) at
-  // every chain and level, and nearly every branch ends at a prune whose
-  // outcome the fan's first digits already decide. The box code counts
-  // x fastest, so a run of 27, 9 or 3 consecutive branches shares its w,
-  // w+z or w+z+y selectors; this tests the whole fan, then each run as it
-  // opens, and steps over the ones in which EVERY branch is a state no-op.
-  //
-  // The tests are the CPU descent's own — the region floor against the best
-  // bound, and `descendFold4`'s stage-2 escape and full-frontier skips, whose
-  // case analysis is there — with each still-open axis replaced by its
-  // minimum over the three selectors. That only lowers the child radius and
-  // the floor, so a run is skipped only when all of its branches would be,
-  // `best` and the worst kept key only tighten inside a run, and the value
-  // is the one the unskipped loop returns. Bounds read the level's own ball
-  // under a schedule; a schedule's B maps are affine and never reach here.
-  //
-  // Thickness 0 compiles without it: those programs keep their exact text.
-  const fold4GroupSkipVars = `          var fanDir = vec4f(0.0);
-          var fanSq = vec4f(0.0);
-`;
-  const fold4GroupSkipText = (
-    w: number,
-  ): string => `              if (kind != 2u${fanByAxes ? " && !fanSquare" : ""}) {
-                let run = select(b, b % 81u, kind == 3u);
-                if (run % 3u == 0u) {
-                  if (run == 0u) {
-                    fanDir = min(m.bnb * pre0, min(m.bnb * pre1, m.bnb * pre2));
-                    fanSq = min(pre0 * pre0, min(pre1 * pre1, pre2 * pre2));
-                  }
-                  let sel = vec4u(run, run / 3u, run / 9u, run / 27u) % vec4u(3u);
-                  let isId = sel == vec4u(0u);
-                  let isUp = sel == vec4u(1u);
-                  let runPre = select(select(pre2, pre1, isUp), pre0, isId);
-                  let runRd = select(select(dDn, dUp, isUp), max(dUp, dDn), isId);
-                  let levelR = ${schedule ? "scheduleBound(depth + 1u).w" : "R"};
-                  let levelEscape = ${schedule ? "scheduleEscapeRadius(depth + 1u)" : "params.escapeRadius"};
-                  let runScale = pScale * m.p0.z * sfSigma;
-                  // The widest run that opens at this branch, then its first
-                  // sub-runs in turn.
-                  var runSize = 3u;
-                  if (run == 0u) {
-                    runSize = 81u;
-                  } else if (run % 27u == 0u) {
-                    runSize = 27u;
-                  } else if (run % 9u == 0u) {
-                    runSize = 9u;
-                  }
-                  var skipRun = false;
-                  for (; runSize >= 3u; runSize /= 3u) {
-                    let fixedAxis = vec4u(1u, 3u, 9u, 27u) >= vec4u(runSize);
-                    let runFloor = max(
-                      pFloor,
-                      pScale * absW * m.fold.w * max(
-                        sfRd,
-                        sfSigma * length(select(vec4f(0.0), runRd, fixedAxis)),
-                      ),
-                    );
-                    // r >= dot(bnb, pre) + |invT| and r >= sigma |pre| - |invT|.
-                    let rDir = m.p1.x +
-                      dot(select(fanDir, m.bnb * runPre, fixedAxis), vec4f(1.0));
-                    let rSig = m.p1.y * sqrt(
-                      dot(select(fanSq, runPre * runPre, fixedAxis), vec4f(1.0)),
-                    ) - m.p1.x;
-                    let rLow = max(rDir, rSig);
-                    // Past the kept set (escaped, or outside the ball with
-                    // a key the full frontier refuses), a child only folds
-                    // its certificate.
-                    let leavesKept = rLow > levelEscape || (
-                      keptCount == ${w}u && rLow > levelR &&
-                      pScale * (rLow - levelR) >= fnWorstKey
-                    );
-                    if (
-                      (runFloor > 0.0 && runFloor >= best) ||
-                      (leavesKept && runScale * (rLow - levelR) >= best)
-                    ) {
-                      skipRun = true;
-                      break;
-                    }
-                  }
-                  if (skipRun) {
-                    b += runSize - 1u;
-                    continue;
-                  }
-                }
-              }
-`;
+  // The cover asks point queries and keeps its existing group skip. The
+  // ordinary path also uses it for points. A slanted segment needs the
+  // original extent-aware radius and stays on the full fan.
+  const groupSkip =
+    slabCover ||
+    (!settings.realLight && !settings.optics && !condensationShapes);
+
   const fold4DescentFnText = (
     w: number,
     slabExt: boolean,
@@ -348,7 +271,7 @@ ${
               ru = length(u);
             }
           }
-${slabCover ? fold4GroupSkipVars : ""}${fanByAxes ? fanAxesVars(4) : ""}          for (var b = 0u; b < branchCount; b++) {
+${groupSkip ? foldGroupSkipVars(4) : ""}${fanByAxes ? fanAxesVars(4) : ""}          for (var b = 0u; b < branchCount; b++) {
             var img: vec4f;
 ${
   slabExt
@@ -450,7 +373,17 @@ ${
                   dDn = max(-fr.wall - v, vec4f(0.0));
                 }
               }
-${slabCover ? fold4GroupSkipText(w) : ""}${fanByAxes ? fanDistanceText(4, slabExt) : ""}              var pre: vec4f;
+${
+  groupSkip
+    ? foldGroupSkipText(
+        4,
+        `${w}u`,
+        schedule !== null,
+        (fanByAxes ? " && !fanSquare" : "") +
+          (!slabCover && slabExt ? " && !segment" : ""),
+      )
+    : ""
+}${fanByAxes ? fanDistanceText(4, slabExt) : ""}              var pre: vec4f;
 ${
   slabExt
     ? `              var preExt = vec4f(0.0);

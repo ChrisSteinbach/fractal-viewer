@@ -1,3 +1,7 @@
+import {
+  foldGroupSkipText,
+  foldGroupSkipVars,
+} from "./surface-de-gpu-fold-group-skip";
 import type { KernelContext, KernelCore } from "./surface-de-gpu-context";
 
 export function buildFold({
@@ -42,6 +46,9 @@ export function buildFold({
     stage2FoldSkipFor,
     descentPrologue,
   } = shared;
+
+  const groupSkip =
+    !settings.realLight && !settings.optics && !condensationShapes;
 
   // Hit-info descent bodies: one per core, selected
   // like the value descents — and under the lens, renamed `…Core` with
@@ -399,7 +406,7 @@ ${rootHiddenGate("          ")}${
               ru = length(u);
             }
           }
-${fanByAxes ? fanAxesVars(3) : ""}          for (var b = 0u; b < branchCount; b++) {
+${groupSkip ? foldGroupSkipVars(3) : ""}${fanByAxes ? fanAxesVars(3) : ""}          for (var b = 0u; b < branchCount; b++) {
             var img: vec3f;
             var branchSigma: f32;
             // The candidate's floor is knowable BEFORE the child
@@ -481,7 +488,7 @@ ${fanByAxes ? fanAxesVars(3) : ""}          for (var b = 0u; b < branchCount; b+
                   dDn = max(-fr.wall - v, vec3f(0.0));
                 }
               }
-${fanByAxes ? fanDistanceText(3, false) : ""}              var pre: vec3f;
+${groupSkip ? foldGroupSkipText(3, Wstr, false, "") : ""}${fanByAxes ? fanDistanceText(3, false) : ""}              var pre: vec3f;
               if (kind == 2u) {
                 pre = v;
                 branchRd = sfRd;
