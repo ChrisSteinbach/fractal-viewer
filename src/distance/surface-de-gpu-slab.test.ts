@@ -323,18 +323,19 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
     }
   });
 
-  it("steps over decided runs of fold branches in the covered fold4 body alone, so no other kernel's text moves", () => {
+  it("skips decided fold runs for point queries and preserves exact segment traversal", () => {
     const skip = "skipRun";
     for (const mode of ["eval", "march", "shade"] as const) {
       for (const lens of [false, true]) {
         const emit = (overrides: Partial<SurfaceGpuKernelOptions>) =>
           surfaceDeKernelWgsl(kernelOpts({ mode, lens, ...overrides }));
         expect(emit({ core: "fold4", slabCover: true })).toContain(skip);
-        // The thickness-0 twin and the exact-segment kernel.
-        expect(emit({ core: "fold4", slabExt: false })).not.toContain(skip);
-        expect(emit({ core: "fold4" })).not.toContain(skip);
+        expect(emit({ core: "fold4", slabExt: false })).toContain(skip);
+        expect(emit({ core: "fold4" })).toContain(
+          "if (kind != 2u && !segment) {",
+        );
         expect(emit({ core: "affine4", slabCover: true })).not.toContain(skip);
-        expect(emit({ core: "fold" })).not.toContain(skip);
+        expect(emit({ core: "fold" })).toContain(skip);
       }
     }
   });

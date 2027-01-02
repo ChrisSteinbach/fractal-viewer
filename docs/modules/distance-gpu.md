@@ -20,6 +20,8 @@ The suffixes below all follow `surface-de-gpu-`.
   `fold`, `affine`, `escape`, `menger`, `sphaira`, `sphere-inv` and their
   `4` twins own those pairs. `bulb` uses the 3D triplex product.
   `fold4-hit` and `affine4-hit` hold the longer 4D attribution sweeps.
+  `fold-group-skip` emits the fold fan's shared run bounds for the covered
+  estimator and ordinary point queries in both dimensions.
   `shared` includes the common lift and prologue. `condensation` emits
   the root and recursive emitter branches.
 - `cover` wraps schedules and slabs. `lens-hit` and `hit` compose the
