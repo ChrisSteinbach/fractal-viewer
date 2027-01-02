@@ -131,12 +131,49 @@ describe("blockTree", () => {
     expect(blockTree(buildSurfaceDE(maps))).toBeNull();
   });
 
+  it("reuses the Menger boxes for quarter-turn sectors in Real light", () => {
+    const maps = presetTransforms("menger");
+    const plain = blockTree(buildSurfaceDE(maps))!;
+    const sector = buildSurfaceDE(maps, null, { order: 4, plane: "xz" });
+
+    expect(blockTree(sector)).toBeNull();
+    const reused = blockTree(sector, true)!;
+    expect(reused.pieces).toHaveLength(20);
+    expect(blockDistance(reused, [0.2, 0.3, 0.4], 4)).toBeCloseTo(
+      blockDistance(plain, [0.2, 0.3, 0.4], 4),
+      9,
+    );
+  });
+
+  it("reuses Hyper-Menger boxes when the fourth axis turns into the first", () => {
+    const maps = presetTransforms("hyperMenger");
+    const plain = blockTree(buildSurfaceDE4(maps))!;
+    const sector = buildSurfaceDE4(maps, null, { order: 4, plane: "xw" });
+
+    const reused = blockTree(sector, true)!;
+    expect(reused.pieces).toHaveLength(48);
+    expect(blockDistance(reused, [0.2, 0.3, 0.4, -0.5], 4)).toBeCloseTo(
+      blockDistance(plain, [0.2, 0.3, 0.4, -0.5], 4),
+      9,
+    );
+  });
+
+  it("keeps sector search for a quarter-turn sponge with an asymmetric cut", () => {
+    const de = buildSurfaceDE(presetTransforms("menger"), null, {
+      order: 4,
+      plane: "xz",
+    });
+    de.maps[0].rootHidden = true;
+
+    expect(blockTree(de, true)).toBeNull();
+  });
+
   it("leaves a sponge in a kaleidoscope alone", () => {
     const de = buildSurfaceDE(presetTransforms("menger"), null, {
       order: 3,
       plane: "xz",
     });
-    expect(blockTree(de)).toBeNull();
+    expect(blockTree(de, true)).toBeNull();
   });
 });
 

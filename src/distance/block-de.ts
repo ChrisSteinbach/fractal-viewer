@@ -26,6 +26,7 @@
  */
 import { SURFACE_FOLD_NONE, type SurfaceDE } from "../bounds/surface-de-state";
 import type { SurfaceDE4 } from "../bounds/surface-de-state-4d";
+import { stepSector } from "./surface-de-query";
 
 /** Four numbers, one per axis. */
 type Lanes = [number, number, number, number];
@@ -113,10 +114,72 @@ function filledCorners(pieces: BlockTree["pieces"], d: number): boolean {
   return filled.every(Boolean);
 }
 
+/** The inverse sector step, as rows of a rotation matrix in either dimension. */
+function sectorRows(symmetry: SurfaceDE["symmetry"] | SurfaceDE4["symmetry"]) {
+  if ("stepBack" in symmetry) {
+    return [0, 4, 8, 12].map((offset) =>
+      symmetry.stepBack.slice(offset, offset + 4),
+    );
+  }
+  const axes = [0, 1, 2];
+  const columns = axes.map((axis) => {
+    const input = axes.map((r) => Number(axis === r));
+    const out: number[] = [];
+    stepSector(
+      symmetry.plane,
+      symmetry.stepCos,
+      symmetry.stepSin,
+      input[0],
+      input[1],
+      input[2],
+      out,
+    );
+    return out;
+  });
+  return axes.map((r) => columns.map((column) => column[r]));
+}
+
+/** A signed axis permutation can be pushed through a box map when the
+ * conjugated map belongs to the same set. Pushing every sector to the root
+ * box then leaves exactly the original tree, at every depth. */
+function invariantSectors(
+  symmetry: SurfaceDE["symmetry"] | SurfaceDE4["symmetry"],
+  maps: Straight[],
+  hidden: boolean[],
+): boolean {
+  const rows = sectorRows(symmetry);
+  const from = rows.map((row) =>
+    row.findIndex((value) => Math.abs(Math.abs(value) - 1) <= STRAIGHT),
+  );
+  if (from.includes(-1) || new Set(from).size !== rows.length) return false;
+  if (
+    rows.some((row, r) =>
+      row.some((value, c) => c !== from[r] && Math.abs(value) > STRAIGHT),
+    )
+  ) {
+    return false;
+  }
+  const signs = rows.map((row, r) => Math.sign(row[from[r]]));
+  return maps.every((map, j) => {
+    const size = from.map((axis) => map.size[axis]);
+    const shift = from.map((axis, r) => signs[r] * map.shift[axis]);
+    return maps.some(
+      (other, k) =>
+        hidden[j] === hidden[k] &&
+        size.every((value, r) => Math.abs(other.size[r] - value) <= STRAIGHT) &&
+        shift.every((value, r) => Math.abs(other.shift[r] - value) <= STRAIGHT),
+    );
+  });
+}
+
 const known = new WeakMap<SurfaceDE | SurfaceDE4, { tree: BlockTree | null }>();
 
 /** The shape as a tree of boxes, or null if it is none. */
-export function blockTree(de: SurfaceDE | SurfaceDE4): BlockTree | null {
+export function blockTree(
+  de: SurfaceDE | SurfaceDE4,
+  allowInvariantSectors = false,
+): BlockTree | null {
+  if (de.symmetry.order > 1 && !allowInvariantSectors) return null;
   let found = known.get(de);
   if (!found) {
     found = { tree: makeTree(de) };
@@ -126,13 +189,7 @@ export function blockTree(de: SurfaceDE | SurfaceDE4): BlockTree | null {
 }
 
 function makeTree(de: SurfaceDE | SurfaceDE4): BlockTree | null {
-  if (
-    de.maps.length === 0 ||
-    de.symmetry.order > 1 ||
-    de.schedule ||
-    de.condensation ||
-    de.chaos
-  ) {
+  if (de.maps.length === 0 || de.schedule || de.condensation || de.chaos) {
     return null;
   }
   const maps: Straight[] = [];
@@ -140,6 +197,10 @@ function makeTree(de: SurfaceDE | SurfaceDE4): BlockTree | null {
     const found = straight(map);
     if (!found) return null;
     maps.push(found);
+  }
+  const hidden = de.maps.map((map) => map.rootHidden === true);
+  if (de.symmetry.order > 1 && !invariantSectors(de.symmetry, maps, hidden)) {
+    return null;
   }
   const d = maps[0].size.length;
   const center: ArrayLike<number> =
@@ -182,7 +243,7 @@ function makeTree(de: SurfaceDE | SurfaceDE4): BlockTree | null {
       at[r] = (size[r] * middle[r] + shift[r] - middle[r]) / half[r];
       sides[r] = size[r];
     }
-    return { at, size: sides, hidden: de.maps[j].rootHidden === true };
+    return { at, size: sides, hidden: hidden[j] };
   });
   return filledCorners(pieces, d) ? { middle, half, pieces } : null;
 }

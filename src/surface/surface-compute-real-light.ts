@@ -383,7 +383,9 @@ export class SurfaceComputeRealLight {
     const shapeOf = (state: SurfaceOpacityState): RealLightShape => ({
       code,
       maps: system.mapsBuf,
-      blocks: packBlocks(isDescentTarget(target) ? blockTree(target.de) : null),
+      blocks: packBlocks(
+        isDescentTarget(target) ? blockTree(target.de, true) : null,
+      ),
       shadeMaps: system.shadeMapsBuf,
       lut: tables.lutTex,
       sampler: tables.lutSamp,

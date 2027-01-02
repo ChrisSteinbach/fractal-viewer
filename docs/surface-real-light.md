@@ -83,8 +83,37 @@ turning 4D room at 0.4 of the size 34 and 92. There rays that had asked often
 enough used to stop in the openings and fill them with rubble: 2.8% of the
 blocks of 8 x 8 pixels were off by more than 24 levels, and 0.6% are now.
 Finished pictures are cleaner too. Where blocks overlap, the search by balls
-followed the wrong ones and left smooth sides rough. Every other shape is
-searched as before.
+followed the wrong ones and left smooth sides rough.
+
+**Sector rotations of a box tree.** A signed axis permutation can move
+through one recursive transform when the conjugated transform belongs to
+the same map set. The test includes each map's root visibility. Applying
+the test to the sector step covers all its powers, and every accumulated
+rotation preserves the base bounding box. Real light therefore uses the
+same box tree in a quarter-turn Menger or Hyper-Menger kaleidoscope.
+Other sector rotations keep the ball search.
+
+Two paired gestures on a quiet RX 7900 XTX used the same saved views
+and a 1280×720 viewport. The 3D gesture orbits Menger Sponge with four
+xz sectors. The 4D gesture turns Hyper-Menger with four xw sectors and
+zero slice thickness. The moving renderer chooses its own raster.
+Each time is the mean of the two per-run median renderer times.
+
+| Gesture  | Ball search | Box search | Mean preview pixels, before → after |
+| -------- | ----------: | ---------: | ----------------------------------: |
+| 3D orbit |     50.5 ms |      31 ms |                    43,083 → 660,730 |
+| 4D turn  |    239.5 ms |    55.5 ms |                    24,866 → 239,685 |
+
+The 4D median gap between completed previews went from 240 to 148 ms.
+The two quarter-turn rows agree with the CPU on the RX 7900 XTX and
+SwiftShader, including color attribution. The 13 existing hardware
+search rows matched.
+
+For a thick slice, a segment-to-box solver needs the minimum across the
+segment. An exact leaf solver agreed with the CPU on both drivers.
+Compared on the same Hyper-Menger turn at thickness 0.25, it took 61
+instead of 58 ms at 440×275 and 87 instead of 59 ms at 600×375. It
+remains an experiment. Thick slices use the ball estimator.
 
 ## What it does to a scene's settings
 
