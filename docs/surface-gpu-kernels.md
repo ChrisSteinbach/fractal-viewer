@@ -740,26 +740,6 @@ no-op. Per branch, stage 2 stays unemitted: 3D measured it 1.4-1.6x slower.
 At the cover change, only the six covered fold4 programs changed in the
 digest pin.
 
-**Ordinary point queries skip runs too.** The 3D and 4D fold cores share the
-run generator. In 3D the 27-branch fan and its runs of 9 and 3 use the
-3D map's existing bound lanes. In 4D the 81-branch fan and its runs of 27,
-9 and 3 retain the cover's arithmetic. The exact segment query keeps its
-extent-aware loop. The new ordinary branch skips neither condensation
-queries nor optical shading. The covered programs and the Real light
-point programs retain their previous text.
-
-On a quiet RX 7900 XTX, two paired runs per preset at 1280×720 and one
-sample used the same saved view and ordinary WebGPU settings. These are
-the only shipped presets whose recursive maps take the fold cores. Fold finals over affine bases use the affine cores.
-
-| Preset         | Full-fan settle | Run-skip settle | Speedup |
-| -------------- | --------------: | --------------: | ------: |
-| Mandelbox KIFS |         19.28 s |         13.24 s |   1.46× |
-| Hyperbox KIFS  |         17.06 s |         11.54 s |   1.48× |
-
-All four paired Save PNG files and pane captures matched byte for byte.
-Both presets finished with the same hit count and zero exhausted rays.
-
 The option requires `slabExt` and
 refuses `tiling` (tiled 4D slabs are refused at pack); `lens` composes
 (cover outside the lens wrapper). `packSurface4GpuParams` now throws only
@@ -880,6 +860,44 @@ form, which replaced a blob that filled 89.4% of its own ball with an object
 that fills 3.5% (the set-extent correction's figures — the record read 94%
 and 10% off a grid thresholding the estimate); the gate is the GAP between
 the two rates, so it moved with them.
+
+### Ordinary 3D and 4D fold point queries
+
+**Ordinary point queries skip runs too.** The 3D and 4D fold cores share the
+run generator. In 3D the 27-branch fan and its runs of 9 and 3 use the
+3D map's existing bound lanes. In 4D the 81-branch fan and its runs of 27,
+9 and 3 retain the cover's arithmetic. The exact segment query keeps its
+extent-aware loop. The new ordinary branch skips neither condensation
+queries nor optical shading. The covered programs and the Real light
+point programs retain their previous text.
+
+On a quiet RX 7900 XTX, two paired runs per preset at 1280×720 and one
+sample used the same saved view and ordinary WebGPU settings. These are
+the only shipped presets whose recursive maps take the fold cores. Fold finals over affine bases use the affine cores.
+
+| Preset         | Full-fan settle | Run-skip settle | Speedup |
+| -------------- | --------------: | --------------: | ------: |
+| Mandelbox KIFS |         19.28 s |         13.24 s |   1.46× |
+| Hyperbox KIFS  |         17.06 s |         11.54 s |   1.48× |
+
+All four paired Save PNG files and pane captures matched byte for byte.
+Both presets finished with the same hit count and zero exhausted rays.
+
+**Orthogonal point fans check the axes first.** The ordinary 3D and 4D
+queries share Real light's axis mask and color search. For distance, the
+ordinary mask uses the greater of two radius limits. One limit preserves
+every branch whose certificate could lower the current best. The other
+preserves branches that could enter the frontier, using the escape radius
+while there is room and the worst kept key when it is full. The mask keeps
+the existing order among the surviving branches. Near-orthogonal maps use
+the same rounding allowance as Real light. The ordinary search still starts
+with its original reach and keeps the decided-run check for other maps.
+The covered and exact segment paths preserve their existing behavior.
+
+Two further paired runs per preset with the same saved views, driver, raster
+and sample count reduced Mandelbox KIFS from 13.24 to 5.86 s and Hyperbox
+KIFS from 11.54 to 5.64 s. The four saved PNGs and pane captures again matched
+byte for byte. The other shader core families kept their existing source.
 
 ### `core:"escape4"`
 

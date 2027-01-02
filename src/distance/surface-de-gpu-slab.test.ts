@@ -331,8 +331,12 @@ describe("surfaceDeKernelWgsl nonlinear slab cover (slabCover)", () => {
           surfaceDeKernelWgsl(kernelOpts({ mode, lens, ...overrides }));
         expect(emit({ core: "fold4", slabCover: true })).toContain(skip);
         expect(emit({ core: "fold4", slabExt: false })).toContain(skip);
-        expect(emit({ core: "fold4" })).toContain(
-          "if (kind != 2u && !segment) {",
+        const segment = emit({ core: "fold4" });
+        expect(segment).toContain(
+          "if (kind != 2u && !fanSquare && !segment) {",
+        );
+        expect(segment).toContain(
+          "if ((kind == 1u || kind == 3u) && !segment) {",
         );
         expect(emit({ core: "affine4", slabCover: true })).not.toContain(skip);
         expect(emit({ core: "fold" })).toContain(skip);

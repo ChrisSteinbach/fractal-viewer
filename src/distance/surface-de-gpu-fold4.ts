@@ -271,7 +271,7 @@ ${
               ru = length(u);
             }
           }
-${groupSkip ? foldGroupSkipVars(4) : ""}${fanByAxes ? fanAxesVars(4) : ""}          for (var b = 0u; b < branchCount; b++) {
+${groupSkip ? foldGroupSkipVars(4) : ""}${fanByAxes ? fanAxesVars(4, slabExt) : ""}          for (var b = 0u; b < branchCount; b++) {
             var img: vec4f;
 ${
   slabExt
@@ -383,7 +383,7 @@ ${
           (!slabCover && slabExt ? " && !segment" : ""),
       )
     : ""
-}${fanByAxes ? fanDistanceText(4, slabExt) : ""}              var pre: vec4f;
+}${fanByAxes ? fanDistanceText(4, slabExt, `${w}u`) : ""}              var pre: vec4f;
 ${
   slabExt
     ? `              var preExt = vec4f(0.0);

@@ -488,7 +488,7 @@ ${groupSkip ? foldGroupSkipVars(3) : ""}${fanByAxes ? fanAxesVars(3) : ""}      
                   dDn = max(-fr.wall - v, vec3f(0.0));
                 }
               }
-${groupSkip ? foldGroupSkipText(3, Wstr, false, "") : ""}${fanByAxes ? fanDistanceText(3, false) : ""}              var pre: vec3f;
+${groupSkip ? foldGroupSkipText(3, Wstr, false, fanByAxes ? " && !fanSquare" : "") : ""}${fanByAxes ? fanDistanceText(3, false, Wstr) : ""}              var pre: vec3f;
               if (kind == 2u) {
                 pre = v;
                 branchRd = sfRd;

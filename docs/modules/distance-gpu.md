@@ -22,6 +22,9 @@ The suffixes below all follow `surface-de-gpu-`.
   `fold4-hit` and `affine4-hit` hold the longer 4D attribution sweeps.
   `fold-group-skip` emits the fold fan's shared run bounds for the covered
   estimator and ordinary point queries in both dimensions.
+  Orthogonal point fans use the axis tests from `variants`. The ordinary
+  distance test keeps every branch that could lower the certificate or enter
+  the frontier. The run bounds handle the remaining maps.
   `shared` includes the common lift and prologue. `condensation` emits
   the root and recursive emitter branches.
 - `cover` wraps schedules and slabs. `lens-hit` and `hit` compose the

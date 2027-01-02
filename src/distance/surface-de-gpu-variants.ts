@@ -519,7 +519,13 @@ fn hash2(p: vec2f) -> f32 {
   // changes the ball by level, so both keep the full loop. A covered thick
   // slice skips whole runs by itself; it goes on doing so where the columns
   // are not square.
-  const fanByAxes = realLight && !condensationShapes && !schedule;
+  const ordinaryFoldFan =
+    (core === "fold" || core === "fold4") &&
+    !realLight &&
+    !optics &&
+    !slabCover;
+  const fanByAxes =
+    (realLight || ordinaryFoldFan) && !condensationShapes && !schedule;
 
   // The box search serves point queries in both dimensions. The classic
   // program selects it for a recognized tree during planning. Real light's
@@ -548,7 +554,11 @@ fn hash2(p: vec2f) -> f32 {
   }
 `
       : "";
-  const fanAxesVars = (d: 3 | 4): string => {
+  const fanAxesVars = (d: 3 | 4, slabExt = false): string => {
+    const boxKind =
+      ordinaryFoldFan && slabExt
+        ? "(kind == 1u || kind == 3u) && !segment"
+        : "kind == 1u || kind == 3u";
     const at = ["x", "y", "z", "w"].slice(0, d);
     const rows = at.map((_, r) => `r${r}`);
     const least = (terms: string[], of: string): string =>
@@ -562,7 +572,7 @@ fn hash2(p: vec2f) -> f32 {
           var fanSide = vec${d}f(0.0);
           var fanSlack = 0.0;
           var fanSquare = false;
-          if (kind == 1u || kind == 3u) {
+          if (${boxKind}) {
 ${at.map((a, i) => `            let fan${i} = vec${d}f(${rows.map((r) => `m.${r}.${a}`).join(", ")});\n`).join("")}            let fanSq = vec${d}f(${at.map((_, i) => `dot(fan${i}, fan${i})`).join(", ")});
             let fanSkew = ${least(
               pairs.map(([i, k]) => `abs(dot(fan${i}, fan${k}))`),
@@ -606,15 +616,30 @@ ${open}                  let open = ${V}u(open0) + 2u * ${V}u(open1) + 4u * ${V}
               }
 `;
   };
-  const fanDistanceText = (d: 3 | 4, extent: boolean): string => {
+  const fanDistanceText = (
+    d: 3 | 4,
+    extent: boolean,
+    width: string,
+  ): string => {
     const V = `vec${d}f`;
+    // A classic branch may still fill the frontier even when its certificate
+    // cannot lower best. The axis bound must settle both decisions.
+    const distanceReach = realLight
+      ? "let reach = R + min(best / (pScale * m.p0.z * sfSigma), 1.0e30);"
+      : `let frontierReach = select(
+                    params.escapeRadius,
+                    min(params.escapeRadius, R + max(0.0, fnWorstKey / pScale)),
+                    keptCount == ${width},
+                  );
+                  let certReach = R + min(best / (pScale * m.p0.z * sfSigma), 1.0e30);
+                  let reach = max(frontierReach, certReach);`;
     return fanWalkText(
       d,
       /* wgsl */ `                  // A ball further out than this cannot lower \`best\`. A little
                   // more than the tests themselves allow, for the rounding
                   // between these sums and theirs. A floor rules nothing out
                   // once \`best\` is inside the shape.
-                  let reach = R + min(best / (pScale * m.p0.z * sfSigma), 1.0e30);
+                  ${distanceReach}
                   let far = ${V}(reach * 1.001 + fanSlack)${extent ? " + fanSide * abs(eu)" : ""};
                   let high = ${V}(select(1.0e30, best * 1.0001, best > 0.0));
                   let edge = pScale * absW * m.fold.w;
@@ -682,13 +707,14 @@ ${open}                  let open = ${V}u(open0) + 2u * ${V}u(open1) + 4u * ${V}
     );
   };
   // The certificate test the distance search's filter stands in for.
-  const dropFarText = fanByAxes
-    ? `            // Nothing past \`best\` can lower it.
+  const dropFarText =
+    realLight && fanByAxes
+      ? `            // Nothing past \`best\` can lower it.
             if (cert >= best) {
               continue;
             }
 `
-    : "";
+      : "";
   return {
     shadeStride,
     emitterOnlyTrap,
