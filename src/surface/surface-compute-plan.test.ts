@@ -4,6 +4,7 @@ import { buildSphereInversionDE } from "../distance/sphere-inversion-de";
 import { buildSurfaceDE } from "../distance/surface-de-build";
 import { buildSurfaceDE4 } from "../distance/surface-de-build-4d";
 import { defaultTransforms } from "../examples/presets-flakes";
+import { presetTransforms } from "../examples/presets-catalog";
 import { foldChain } from "../examples/presets-escape";
 import {
   planSurfaceComputeSwap,
@@ -84,6 +85,41 @@ describe("the shading taps' width in a session's plan", () => {
 });
 
 describe("the session plan's variants", () => {
+  it.each(["menger", "hyperMenger"] as const)(
+    "allocates the box uniform for the %s march and shade",
+    (preset) => {
+      const maps = presetTransforms(preset);
+      const target: SurfaceComputeAnyTarget =
+        preset === "menger"
+          ? { kind: "ifs", de: buildSurfaceDE(maps) }
+          : { kind: "ifs4", de: buildSurfaceDE4(maps) };
+      const plan = surfaceComputeSessionPlan(
+        system(target, maps.length),
+        settings,
+        limits,
+      );
+
+      expect(plan.blockTreeData).not.toBeNull();
+      for (const code of Object.values(plan.sources)) {
+        if (code !== null)
+          expect(code).toContain("@binding(13) var<uniform> blockTree");
+      }
+    },
+  );
+
+  it("keeps the classic program and bindings for an affine tetrahedron", () => {
+    const maps = presetTransforms("sierpinski");
+    const plan = surfaceComputeSessionPlan(
+      system({ kind: "ifs", de: buildSurfaceDE(maps) }, maps.length),
+      settings,
+      limits,
+    );
+
+    expect(plan.blockTreeData).toBeNull();
+    expect(plan.sources.march).not.toContain("blockTree");
+    expect(plan.sources.shade).not.toContain("blockTree");
+  });
+
   it("plans a 4D descent with its own kernels and params size", () => {
     const three = surfaceComputeSessionPlan(system(ifs()), settings, limits);
     const four = surfaceComputeSessionPlan(
@@ -131,6 +167,45 @@ describe("planSurfaceComputeSwap", () => {
   it("admits the same shape of system", () => {
     expect(planSurfaceComputeSwap(live(), system(ifs()), limits).ok).toBe(true);
   });
+
+  it.each(["menger", "hyperMenger"] as const)(
+    "keeps a %s motion session through an intermediate shape that needs the ball search",
+    (preset) => {
+      const maps = presetTransforms(preset);
+      const tilted = maps.map((map, i) =>
+        i === 0 ? { ...map, rotation: [0, 0, 12] as typeof map.rotation } : map,
+      );
+      const original = system(
+        preset === "menger"
+          ? { kind: "ifs", de: buildSurfaceDE(maps) }
+          : { kind: "ifs4", de: buildSurfaceDE4(maps) },
+        maps.length,
+      );
+      const next = system(
+        preset === "menger"
+          ? { kind: "ifs", de: buildSurfaceDE(tilted) }
+          : { kind: "ifs4", de: buildSurfaceDE4(tilted) },
+        tilted.length,
+      );
+      const installed = {
+        gone: false,
+        settings,
+        shape: surfaceComputeSessionShape(
+          surfaceComputeSessionPlan(original, settings, limits),
+        ),
+      };
+      const holding = planSurfaceComputeSwap(installed, next, limits, true);
+
+      expect(installed.shape.boxSearch).toBe(true);
+      expect(holding.ok).toBe(true);
+      if (!holding.ok || !holding.plan.blockTreeData)
+        throw new Error("the motion box buffer was not retained");
+      expect(
+        new Uint8Array(holding.plan.blockTreeData).every((lane) => lane === 0),
+      ).toBe(true);
+      expect(planSurfaceComputeSwap(installed, next, limits).ok).toBe(false);
+    },
+  );
 
   it.each([
     ["a destroyed session", { gone: true }, "the session is gone"],

@@ -568,6 +568,7 @@ export class SurfaceComputeRenderer {
       mapsBuf: system.mapsBuf,
       shadeMapsBuf: system.shadeMapsBuf,
       opticsMapsBuf: system.opticsMapsBuf,
+      blockTreeBuf: system.blockTreeBuf,
       lutTex: tables.lutTex,
       balloonLutTex: tables.balloonLutTex,
       meshSdfTex: tables.meshSdfTex,
@@ -791,8 +792,11 @@ export class SurfaceComputeRenderer {
    * predicate the swap applies, so a caller can pre-flight a morph path
    * against it.
    */
-  systemMismatch(system: SurfaceComputeSessionSystem): string | null {
-    const planned = this.planSystem(system);
+  systemMismatch(
+    system: SurfaceComputeSessionSystem,
+    { holdBoxSearch = false }: { holdBoxSearch?: boolean } = {},
+  ): string | null {
+    const planned = this.planSystem(system, holdBoxSearch);
     return planned.ok ? null : planned.reason;
   }
 
@@ -814,8 +818,11 @@ export class SurfaceComputeRenderer {
    * refusal's reason with the session untouched; the caller then re-enters
    * the session classically.
    */
-  setSystem(system: SurfaceComputeSessionSystem): string | null {
-    const planned = this.planSystem(system);
+  setSystem(
+    system: SurfaceComputeSessionSystem,
+    { holdBoxSearch = false }: { holdBoxSearch?: boolean } = {},
+  ): string | null {
+    const planned = this.planSystem(system, holdBoxSearch);
     if (!planned.ok) return planned.reason;
     this.cancel();
     this.system.install(system, planned.plan, () => this.frames.rebind());
@@ -826,7 +833,10 @@ export class SurfaceComputeRenderer {
     return null;
   }
 
-  private planSystem(system: SurfaceComputeSessionSystem) {
+  private planSystem(
+    system: SurfaceComputeSessionSystem,
+    holdBoxSearch: boolean,
+  ) {
     return planSurfaceComputeSwap(
       {
         gone: this.destroyed || this.isLost,
@@ -835,6 +845,7 @@ export class SurfaceComputeRenderer {
       },
       system,
       this.device.limits,
+      holdBoxSearch,
     );
   }
 

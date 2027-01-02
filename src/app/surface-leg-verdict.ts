@@ -479,21 +479,23 @@ export function surfaceLegProgramMismatch(
   live: SurfaceBlockFrame,
   next: SurfaceBlockFrame,
   settings: SurfaceComputeSessionSettings,
+  { holdBoxSearch = false }: { holdBoxSearch?: boolean } = {},
 ): string | null {
   if (engine === "compute") {
-    const shape = (frame: SurfaceBlockFrame) =>
+    const shape = (frame: SurfaceBlockFrame, boxSearch?: boolean) =>
       surfaceComputeSessionShape(
         surfaceComputeSessionPlan(
           surfaceBlockComputeSystem(session, frame),
           settings,
           PLAN_LIMITS,
+          boxSearch,
         ),
       );
     let a: ReturnType<typeof shape>;
     let b: ReturnType<typeof shape>;
     try {
       a = shape(live);
-      b = shape(next);
+      b = shape(next, holdBoxSearch ? a.boxSearch : undefined);
     } catch (error) {
       return `the system cannot be planned: ${errorText(error)}`;
     }
@@ -640,6 +642,7 @@ export function surfaceLegForecast(
         departure,
         mid,
         settings,
+        { holdBoxSearch: true },
       );
       return why === null ? null : { program: why };
     },
@@ -696,6 +699,7 @@ export function surfaceLegForecast(
     departure,
     mid,
     settings,
+    { holdBoxSearch: true },
   );
   if (first !== null) return { outcome: "jumps", program: first };
   const landing = surfaceLegProgramMismatch(

@@ -366,7 +366,10 @@ How the app chooses an engine for Surface, and its session, progress and picture
   its program to a landing that therefore shares it, and every other
   outcome re-enters on its arrival, which the next leg departs from. The
   midpoint answers for every between-sample (rule 3 gives them one route
-  kind and one record count), built without the placement centre and the
+  kind and one record count). The compute program holds its box-search
+  variant between keyframes. Its tree becomes empty for a sample that needs
+  the ball search, and the landing checks the arrived scene's own program.
+  The midpoint omits the placement centre and the
   palette blend, which no program reads. `SurfaceLegFrames` memoizes
   frames by role, session and system: the player's next departure is its
   last arrival, and the panel's re-forecasts rebuild only edited

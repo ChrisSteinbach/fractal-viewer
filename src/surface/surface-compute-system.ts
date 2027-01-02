@@ -29,6 +29,7 @@ export interface SurfaceComputeSystemBuffers {
   /** The frozen `opticsMaps` lane buffer; null when no slot resolves
    * optics. */
   opticsMapsBuf: GPUBuffer | null;
+  blockTreeBuf?: GPUBuffer | null;
 }
 
 const storageBuffer = (device: GPUDevice, size: number): GPUBuffer =>
@@ -42,7 +43,7 @@ export function createSurfaceComputeSystemBuffers(
   device: GPUDevice,
   plan: Pick<
     SurfaceComputeSessionPlan,
-    "mapsData" | "shadeMapsData" | "opticsMapsData"
+    "mapsData" | "shadeMapsData" | "opticsMapsData" | "blockTreeData"
   >,
 ): SurfaceComputeSystemBuffers {
   const filled = (data: Float32Array<ArrayBuffer>): GPUBuffer => {
@@ -50,7 +51,17 @@ export function createSurfaceComputeSystemBuffers(
     device.queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
+  const blockTreeBuf = plan.blockTreeData
+    ? device.createBuffer({
+        size: plan.blockTreeData.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      })
+    : null;
+  if (blockTreeBuf && plan.blockTreeData) {
+    device.queue.writeBuffer(blockTreeBuf, 0, plan.blockTreeData);
+  }
   return {
+    blockTreeBuf,
     mapsBuf: filled(plan.mapsData),
     shadeMapsBuf: filled(plan.shadeMapsData),
     opticsMapsBuf: plan.opticsMapsData ? filled(plan.opticsMapsData) : null,
@@ -74,6 +85,8 @@ export class SurfaceComputeSystem {
   shadeMapsBuf: GPUBuffer;
   /** Its presence is frozen at create; a swap may size it anew. */
   opticsMapsBuf: GPUBuffer | null;
+  /** Fixed-size per-system uniform, present for the box kernel pair. */
+  readonly blockTreeBuf: GPUBuffer | null;
   /** What {@link mapsBuf} was filled with, for the opacity states to flip
    * their flags in. Null draws every faded map solid. */
   mapsData: Float32Array<ArrayBuffer> | null;
@@ -106,6 +119,7 @@ export class SurfaceComputeSystem {
     this.mapsBuf = init.mapsBuf;
     this.shadeMapsBuf = init.shadeMapsBuf;
     this.opticsMapsBuf = init.opticsMapsBuf;
+    this.blockTreeBuf = init.blockTreeBuf ?? null;
     this.mapsData = init.mapsData ?? null;
     this.mapsKey = init.mapsKey ?? "";
     this.realLightSource = init.realLightSource ?? null;
@@ -128,6 +142,9 @@ export class SurfaceComputeSystem {
     queue.writeBuffer(this.shadeMapsBuf, 0, plan.shadeMapsData);
     if (this.opticsMapsBuf !== null && plan.opticsMapsData !== null) {
       queue.writeBuffer(this.opticsMapsBuf, 0, plan.opticsMapsData);
+    }
+    if (this.blockTreeBuf && plan.blockTreeData) {
+      queue.writeBuffer(this.blockTreeBuf, 0, plan.blockTreeData);
     }
     this.target = system.target;
     this.mapsData = plan.mapsData;

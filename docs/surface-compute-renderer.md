@@ -142,6 +142,31 @@ the preview pairs did not (up to 27% apart), and entry, which carries the
 first program link, swung up to 2.5x between identical cells, so neither
 column is read.
 
+## Ordinary-light boxes
+
+The ordinary WebGPU march and shade programs use the existing box tree for
+point queries on admitted 3D and 4D systems. Their color and orbit lookups
+match Real light's. When a live compute morph crosses between box and ball
+geometry, its intermediate samples keep the live programs. The landing
+selects the arrived shape's program, re-entering Surface when needed.
+
+Measured on a quiet RX 7900 XTX in Chromium at 1200×750 with eight samples.
+Each row is the median of three runs from pressing Surface to its completed
+settle, with the same saved camera and document on both builds.
+
+| View                       | Ball search | Box search | Speedup |
+| -------------------------- | ----------: | ---------: | ------: |
+| Menger Sponge              |      3.83 s |     2.73 s |   1.40× |
+| Menger Sponge, closer view |      5.86 s |     3.73 s |   1.57× |
+| Hyper-Menger Sponge        |     16.57 s |     4.02 s |   4.12× |
+
+All six arms finished with zero exhausted rays. The normal-framed 3D run's
+separate GPU trace went from a median 1.06 s of settled march and shade work
+to 0.33 s. The wall time still exceeds the 2× target in 3D. Fixed march sweeps
+of 4, 8 and 16 steps made the box build slower at the same camera. The
+ordinary WebGL estimator and its measured map limits are recorded in
+[Surface GLSL tracers](surface-glsl-tracers.md#box-shaped-ifs-on-webgpu).
+
 ## Targets and cores
 
 `create()` takes a `SurfaceComputeAnyTarget`: the `SurfaceComputeTarget`

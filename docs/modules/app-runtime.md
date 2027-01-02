@@ -714,4 +714,6 @@ sessions, 4D view, and image/video export.
   the CPU fixtures and run their GPU agreements. The separate slab, lens,
   tiling, shape-trap, march and frame modules hold checks that span cores.
   The device canary, final verdict and teardown stay in the section driver.
+  `surface-block-legs.ts` checks the ordinary affine point kernels in both
+  dimensions against the CPU box search.
   [Bench fixtures and verdicts](../gpu-bench-surface.md).

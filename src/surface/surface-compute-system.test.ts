@@ -32,6 +32,7 @@ import { buildSphairahedronDE } from "../distance/sphairahedron-de";
 import type { SurfaceComputeRenderer } from "./surface-compute";
 import { RealLightCompute } from "./real-light-compute";
 import { defaultTransforms } from "../examples/presets-flakes";
+import { presetTransforms } from "../examples/presets-catalog";
 import { buildSurfaceDE } from "../distance/surface-de-build";
 import { resolveTiling } from "../shape/tiling";
 import {
@@ -138,6 +139,33 @@ describe("SurfaceComputeSystem.install", () => {
     expect(buffers.map((b) => b.destroy.mock.calls.length)).toEqual([0, 0]);
     expect(rebind).not.toHaveBeenCalled();
     expect(log).toEqual(["write 0", "write 1"]);
+  });
+
+  it("updates the packed box tree in a reused affine session", () => {
+    const maps = presetTransforms("menger");
+    const start: SurfaceComputeAnyTarget = {
+      kind: "ifs",
+      de: buildSurfaceDE(maps),
+    };
+    const { owner, buffers, log } = live(start);
+    const tree = owner.blockTreeBuf;
+    const shifted = maps.map(({ position: [x, y, z], ...map }): Transform => ({
+      ...map,
+      position: [x + 0.1, y, z],
+    }));
+    const target: SurfaceComputeAnyTarget = {
+      kind: "ifs",
+      de: buildSurfaceDE(shifted),
+    };
+    const plan = surfaceComputeSessionPlan(system(target), settings, limits);
+    const rebind = vi.fn();
+
+    owner.install(system(target), plan, rebind);
+
+    expect(tree).toBe(buffers[0]);
+    expect(owner.blockTreeBuf).toBe(tree);
+    expect(log).toEqual(["write 1", "write 2", "write 0"]);
+    expect(rebind).not.toHaveBeenCalled();
   });
 
   it("replaces a buffer of a new size, and rebinds before writing", () => {
