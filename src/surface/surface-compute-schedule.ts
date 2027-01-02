@@ -13,6 +13,7 @@ import {
   nextShadeHitCost,
   surfaceComputeLightingBudgetMs,
   SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
+  SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
   nextLightingRayCap,
   initialShadeHitCost,
   SURFACE_COMPUTE_MARCH_EVIDENCE_MIN_RAYSTEPS,
@@ -21,6 +22,7 @@ import {
   type ShadeSizerState,
   SURFACE_COMPUTE_PROGRESS_MS,
 } from "./surface-compute-batches";
+import { nextShadeWidthTrial } from "./surface-compute-shade-width";
 /**
  * THE FENCE GROUP: what has been SUBMITTED since the last fence and
  * what each of those dispatches still owes its model.
@@ -443,6 +445,27 @@ export class SurfaceDispatchSchedule {
         tr(
           `lit cost surf→${lightingSizer.surfaceCost.interceptUs.toFixed(0)}+n*${lightingSizer.surfaceCost.marginalUs.toFixed(1)}us rayCap→${lightingSizer.rayCap} budget→${surfaceComputeLightingBudgetMs(lightingSizer.surfaceCost.interceptUs).toFixed(0)}ms`,
         );
+      }
+      // Wall time gives a usable hit sample when the group contains only
+      // equal-width hit batches. GPU timestamps price each member.
+      if (
+        shadeHitsPin === null &&
+        (useGpu ||
+          (hits.length === shade.length &&
+            hits.every((d) => d.hits === hits[0].hits)))
+      ) {
+        const ceilingMs = lightingSizer
+          ? SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS
+          : this.options.hitCeilingMs;
+        for (const d of hits) {
+          sizer.widthTrial = nextShadeWidthTrial(
+            sizer.widthTrial,
+            d.hits,
+            d.wanted,
+            ownWorkMs(d),
+            ceilingMs,
+          );
+        }
       }
       this.hitPeakWorkMs = Math.max(
         this.hitPeakWorkMs ?? 0,
