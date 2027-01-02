@@ -183,7 +183,7 @@ ${
             ru = length(u);
           }
         }
-${fanByAxes ? fanAxesVars(4) : ""}        for (var b = 0u; b < branchCount; b++) {
+${fanByAxes ? fanAxesVars(4, slabExt) : ""}        for (var b = 0u; b < branchCount; b++) {
           var img: vec4f;
 ${
   slabExt

@@ -759,10 +759,10 @@ single ray through a 4D sponge takes up to 430 ms.
 
 Every distance the copy and the camera ask for comes with a limit: what lies
 further does not matter. The camera takes it from the copy, a cell from the
-scan. So the searches in the `realLight` library differ from today's in what
-they skip, and in nothing else. Today's kernels are the same text as before,
-byte for byte (`handReach`, `nearer` and `fanByAxes` in `surface-de-gpu.ts` are
-all behind the `realLight` option).
+scan. The Real light searches apply the limit through `handReach` and
+`nearer`. The ordinary point kernels also use the axis mask for orthogonal
+folds, with both a certificate and a frontier limit so their original
+answers hold. [Ordinary point-search measurements](surface-gpu-kernels.md).
 
 - **The limit** (`realLightReach`) is an argument kept in a variable, because
   the searches are nested: a final fold, a balloon, a tile and a thick slice
@@ -798,7 +798,8 @@ What they save at 800 x 500, whole picture, with the full searches first:
 
 All presets but two come out within 0.02 levels of the pictures the full
 searches make. The two crowded ones, Hyperbox KIFS and Mandelbox KIFS, differ by
-0.3 and 0.6, for the reason above. Only real light's kernels work this way so far.
+0.3 and 0.6, for the reason above. The ordinary axis mask preserves the
+original frontier choices in these crowded scenes.
 
 ## Tried and dropped
 
