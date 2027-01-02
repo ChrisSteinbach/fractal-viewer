@@ -106,6 +106,9 @@ Its path on WebGPU, and Real light. The path on WebGL is in
   was actually built.
 - `surface-compute-batches.ts` defines the pure work estimates, batch sizes,
   presentation cadence and watchdog bounds shared by both dimensions.
+- `surface-compute-shade-width.ts` tries wider hit batches when measured
+  throughput improves. Lit and unlit frames use the same trial rule. Device,
+  dispatch-time and band bounds still limit the requested width.
 - `surface-compute-schedule.ts` prices each fenced group and decides when
   to close the next one. Only the hit sizer survives into the next sample.
   The device reports the wall interval and optional GPU timestamps.
@@ -239,7 +242,8 @@ Its path on WebGPU, and Real light. The path on WebGL is in
   next sweep. NO SIZING RULE HERE MAY BE WRITTEN IN TERMS OF `intercept`
   ALONE — the model only ever
   fixes the RATIO of its two terms — so `K`
-  (`SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST`) is a WIDTH, not a ratio.
+  (`SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST`) sets the cold fallback.
+  Filled batches can justify a larger width through a throughput trial.
   `SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS` sits outside the range
   real scenes measure in; that PLACEMENT is the measurement. THE HIT CAP
   IS BAND-CLAMPED, NOT FLAT: `SURFACE_COMPUTE_MAX_HIT_SHADE_BATCH` is

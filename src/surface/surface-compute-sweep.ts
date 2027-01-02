@@ -309,6 +309,13 @@ export class SurfaceRaySweep {
         // ray's probe evals can cost 100 ms. The only ceiling a free batch
         // has to meet is the device's own dispatch one.
         const isFree = this.shadeFreeQueue.length > 0;
+        // Feed the trial through the same allowance and caps as the cold
+        // fit so a wider request still pays for its predicted work.
+        const measuredWidth = sizer.widthTrial?.wanted ?? 0;
+        const hitWorkUs = measuredWidth * Math.max(1, sizer.cost.marginalUs);
+        const litWorkUs =
+          measuredWidth *
+          Math.max(1, lightingSizer?.surfaceCost.marginalUs ?? 0);
         // The budget this batch is SIZED for, kept for the capacity
         // ladder below: the growth threshold has to be the number the
         // sizer aimed at, not a fixed constant.
@@ -317,6 +324,7 @@ export class SurfaceRaySweep {
             sizer.cost.interceptUs,
             SURFACE_COMPUTE_PASS_TARGET_MS,
             hitCeilingMs,
+            hitWorkUs,
           ) / 1000;
         // The BAND ceiling: this frame's own worst measured per-eval march
         // rate prices the largest width an unmeasured expensive band can
@@ -339,6 +347,7 @@ export class SurfaceRaySweep {
                     surfaceComputeLightingRayBatch(
                       lightingSizer.surfaceCost,
                       lightingSizer.rayCap,
+                      litWorkUs,
                     ),
                   )
                 : (shadeHitsPin ??
@@ -346,6 +355,7 @@ export class SurfaceRaySweep {
                       sizer.cost,
                       Math.min(sizer.cap, bandCap),
                       hitCeilingMs,
+                      hitWorkUs,
                     )),
               maxDispatchRays,
             );
@@ -407,6 +417,7 @@ export class SurfaceRaySweep {
             litBudgetMs: lightingSizer
               ? surfaceComputeLightingBudgetMs(
                   lightingSizer.surfaceCost.interceptUs,
+                  litWorkUs,
                 )
               : null,
           }))

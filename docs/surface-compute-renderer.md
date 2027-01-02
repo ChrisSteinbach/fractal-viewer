@@ -2619,6 +2619,48 @@ The forced 16,384 settled that frame 2.7x faster again. K was chosen by
 measuring widths on an Iris Xe for the unlit lane, and nobody has measured
 it on this machine for either lane.
 
+### Adaptive hit batch width
+
+On a quiet RX 7900 XTX, the same saved views settled at 800×500 with one
+sample. The 3D Twisted Sponge and the 4D 24-Cell used a one-emitter
+cinematic rig. The 24-Cell used slice thickness 0.25. The other three views
+used classic lighting. Times are seconds from entering Surface to settle.
+
+| Scene                 | Previous automatic | 4,096 hits | 8,192 hits | 16,384 hits | 32,768 hits | Peak GPU dispatch at 32,768 |
+| --------------------- | -----------------: | ---------: | ---------: | ----------: | ----------: | --------------------------: |
+| 4D kaleidoscope       |               1.03 |       0.80 |       0.68 |        0.64 |        0.61 |                     45.3 ms |
+| Mandelbox KIFS        |               3.39 |       2.99 |       2.27 |        1.85 |        1.69 |                     90.6 ms |
+| 4D Twisted Sponge     |               7.12 |       7.76 |       4.98 |        3.38 |        2.76 |                    277.3 ms |
+| Lit 3D Twisted Sponge |               3.44 |       2.01 |       1.51 |        1.29 |        1.06 |                    117.3 ms |
+| Lit 24-Cell           |               3.17 |       2.43 |       1.79 |        1.31 |        1.11 |                     93.0 ms |
+
+The 32,768-hit pin fit the entire 4D kaleidoscope hit queue in one
+dispatch. It still cut settle times between 9% and 19% on the other four
+scenes. All paired pane captures and Save PNGs matched byte for byte.
+Every width preserved the ray census with zero exhausted primary rays.
+
+The cold sizer uses the existing two-term estimate. A filled hit batch
+can propose up to 1.5 times its width. The proposal budgets at most half
+the lane's ceiling at the observed time per hit. A wider filled batch
+continues the trial when it improves time per hit by more than 10 percent.
+A smaller gain retains the preceding width. A dispatch taking half the
+ceiling or more drops the trial. A queue-limited batch can drop a trial
+and earns no increase. Lit and unlit frames use the same rule while
+retaining their own cost records and ceilings. The request enters the
+existing hit allowance, capacity ladder, device and band limits.
+
+Two paired automatic settles per scene at one sample reduced the lit 3D
+Twisted Sponge from 2.67 to 2.42 s and lit 24-Cell from 2.91 to 2.71 s.
+The peak lit dispatch was 106.9 ms. The unlit settles stayed within 2% of
+baseline and dispatched the same number of hit batches per scene. Every
+paired pane capture, PNG export and ray census again matched.
+
+At eight samples with two paired settles, the lit Twisted Sponge averaged
+14.32 to 8.64 s and the lit 24-Cell averaged 12.75 to 8.91 s. The two
+adaptive Twisted Sponge runs took 5.82 and 11.45 s as the successive samples
+settled on different batch widths. The peak lit dispatch was 116.9 ms.
+All four pane capture and PNG export pairs matched byte for byte.
+
 ### The transport lane's own ceiling and ladder (2026-09-23)
 
 The optical transport's `transportRays` lane had borrowed the shade sizer

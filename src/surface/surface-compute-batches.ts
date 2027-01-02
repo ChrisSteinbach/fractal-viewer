@@ -642,6 +642,9 @@ export function initialShadeHitCost(): ShadeHitCost {
  * whose dispatches are genuinely expensive are aimed at the ceiling
  * itself, which is the widest thing that was ever safe to ask for.
  *
+ * `measuredWorkUs` extends the allowance for a width the throughput trial
+ * has reached or will test. The same dispatch ceiling applies.
+ *
  * `targetMs` and `ceilingMs` default to the unlit hit lane's. The LIT lane
  * passes its own ({@link surfaceComputeLightingAllowanceUs}) and keeps the
  * same shape, the middle term included, which is the point of passing them
@@ -652,6 +655,7 @@ export function shadeHitAllowanceUs(
   interceptUs: number,
   targetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
   ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+  measuredWorkUs = 0,
 ): number {
   return Math.max(
     0,
@@ -660,6 +664,7 @@ export function shadeHitAllowanceUs(
       Math.max(
         targetMs * 1000 - interceptUs,
         SURFACE_COMPUTE_SHADE_WORK_PER_FIXED_COST * interceptUs,
+        measuredWorkUs,
       ),
     ),
   );
@@ -673,8 +678,12 @@ export function shadeHitBudgetUs(
   interceptUs: number,
   targetMs = SURFACE_COMPUTE_PASS_TARGET_MS,
   ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+  measuredWorkUs = 0,
 ): number {
-  return interceptUs + shadeHitAllowanceUs(interceptUs, targetMs, ceilingMs);
+  return (
+    interceptUs +
+    shadeHitAllowanceUs(interceptUs, targetMs, ceilingMs, measuredWorkUs)
+  );
 }
 
 /**
@@ -1075,12 +1084,14 @@ export function shadeHitBatchSize(
   cost: ShadeHitCost,
   cap: number,
   ceilingMs = SURFACE_COMPUTE_SHADE_DISPATCH_CEILING_MS,
+  measuredWorkUs = 0,
 ): number {
   const byCost = Math.floor(
     shadeHitAllowanceUs(
       cost.interceptUs,
       SURFACE_COMPUTE_PASS_TARGET_MS,
       ceilingMs,
+      measuredWorkUs,
     ) / Math.max(1, cost.marginalUs),
   );
   return Math.max(SURFACE_COMPUTE_WORKGROUP_SIZE, Math.min(cap, byCost));
@@ -1259,11 +1270,19 @@ export function nextShadeHitCost(
   };
 }
 
+/** The last accepted throughput sample and the next width it justifies. */
+export interface ShadeWidthTrial {
+  hits: number;
+  workMs: number;
+  wanted: number;
+}
+
 /** Everything the hit-shade sizer learns during a frame, in one mutable
  * carrier so a supersampling job can hand it to the next pass. See the
  * `sizer` declaration in `runFrame` for why that carry is sound
  * for passes of one job and for nothing else. */
 export interface ShadeSizerState {
+  widthTrial?: ShadeWidthTrial | undefined;
   cost: ShadeHitCost;
   cap: number;
   /** A LIT hit dispatch is priced apart from an unlit one: it pays a
@@ -1319,11 +1338,15 @@ export const SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS =
  * BELOW `target / (1 + K)` (6.25 ms) nothing changes: the target branch
  * binds exactly as it always did, so every cheap lit scene, the cathedral
  * included, sizes as before. */
-export function surfaceComputeLightingAllowanceUs(interceptUs: number): number {
+export function surfaceComputeLightingAllowanceUs(
+  interceptUs: number,
+  measuredWorkUs = 0,
+): number {
   return shadeHitAllowanceUs(
     interceptUs,
     SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
     SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
+    measuredWorkUs,
   );
 }
 
@@ -1331,12 +1354,16 @@ export function surfaceComputeLightingAllowanceUs(interceptUs: number): number {
  * {@link surfaceComputeLightingAllowanceUs} is predicted to cost in total
  * (ms): the threshold {@link nextLightingRayCap} judges that dispatch
  * against, recorded when the batch is sized. */
-export function surfaceComputeLightingBudgetMs(interceptUs: number): number {
+export function surfaceComputeLightingBudgetMs(
+  interceptUs: number,
+  measuredWorkUs = 0,
+): number {
   return (
     shadeHitBudgetUs(
       interceptUs,
       SURFACE_COMPUTE_LIGHTING_DISPATCH_TARGET_MS,
       SURFACE_COMPUTE_LIGHTING_DISPATCH_CEILING_MS,
+      measuredWorkUs,
     ) / 1000
   );
 }
@@ -1354,10 +1381,11 @@ export function surfaceComputeLightingBudgetMs(interceptUs: number): number {
 export function surfaceComputeLightingRayBatch(
   surfaceCost: ShadeHitCost,
   cap: number,
+  measuredWorkUs = 0,
 ): number {
   const width = Math.min(
     cap,
-    surfaceComputeLightingAllowanceUs(surfaceCost.interceptUs) /
+    surfaceComputeLightingAllowanceUs(surfaceCost.interceptUs, measuredWorkUs) /
       Math.max(1, surfaceCost.marginalUs),
   );
   return Math.max(

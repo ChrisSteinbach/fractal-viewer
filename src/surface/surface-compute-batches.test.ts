@@ -164,6 +164,19 @@ describe("shadeHitAllowanceUs", () => {
     }
   });
 
+  it("admits a measured width without exceeding the unlit hit capacity", () => {
+    const cost = { interceptUs: 51_200, marginalUs: 100 };
+
+    expect(shadeHitBatchSize(cost, 4096, 2000, 700_000)).toBe(4096);
+  });
+
+  it("keeps a measured wider lit batch under its dispatch ceiling", () => {
+    const cost = { interceptUs: 51_200, marginalUs: 100 };
+
+    expect(surfaceComputeLightingRayBatch(cost, 10_000, 700_000)).toBe(4480);
+    expect(surfaceComputeLightingBudgetMs(cost.interceptUs, 700_000)).toBe(500);
+  });
+
   it("keeps buying hits across the whole range real scenes measure in", () => {
     // The ceiling on the predicted TOTAL necessarily squeezes the allowance
     // to nothing as the intercept approaches it — a dispatch that costs the
