@@ -257,13 +257,16 @@ in [distance-gpu.md](distance-gpu.md).
   shifts and mirrors along the axes, and every corner of the shape's box belongs
   to the shape, so a piece that is not followed any further can be taken for its
   box. A tetrahedron leaves most of its box empty and keeps the search by balls,
-  as do turned and folded maps, kaleidoscopes, schedules, chaos, condensation
-  and thick 4D slices. `blockDistance` is the CPU oracle of
+  as do turned and folded maps, schedules, chaos, condensation and thick
+  4D slices. `blockDistance` is the CPU oracle of
   `blockSearchWgsl`. Its packed `blockTree` uniform uses group 0, binding 13
   beside the Surface params wire. Ordinary WebGPU compiles the search only
   for a recognized tree. Real light's affine kernels carry both searches and
   an all-zero uniform selects balls, so a step on the Timeline can change the
-  shape. Both modes query the same hit attribution. The smallest blocks in
+  shape. Real light recognizes a sector rotation when it permutes the signed
+  axes and conjugates the recursive maps and their root visibility back into
+  the same set. That preserves the same box tree at every level. Both modes
+  query the same hit attribution. The smallest blocks in
   the box search have square pits where the ball search has bumps.
   `npm run bench:surface` compares the ordinary kernels with the CPU box
   search, and `npm run bench:gpu -- --real-light-only` checks the reach-limited

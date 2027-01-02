@@ -39,7 +39,7 @@ import type { SurfaceDE4 } from "../../bounds/surface-de-state-4d";
 import { packSurface4GpuParams } from "../../distance/surface-de-gpu-pack4";
 import { packSurfaceGpuParams } from "../../distance/surface-de-gpu-pack";
 import { SURFACE_GPU_BLOCKS_BINDING } from "../../distance/surface-de-gpu-layout";
-import type { Transform } from "../../shape/types";
+import type { SymmetryParams, Transform } from "../../shape/types";
 import type { Vec3, Vec4 } from "../../shape/vec";
 import {
   surfaceComputeSessionPlan,
@@ -178,9 +178,10 @@ function subject3(
   maps: Transform[],
   final: Transform | null = null,
   withBalloon = false,
+  symmetry?: SymmetryParams,
 ): Subject {
-  const de = buildSurfaceDE(maps, final);
-  const tree = blockTree(de);
+  const de = buildSurfaceDE(maps, final, symmetry);
+  const tree = blockTree(de, true);
   const shape = deHasFolds(de)
     ? estimateDistance
     : tree
@@ -212,9 +213,10 @@ function subject4(
   maps: Transform[],
   thickness: number,
   final: Transform | null = null,
+  symmetry?: SymmetryParams,
 ): Subject {
-  const de = buildSurfaceDE4(maps, final);
-  const tree = blockTree(de);
+  const de = buildSurfaceDE4(maps, final, symmetry);
+  const tree = blockTree(de, true);
   const shape = deHasFolds4(de)
     ? estimateDistance4
     : (of: SurfaceDE4, p: Vec4, half: Vec4 | null) =>
@@ -369,6 +371,26 @@ export async function checkRealLightSearches(
       FINAL_FOLD,
     ),
     subject3("3D sponge", presetTransforms("menger")),
+    subject3(
+      "3D sponge, quarter-turn sectors",
+      presetTransforms("menger"),
+      null,
+      false,
+      {
+        order: 4,
+        plane: "xz",
+      },
+    ),
+    subject4(
+      "4D sponge, quarter-turn sectors",
+      presetTransforms("hyperMenger"),
+      0,
+      null,
+      {
+        order: 4,
+        plane: "xw",
+      },
+    ),
   ];
   // Some shapes differ in their numbers alone.
   const pipelines = new Map<string, GPUComputePipeline>();
@@ -426,7 +448,7 @@ export async function checkRealLightSearches(
       );
     const { code, pieces } = plan.realLightSource(subject.thick);
     const blocks = code.includes("var<uniform> blockTree")
-      ? packBlocks(blockTree(subject.target.de))
+      ? packBlocks(blockTree(subject.target.de, true))
       : null;
     const real = await run(code, REAL_ENTRY, points, LANES, blocks);
     const today =
