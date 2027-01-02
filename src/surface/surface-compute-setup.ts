@@ -175,6 +175,7 @@ export interface SurfaceComputeRendererInit {
   /** The frozen `opticsMaps` lane buffer (packSurfaceGpuOpticsMaps) —
    * null when no slot resolves optics. */
   opticsMapsBuf: GPUBuffer | null;
+  blockTreeBuf?: GPUBuffer | null;
   /** The frame seed (`surfaceComputeSeedWgsl`, lighting variant matching the
    * session's compile gate): writes `color`/`layer`/`states` on the device
    * so no frame stages them through the queue. */
@@ -303,6 +304,7 @@ export async function buildSurfaceComputeSession(
 
   const layoutGates: SurfaceComputeLayoutGates = {
     mesh: targetHasMesh,
+    blocks: plan.blockTreeData !== null,
     balloon: targetHasBalloon,
     lighting,
     optics: Boolean(materials?.optics),

@@ -5,9 +5,12 @@
  * session's kernel text declares it.
  */
 
+import { SURFACE_GPU_BLOCKS_BINDING } from "../distance/surface-de-gpu-layout";
+
 /** What of a session plan decides which bindings the kernels declare. */
 export interface SurfaceComputeLayoutGates {
   mesh: boolean;
+  blocks?: boolean;
   balloon: boolean;
   lighting: boolean;
   optics: boolean;
@@ -44,11 +47,19 @@ const filteringSamplerEntry = (binding: number): GPUBindGroupLayoutEntry => ({
   sampler: { type: "filtering" },
 });
 
+function blockTreeLayoutEntries(
+  gates: Pick<SurfaceComputeLayoutGates, "blocks">,
+): GPUBindGroupLayoutEntry[] {
+  return gates.blocks
+    ? [bufferEntry(SURFACE_GPU_BLOCKS_BINDING, "uniform")]
+    : [];
+}
+
 /** March (rays:"unproject") binds params/maps/active/states + the shade
  * uniform (invProjView + dither knobs only) + the status side-channel
  * at 5. */
 export function surfaceComputeMarchLayoutEntries(
-  gates: Pick<SurfaceComputeLayoutGates, "mesh">,
+  gates: Pick<SurfaceComputeLayoutGates, "mesh" | "blocks">,
 ): GPUBindGroupLayoutEntry[] {
   return [
     bufferEntry(0, "uniform"),
@@ -57,6 +68,7 @@ export function surfaceComputeMarchLayoutEntries(
     bufferEntry(3, "storage"),
     bufferEntry(4, "uniform"),
     bufferEntry(5, "storage"),
+    ...blockTreeLayoutEntries(gates),
     ...(gates.mesh ? [meshTextureLayoutEntry()] : []),
   ];
 }
@@ -77,6 +89,7 @@ export function surfaceComputeShadeLayoutEntries(
     bufferEntry(9, "storage"),
     ...(gates.lighting ? [colorTextureEntry(12)] : []),
     ...(gates.balloon ? [colorTextureEntry(10)] : []),
+    ...blockTreeLayoutEntries(gates),
     ...(gates.optics
       ? [
           bufferEntry(13, "read-only-storage"),

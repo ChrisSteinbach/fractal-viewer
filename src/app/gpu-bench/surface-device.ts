@@ -584,6 +584,7 @@ export async function ensureSurfaceForwardEvalBuffers<
   sys: TSys,
   paramsData: ArrayBuffer,
   mapsData: Float32Array,
+  extraBindings: GPUBindGroupEntry[] = [],
 ): Promise<NonNullable<TSys["buffers"]>> {
   if (sys.buffers) return sys.buffers;
   const n = sys.queries.length;
@@ -634,6 +635,7 @@ export async function ensureSurfaceForwardEvalBuffers<
       { binding: 1, resource: { buffer: maps } },
       { binding: 2, resource: { buffer: input } },
       { binding: 3, resource: { buffer: output } },
+      ...extraBindings,
     ],
   });
   sys.buffers = { params, maps, input, output, staging, bindGroup };

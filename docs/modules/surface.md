@@ -52,13 +52,16 @@ Its path on WebGPU, and Real light. The path on WebGL is in
   kept in a variable: set it before every search, in that search's units. The
   classic kernels never see it. `surface-de-gpu-real-light.test.ts` follows every call,
   and the bench compares the answers with the CPU estimators.
-  A SHAPE MADE OF BLOCKS IS SEARCHED BY ITS BOXES here (`block-de.ts`). The
-  `affine` and `affine4` kernels of this library, and no classic one, branch on
-  the `blockTree` uniform at the head of `surfaceDE`: group 0, binding 13
-  (`SURFACE_GPU_BLOCKS_BINDING`), beside the frozen params wire and not in it.
-  All zero means that the shape is none, and the search by balls answers. A
-  system with a schedule, chaos, condensation or state bounds emits no branch,
-  and a thick slice takes the search by balls.
+  A SHAPE MADE OF BLOCKS IS SEARCHED BY ITS BOXES (`block-de.ts`). The
+  `affine` and `affine4` libraries of Real light branch on the `blockTree`
+  uniform at the head of `surfaceDE`. An all-zero tree selects the search by
+  balls. The ordinary WebGPU plan derives the same tree and compiles the box
+  search only for admitted shapes. The uniform uses group 0, binding 13
+  (`SURFACE_GPU_BLOCKS_BINDING`), beside the frozen params wire. Optical
+  transport uses the same slot for `opticsMaps` and keeps the original query.
+  The fixed-size box buffer follows an in-place system swap. A system with a
+  schedule, chaos, condensation or state bounds emits no branch, and a thick
+  slice takes the search by balls.
 - `real-light-cells.ts` — real light for pictures that are one of many: the
   passes `realLightAsk`, `realLightFill` and `realLightGather`, their bindings
   (16 on, after `real-light-gpu.ts`'s) and packers. They need the copy only and

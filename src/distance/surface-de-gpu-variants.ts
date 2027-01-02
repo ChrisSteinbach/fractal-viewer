@@ -521,12 +521,12 @@ fn hash2(p: vec2f) -> f32 {
   // are not square.
   const fanByAxes = realLight && !condensationShapes && !schedule;
 
-  // A shape made of blocks has a search of its own (`block-de.ts`), where its
-  // maps are affine. Whether it is one is up to the shape, not to the kernel:
-  // a step on the Timeline may change it. Only point queries: a thick 4D slice
-  // asks for a segment.
+  // The box search serves point queries in both dimensions. The classic
+  // program selects it for a recognized tree during planning. Real light's
+  // library also supports its existing all-zero uniform fallback, so a
+  // step on the Timeline may change the shape. Optics uses binding 13.
   const byBlocks =
-    realLight &&
+    (realLight || (opts.blocks === true && !opts.glassField && !optics)) &&
     (core === "affine" || core === "affine4") &&
     !condensationShapes &&
     !schedule &&

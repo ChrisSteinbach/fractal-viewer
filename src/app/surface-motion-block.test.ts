@@ -430,7 +430,10 @@ describe("a leg that needs another program", () => {
     expect(keepCamera).toBe(true);
     // Asked about was a step on the way, with the maps of both.
     expect(said("gpu systemMismatch")).toMatchObject([
-      [{ colors: { length: doc().transforms.length } }],
+      [
+        { colors: { length: doc().transforms.length } },
+        { holdBoxSearch: true },
+      ],
     ]);
     // As many maps as the arrival has. The new one lies on an old one.
     expect(draws.transforms).toHaveLength(doc().transforms.length);

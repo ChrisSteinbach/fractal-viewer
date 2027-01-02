@@ -346,6 +346,7 @@ export class SurfaceMotionBlock {
     if (compute.renderer !== null) {
       mismatch = compute.renderer.systemMismatch(
         surfaceBlockComputeSystem(session, frame),
+        { holdBoxSearch: true },
       );
     } else if (built.kind === "ifs" || built.kind === "ifs4") {
       mismatch = scene.surface.surfaceRetargetMismatch(built);
@@ -544,8 +545,9 @@ export class SurfaceMotionBlock {
         materials,
       ) ??
       (renderer !== null
-        ? (renderer.setSystem(surfaceBlockComputeSystem(session, frame)) ??
-          scene.surface.retargetSurfaceComputeSystem(built))
+        ? (renderer.setSystem(surfaceBlockComputeSystem(session, frame), {
+            holdBoxSearch: t < 1,
+          }) ?? scene.surface.retargetSurfaceComputeSystem(built))
         : retargetWebgl(scene, session, frame));
     if (refused !== null) return refused;
     scene.surface.setSurfaceMaterials(materials);

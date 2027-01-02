@@ -51,9 +51,9 @@ import type { SurfaceComputeTarget } from "../../surface/surface-compute-target"
 const POINTS = 64;
 /** How far each search may look, as multiples of the distance. */
 const REACHES = [1.001, 3, 0.5, 1e6];
-/** What the kernel writes for each point: a distance per reach, the place in
- * the slice, and the color. */
-const LANES = 3;
+/** Distances, slice position, color at the query, and color at the origin. */
+const LANES = 4;
+const COLOR_LANES = 2;
 
 const KERNEL = /* wgsl */ `
 @group(1) @binding(0) var<storage, read> points: array<vec4f>;
@@ -81,6 +81,7 @@ const REAL_ENTRY = /* wgsl */ `
   }
   found[at + 1u].x = realLightFound();
   found[at + 2u] = colorAt(p, li);
+  found[at + 3u] = colorAt(vec3f(0.0), li);
 }
 `;
 /** Today's color, at the same place in a thick slice: there the march finds it
@@ -92,7 +93,9 @@ const todayEntry = (thick: boolean): string => /* wgsl */ `
 ) {
   let point = points[id.x];
   ${thick ? "slabWinS = point.w;" : ""}
-  found[id.x] = colorAt(point.xyz, li);
+  let at = id.x * ${String(COLOR_LANES)}u;
+  found[at] = colorAt(point.xyz, li);
+  found[at + 1u] = colorAt(vec3f(0.0), li);
 }
 `;
 
@@ -196,7 +199,7 @@ function subject3(
     // Out to where the mirror image is the nearest thing.
     reach: (withBalloon ? 1.5 : 0.7) * de.visibleBoundingRadius,
     thick: false,
-    colors: withBalloon || final !== null || deHasFolds(de),
+    colors: tree !== null || withBalloon || final !== null || deHasFolds(de),
     distance: balloon
       ? (p) => estimateBalloonDistance(shape, de, balloon, p).d
       : (p) => shape(de, p),
@@ -240,7 +243,7 @@ function subject4(
     radius: de.visibleBoundingRadius,
     reach: 0.7 * de.visibleBoundingRadius,
     thick: sliceHalfW > 0,
-    colors: final !== null || deHasFolds4(de),
+    colors: tree !== null || final !== null || deHasFolds4(de),
     distance: (p) => shape(de, at(p, w0), sliceHalfW > 0 ? half : null),
     pieceAt: (p, place, pieces) =>
       shape(de, at(p, w0 + place * sliceHalfW), null) - sliceHalfW / pieces,
@@ -365,6 +368,7 @@ export async function checkRealLightSearches(
       0.1,
       FINAL_FOLD,
     ),
+    subject3("3D sponge", presetTransforms("menger")),
   ];
   // Some shapes differ in their numbers alone.
   const pipelines = new Map<string, GPUComputePipeline>();
@@ -409,6 +413,7 @@ export async function checkRealLightSearches(
       entry: string,
       input: Float32Array,
       lanes: number,
+      blocks: ArrayBuffer | null,
     ) =>
       search(
         device,
@@ -417,12 +422,13 @@ export async function checkRealLightSearches(
         subject.params,
         input,
         lanes,
-        code.includes("var<uniform> blockTree")
-          ? packBlocks(blockTree(subject.target.de))
-          : null,
+        blocks,
       );
     const { code, pieces } = plan.realLightSource(subject.thick);
-    const real = await run(code, REAL_ENTRY, points, LANES);
+    const blocks = code.includes("var<uniform> blockTree")
+      ? packBlocks(blockTree(subject.target.de))
+      : null;
+    const real = await run(code, REAL_ENTRY, points, LANES, blocks);
     const today =
       subject.colors &&
       (await run(
@@ -431,7 +437,8 @@ export async function checkRealLightSearches(
         points.map((x, k) =>
           k % 4 === 3 ? real[(k >> 2) * LANES * 4 + 4] : x,
         ),
-        1,
+        COLOR_LANES,
+        null,
       ));
     let worst = 0;
     let placeOff = 0;
@@ -451,9 +458,9 @@ export async function checkRealLightSearches(
       }
       if (
         today &&
-        [0, 1, 2, 3].some(
-          (a) => Math.abs(real[at + 8 + a] - today[k * 4 + a]) > 1e-3,
-        )
+        today
+          .subarray(k * COLOR_LANES * 4, (k + 1) * COLOR_LANES * 4)
+          .some((value, a) => Math.abs(real[at + 8 + a] - value) > 1e-3)
       )
         colorsOff++;
     }

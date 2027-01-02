@@ -16,6 +16,9 @@ export interface SurfaceGpuKernelOptions {
    * shape in other colors than today's light does.
    */
   realLight?: boolean;
+  /** Use the point search by boxes in an affine core. Binding 13 must
+   * carry the packed tree. Thick 4D queries still use the segment search. */
+  blocks?: boolean;
   /** Emit only the formula field and its hit attribution. The caller owns
    * the entry point and group 0. The Surface params and tables use group 1. */
   glassField?: boolean;

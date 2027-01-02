@@ -258,15 +258,16 @@ in [distance-gpu.md](distance-gpu.md).
   to the shape, so a piece that is not followed any further can be taken for its
   box. A tetrahedron leaves most of its box empty and keeps the search by balls,
   as do turned and folded maps, kaleidoscopes, schedules, chaos, condensation
-  and thick 4D slices. `blockDistance` is the exact distance on every preset it
-  takes; it is the CPU version of `blockSearchWgsl`. REAL LIGHT ALONE USES IT:
-  its `affine` and `affine4` kernels carry both searches, and the `blockTree`
-  uniform (group 0, binding 13, `packBlocks`) says which one a shape gets. That
-  is up to the shape and not to the kernel, because a step on the Timeline may
-  change it. With balls the smallest blocks are drawn as bumps and with boxes as
-  square pits, so a leg that starts to turn such a shape changes that much at
-  its first step. Held to the CPU by `npm run bench:gpu -- --real-light-only`.
-  What it saves: `docs/surface-real-light.md`.
+  and thick 4D slices. `blockDistance` is the CPU oracle of
+  `blockSearchWgsl`. Its packed `blockTree` uniform uses group 0, binding 13
+  beside the Surface params wire. Ordinary WebGPU compiles the search only
+  for a recognized tree. Real light's affine kernels carry both searches and
+  an all-zero uniform selects balls, so a step on the Timeline can change the
+  shape. Both modes query the same hit attribution. The smallest blocks in
+  the box search have square pits where the ball search has bumps.
+  `npm run bench:surface` compares the ordinary kernels with the CPU box
+  search, and `npm run bench:gpu -- --real-light-only` checks the reach-limited
+  queries and the shared hit attribution.
 - `surface-de.ts` — surface render's CPU oracle: `analyzeSurfaceSystem`
   (eligibility gate: eligible/degraded/ineligible + reasons),
   `buildSurfaceDE` (BASE inverse maps + the kaleidoscope the descent

@@ -72,6 +72,19 @@ describe("surfaceComputeFrameBindGroups", () => {
     expect(range(groups.marchBindGroup, 3)).toEqual({ buffer: frame.states });
   });
 
+  it("binds the box uniform in march and shade, leaving seed free of it", () => {
+    const blocks = handle("blockTree");
+    const groups = surfaceComputeFrameBindGroups(
+      device,
+      sources({ blockTreeBuf: blocks }),
+      set(),
+    );
+
+    expect(range(groups.marchBindGroup, 13)).toEqual({ buffer: blocks });
+    expect(range(groups.shadeBindGroup, 13)).toEqual({ buffer: blocks });
+    expect(range(groups.seedBindGroup, 13)).toBeUndefined();
+  });
+
   it("gives each joint sample its own stride of the arenas", () => {
     const frame = set({
       sampleSlots: 2,

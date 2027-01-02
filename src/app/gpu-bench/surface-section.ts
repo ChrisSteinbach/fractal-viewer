@@ -119,6 +119,7 @@ import { runSurfaceAff4SweepLeg } from "./surface-sweep-legs";
 import { runSurfaceShadeAbLeg } from "./surface-shade-legs";
 import { runMarchChecks, runMarchTiming } from "./surface-bench-march";
 import { runFrameChecks } from "./surface-bench-frames";
+import { runSurfaceBlockAgreement } from "./surface-block-legs";
 
 /**
  * The section driver: CPU oracles first (no GPU needed), then one device
@@ -1085,6 +1086,13 @@ export async function runSurfaceDeSection(
     render();
 
     await canaryCheck("the shade A/B leg");
+
+    status("Surface affine box agreement…");
+    await runSurfaceBlockAgreement(device, (row) => {
+      results.agreement.push(row);
+      render();
+    });
+    await canaryCheck("the affine box agreement legs");
 
     // ----- Optical-transport agreement legs (per core) — GATING -----
     // The emitted optics body (mode "shade" + optics) pinned per kernel

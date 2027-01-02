@@ -9,6 +9,16 @@ Commands section points here rather than carrying these numbers inline.
 It pins `surface-de-gpu.ts` — both the eval/march baselines and the app
 path's march-unproject/shade — to the CPU estimator.
 
+The ordinary-light box search adds four 700-query rows. Menger Sponge and
+Jerusalem Cube use `affine`. Hyper-Menger Sponge and Tesseract Dust use
+`affine4` with a rotated point slice. The oracle is `estimateBlockDistance`
+after the view lift. On a quiet RX 7900 XTX all 2,800 queries agreed, with a
+worst absolute error of 4.99e-7. The existing 167 agreement rows, 20
+cross-checks, four transport rows and 19 kernel canvases reproduced.
+The separate Real light comparison checks the transform, trap, rings and
+sheets channels at the query and at the origin. Both sponges had zero color
+differences under its comparator.
+
 Pure swirl final lenses add `lensSwirlPostOverAffine`,
 `lensSwirlPostOverFold`, `lens4SwirlPostOverAffine` and
 `lens4SwirlPostOverFold` to the existing lens rows. Their nonzero translation,

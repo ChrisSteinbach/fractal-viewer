@@ -10,6 +10,7 @@ import {
   resolveSphereInversionTransportChunkPaths,
   SPHERE_INVERSION_JOINT_SAMPLES_MAX,
 } from "../look/finite-transport-work";
+import { BLOCK_PIECES, blockTree, packBlocks } from "../distance/block-de";
 import type { MeshAssetId } from "../shape/mesh-asset";
 import { packEscape4GpuMaps } from "../distance/surface-de-gpu-pack4";
 import { packEscapeGpuMaps } from "../distance/surface-de-gpu-pack";
@@ -171,6 +172,7 @@ export interface SurfaceComputeSessionPlan {
   mapsData: Float32Array<ArrayBuffer>;
   shadeMapsData: Float32Array<ArrayBuffer>;
   opticsMapsData: Float32Array<ArrayBuffer> | null;
+  blockTreeData: ArrayBuffer | null;
   /** The distance library real light compiles behind its own passes, for a
    * thick 4D slice or a thin one, and how many searches one of its distances
    * takes. Generated on demand: most sessions never switch real light on. */
@@ -179,11 +181,13 @@ export interface SurfaceComputeSessionPlan {
 
 /** Derive a session's {@link SurfaceComputeSessionPlan} — pure, no device:
  * `limits` is the one device fact the codegen reads (the sphere-inversion
- * workgroup table's ceiling). */
+ * workgroup table's ceiling). A motion sample can supply `boxSearch` to
+ * reuse the live affine program. */
 export function surfaceComputeSessionPlan(
   system: SurfaceComputeSessionSystem,
   settings: SurfaceComputeSessionSettings,
   limits: Pick<GPUSupportedLimits, "maxComputeWorkgroupStorageSize">,
+  boxSearch?: boolean,
 ): SurfaceComputeSessionPlan {
   const { target, colors, trapIndices, materials } = system;
   const shadeDeWidth =
@@ -469,6 +473,25 @@ export function surfaceComputeSessionPlan(
         })()
       : new Float32Array(opticsLanes)
     : null;
+  const boxes =
+    isDescentTarget(target) && !materials?.optics && boxSearch !== false
+      ? blockTree(target.de)
+      : null;
+  // A motion sample can keep the live shader. Zero is its fallback when
+  // the between-sample geometry no longer has a box tree.
+  const canHoldBoxSearch =
+    boxSearch === true &&
+    isDescentTarget(target) &&
+    !materials?.optics &&
+    !targetHasSchedule &&
+    !targetHasCondensation &&
+    !targetHasChaos &&
+    !targetStateBounds &&
+    (target.kind === "ifs" ? !deHasFolds(target.de) : !deHasFolds4(target.de));
+  const blockTreeData =
+    canHoldBoxSearch || (boxes && boxes.pieces.length <= BLOCK_PIECES)
+      ? packBlocks(boxes)
+      : null;
   const kernelOptions = (
     mode: "march" | "shade",
     slabExt: boolean,
@@ -479,6 +502,7 @@ export function surfaceComputeSessionPlan(
     slabCover: boolean,
   ): SurfaceGpuKernelOptions => ({
     mode,
+    blocks: blockTreeData !== null,
     rays: mode === "march" ? "unproject" : undefined,
     // The march writes each dispatched ray's post-pass status to
     // its own ACTIVE-LIST SLOT, which is the only field the sweep's
@@ -702,6 +726,7 @@ export function surfaceComputeSessionPlan(
     mapsData,
     shadeMapsData,
     opticsMapsData,
+    blockTreeData,
     realLightSource: (thick) => {
       const slab = wantNoSlab ? thick : canSlab;
       const cover = slab && slabCover;
@@ -735,6 +760,7 @@ export interface SurfaceComputeSessionShape {
   shadeMapsBytes: number;
   /** Null when the session allocates no opticsMaps lane buffer. */
   opticsMapsBytes: number | null;
+  boxSearch: boolean;
   meshIds: readonly MeshAssetId[];
 }
 
@@ -749,6 +775,7 @@ export function surfaceComputeSessionShape(
     mapsBytes: plan.mapsData.byteLength,
     shadeMapsBytes: plan.shadeMapsData.byteLength,
     opticsMapsBytes: plan.opticsMapsData?.byteLength ?? null,
+    boxSearch: plan.blockTreeData !== null,
     meshIds: plan.targetMeshIds,
   };
 }
@@ -818,6 +845,7 @@ export function planSurfaceComputeSwap(
   },
   system: SurfaceComputeSessionSystem,
   limits: Pick<GPUSupportedLimits, "maxComputeWorkgroupStorageSize">,
+  holdBoxSearch = false,
 ):
   | { ok: true; plan: SurfaceComputeSessionPlan }
   | { ok: false; reason: string } {
@@ -835,7 +863,12 @@ export function planSurfaceComputeSwap(
   }
   let plan: SurfaceComputeSessionPlan;
   try {
-    plan = surfaceComputeSessionPlan(system, live.settings, limits);
+    plan = surfaceComputeSessionPlan(
+      system,
+      live.settings,
+      limits,
+      holdBoxSearch ? live.shape.boxSearch : undefined,
+    );
   } catch (e) {
     return {
       ok: false,

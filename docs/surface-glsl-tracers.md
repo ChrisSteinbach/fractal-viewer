@@ -436,6 +436,21 @@ uniforms plus the step-affine branch in both orbit bodies — and left every
 other arm's bytes untouched (the pattern-off baseline's six bulb rows are
 the only rows that moved).
 
+## Box-shaped IFS on WebGPU
+
+The box distance search is used for 3D and 4D point queries on WebGPU. The
+ordinary WebGL fallback keeps its ball estimator. The measured emitted affine
+program lengths are 31,202 bytes in 3D and 17,876 bytes in 4D, or 49,548 and
+36,204 with material finish, pattern and floor enabled. The corresponding
+resolved text before stripping is 88,374 / 66,116 and 117,267 / 94,113 bytes.
+These are the existing programs, before adding any box logic.
+
+The fallback's map and hit-attribution layout has 24 slots in each dimension.
+Menger Sponge uses 20 maps and Hyper-Menger Sponge uses 48. A box-distance
+variant alone would leave the 4D sponge unavailable in WebGL, since the
+color lookup still reads the maps. A WebGL lift for the pair needs a separate
+decision and measurements for the map cap and its shader layout.
+
 ## Variant arms
 
 **`SURFACE_FOLD_LENS`**: compiles when a fold FINAL lens is present. The

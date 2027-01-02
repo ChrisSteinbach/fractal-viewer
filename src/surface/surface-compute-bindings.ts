@@ -4,6 +4,7 @@
  * binding numbers are `surface-compute-layouts.ts`'s.
  */
 
+import { SURFACE_GPU_BLOCKS_BINDING } from "../distance/surface-de-gpu-layout";
 import type {
   SurfaceComputeFrameBindGroups,
   SurfaceComputeFrameBufferSet,
@@ -28,6 +29,7 @@ export interface SurfaceComputeBindSources {
   mapsBuf: GPUBuffer;
   shadeMapsBuf: GPUBuffer;
   opticsMapsBuf: GPUBuffer | null;
+  blockTreeBuf?: GPUBuffer | null;
   lutTex: GPUTexture;
   balloonLutTex: GPUTexture | null;
   meshSdfTex: GPUTexture | null;
@@ -61,6 +63,19 @@ function arenaResource(
     : { buffer };
 }
 
+function blockTreeEntries(
+  from: SurfaceComputeBindSources,
+): GPUBindGroupEntry[] {
+  return from.blockTreeBuf
+    ? [
+        {
+          binding: SURFACE_GPU_BLOCKS_BINDING,
+          resource: { buffer: from.blockTreeBuf },
+        },
+      ]
+    : [];
+}
+
 /** Every bind group over a frame's buffers. One sample slot binds the
  * whole buffers, the pre-joint groups exactly. A joint frame binds each
  * sample's arena sub-range for its march, shade and seed (sample 0's as
@@ -88,6 +103,7 @@ export function surfaceComputeFrameBindGroups(
         },
         { binding: 4, resource: { buffer: from.shadeBuf } },
         { binding: 5, resource: { buffer: frame.status } },
+        ...blockTreeEntries(from),
         ...(from.meshSdfTex
           ? [
               {
@@ -171,6 +187,7 @@ function shadeBindGroup(
             },
           ]
         : []),
+      ...blockTreeEntries(from),
       ...(transportState && transportStatus && from.opticsMapsBuf
         ? [
             {
